@@ -46,7 +46,10 @@ class ResultReaderTest {
 
     @Test
     fun failFileNotFound() {
-        val data = newTestResultWriter().write()
+        val data =
+            newTestResultWriter()
+                .addTraceResult(TraceType.PERFETTO, java.io.File.createTempFile("test", ""))
+                .write()
         data.artifacts.forEach { it.deleteIfExists() }
         val reader = ResultReader(data)
         assertThrows<FileNotFoundException> {
@@ -100,11 +103,17 @@ class ResultReaderTest {
     @Test
     fun updateStatusOnAllArtifacts() {
         val writer1 =
-            newTestResultWriter().withOutputDir(createTempDirectory().toFile()).setRunComplete()
+            newTestResultWriter()
+                .withOutputDir(createTempDirectory().toFile())
+                .addTraceResult(TraceType.WM, java.io.File.createTempFile("test", ""))
+                .setRunComplete()
         val result1 = writer1.write()
 
         val writer2 =
-            newTestResultWriter().withOutputDir(createTempDirectory().toFile()).setRunComplete()
+            newTestResultWriter()
+                .withOutputDir(createTempDirectory().toFile())
+                .addTraceResult(TraceType.EVENT_LOG, java.io.File.createTempFile("test", ""))
+                .setRunComplete()
         val result2 = writer2.write()
 
         val combinedArtifacts = result1.artifacts + result2.artifacts
@@ -120,7 +129,11 @@ class ResultReaderTest {
 
     @Test
     fun slicedResultKeepsStatusInSync() {
-        val data = newTestResultWriter().setRunComplete().write()
+        val data =
+            newTestResultWriter()
+                .addTraceResult(TraceType.WM, java.io.File.createTempFile("test", ""))
+                .setRunComplete()
+                .write()
         val reader = ResultReader(data)
         val slicedReader = reader.slice(Timestamps.min(), Timestamps.max())
         reader.result.updateStatus(RunStatus.ASSERTION_SUCCESS)

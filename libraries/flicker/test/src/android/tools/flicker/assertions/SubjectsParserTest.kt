@@ -31,7 +31,9 @@ class SubjectsParserTest {
 
     @Test
     fun failFileNotFound() {
-        val data = newTestResultWriter().write()
+        val data = newTestResultWriter()
+            .addTraceResult(android.tools.io.TraceType.PERFETTO, java.io.File.createTempFile("test", ""))
+            .write()
         data.artifacts.forEach { it.deleteIfExists() }
         val parser = SubjectsParser(ResultReader(data))
         assertThrows<FileNotFoundException> {

@@ -57,8 +57,7 @@ class ArtifactBuilder {
     fun build(): FileArtifact {
         return withTracing("ArtifactBuilder#build") {
             require(testIdentifier.isNotEmpty()) { "Test identifier shouldn't be empty" }
-            // TODO: Add this require check, for now some tests still create an empty artifact...
-            // require(files.isNotEmpty()) { "No files to add to artifact" }
+            require(files.isNotEmpty()) { "No files to add to artifact" }
 
             val artifactType = getArtifactType()
             val artifactFile = createArtifactFile()
@@ -123,13 +122,7 @@ class ArtifactBuilder {
 
     private fun getArtifactType(): TraceType {
         val files = files
-
-        // TODO: Remove and add assertion that files.isNotEmpty(), for now testing creates empty
-        //  artifacts so we need this case until we update all the tests to always provide an
-        //  artifact.
-        if (files.isEmpty()) {
-            return TraceType.WINSCOPE_ZIP
-        }
+        require(files.isNotEmpty()) { "No files to add to artifact" }
 
         return if (files.size > 1) {
             TraceType.WINSCOPE_ZIP
