@@ -1139,6 +1139,11 @@
       "VALUE": "Languages & input",
       "PACKAGE": "com.android.car.settings"
     },
+    "LANGUAGES_AND_INPUT_MENU_RTL": {
+      "TYPE": "TEXT",
+      "VALUE": "اللغات والإدخال",
+      "PACKAGE": "com.android.car.settings"
+    },
     "STATUS_BAR_BLUETOOTH_BUTTON": {
       "TYPE": "RESOURCE_ID",
       "VALUE": "bluetooth_panel_button",
@@ -1231,6 +1236,11 @@
     "LANGUAGES_MENU": {
       "TYPE": "TEXT",
       "VALUE": "Languages",
+      "PACKAGE": "com.android.car.settings"
+    },
+    "LANGUAGES_MENU_RTL": {
+      "TYPE": "TEXT",
+      "VALUE": "اللغات",
       "PACKAGE": "com.android.car.settings"
     },
     "LANGUAGES_MENU_IN_SELECTED_LANGUAGE": {
@@ -3003,6 +3013,18 @@
         }
       }
     ],
+    "DISMISS_APPS_INITIAL_DIALOGS_RTL": [
+      {
+        "NAME": "Allow Button",
+        "TYPE": "CLICK_IF_EXIST",
+        "CONFIG": {
+          "UI_ELEMENT": {
+            "TYPE": "TEXT",
+            "VALUE": "سماح"
+          }
+        }
+      }
+    ],
     "OPEN_DIALER_WORKFLOW": [
       {
         "NAME": "Kill dialer by activity",
@@ -3092,6 +3114,15 @@
           "EXPECTED": "Search…"
         }
       }
+    ],
+    "KILL_MEDIA_APP": [
+        {
+          "NAME": "Kill media by activity",
+          "TYPE": "COMMAND",
+          "CONFIG": {
+            "TEXT": "am force-stop com.android.car.media"
+          }
+        }
     ],
     "OPEN_LOCATION_SETTINGS_WORKFLOW": [
       {
@@ -3256,6 +3287,42 @@
         }
       }
     ],
+
+    "OPEN_SYSTEM_SETTINGS_RTL_WORKFLOW": [
+      {
+        "NAME": "Go to Home",
+        "TYPE": "PRESS",
+        "CONFIG": {
+          "TEXT": "HOME"
+        }
+      },
+      {
+        "NAME": "Open Settings",
+        "TYPE": "COMMAND",
+        "CONFIG": {
+          "TEXT": "am start -a android.settings.SETTINGS"
+        }
+      },
+      {
+        "NAME": "Open System Settings",
+        "TYPE": "SCROLL_TO_FIND_AND_CLICK",
+        "CONFIG": {
+          "UI_ELEMENT": {
+            "TYPE": "TEXT",
+            "VALUE": "النظام"
+          }
+        },
+        "SCROLL_CONFIG": {
+          "SCROLL_ACTION": "USE_GESTURE",
+          "SCROLL_DIRECTION": "VERTICAL",
+          "SCROLL_ELEMENT": {
+            "TYPE": "RESOURCE_ID",
+            "VALUE": "car_ui_recycler_view"
+          }
+        }
+      }
+    ],
+
     "OPEN_PROFILE_ACCOUNT_SETTINGS_WORKFLOW": [
       {
         "NAME": "Go to Home",

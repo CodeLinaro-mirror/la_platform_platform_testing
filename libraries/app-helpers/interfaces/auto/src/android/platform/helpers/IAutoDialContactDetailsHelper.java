@@ -44,4 +44,7 @@ public interface IAutoDialContactDetailsHelper extends IAppHelper {
      * <p>This method is used to close the details page.
      */
     void closeDetailsPage();
+
+    /** This method is used to Open Contacts app from appgrid. */
+    void openContactsAppForRTL();
 }

@@ -77,6 +77,13 @@ public interface IAutoSettingHelper extends IAppHelper {
     void openSetting(String setting);
 
     /**
+     * Setup expectations: The app is open and the settings facet is open
+     *
+     * @param settingName to open.
+     */
+    void openSettingWithName(String settingName);
+
+    /**
      * Setup expectations: The app is open
      *
      * <p>Open full settings page
@@ -141,6 +148,34 @@ public interface IAutoSettingHelper extends IAppHelper {
      * Force stops the settings application
      */
     void stopSettingsApplication();
+
+    /**
+     * Setup expectation: System setting is open.
+     *
+     * <p>Set display language.
+     *
+     * @param language - input language,
+     * @param subLanguage - specific type.
+     */
+    void setLanguage(String language, String subLanguage);
+
+    /**
+     * Setup expectation: System setting is open.
+     *
+     * <p>Open Languages & input menu.
+     *
+     * @param isRtl - provide true for RTL and false for LTR,
+     */
+    void openLanguagesInputForRTL(boolean isRtl);
+
+    /**
+     * Setup expectation: System setting is open.
+     *
+     * <p>Open Languages menu.
+     *
+     * @param isRtl - provide true for RTL and false for LTR,
+     */
+    void openLanguageMenuForRTL(boolean isRtl);
 
     /**
      * Setup expectations: settings app is open.
@@ -274,6 +309,13 @@ public interface IAutoSettingHelper extends IAppHelper {
      * <p>This method presses settings back
      */
     void pressSettingsBackNavIcon();
+
+    /**
+     * Setup expectation: Settings app is open
+     *
+     * <p>This method checks if navigation back button is present on settings app
+     */
+    boolean isSettingsBackNavIconDisplayed();
 
     /**
      * Setup expectation: Soft keyboard is open.

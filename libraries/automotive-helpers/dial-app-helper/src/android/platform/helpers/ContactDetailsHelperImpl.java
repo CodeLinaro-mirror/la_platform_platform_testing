@@ -27,6 +27,10 @@ public class ContactDetailsHelperImpl extends AbstractStandardAppHelper
         implements IAutoDialContactDetailsHelper {
     private static final String LOG_TAG = DialHelperImpl.class.getSimpleName();
 
+    private static final String CONTACT_APP_TEXT_RTL = "جهات الاتصال";
+    private HelperAccessor<IAutoAppGridHelper> mAppGridHelper =
+            new HelperAccessor<>(IAutoAppGridHelper.class);
+
     private ScrollUtility mScrollUtility;
     private ScrollActions mScrollAction;
     private BySelector mBackwardButtonSelector;
@@ -63,7 +67,15 @@ public class ContactDetailsHelperImpl extends AbstractStandardAppHelper
                                         AutomotiveConfigConstants.CONTACTS_DIALOG_BOX));
         if (dialogBox != null) {
             executeWorkflow(AutomotiveConfigConstants.APPS_INITIAL_DIALOGS);
+            executeWorkflow(AutomotiveConfigConstants.APPS_INITIAL_DIALOGS_RTL);
         }
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public void openContactsAppForRTL() {
+        mAppGridHelper.get().open();
+        mAppGridHelper.get().openApp(CONTACT_APP_TEXT_RTL);
     }
 
     /** {@inheritDoc} */

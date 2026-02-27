@@ -190,6 +190,18 @@ public class MediaPlayerSnippet implements Snippet {
         return mAutoMediaHelper.get().isNowPlayingLabelVisible();
     }
 
+    /** open test media app */
+    @Rpc(description = "Open Test Media App")
+    public void openTestMediaApp() {
+        mAutoMediaHelper.get().openTestMediaApp();
+    }
+
+    /** open app grid */
+    @Rpc(description = "Wait for element on the screen")
+    public void waitUntilTheElementPresent(String elementText) {
+        mAutoMediaHelper.get().waitUntilTheElementPresent(elementText);
+    }
+
     @Rpc(description = "Is Playlist icon visible")
     public boolean isPlaylistIconVisible() {
         return mAutoMediaHelper.get().isPlaylistIconVisible();
@@ -208,6 +220,18 @@ public class MediaPlayerSnippet implements Snippet {
     @Rpc(description = "Grant restricted parmissions")
     public void grantRestrictedPermissionsForBTMedia(String permission) {
         mAutoMediaHelper.get().grantRestrictedPermissionsForBTMedia(permission);
+    }
+
+    /** Stop or Kill Media app */
+    @Rpc(description = "Stop Media App")
+    public void stopMediaApp() {
+        mAutoMediaHelper.get().stopMediaApp();
+    }
+
+    /** Check if Test Media App Setting Icon is present */
+    @Rpc(description = "Check if Test Media App Setting Icon is present")
+    public boolean isTestMediaAppSettingsDisplayed() {
+        return mAutoMediaHelper.get().isTestMediaAppSettingsDisplayed();
     }
 
     /** Scroll Down one page */
