@@ -265,7 +265,7 @@ public class NotificationController {
         Person namedPerson = new Person.Builder().setName("Named Person").build();
         postNotificationSync(
                 getNextNotificationId(),
-                getBuilder(pkg)
+                getBuilder(pkg, Importance.HIGH)
                         .setStyle(
                                 Notification.CallStyle.forOngoingCall(
                                         namedPerson, getLaunchIntent(pkg)))
