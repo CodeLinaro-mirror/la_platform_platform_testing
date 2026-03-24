@@ -40,8 +40,7 @@ import kotlin.coroutines.EmptyCoroutineContext
  */
 fun createComposeRule():
     AndroidComposeTestRule<ActivityScenarioRule<ComponentActivity>, ComponentActivity> {
-    // TODO: Default this to true
-    return createComposeRuleInternal(EmptyCoroutineContext, false)
+    return createComposeRuleInternal(EmptyCoroutineContext, true)
 }
 
 /**
