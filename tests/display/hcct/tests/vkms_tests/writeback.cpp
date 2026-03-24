@@ -14,20 +14,27 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "hwc_tester.h"
-#include "vkms_tester.h"
 #include <gtest/gtest.h>
 #include <log/log.h>
 
+#include <string>
+
+#include "hwc_tester.h"
+#include "vkms_tester.h"
+
 namespace {
 
+using VkmsTester = cuttlefish::vkms_controller::VkmsTester;
+using MonitorName = cuttlefish::vkms_controller::MonitorName;
+using EdpMonitorName = cuttlefish::vkms_controller::EdpMonitorName;
+
 class VkmsWritebackTest : public ::testing::Test {
-protected:
+ protected:
   void SetUp() override {
-    auto builder = hcct::VkmsTester::VkmsConnectorBuilder::create();
-    builder.withType(hcct::VkmsTester::ConnectorType::keDP)
-        .withMonitor(hcct::edid::EdpMonitorName::REDRIX);
-    mVkmsTester = hcct::VkmsTester::CreateWithBuilders({std::move(builder)});
+    auto builder = VkmsTester::VkmsConnectorBuilder::create();
+    builder.withType(VkmsTester::ConnectorType::keDP)
+        .withMonitor(MonitorName(EdpMonitorName::REDRIX));
+    mVkmsTester = VkmsTester::CreateWithBuilders({std::move(builder)});
     ASSERT_TRUE(mVkmsTester) << "Failed to create VkmsTester";
 
     // Create HwcTester after VkmsTester is successfully initialized
@@ -44,14 +51,13 @@ protected:
     mVkmsTester.reset();
   }
 
-  std::unique_ptr<hcct::VkmsTester> mVkmsTester;
+  std::unique_ptr<VkmsTester> mVkmsTester;
   std::unique_ptr<hcct::HwcTester> mHwcTester;
 };
 
 TEST_F(VkmsWritebackTest, SimpleSolidColorReadback) {
-  for (const libhwc_aidl_test::DisplayWrapper &display :
+  for (const libhwc_aidl_test::DisplayWrapper& display :
        mHwcTester->GetDisplays()) {
-
     auto readbackBuffer = mHwcTester->SetReadbackBufferToDisplaySize(display);
     ASSERT_TRUE(readbackBuffer.has_value())
         << "Failed to set readback buffer for display "
@@ -67,4 +73,4 @@ TEST_F(VkmsWritebackTest, SimpleSolidColorReadback) {
   }
 }
 
-} // namespace
+}  // namespace

@@ -14,22 +14,31 @@
  * limitations under the License.
  */
 
-#include "hwc_tester.h"
-#include "vkms_tester.h"
 #include <gtest/gtest.h>
 #include <log/log.h>
+
+#include <chrono>
+#include <string>
+#include <thread>
 #include <unordered_set>
 
+#include "hwc_tester.h"
+#include "vkms_tester.h"
+
 namespace {
+
+using namespace std::chrono_literals;
 
 constexpr int kMaxRetries = 5;
 constexpr int kInitialSetupConnectors = 3;
 
+using VkmsTester = cuttlefish::vkms_controller::VkmsTester;
+
 class VkmsHotplugTest : public ::testing::Test {
-protected:
+ protected:
   void SetUp() override {
     mVkmsTester =
-        hcct::VkmsTester::CreateWithGenericConnectors(kInitialSetupConnectors);
+        VkmsTester::CreateWithGenericConnectors(kInitialSetupConnectors);
     ASSERT_TRUE(mVkmsTester) << "Failed to create VkmsTester";
     mHwcTester = std::make_unique<hcct::HwcTester>();
   }
@@ -39,7 +48,7 @@ protected:
     mVkmsTester.reset();
   }
 
-  std::unique_ptr<hcct::VkmsTester> mVkmsTester;
+  std::unique_ptr<VkmsTester> mVkmsTester;
   std::unique_ptr<hcct::HwcTester> mHwcTester;
 };
 
@@ -47,18 +56,18 @@ TEST_F(VkmsHotplugTest, DetectSingleHotplugs) {
   std::unordered_set<int64_t> hotpluggedDisplays;
 
   for (int i = 0; i < kInitialSetupConnectors; ++i) {
-    mVkmsTester->ToggleConnector(i, false);
+    VkmsTester::ToggleConnector(i, false);
     mHwcTester->getAndClearLatestHotplugs();
     ASSERT_TRUE(mHwcTester->getAndClearLatestHotplugs().empty())
         << "Hotplugs should have been cleared";
 
-    mVkmsTester->ToggleConnector(i, true);
+    VkmsTester::ToggleConnector(i, true);
 
     int retryCount = 0;
     std::vector<std::pair<int64_t, hcct::common::DisplayHotplugEvent>>
         receivedHotplugs;
-    while ((receivedHotplugs.empty()) && retryCount++ < kMaxRetries) {
-      sleep(1);
+    while (receivedHotplugs.empty() && retryCount++ < kMaxRetries) {
+      std::this_thread::sleep_for(1s);
       receivedHotplugs = mHwcTester->getAndClearLatestHotplugs();
     }
     EXPECT_EQ(1, receivedHotplugs.size())
@@ -82,13 +91,13 @@ TEST_F(VkmsHotplugTest, DetectSingleExternalDisconnectHotplugs) {
 
   for (int i = 0; i < kInitialSetupConnectors; ++i) {
     mHwcTester->getAndClearLatestHotplugs();
-    mVkmsTester->ToggleConnector(i, true);
+    VkmsTester::ToggleConnector(i, true);
     // Leave time for the hotplug event to be processed and clear the hotplug
     int retryCount = 0;
     std::vector<std::pair<int64_t, hcct::common::DisplayHotplugEvent>>
         receivedHotplugs;
-    while ((receivedHotplugs.empty()) && retryCount++ < kMaxRetries) {
-      sleep(1);
+    while (receivedHotplugs.empty() && retryCount++ < kMaxRetries) {
+      std::this_thread::sleep_for(1s);
       receivedHotplugs = mHwcTester->getAndClearLatestHotplugs();
     }
     ASSERT_EQ(receivedHotplugs.size(), 1)
@@ -100,15 +109,16 @@ TEST_F(VkmsHotplugTest, DetectSingleExternalDisconnectHotplugs) {
     // Do not unplug the primary display because SF expects there to always be a
     // primary display.
     // hhttps://source.android.com/docs/core/graphics/hotplug#handling-common-scenarios
-    if (i == 0)
+    if (i == 0) {
       continue;
+    }
 
-    mVkmsTester->ToggleConnector(i, false);
+    VkmsTester::ToggleConnector(i, false);
 
     retryCount = 0;
     receivedHotplugs.clear();
-    while ((receivedHotplugs.empty()) && retryCount++ < kMaxRetries) {
-      sleep(1);
+    while (receivedHotplugs.empty() && retryCount++ < kMaxRetries) {
+      std::this_thread::sleep_for(1s);
       receivedHotplugs = mHwcTester->getAndClearLatestHotplugs();
     }
     EXPECT_EQ(1, receivedHotplugs.size())
@@ -135,28 +145,28 @@ TEST_F(VkmsHotplugTest, DetectSingleExternalDisconnectHotplugs) {
 
 TEST_F(VkmsHotplugTest, DetectMultipleHotplugs) {
   for (int i = 0; i < kInitialSetupConnectors; ++i) {
-    mVkmsTester->ToggleConnector(i, false);
+    VkmsTester::ToggleConnector(i, false);
   }
   mHwcTester->getAndClearLatestHotplugs();
   ASSERT_TRUE(mHwcTester->getAndClearLatestHotplugs().empty())
       << "Hotplugs should have been cleared";
 
   for (int i = 0; i < kInitialSetupConnectors; ++i) {
-    mVkmsTester->ToggleConnector(i, true);
+    VkmsTester::ToggleConnector(i, true);
   }
 
   int retryCount = 0;
   std::vector<std::pair<int64_t, hcct::common::DisplayHotplugEvent>>
       receivedHotplugs;
-  while ((receivedHotplugs.empty()) && retryCount++ < kMaxRetries) {
-    sleep(1);
+  while (receivedHotplugs.empty() && retryCount++ < kMaxRetries) {
+    std::this_thread::sleep_for(1s);
     receivedHotplugs = mHwcTester->getAndClearLatestHotplugs();
   }
   EXPECT_EQ(kInitialSetupConnectors, receivedHotplugs.size())
       << "Hotplug event not received after kMaxRetries seconds";
 
   std::unordered_set<int64_t> hotpluggedDisplays;
-  for (const auto &hotplug : receivedHotplugs) {
+  for (const auto& hotplug : receivedHotplugs) {
     EXPECT_EQ(hotplug.second, hcct::common::DisplayHotplugEvent::CONNECTED)
         << "Received Disconnect event instead of Connect event for connector "
         << hotplug.first;
@@ -167,4 +177,4 @@ TEST_F(VkmsHotplugTest, DetectMultipleHotplugs) {
       << " events, but got " << hotpluggedDisplays.size();
 }
 
-} // namespace
+}  // namespace

@@ -68,19 +68,3 @@ cc_library_static {
         ".",
     ],
 }
-
-cc_library_static {
-    name: "vkms_tester",
-    srcs: [
-        "vkms_tester.cpp",
-        "edid_helper.cpp",
-    ],
-    export_include_dirs: [
-        ".",
-    ],
-    shared_libs: [
-        "libbase",
-        "libcutils",
-        "liblog",
-    ],
-}

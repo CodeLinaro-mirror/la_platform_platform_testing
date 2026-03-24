@@ -21,21 +21,19 @@
         <option name="cleanup" value="true" />
         <option name="append-bitness" value="false"/>
         <option name="push-file" key="SurfaceFlinger_test" value="/data/local/tmp/SurfaceFlinger_test"/>
-        <option name="push-file" key="setup_vkms_connectors_for_atest" value="/data/local/tmp/setup_vkms_connectors_for_atest"/>
-        <option name="push-file" key="teardown_vkms" value="/data/local/tmp/teardown_vkms"/>
     </target_preparer>
 
     <target_preparer class="com.android.tradefed.targetprep.RunCommandTargetPreparer">
         <option name="run-command" value="stop"/>
         <option name="run-command" value="stop vendor.hwcomposer-3"/>
-        <option name="run-command" value="./data/local/tmp/setup_vkms_connectors_for_atest 2"/>
+        <option name="run-command" value="vkms_controller setup 2"/>
         <option name="run-command" value="start vendor.hwcomposer-3"/>
         <option name="run-command" value="start" />
-        <!-- Wait for UI to come up -->
-        <option name="run-command" value="sleep 5" />
+        <!-- Wait for UI and system services to come up -->
+        <option name="run-command" value="sleep 20" />
         <option name="run-command" value="mkdir -p /data/local/tmp/SurfaceFlinger_test_screenshots" />
         <option name="teardown-command" value="rm -fr /data/local/tmp/SurfaceFlinger_test_screenshots"/>
-        <option name="teardown-command" value="./data/local/tmp/teardown_vkms"/>
+        <option name="teardown-command" value="vkms_controller reset"/>
         <option name="teardown-command" value="start vendor.hwcomposer-3"/>
         <option name="teardown-command" value="start"/>
     </target_preparer>
