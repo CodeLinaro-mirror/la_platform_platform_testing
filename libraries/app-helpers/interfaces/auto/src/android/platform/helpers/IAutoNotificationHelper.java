@@ -39,6 +39,14 @@ public interface IAutoNotificationHelper extends Scrollable, IAppHelper {
     boolean checkNotificationExists(String title);
 
     /**
+     * Checks that a Heads-up notification is not present, waiting for it to disappear if it is
+     * currently visible.
+     *
+     * @param title of the notification to be gone.
+     */
+    boolean checkHeadsUpNotificationIsGone(String title);
+
+    /**
      * Setup expectations: Notification app is open and scrolled to the bottom.
      *
      * <p>Tap clear all button if present.

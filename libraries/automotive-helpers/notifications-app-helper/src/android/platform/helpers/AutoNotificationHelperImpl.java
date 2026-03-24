@@ -126,6 +126,17 @@ public class AutoNotificationHelperImpl extends AbstractStandardAppHelper
         return postedNotification != null;
     }
 
+    /** {@inheritDoc} */
+    @Override
+    public boolean checkHeadsUpNotificationIsGone(String title) {
+        BySelector selector = By.text(title);
+        if (getSpectatioUiUtil().hasUiElement(selector)) {
+            getSpectatioUiUtil().waitForUiObjectToBeGone(selector, WAIT_MS);
+        }
+
+        return !getSpectatioUiUtil().hasUiElement(selector);
+    }
+
     /**
      * Setup expectations: None.
      *
