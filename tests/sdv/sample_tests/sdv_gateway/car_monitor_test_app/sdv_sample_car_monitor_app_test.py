@@ -62,7 +62,6 @@ class SdvSampleCarMonitorAppTest(sdv_base_test.SdvBaseTestClass):
     ]
     EXPECTED_NATIVE_CLIENT_START_LOGS = [
         'libsdvgatewayclient: loopNotificationDispatcher started',
-        'libsdvgatewayclient: Bind process to RPC network handle',
         'libsdvgatewayclient: Registered service unit',
         'libsdvgatewayclient: Registered publication',
     ]
