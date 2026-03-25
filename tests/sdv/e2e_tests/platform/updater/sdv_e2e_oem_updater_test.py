@@ -16,44 +16,57 @@
 
 Verify core Oem Updater flows.
 
-Ensure that a sdv_core_cf VM is running before the test is started.
+Ensure that a sdv_core_cf VM with custom partitions is running before the test
+is started.
 """
 
-import logging
+import re
 import sys
 from mobly import asserts
-from mobly import base_test, test_runner
-from mobly.controllers import android_device
-from mobly.controllers.android_device_lib.adb import AdbError
+from sdv_test_fw.device.sdv_device import SdvAdb
+from sdv_test_fw.test_execution import sdv_base_test, sdv_test_runner
 
 OEM_AB_PAYLOAD_FILE_PATH = '/oem_ab/test_payload'
 OEM_AB_UPDATES_PAYLOAD_FILE_PATH = '/oem_ab_updates/test_payload'
 
 
-class SdvE2EOemUpdaterTest(base_test.BaseTestClass):
+class SdvE2EOemUpdaterTest(sdv_base_test.SdvBaseTestClass):
+
+  UPDATE_CLIENT_PATH = '/product/bin/sdv_oem_partition_update_client'
+  # Teardown commands
+  CLEAR_OEM_AB_PAYLOAD_FILEPATH = f'rm -f {OEM_AB_PAYLOAD_FILE_PATH}'
+  RW_OEM_AB_MOUNT = 'mount -o rw,remount /oem_ab'
+  RO_OEM_AB_MOUNT = 'mount -o ro,remount /oem_ab'
+  # sdv_oem_partition_update_client commands
+  PREPARE_UPDATE_CLIENT = f'{UPDATE_CLIENT_PATH} prepare'
+  ACTIVATE_UPDATE_CLIENT = f'{UPDATE_CLIENT_PATH} activate'
+  COMMIT_UPDATE_CLIENT = f'{UPDATE_CLIENT_PATH} commit'
+  ROLLBACK_UPDATE_CLIENT = f'{UPDATE_CLIENT_PATH} rollback'
+  WRITE_UPDATE_PAYLOAD = f'{UPDATE_CLIENT_PATH} write-update-payload'
+  READ_UPDATE_PAYLOAD = f'{UPDATE_CLIENT_PATH} read-update-payload'
 
   def setup_class(self):
     super().setup_class()
-    self.device = self.register_controller(android_device)[0]
-    self.UPDATE_CLIENT_PATH = '/product/bin/sdv_oem_partition_update_client'
+    self.sdv_device: SdvAdb = self.get_device('device1').adb()
 
   def setup_test(self):
-    self.device.adb.root()
+    self.sdv_device.root_device()
 
   def teardown_test(self):
     # Clean up test files
-    self.device.adb.root()
-    self.device.adb.shell('mount -o rw,remount /oem_ab')
-    self.device.adb.shell(f'rm -f {OEM_AB_PAYLOAD_FILE_PATH}')
-    self.device.adb.shell('mount -o ro,remount /oem_ab')
+    self.sdv_device.root_device()
+    self.sdv_device.execute_shell_command(self.RW_OEM_AB_MOUNT)
+    self.sdv_device.execute_shell_command(self.CLEAR_OEM_AB_PAYLOAD_FILEPATH)
+    self.sdv_device.execute_shell_command(self.RO_OEM_AB_MOUNT)
+    super().teardown_test()
 
   def assert_read_only(self, file, error_message):
     try:
-      self.device.adb.shell(
-          self.UPDATE_CLIENT_PATH + f' write-update-payload null {file}'
+      self.sdv_device.execute_shell_command(
+          f'{self.WRITE_UPDATE_PAYLOAD} null {file}'
       )
-    except AdbError as e:
-      error_output = e.stderr.decode()
+    except Exception as e:
+      error_output = re.search(r'stderr=\[(.*?)\]', str(e), re.DOTALL).group(1)
       asserts.assert_in(error_message, error_output)
     else:
       asserts.fail(f'Expected {error_message} error, but command succeeded.')
@@ -63,51 +76,38 @@ class SdvE2EOemUpdaterTest(base_test.BaseTestClass):
     self.assert_read_only('/oem_ab/test.txt', 'Read-only file system')
 
   def assert_full_update(self, payload_data):
-    self.device.adb.shell(self.UPDATE_CLIENT_PATH + ' prepare')
-    self.device.adb.shell(
-        self.UPDATE_CLIENT_PATH
-        + f' write-update-payload {payload_data}'
+    self.sdv_device.execute_shell_command(self.PREPARE_UPDATE_CLIENT)
+    self.sdv_device.execute_shell_command(
+        f'{self.WRITE_UPDATE_PAYLOAD} {payload_data}'
         f' {OEM_AB_UPDATES_PAYLOAD_FILE_PATH}'
     )
-    self.device.adb.shell(self.UPDATE_CLIENT_PATH + ' activate')
-    self.device.reboot()
-    self.device.adb.shell(self.UPDATE_CLIENT_PATH + ' commit')
-    payload_output = (
-        self.device.adb.shell(
-            self.UPDATE_CLIENT_PATH
-            + f' read-update-payload {OEM_AB_PAYLOAD_FILE_PATH}'
-        )
-        .decode('utf-8')
-        .strip()
+    self.sdv_device.execute_shell_command(self.ACTIVATE_UPDATE_CLIENT)
+    self.sdv_device.reboot_device()
+    self.sdv_device.execute_shell_command(self.COMMIT_UPDATE_CLIENT)
+    payload_output = self.sdv_device.execute_shell_command(
+        f'{self.READ_UPDATE_PAYLOAD} {OEM_AB_PAYLOAD_FILE_PATH}'
     )
+
     asserts.assert_in(payload_data, payload_output)
 
   def test_oem_dir_contents_update(self):
     payload_data = 'test-payload-data'
-    self.device.adb.shell(self.UPDATE_CLIENT_PATH + ' prepare')
-
-    self.device.adb.shell(
-        self.UPDATE_CLIENT_PATH
-        + f' write-update-payload {payload_data}'
+    self.sdv_device.execute_shell_command(self.PREPARE_UPDATE_CLIENT)
+    self.sdv_device.execute_shell_command(
+        f'{self.WRITE_UPDATE_PAYLOAD} {payload_data}'
         f' {OEM_AB_UPDATES_PAYLOAD_FILE_PATH}'
     )
-
-    self.device.adb.shell(self.UPDATE_CLIENT_PATH + ' activate')
-    self.device.reboot()
+    self.sdv_device.execute_shell_command(self.ACTIVATE_UPDATE_CLIENT)
+    self.sdv_device.reboot_device()
 
     # Ensure that the /oem_ab_updates path has been unmounted after a successful activation.
     self.assert_partitions_read_only()
 
-    self.device.adb.shell(self.UPDATE_CLIENT_PATH + ' commit')
-
-    payload_output = (
-        self.device.adb.shell(
-            self.UPDATE_CLIENT_PATH
-            + f' read-update-payload {OEM_AB_PAYLOAD_FILE_PATH}'
-        )
-        .decode('utf-8')
-        .strip()
+    self.sdv_device.execute_shell_command(self.COMMIT_UPDATE_CLIENT)
+    payload_output = self.sdv_device.execute_shell_command(
+        f'{self.READ_UPDATE_PAYLOAD} {OEM_AB_PAYLOAD_FILE_PATH}'
     )
+
     asserts.assert_in(payload_data, payload_output)
     self.assert_partitions_read_only()
 
@@ -120,125 +120,94 @@ class SdvE2EOemUpdaterTest(base_test.BaseTestClass):
     self.assert_full_update(payload_data)
 
     # Rollback to Update 1
-    self.device.adb.shell(self.UPDATE_CLIENT_PATH + ' prepare')
-    self.device.adb.shell(
-        self.UPDATE_CLIENT_PATH
-        + f' write-update-payload update2 {OEM_AB_UPDATES_PAYLOAD_FILE_PATH}'
+    self.sdv_device.execute_shell_command(self.PREPARE_UPDATE_CLIENT)
+    self.sdv_device.execute_shell_command(
+        f'{self.WRITE_UPDATE_PAYLOAD} update2'
+        f' {OEM_AB_UPDATES_PAYLOAD_FILE_PATH}'
     )
-    self.device.adb.shell(self.UPDATE_CLIENT_PATH + ' activate')
-    self.device.reboot()
-    self.device.adb.shell(self.UPDATE_CLIENT_PATH + ' rollback')
+    self.sdv_device.execute_shell_command(self.ACTIVATE_UPDATE_CLIENT)
+    self.sdv_device.reboot_device()
+    self.sdv_device.execute_shell_command(self.ROLLBACK_UPDATE_CLIENT)
     # Ensure that after a rollback the /oem_ab_updates and /oem path is not writable while awaiting a reboot.
     self.assert_partitions_read_only()
-    self.device.reboot()
+    self.sdv_device.reboot_device()
 
-    payload_output = (
-        self.device.adb.shell(
-            self.UPDATE_CLIENT_PATH
-            + f' read-update-payload {OEM_AB_PAYLOAD_FILE_PATH}'
-        )
-        .decode('utf-8')
-        .strip()
+    payload_output = self.sdv_device.execute_shell_command(
+        f'{self.READ_UPDATE_PAYLOAD} {OEM_AB_PAYLOAD_FILE_PATH}'
     )
     asserts.assert_in(payload_data, payload_output)
 
   def test_prepare_rollback(self):
     payload_data = 'test-data'
-    self.device.adb.shell(self.UPDATE_CLIENT_PATH + ' prepare')
-    self.device.adb.shell(
-        self.UPDATE_CLIENT_PATH
-        + f' write-update-payload {payload_data}'
+    self.sdv_device.execute_shell_command(self.PREPARE_UPDATE_CLIENT)
+    self.sdv_device.execute_shell_command(
+        f'{self.WRITE_UPDATE_PAYLOAD} {payload_data}'
         f' {OEM_AB_UPDATES_PAYLOAD_FILE_PATH}'
     )
-    payload_output = (
-        self.device.adb.shell(
-            self.UPDATE_CLIENT_PATH
-            + f' read-update-payload {OEM_AB_UPDATES_PAYLOAD_FILE_PATH}'
-        )
-        .decode('utf-8')
-        .strip()
+    payload_output = self.sdv_device.execute_shell_command(
+        f'{self.READ_UPDATE_PAYLOAD} {OEM_AB_UPDATES_PAYLOAD_FILE_PATH}'
     )
     asserts.assert_in(payload_data, payload_output)
 
-    self.device.adb.shell(self.UPDATE_CLIENT_PATH + ' rollback')
+    self.sdv_device.execute_shell_command(self.ROLLBACK_UPDATE_CLIENT)
 
     # Ensure that after a rollback the /oem_ab_updates and /oem path is not writable.
     self.assert_partitions_read_only()
 
   def test_prepare_rollback_reboot(self):
     payload_data = 'test-correct-slot'
-    self.device.adb.shell(self.UPDATE_CLIENT_PATH + ' prepare')
-    self.device.adb.shell(
-        self.UPDATE_CLIENT_PATH
-        + f' write-update-payload {payload_data}'
+    self.sdv_device.execute_shell_command(self.PREPARE_UPDATE_CLIENT)
+    self.sdv_device.execute_shell_command(
+        f'{self.WRITE_UPDATE_PAYLOAD} {payload_data}'
         f' {OEM_AB_UPDATES_PAYLOAD_FILE_PATH}'
     )
-    payload_output = (
-        self.device.adb.shell(
-            self.UPDATE_CLIENT_PATH
-            + f' read-update-payload {OEM_AB_UPDATES_PAYLOAD_FILE_PATH}'
-        )
-        .decode('utf-8')
-        .strip()
+    payload_output = self.sdv_device.execute_shell_command(
+        f'{self.READ_UPDATE_PAYLOAD} {OEM_AB_UPDATES_PAYLOAD_FILE_PATH}'
     )
+
     asserts.assert_in(payload_data, payload_output)
 
     # Ensure that the correct data is present on the /oem_ab_updates after a reboot.
-    self.device.reboot()
+    self.sdv_device.reboot_device()
 
-    payload_output = (
-        self.device.adb.shell(
-            self.UPDATE_CLIENT_PATH
-            + f' read-update-payload {OEM_AB_UPDATES_PAYLOAD_FILE_PATH}'
-        )
-        .decode('utf-8')
-        .strip()
+    payload_output = self.sdv_device.execute_shell_command(
+        f'{self.READ_UPDATE_PAYLOAD} {OEM_AB_UPDATES_PAYLOAD_FILE_PATH}'
     )
     asserts.assert_in(payload_data, payload_output)
 
     # Ensure that the /oem_ab_updates path is still writable.
     payload_data_2 = 'test-correct-slot-2'
-    self.device.adb.shell(
-        self.UPDATE_CLIENT_PATH
-        + f' write-update-payload {payload_data_2}'
+    self.sdv_device.execute_shell_command(
+        f'{self.WRITE_UPDATE_PAYLOAD} {payload_data_2}'
         f' {OEM_AB_UPDATES_PAYLOAD_FILE_PATH}'
     )
-    payload_output = (
-        self.device.adb.shell(
-            self.UPDATE_CLIENT_PATH
-            + f' read-update-payload {OEM_AB_UPDATES_PAYLOAD_FILE_PATH}'
-        )
-        .decode('utf-8')
-        .strip()
+    payload_output = self.sdv_device.execute_shell_command(
+        f'{self.READ_UPDATE_PAYLOAD} {OEM_AB_UPDATES_PAYLOAD_FILE_PATH}'
     )
+
     asserts.assert_in(payload_data_2, payload_output)
 
-    self.device.adb.shell(self.UPDATE_CLIENT_PATH + ' rollback')
+    self.sdv_device.execute_shell_command(self.ROLLBACK_UPDATE_CLIENT)
 
   def test_activate_rollback(self):
     payload_data = 'test-data'
-    self.device.adb.shell(self.UPDATE_CLIENT_PATH + ' prepare')
-    self.device.adb.shell(
-        self.UPDATE_CLIENT_PATH
-        + f' write-update-payload {payload_data}'
+    self.sdv_device.execute_shell_command(self.PREPARE_UPDATE_CLIENT)
+    self.sdv_device.execute_shell_command(
+        f'{self.WRITE_UPDATE_PAYLOAD} {payload_data}'
         f' {OEM_AB_UPDATES_PAYLOAD_FILE_PATH}'
     )
-    payload_output = (
-        self.device.adb.shell(
-            self.UPDATE_CLIENT_PATH
-            + f' read-update-payload {OEM_AB_UPDATES_PAYLOAD_FILE_PATH}'
-        )
-        .decode('utf-8')
-        .strip()
+    payload_output = self.sdv_device.execute_shell_command(
+        f'{self.READ_UPDATE_PAYLOAD} {OEM_AB_UPDATES_PAYLOAD_FILE_PATH}'
     )
+
     asserts.assert_in(payload_data, payload_output)
 
-    self.device.adb.shell(self.UPDATE_CLIENT_PATH + ' activate')
+    self.sdv_device.execute_shell_command(self.ACTIVATE_UPDATE_CLIENT)
 
     # Ensure that after activation the /oem_ab_updates and /oem_ab path is not writable.
     self.assert_partitions_read_only()
 
-    self.device.adb.shell(self.UPDATE_CLIENT_PATH + ' rollback')
+    self.sdv_device.execute_shell_command(self.ROLLBACK_UPDATE_CLIENT)
 
     # Ensure that after a rollback the /oem_ab_updates and /oem_ab path is not writable.
     self.assert_partitions_read_only()
@@ -250,4 +219,4 @@ class SdvE2EOemUpdaterTest(base_test.BaseTestClass):
 if __name__ == '__main__':
   index = sys.argv.index('--')
   sys.argv = sys.argv[:1] + sys.argv[index + 1 :]
-  test_runner.main()
+  sdv_test_runner.run()

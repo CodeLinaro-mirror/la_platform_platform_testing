@@ -34,7 +34,7 @@ Create 1 VM and mount the additional OEM partitions:
 Note: Refer to [README](https://source.corp.google.com/h/googleplex-android/platform/superproject/main/+/main:system/software_defined_vehicle/samples/oem_partition_update_client/README.md;drc=ae5029f6768adf9f2b345e41aeb15b0692f1d3ad) for details on OEM AB partions. The `oem_ab.img` is mounted twice because the `oem_ab` update feature works with alternating updates between an `a` and a `b` partition. Hence the `oem_ab_metadata.img` must be mounted last since it is expected to have `/dev/block/by-name/custom_2`.
 
 ```sh
-cvd create --custom_partition_path=$OUT/oem_ab.img;$OUT/oem_ab.img;$OUT/oem_ab_metadata.img --config=sdv_core_instance1
+cvd create --custom_partition_path="$OUT/oem_ab.img;$OUT/oem_ab.img;$OUT/oem_ab_metadata.img" --config=sdv_core_instance1
 ```
 
 ### Atest
