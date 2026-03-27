@@ -19,202 +19,213 @@ Check that Oem A/B Updater state is maintained after reboots.
 
 import sys
 from mobly import asserts
-from mobly import base_test, test_runner
-from mobly.controllers import android_device
+from sdv_test_fw.device.sdv_device import SdvAdb
+from sdv_test_fw.test_execution import sdv_base_test, sdv_test_runner
 
 
-class SdvE2EOemAbUpdaterRebootTest(base_test.BaseTestClass):
+class SdvE2EOemAbUpdaterRebootTest(sdv_base_test.SdvBaseTestClass):
+
+  CLEAR_ACTIVE_OEM_SLOT = "setprop persist.sdv.active_oem_slot ''"
+  CLEAR_OEM_UPDATE_STATE = "setprop persist.sdv.oem_update_state ''"
+
+  UPDATE_CLIENT_PATH = '/product/bin/sdv_oem_partition_update_client'
+  # sdv_oem_partition_update_client commands
+  GET_CURRENT_STATE = f'{UPDATE_CLIENT_PATH} get-current-state'
+  GET_ACTIVE_SLOT = f'{UPDATE_CLIENT_PATH} get-active-slot'
+  GET_CURRENT_SLOT = f'{UPDATE_CLIENT_PATH} get-current-slot'
+  PREPARE_UPDATE_CLIENT = f'{UPDATE_CLIENT_PATH} prepare'
+  ACTIVATE_UPDATE_CLIENT = f'{UPDATE_CLIENT_PATH} activate'
+  COMMIT_UPDATE_CLIENT = f'{UPDATE_CLIENT_PATH} commit'
+  ROLLBACK_UPDATE_CLIENT = f'{UPDATE_CLIENT_PATH} rollback'
+
+  # Assertion values
+  READY = 'Ready'
+  PREPARE = 'Prepare'
+  ACTIVE_PRE_REBOOT = 'ActivePreReboot'
+  ACTIVE_POST_REBOOT = 'ActivePostReboot'
+  ROLLBACK_REBOOT = 'RollbackReboot'
 
   def setup_class(self):
     super().setup_class()
-    self.device = self.register_controller(android_device)[0]
-    self.UPDATE_CLIENT_PATH = '/product/bin/sdv_oem_partition_update_client'
+    self.sdv_device: SdvAdb = self.get_device('device1').adb()
+
+  def setup_test(self):
+    self.sdv_device.root_device()
 
   def get_current_state(self):
-    return (
-        self.device.adb.shell(self.UPDATE_CLIENT_PATH + ' get-current-state')
-        .decode('utf-8')
-        .split(': ')[1]
-        .strip()
-    )
+    return self.sdv_device.execute_shell_command(self.GET_CURRENT_STATE).split(
+        ': '
+    )[1]
 
   def get_active_slot(self):
-    return (
-        self.device.adb.shell(self.UPDATE_CLIENT_PATH + ' get-active-slot')
-        .decode('utf-8')
-        .split(': ')[1]
-        .strip()
-    )
+    return self.sdv_device.execute_shell_command(self.GET_ACTIVE_SLOT).split(
+        ': '
+    )[1]
 
   def get_current_slot(self):
-    return (
-        self.device.adb.shell(self.UPDATE_CLIENT_PATH + ' get-current-slot')
-        .decode('utf-8')
-        .split(': ')[1]
-        .strip()
-    )
+    return self.sdv_device.execute_shell_command(self.GET_CURRENT_SLOT).split(
+        ': '
+    )[1]
 
   # Wipe the active_oem_slot and oem_update_state properties, simulating wiping the data partition.
   def fake_data_partition_wipe(self):
-    self.device.adb.shell("setprop persist.sdv.active_oem_slot ''")
-    self.device.adb.shell("setprop persist.sdv.oem_update_state ''")
+    self.sdv_device.execute_shell_command(self.CLEAR_ACTIVE_OEM_SLOT)
+    self.sdv_device.execute_shell_command(self.CLEAR_OEM_UPDATE_STATE)
 
   def test_full_update(self):
-    self.device.adb.root()
-    asserts.assert_equal('Ready', self.get_current_state())
+    asserts.assert_equal(self.READY, self.get_current_state())
 
-    self.device.adb.shell(self.UPDATE_CLIENT_PATH + ' prepare')
-    asserts.assert_equal('Prepare', self.get_current_state())
+    self.sdv_device.execute_shell_command(self.PREPARE_UPDATE_CLIENT)
+    asserts.assert_equal(self.PREPARE, self.get_current_state())
 
-    self.device.adb.shell(self.UPDATE_CLIENT_PATH + ' activate')
-    self.device.reboot()
-    asserts.assert_equal('ActivePostReboot', self.get_current_state())
+    self.sdv_device.execute_shell_command(self.ACTIVATE_UPDATE_CLIENT)
+    self.sdv_device.reboot_device()
+    asserts.assert_equal(self.ACTIVE_POST_REBOOT, self.get_current_state())
 
-    self.device.adb.shell(self.UPDATE_CLIENT_PATH + ' commit')
-    asserts.assert_equal('Ready', self.get_current_state())
+    self.sdv_device.execute_shell_command(self.COMMIT_UPDATE_CLIENT)
+    asserts.assert_equal(self.READY, self.get_current_state())
 
   def test_prepare_update_commit_and_reboot(self):
-    self.device.adb.root()
-    asserts.assert_equal('Ready', self.get_current_state())
+    asserts.assert_equal(self.READY, self.get_current_state())
 
-    self.device.reboot()
-    asserts.assert_equal('Ready', self.get_current_state())
+    self.sdv_device.reboot_device()
+    asserts.assert_equal(self.READY, self.get_current_state())
 
-    self.device.adb.shell(self.UPDATE_CLIENT_PATH + ' prepare')
-    asserts.assert_equal('Prepare', self.get_current_state())
+    self.sdv_device.execute_shell_command(self.PREPARE_UPDATE_CLIENT)
+    asserts.assert_equal(self.PREPARE, self.get_current_state())
 
-    self.device.reboot()
-    asserts.assert_equal('Prepare', self.get_current_state())
+    self.sdv_device.reboot_device()
+    asserts.assert_equal(self.PREPARE, self.get_current_state())
 
-    self.device.adb.shell(self.UPDATE_CLIENT_PATH + ' activate')
-    asserts.assert_equal('ActivePreReboot', self.get_current_state())
-    self.device.reboot()
-    asserts.assert_equal('ActivePostReboot', self.get_current_state())
+    self.sdv_device.execute_shell_command(self.ACTIVATE_UPDATE_CLIENT)
+    asserts.assert_equal(self.ACTIVE_PRE_REBOOT, self.get_current_state())
 
-    self.device.adb.shell(self.UPDATE_CLIENT_PATH + ' commit')
-    asserts.assert_equal('Ready', self.get_current_state())
+    self.sdv_device.reboot_device()
+    asserts.assert_equal(self.ACTIVE_POST_REBOOT, self.get_current_state())
+
+    self.sdv_device.execute_shell_command(self.COMMIT_UPDATE_CLIENT)
+    asserts.assert_equal(self.READY, self.get_current_state())
 
   def test_prepare_update_rollback_and_reboot(self):
-    self.device.adb.root()
-    asserts.assert_equal('Ready', self.get_current_state())
+    asserts.assert_equal(self.READY, self.get_current_state())
 
-    self.device.adb.shell(self.UPDATE_CLIENT_PATH + ' prepare')
-    asserts.assert_equal('Prepare', self.get_current_state())
+    self.sdv_device.execute_shell_command(self.PREPARE_UPDATE_CLIENT)
+    asserts.assert_equal(self.PREPARE, self.get_current_state())
 
-    self.device.adb.shell(self.UPDATE_CLIENT_PATH + ' activate')
-    asserts.assert_equal('ActivePreReboot', self.get_current_state())
-    self.device.reboot()
-    asserts.assert_equal('ActivePostReboot', self.get_current_state())
+    self.sdv_device.execute_shell_command(self.ACTIVATE_UPDATE_CLIENT)
+    asserts.assert_equal(self.ACTIVE_PRE_REBOOT, self.get_current_state())
 
-    self.device.adb.shell(self.UPDATE_CLIENT_PATH + ' rollback')
-    asserts.assert_equal('RollbackReboot', self.get_current_state())
-    self.device.reboot()
-    asserts.assert_equal('Ready', self.get_current_state())
+    self.sdv_device.reboot_device()
+    asserts.assert_equal(self.ACTIVE_POST_REBOOT, self.get_current_state())
+
+    self.sdv_device.execute_shell_command(self.ROLLBACK_UPDATE_CLIENT)
+    asserts.assert_equal(self.ROLLBACK_REBOOT, self.get_current_state())
+
+    self.sdv_device.reboot_device()
+    asserts.assert_equal(self.READY, self.get_current_state())
 
   def test_ready_reset_system_properties(self):
-    self.device.adb.root()
-    asserts.assert_equal('Ready', self.get_current_state())
+    asserts.assert_equal(self.READY, self.get_current_state())
     prev_active_slot = self.get_active_slot()
 
     self.fake_data_partition_wipe()
-    self.device.reboot()
+    self.sdv_device.reboot_device()
 
     active_slot = self.get_active_slot()
     # Ensure that the same active slot is maintained after rebooting.
     asserts.assert_equal(prev_active_slot, active_slot)
     # Ensure that the current slot is the same as the active slot.
     asserts.assert_equal(active_slot, self.get_current_slot())
-    asserts.assert_equal('Ready', self.get_current_state())
+    asserts.assert_equal(self.READY, self.get_current_state())
 
   def test_prepare_reset_system_properties(self):
-    self.device.adb.root()
-    asserts.assert_equal('Ready', self.get_current_state())
+    asserts.assert_equal(self.READY, self.get_current_state())
 
-    self.device.adb.shell(self.UPDATE_CLIENT_PATH + ' prepare')
-    asserts.assert_equal('Prepare', self.get_current_state())
+    self.sdv_device.execute_shell_command(self.PREPARE_UPDATE_CLIENT)
+    asserts.assert_equal(self.PREPARE, self.get_current_state())
 
     prev_active_slot = self.get_active_slot()
     self.fake_data_partition_wipe()
-    self.device.reboot()
+    self.sdv_device.reboot_device()
 
     active_slot = self.get_active_slot()
     asserts.assert_equal(prev_active_slot, active_slot)
     asserts.assert_equal(active_slot, self.get_current_slot())
-    asserts.assert_equal('Prepare', self.get_current_state())
+    asserts.assert_equal(self.PREPARE, self.get_current_state())
 
     # Reset device to Ready
-    self.device.adb.shell(self.UPDATE_CLIENT_PATH + ' activate')
-    asserts.assert_equal('ActivePreReboot', self.get_current_state())
-    self.device.reboot()
-    asserts.assert_equal('ActivePostReboot', self.get_current_state())
-    self.device.adb.shell(self.UPDATE_CLIENT_PATH + ' commit')
-    asserts.assert_equal('Ready', self.get_current_state())
+    self.sdv_device.execute_shell_command(self.ACTIVATE_UPDATE_CLIENT)
+    asserts.assert_equal(self.ACTIVE_PRE_REBOOT, self.get_current_state())
+
+    self.sdv_device.reboot_device()
+    asserts.assert_equal(self.ACTIVE_POST_REBOOT, self.get_current_state())
+
+    self.sdv_device.execute_shell_command(self.COMMIT_UPDATE_CLIENT)
+    asserts.assert_equal(self.READY, self.get_current_state())
 
   def test_prepare_update_reset_system_properties(self):
-    self.device.adb.root()
-    asserts.assert_equal('Ready', self.get_current_state())
+    asserts.assert_equal(self.READY, self.get_current_state())
 
-    self.device.adb.shell(self.UPDATE_CLIENT_PATH + ' prepare')
-    asserts.assert_equal('Prepare', self.get_current_state())
+    self.sdv_device.execute_shell_command(self.PREPARE_UPDATE_CLIENT)
+    asserts.assert_equal(self.PREPARE, self.get_current_state())
 
-    self.device.adb.shell(self.UPDATE_CLIENT_PATH + ' activate')
-    asserts.assert_equal('ActivePreReboot', self.get_current_state())
+    self.sdv_device.execute_shell_command(self.ACTIVATE_UPDATE_CLIENT)
+    asserts.assert_equal(self.ACTIVE_PRE_REBOOT, self.get_current_state())
     prev_active_slot = self.get_active_slot()
 
     self.fake_data_partition_wipe()
-    self.device.reboot()
+    self.sdv_device.reboot_device()
     # Ensure that the active slot has been flipped and the update state has changed to ActivePostReboot.
-    asserts.assert_equal('ActivePostReboot', self.get_current_state())
+    asserts.assert_equal(self.ACTIVE_POST_REBOOT, self.get_current_state())
     asserts.assert_equal(prev_active_slot, self.get_current_slot())
 
     prev_active_slot = self.get_active_slot()
     self.fake_data_partition_wipe()
-    self.device.reboot()
+    self.sdv_device.reboot_device()
 
     active_slot = self.get_active_slot()
     asserts.assert_equal(prev_active_slot, active_slot)
     asserts.assert_equal(active_slot, self.get_current_slot())
-    asserts.assert_equal('ActivePostReboot', self.get_current_state())
+    asserts.assert_equal(self.ACTIVE_POST_REBOOT, self.get_current_state())
 
-    self.device.adb.shell(self.UPDATE_CLIENT_PATH + ' commit')
-    asserts.assert_equal('Ready', self.get_current_state())
+    self.sdv_device.execute_shell_command(self.COMMIT_UPDATE_CLIENT)
+    asserts.assert_equal(self.READY, self.get_current_state())
 
     self.fake_data_partition_wipe()
-    self.device.reboot()
+    self.sdv_device.reboot_device()
 
     active_slot = self.get_active_slot()
     asserts.assert_equal(prev_active_slot, active_slot)
     asserts.assert_equal(active_slot, self.get_current_slot())
 
-    asserts.assert_equal('Ready', self.get_current_state())
+    asserts.assert_equal(self.READY, self.get_current_state())
 
   def test_rollback_reboot_reset_system_properties(self):
-    self.device.adb.root()
-    asserts.assert_equal('Ready', self.get_current_state())
+    asserts.assert_equal(self.READY, self.get_current_state())
 
-    self.device.adb.shell(self.UPDATE_CLIENT_PATH + ' prepare')
-    asserts.assert_equal('Prepare', self.get_current_state())
+    self.sdv_device.execute_shell_command(self.PREPARE_UPDATE_CLIENT)
+    asserts.assert_equal(self.PREPARE, self.get_current_state())
 
-    self.device.adb.shell(self.UPDATE_CLIENT_PATH + ' activate')
-    asserts.assert_equal('ActivePreReboot', self.get_current_state())
+    self.sdv_device.execute_shell_command(self.ACTIVATE_UPDATE_CLIENT)
+    asserts.assert_equal(self.ACTIVE_PRE_REBOOT, self.get_current_state())
 
-    self.device.reboot()
-    asserts.assert_equal('ActivePostReboot', self.get_current_state())
+    self.sdv_device.reboot_device()
+    asserts.assert_equal(self.ACTIVE_POST_REBOOT, self.get_current_state())
 
-    self.device.adb.shell(self.UPDATE_CLIENT_PATH + ' rollback')
-    asserts.assert_equal('RollbackReboot', self.get_current_state())
+    self.sdv_device.execute_shell_command(self.ROLLBACK_UPDATE_CLIENT)
+    asserts.assert_equal(self.ROLLBACK_REBOOT, self.get_current_state())
 
     prev_active_slot = self.get_active_slot()
     self.fake_data_partition_wipe()
-    self.device.reboot()
+    self.sdv_device.reboot_device()
 
     active_slot = self.get_active_slot()
     asserts.assert_equal(prev_active_slot, active_slot)
     asserts.assert_equal(active_slot, self.get_current_slot())
-    asserts.assert_equal('Ready', self.get_current_state())
+    asserts.assert_equal(self.READY, self.get_current_state())
 
 
 if __name__ == '__main__':
   index = sys.argv.index('--')
   sys.argv = sys.argv[:1] + sys.argv[index + 1 :]
-  test_runner.main()
+  sdv_test_runner.run()
