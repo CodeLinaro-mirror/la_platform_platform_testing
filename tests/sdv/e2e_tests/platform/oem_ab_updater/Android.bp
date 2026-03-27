@@ -32,3 +32,20 @@ python_test_host {
     ],
     test_config_template: ":sdv_one_device",
 }
+
+python_test_host {
+    name: "SdvE2EOemAbUpdaterRebootTest",
+    main: "sdv_e2e_oem_ab_updater_reboot_test.py",
+    srcs: ["sdv_e2e_oem_ab_updater_reboot_test.py"],
+    libs: ["mobly"],
+    data: [
+        ":sdv_test_fw_device_configs",
+    ],
+    test_options: {
+        unit_test: false,
+    },
+    defaults: [
+        "sdv_test_fw_defaults",
+    ],
+    test_config_template: ":sdv_one_device",
+}
