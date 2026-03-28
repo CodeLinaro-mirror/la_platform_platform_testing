@@ -46,6 +46,7 @@ android_test {
     name: "PhoneSnippet",
     static_libs: [
         "mobly-bundled-snippets-lib",
+        "snippet-utilities",
         "automotive-general-ui-helper",
         "automotive-dial-app-helper",
         "automotive-phone-helper",
