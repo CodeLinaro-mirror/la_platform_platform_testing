@@ -89,29 +89,25 @@ class HostOrchestratorLogicTest(BaseHostOrchestratorTest):
             1,
         )
 
-    @mock.patch("logging.error")
-    def test_lazy_loading_handles_empty_list(self, mock_logging_error):
+    def test_lazy_loading_handles_empty_list(self):
         """Verifies that an empty CVD list raises an exception immediately."""
         self.mock_api_client.execute.return_value = {"cvds": []}
 
-        with self.assertRaisesRegex(Exception, "No CVDs found"):
+        with self.assertRaisesRegex(
+            host_orchestrator.HostOrchestratorError, "No CVDs found"
+        ):
             self.ho.start(0)
 
-        mock_logging_error.assert_called()
-
-    @mock.patch("logging.error")
-    def test_index_out_of_bounds(self, mock_logging_error):
+    def test_index_out_of_bounds(self):
         """Verifies correct exception when accessing an invalid device index."""
         self.mock_api_client.execute.return_value = self.cvd_list_response
 
-        with self.assertRaises(IndexError):
+        with self.assertRaises(host_orchestrator.HostOrchestratorError):
             self.ho.start(99)
 
-        mock_logging_error.assert_called()
-
     @mock.patch("sdv_test_fw.host.host_orchestrator.polling")
-    def test_polling_timeout_raises_timeout_error(self, mock_polling):
-        """Verifies that a timeout in polling raises a specific TimeoutError."""
+    def test_polling_timeout_raises_host_orchestrator_error(self, mock_polling):
+        """Verifies that a timeout in polling raises HostOrchestratorError."""
         mock_polling.wait_and_return_result.return_value = None
 
         self.mock_api_client.execute.side_effect = [
@@ -119,33 +115,29 @@ class HostOrchestratorLogicTest(BaseHostOrchestratorTest):
             self.op_running,
         ]
 
-        with self.assertRaisesRegex(TimeoutError, "Operation ops/1 timed out"):
+        with self.assertRaisesRegex(
+            host_orchestrator.HostOrchestratorError, "Operation ops/1 timed out"
+        ):
             self.ho.start(0)
 
-    @mock.patch("logging.error")
-    def test_api_client_error_propagation(self, mock_logging_error):
-        """Verifies that exceptions from the ApiClient are re-raised correctly."""
+    def test_api_client_error_propagation(self):
+        """Verifies that exceptions from the ApiClient are wrapped in HostOrchestratorError."""
         self.mock_api_client.execute.side_effect = api_client.NetworkError(
             "Connection refused"
         )
 
-        with self.assertRaises(api_client.NetworkError):
+        with self.assertRaises(host_orchestrator.HostOrchestratorError):
             self.ho.start(0)
 
-        mock_logging_error.assert_called()
-
-    @mock.patch("logging.error")
-    def test_action_api_failure_propagation(self, mock_logging_error):
-        """Verifies that exceptions during the action request are re-raised."""
+    def test_action_api_failure_propagation(self):
+        """Verifies that exceptions during the action request are wrapped in HostOrchestratorError."""
         self.mock_api_client.execute.side_effect = [
             self.cvd_list_response,
             api_client.HttpError(500, "Internal Server Error"),
         ]
 
-        with self.assertRaises(api_client.HttpError):
+        with self.assertRaises(host_orchestrator.HostOrchestratorError):
             self.ho.powerbtn(0)
-
-        mock_logging_error.assert_called()
 
 
 class HostOrchestratorInterfaceTest(BaseHostOrchestratorTest):

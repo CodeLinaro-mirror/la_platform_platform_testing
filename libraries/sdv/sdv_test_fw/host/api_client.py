@@ -21,6 +21,8 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+from mobly import signals
+
 
 class HttpMethod(enum.Enum):
     """Supported HTTP methods."""
@@ -29,7 +31,7 @@ class HttpMethod(enum.Enum):
     POST = "POST"
 
 
-class ApiClientError(Exception):
+class ApiClientError(signals.ControllerError):
     """Base exception for all API Client errors."""
 
     pass

@@ -14,13 +14,17 @@
 
 """Client for interacting with the Android Host Orchestrator service."""
 
-import logging
 from typing import Any, Dict, List, Optional
 
+from mobly import signals
 from sdv_test_fw.host import api_client
 from sdv_test_fw.host import cvd_common
 from sdv_test_fw.host import ho_requests
 from sdv_test_fw.verification import polling
+
+
+class HostOrchestratorError(signals.ControllerError):
+    """Base exception for all Host Orchestrator errors."""
 
 
 class HostOrchestrator:
@@ -56,10 +60,8 @@ class HostOrchestrator:
               device list.
 
         Raises:
-            IndexError: If the device_index is out of bounds of the available
-            CVDs.
-            api_client.ApiClientError: If the underlying API request fails.
-            TimeoutError: If the operation does not complete within the timeout.
+            HostOrchestratorError: If the device_index is out of bounds,
+            the API request fails, or the operation times out.
         """
         self._perform_action(device_index, cvd_common.CvdAction.POWERWASH)
 
@@ -71,10 +73,8 @@ class HostOrchestrator:
               device list.
 
         Raises:
-            IndexError: If the device_index is out of bounds of the available
-            CVDs.
-            api_client.ApiClientError: If the underlying API request fails.
-            TimeoutError: If the operation does not complete within the timeout.
+            HostOrchestratorError: If the device_index is out of bounds,
+            the API request fails, or the operation times out.
         """
         self._perform_action(device_index, cvd_common.CvdAction.POWER_BUTTON)
 
@@ -86,12 +86,9 @@ class HostOrchestrator:
               device list.
 
         Raises:
-            IndexError: If the device_index is out of bounds of the available
-            CVDs.
-            api_client.ApiClientError: If the underlying API request fails.
-            TimeoutError: If the operation does not complete within the timeout.
+            HostOrchestratorError: If the device_index is out of bounds,
+            the API request fails, or the operation times out.
         """
-        # The original code sent empty JSON "{}" for start
         self._perform_action(
             device_index, cvd_common.CvdAction.START, payload={}
         )
@@ -104,10 +101,8 @@ class HostOrchestrator:
               device list.
 
         Raises:
-            IndexError: If the device_index is out of bounds of the available
-            CVDs.
-            api_client.ApiClientError: If the underlying API request fails.
-            TimeoutError: If the operation does not complete within the timeout.
+            HostOrchestratorError: If the device_index is out of bounds,
+            the API request fails, or the operation times out.
         """
         self._perform_action(device_index, cvd_common.CvdAction.STOP)
 
@@ -123,9 +118,8 @@ class HostOrchestrator:
         response, this method raises an exception.
 
         Raises:
-            api_client.ApiClientError: If the network request fails.
-            Exception: If the response format is invalid or the host reports
-            zero CVDs.
+            HostOrchestratorError: If the network request fails, the response
+            format is invalid, or the host reports zero CVDs.
         """
         if self._cvds is not None:
             return
@@ -133,21 +127,20 @@ class HostOrchestrator:
         try:
             response = self._api_client.execute(ho_requests.list_cvds())
         except api_client.ApiClientError as e:
-            logging.error("HostOrchestrator: Error listing CVDs: %s", e)
-            raise  # Re-raise the explicit API error
+            raise HostOrchestratorError(f"Error listing CVDs: {e}") from e
 
         if not response or "cvds" not in response:
-            logging.error(
-                "HostOrchestrator: Invalid response structure: %s", response
+            raise HostOrchestratorError(
+                f"Failed to get device CVD. Invalid response: {response}"
             )
-            raise Exception("Failed to get device CVD. Invalid response.")
 
         cvds = [ho_requests.Cvd.from_json(item) for item in response["cvds"]]
 
         # Explicit verification: Fail fast if the list is empty
         if not cvds:
-            logging.error("HostOrchestrator: Server returned 0 CVDs.")
-            raise Exception("Failed to get device CVD. No CVDs found.")
+            raise HostOrchestratorError(
+                "Failed to get device CVD. No CVDs found."
+            )
 
         # Cache the result only if valid
         self._cvds = cvds
@@ -164,22 +157,17 @@ class HostOrchestrator:
             The Cvd object corresponding to the index.
 
         Raises:
-            IndexError: If the device_index is outside the range of available
-            CVDs.
-            api_client.ApiClientError: If _load_cvds fails to retrieve the
-            device list.
+            HostOrchestratorError: If the device_index is outside the range of
+            available CVDs, or if fetching the device list fails.
         """
         self._load_cvds()
 
         # Access internal variable directly, guarded by _load_cvds
         if not (0 <= device_index < len(self._cvds)):
-            logging.error(
-                "HostOrchestrator: device_index %d is out of bounds. Found %d"
-                " CVDs.",
-                device_index,
-                len(self._cvds),
+            raise HostOrchestratorError(
+                f"device_index {device_index} is out of bounds. Found"
+                f" {len(self._cvds)} CVDs."
             )
-            raise IndexError(f"device_index {device_index} is out of bounds.")
 
         return self._cvds[device_index]
 
@@ -200,9 +188,8 @@ class HostOrchestrator:
             payload: Optional dictionary payload to include in the request body.
 
         Raises:
-            IndexError: If the device_index is invalid.
-            api_client.ApiClientError: If the action request fails.
-            TimeoutError: If the operation times out.
+            HostOrchestratorError: If the device_index is invalid, the action
+            request fails, or the operation times out.
         """
         try:
             # 1. Resolve target CVD
@@ -227,17 +214,15 @@ class HostOrchestrator:
             )
 
             if result is None:
-                raise TimeoutError(f"Operation {operation.name} timed out")
+                raise HostOrchestratorError(
+                    f"Operation {operation.name} timed out"
+                )
 
         except api_client.ApiClientError as e:
-            logging.error(
-                "HostOrchestrator#%s: Failed to execute action on device %d."
-                " Error: <%s>",
-                action.name,
-                device_index,
-                e,
-            )
-            raise  # Re-raise the explicit API error
+            raise HostOrchestratorError(
+                f"Failed to execute action {action.name} on device"
+                f" {device_index}: {e}"
+            ) from e
 
     def _poll_operation_completion(self, operation_name: str) -> Optional[bool]:
         """Checks the status of a long-running operation.
@@ -250,12 +235,18 @@ class HostOrchestrator:
             None if the operation is still in progress (to continue polling).
 
         Raises:
-            api_client.ApiClientError: If the network request to fetch the
-            operation status fails.
+            HostOrchestratorError: If the network request to fetch the operation
+            status fails.
         """
-        response = self._api_client.execute(
-            ho_requests.get_operation(operation_name)
-        )
+        try:
+            response = self._api_client.execute(
+                ho_requests.get_operation(operation_name)
+            )
+        except api_client.ApiClientError as e:
+            raise HostOrchestratorError(
+                f"Failed to check operation {operation_name}: {e}"
+            ) from e
+
         operation = ho_requests.Operation.from_json(response)
 
         # wait_and_return_result continues polling while the return value is None.

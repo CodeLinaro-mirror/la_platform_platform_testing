@@ -13,11 +13,12 @@
 # limitations under the License.
 
 import logging
+from mobly import signals
 from mobly import utils
 from sdv_test_fw.host import cvd_common
 
 
-class CvdError(Exception):
+class CvdError(signals.ControllerError):
     """Exception raised for errors in CVD operations."""
 
 
