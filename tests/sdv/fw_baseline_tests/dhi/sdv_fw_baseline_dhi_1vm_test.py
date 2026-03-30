@@ -21,13 +21,14 @@ to the user.
 """
 
 from mobly import asserts
-from mobly.controllers.android_device_lib import adb
-from sdv_test_fw.device.dhi import device_host_interaction
+from sdv_fw_baseline_dhi_common import SdvFwBaselineDHICommon
 from sdv_test_fw.test_execution import sdv_base_test
 from sdv_test_fw.test_execution import sdv_test_runner
 
 
-class SdvFWBaselineDHIOneVMTest(sdv_base_test.SdvBaseTestClass):
+class SdvFWBaselineDHIOneVMTest(
+    sdv_base_test.SdvBaseTestClass, SdvFwBaselineDHICommon
+):
 
     def setup_class(self):
         super().setup_class()
@@ -40,9 +41,7 @@ class SdvFWBaselineDHIOneVMTest(sdv_base_test.SdvBaseTestClass):
             "This test is relevant only for remote execution.",
         )
 
-        asserts.assert_equal(
-            self.sdv_device.vm.implementation_info, "remote CF VM"
-        )
+        self.verify_remote_instantiation(self.sdv_device)
 
     def test_verify_local_cf_instantiation(self):
         asserts.skip_if(
@@ -54,42 +53,23 @@ class SdvFWBaselineDHIOneVMTest(sdv_base_test.SdvBaseTestClass):
             "This test is relevant only for local CF execution.",
         )
 
-        asserts.assert_equal(
-            self.sdv_device.vm.implementation_info, "local CF VM"
-        )
+        self.verify_local_cf_instantiation(self.sdv_device)
 
     def test_stop_start_vm(self):
         """Test that we can start and stop a VM."""
-        try:
-            self.sdv_device.vm.stop()
-        except device_host_interaction.DeviceHostInteractionError as e:
-            asserts.fail(f"Not possible to stop VM: {e}")
-
-        try:
-            self.sdv_device.vm.start()
-        except device_host_interaction.DeviceHostInteractionError as e:
-            asserts.fail(f"Not possible to start VM: {e}")
+        self.verify_stop_start_vm(self.sdv_device)
 
     def test_restart_vm(self):
         """Test that we can restart a VM."""
-        try:
-            self.sdv_device.vm.restart()
-        except device_host_interaction.DeviceHostInteractionError as e:
-            asserts.fail(f"Not possible to restart VM: {e}")
+        self.verify_restart_vm(self.sdv_device)
 
     def test_powerwash_vm(self):
         """Test that we can powerwash a VM."""
-        try:
-            self.sdv_device.vm.powerwash()
-        except device_host_interaction.DeviceHostInteractionError as e:
-            asserts.fail(f"Not possible to powerwash VM: {e}")
+        self.verify_powerwash_vm(self.sdv_device)
 
     def test_powerbtn_vm(self):
         """Test powerbtn event in the VM."""
-        try:
-            self.sdv_device.vm.powerbtn()
-        except device_host_interaction.DeviceHostInteractionError as e:
-            asserts.fail(f"Not possible to trigger powerbtn in VM: {e}")
+        self.verify_powerbtn_vm(self.sdv_device)
 
 
 if __name__ == "__main__":

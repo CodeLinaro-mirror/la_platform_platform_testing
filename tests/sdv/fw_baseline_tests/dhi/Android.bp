@@ -20,7 +20,10 @@ package {
 python_test_host {
     name: "SdvFWBaselineDHIOneVMTest",
     main: "sdv_fw_baseline_dhi_1vm_test.py",
-    srcs: ["sdv_fw_baseline_dhi_1vm_test.py"],
+    srcs: [
+        "sdv_fw_baseline_dhi_1vm_test.py",
+        "sdv_fw_baseline_dhi_common.py",
+    ],
     data: [
         ":sdv_test_fw_device_configs",
     ],
@@ -34,4 +37,26 @@ python_test_host {
         "sdv_test_fw_defaults",
     ],
     test_config_template: ":sdv_one_device",
+}
+
+python_test_host {
+    name: "SdvFWBaselineDHITwoVMTest",
+    main: "sdv_fw_baseline_dhi_2vm_test.py",
+    srcs: [
+        "sdv_fw_baseline_dhi_2vm_test.py",
+        "sdv_fw_baseline_dhi_common.py",
+    ],
+    data: [
+        ":sdv_test_fw_device_configs",
+    ],
+    libs: [
+        "sdv_test_fw_lib",
+    ],
+    test_options: {
+        unit_test: false,
+    },
+    defaults: [
+        "sdv_test_fw_defaults",
+    ],
+    test_config_template: ":sdv_two_devices",
 }
