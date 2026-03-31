@@ -21,6 +21,7 @@ from sdv_test_fw.device.dhi import hardware_dhi
 from sdv_test_fw.device.dhi import local_cuttlefish_dhi
 from sdv_test_fw.device.dhi import remote_cuttlefish_dhi
 from sdv_test_fw.host import cvd
+from sdv_test_fw.host import host_orchestrator
 
 
 class VMStatusTest(unittest.TestCase):
@@ -281,15 +282,24 @@ class RemoteCuttlefishTest(DhiTestCase):
     def setUp(self):
         super().setUp()
 
+        self.mock_ho = self.mock_host_manager
+
         self.dhi = remote_cuttlefish_dhi.RemoteCuttlefishDHI(
-            self.mock_adb_device, self.mock_device_info, self.mock_host_manager
+            self.mock_adb_device,
+            self.mock_device_info,
+            self.mock_ho,
+            is_multivm_request=False,
         )
+
+        self.implemented_methods = [
+            {'name': 'stop', 'host_method': self.mock_ho.stop},
+            {'name': 'start', 'host_method': self.mock_ho.start},
+            {'name': 'powerbtn', 'host_method': self.mock_ho.powerbtn},
+        ]
 
     def test_not_implemented_methods_raise_error(self):
         # Verify that calling methods that are not implemented raises an error.
-        self.assert_not_implemented_methods(
-            ['status', 'stop', 'start', 'restart', 'powerbtn']
-        )
+        self.assert_not_implemented_methods(['status', 'restart'])
 
     def test_implementation(self):
         # Verify the implementation is instantiated correctly by retrieving its info.
@@ -298,6 +308,41 @@ class RemoteCuttlefishTest(DhiTestCase):
     def test_device_id_calculation(self):
         # setUp uses instance_number = 1, so device_id should be 0.
         self.assertEqual(self.dhi._device_id, 0)
+
+    def test_methods_success(self):
+        self.assert_methods_called_with(self.implemented_methods, 0)
+
+    def test_methods_raise_dhi_error_on_ho_error(self):
+        self.assert_methods_raise_dhi_error(
+            self.implemented_methods,
+            host_orchestrator.HostOrchestratorError('test error'),
+        )
+
+    def test_start_raises_error_on_multivm_request(self):
+        multivm_dhi = remote_cuttlefish_dhi.RemoteCuttlefishDHI(
+            self.mock_adb_device,
+            self.mock_device_info,
+            self.mock_ho,
+            is_multivm_request=True,
+        )
+        with self.assertRaisesRegex(
+            device_host_interaction.DeviceHostInteractionError,
+            'Starting a VM is not supported in multiVM scenarios.',
+        ):
+            multivm_dhi.start()
+
+    def test_stop_raises_error_on_multivm_request(self):
+        multivm_dhi = remote_cuttlefish_dhi.RemoteCuttlefishDHI(
+            self.mock_adb_device,
+            self.mock_device_info,
+            self.mock_ho,
+            is_multivm_request=True,
+        )
+        with self.assertRaisesRegex(
+            device_host_interaction.DeviceHostInteractionError,
+            'Stopping a VM is not supported in multiVM scenarios.',
+        ):
+            multivm_dhi.stop()
 
 
 if __name__ == '__main__':

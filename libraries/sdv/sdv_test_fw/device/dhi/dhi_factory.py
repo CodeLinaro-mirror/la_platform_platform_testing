@@ -116,7 +116,10 @@ def create_dhi_controller(adb_device, device_info, user_params):
 
         adb_device.log().info('Remote Cuttlefish DHI controller')
         return remote_cuttlefish_dhi.RemoteCuttlefishDHI(
-            adb_device, device_info, host_manager
+            adb_device,
+            device_info,
+            host_manager,
+            context.is_multivm_request(user_params),
         )
 
     # Hardware scenario

@@ -34,6 +34,21 @@ class ContextTest(unittest.TestCase):
     def test_is_local_run_false_empty_params(self):
         self.assertFalse(context.is_local_run({}))
 
+    def test_is_multivm_request_true(self):
+        user_params = {'number_of_devices': 2}
+        self.assertTrue(context.is_multivm_request(user_params))
+
+    def test_is_multivm_request_false_single_device(self):
+        user_params = {'number_of_devices': 1}
+        self.assertFalse(context.is_multivm_request(user_params))
+
+    def test_is_multivm_request_false_missing_key(self):
+        user_params = {'other_key': 'value'}
+        self.assertFalse(context.is_multivm_request(user_params))
+
+    def test_is_multivm_request_false_empty_params(self):
+        self.assertFalse(context.is_multivm_request({}))
+
 
 if __name__ == '__main__':
     unittest.main()
