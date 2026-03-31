@@ -83,35 +83,57 @@ class SdvQosSchedulingSampleTest(sdv_base_test.SdvBaseTestClass):
         # Example log: Normal: 11.5M, Elevated: 101.1M (Elevated is 8.80x faster)
         logging.info("Waiting for performance test results in logs...")
 
-        # We wait for the specific comparison log line.
-        regex_pattern = r"Normal: .*, Elevated: .* \(Elevated is ([\d.]+)x faster\)"
+        # We wait for the specific comparison log line for Elevated.
+        elevated_regex = r"Normal: .*, Elevated: .* \(Elevated is ([\d.]+)x faster\)"
+        # We wait for the specific comparison log line for Realtime.
+        realtime_regex = r"Normal: .*, Realtime: .* \(Realtime is ([\d.]+)x faster\)"
 
-        # Use polling to wait for the log.
+        # Use polling to wait for the logs.
         polling.wait_and_verify_expected_logs(
             self.adb,
             grep_text="Normal:",
-            expected_result=regex_pattern,
+            expected_result=elevated_regex,
             timeout=120, # The test runs for 10s, but boot + service startup takes time.
-            assert_msg="Could not find performance comparison log in logcat."
+            assert_msg="Could not find Elevated performance comparison log in logcat."
         )
 
-        # 4. Extract and validate the speedup ratio.
+        polling.wait_and_verify_expected_logs(
+            self.adb,
+            grep_text="Realtime is",
+            expected_result=realtime_regex,
+            timeout=120,
+            assert_msg="Could not find Realtime performance comparison log in logcat."
+        )
+
+        # 4. Extract and validate the speedup ratios.
         logcat_processor = self.adb.advance_logcat()
-        comparison_log = logcat_processor.nth_message(1, regex_pattern, regex=True)
 
-        match = re.search(regex_pattern, comparison_log)
-        asserts.assert_true(match, f"Failed to parse speedup ratio from log: {comparison_log}")
-
-        speedup_ratio = float(match.group(1))
-        logging.info(f"Detected speedup ratio: {speedup_ratio}x")
-
+        # Check Elevated speedup
+        speedup_e = self._get_speedup_coefficient(logcat_processor, elevated_regex, "Elevated")
         asserts.assert_greater_equal(
-            speedup_ratio,
+            speedup_e,
             self.MIN_SPEEDUP_THRESHOLD,
-            f"Speedup ratio {speedup_ratio}x is below the expected threshold of {self.MIN_SPEEDUP_THRESHOLD}x."
+            f"Elevated speedup ratio {speedup_e}x is below the expected threshold of {self.MIN_SPEEDUP_THRESHOLD}x."
+        )
+
+        # Check Realtime speedup
+        speedup_r = self._get_speedup_coefficient(logcat_processor, realtime_regex, "Realtime")
+        asserts.assert_greater_equal(
+            speedup_r,
+            self.MIN_SPEEDUP_THRESHOLD,
+            f"Realtime speedup ratio {speedup_r}x is below the expected threshold of {self.MIN_SPEEDUP_THRESHOLD}x."
         )
 
         self.log_test_info("QoS Scheduling Performance Test completed successfully")
+
+    def _get_speedup_coefficient(self, logcat_processor, regex, label):
+        """Extracts the speedup coefficient from the logs using the provided regex."""
+        log = logcat_processor.nth_message(1, regex, regex=True)
+        match = re.search(regex, log)
+        asserts.assert_true(match, f"Failed to parse {label} speedup ratio from log: {log}")
+        speedup = float(match.group(1))
+        logging.info(f"Detected {label} speedup ratio: {speedup}x")
+        return speedup
 
 if __name__ == "__main__":
     sdv_test_runner.run()
