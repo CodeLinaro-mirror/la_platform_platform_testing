@@ -25,9 +25,9 @@ LC_AGENT_FQIN = 'google.sdv.lifecycle.ILifecycleManager/default'
 CUJ23_FQIN_FOO = 'com.android.sdv.sample.someip.ServiceBundleCuj23Foo/instance'
 CUJ23_FQIN_BAR = 'com.android.sdv.sample.someip.ServiceBundleCuj23Bar/instance'
 CUJ23_UNIT_TYPE_INTERFACE = 'com.android.sdv.sample.someip.Cuj23SdvInterface'
-CUJ23_SERVICE_UNIT_INTERFACE = 'com-android-sdv-sample-someip-cuj23-sdv-interface'
+CUJ23_SERVICE_UNIT_INTERFACE = 'cuj23-sdv-interface'
 CUJ23_UNIT_TYPE_PAYLOAD = 'com.android.sdv.sample.someip.Cuj23SdvPayload'
-CUJ23_SERVICE_UNIT_PAYLOAD = 'com-android-sdv-sample-someip-cuj23-sdv-payload-unique'
+CUJ23_SERVICE_UNIT_PAYLOAD = 'com-android-sdv-sample-someip-cuj23-sdv-payload-cuj23-sdv-payload'
 
 def _wait_and_verify_expected_logs(adb_device, log_entry_to_find):
     polling.wait_and_verify_expected_logs(
