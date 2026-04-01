@@ -32,6 +32,8 @@ class FunctionalTestBaseClass(test_base.SpectatioHostBaseTestClass):
       'MSE': '_get_mse_comparator',
   }
 
+  build_fingerprint: Optional[str] = None
+
   def setup_class(self) -> None:
     super().setup_class()
 
@@ -46,29 +48,67 @@ class FunctionalTestBaseClass(test_base.SpectatioHostBaseTestClass):
     logging.info(f'{self._LOG_TAG}: Clearing logcat buffer.')
     self.device1.adb.clear_logcat()
 
+    # Get and store the build fingerprint
+    self.build_fingerprint = self.device1.adb.getprop('ro.build.fingerprint')
+    logging.info(f'{self._LOG_TAG}: Device Build Fingerprint: {self.build_fingerprint}')
+
+    # Clear logcat buffer
+    logging.info(f'{self._LOG_TAG}: Clearing logcat buffer.')
+    self.device1.adb.clear_logcat()
+
+  def _get_fingerprint_safe_name(self) -> str:
+    """
+    Extracts a filename-safe unique identifier from the build fingerprint.
+    For 'google/<flavor>/xxxxx:xxxx/<branch>/<build_id>:userdebug/dev-keys',
+    this will extract and sanitize 'flavor'.
+    """
+    if not self.build_fingerprint:
+      raise RuntimeError("Build fingerprint not set. Call super().setup_class().")
+
+    # Split the fingerprint by '/' and take the second element (index 1)
+    parts = self.build_fingerprint.split('/')
+    if len(parts) > 1:
+      extracted_part = parts[1]
+    else:
+      # Fallback if the format is unexpected, use the whole fingerprint
+      logging.warning(f'{self._LOG_TAG}: Unexpected build fingerprint format: {self.build_fingerprint}. Using full fingerprint.')
+      extracted_part = self.build_fingerprint
+
+    # Replace characters that are problematic in filenames
+    return extracted_part.replace('/', '_').replace(':', '_').replace('.', '_').replace('-', '_')
+
   def get_golden_image_path(
       self, golden_image_name: str, pkg_name: str = 'platform_functional_test'
   ) -> str:
     """
-     Generates the golden image path based on image name.
+     Generates the golden image path. Prioritizes test argument, then uses build fingerprint.
     """
-    base_name = os.path.splitext(golden_image_name)[0]
+    base_name, ext = os.path.splitext(golden_image_name)
     test_arg_key = f'{base_name}_path'
     image_path = self.get_test_arg(test_arg_key)
+
     if not image_path:
-      image_path = file_util.find_resource_path(
-          pkg_name, f'golden_images/{golden_image_name}'
-      )
+      # Construct the golden image name with the build fingerprint
+      fingerprint_safe = self._get_fingerprint_safe_name()
+      golden_image_with_fp = f'{base_name}_{fingerprint_safe}{ext}'
+      resource_path = f'golden_images/{golden_image_with_fp}'
+      image_path = file_util.find_resource_path(pkg_name, resource_path)
+
     if not file_util.is_valid_path(image_path):
       raise FileNotFoundError(f'Golden image not found at: {image_path}')
     return image_path
 
   def get_output_path_for_image(self, image_name: str) -> str:
     """
-     Generates the output_path path based on image name.
+    Generates the output_path path. Includes build fingerprint in the filename.
     """
     base_dir = self.current_test_info.output_path
-    return file_util.join_path(base_dir, image_name)
+    base_name, ext = os.path.splitext(image_name)
+
+    # Construct the output image name with the build fingerprint
+    fingerprint_safe = self._get_fingerprint_safe_name()
+    output_image_with_fp = f'{base_name}_{fingerprint_safe}{ext}'
+    return file_util.join_path(base_dir, output_image_with_fp)
 
   def take_device_screenshot(self, screenshot_path: str):
     """
@@ -134,7 +174,22 @@ class FunctionalTestBaseClass(test_base.SpectatioHostBaseTestClass):
       )
       return image_comparison.CompareImagesUsingMSE(
           golden_image_path, test_image_path, diff_threshold, exclude_area, include_area
-    )
+  )
+
+  def _parse_area_arg(self, area_str: Optional[str]) -> Optional[Tuple[int, int, int, int]]:
+      """Parses a comma-separated string into a tuple of 4 integers."""
+      if area_str is None:
+        return None
+      try:
+        parts = [int(p.strip()) for p in area_str.split(',')]
+        if len(parts) == 4:
+          return tuple(parts)
+        else:
+          logging.warning(f'{self._LOG_TAG}: Invalid area format from test arg: "{area_str}". Expected 4 comma-separated integers.')
+        return None
+      except ValueError:
+        logging.warning(f'{self._LOG_TAG}: Could not parse area string from test arg: "{area_str}". Expected comma-separated integers.')
+      return None
 
   def _create_image_comparator(self,
       golden_image_path: str,
@@ -161,6 +216,26 @@ class FunctionalTestBaseClass(test_base.SpectatioHostBaseTestClass):
             f'Unsupported image comparison strategy: {strategy_name}'
       )
 
+      # Check for and potentially override include_area from test arguments
+      include_area_arg = self.get_test_arg('image_comparison_include_area', default=None, required=False)
+      if include_area_arg:
+        parsed_include = self._parse_area_arg(include_area_arg)
+        if parsed_include:
+          logging.info(f'{self._LOG_TAG}: Overriding include_area from test arg: {include_area_arg} -> {parsed_include}')
+          include_area = parsed_include
+        else:
+          logging.warning(f'{self._LOG_TAG}: Ignoring invalid image_comparison_include_area test arg.')
+
+      # Check for and potentially override exclude_area from test arguments
+      exclude_area_arg = self.get_test_arg('image_comparison_exclude_area', default=None, required=False)
+      if exclude_area_arg:
+        parsed_exclude = self._parse_area_arg(exclude_area_arg)
+        if parsed_exclude:
+          logging.info(f'{self._LOG_TAG}: Overriding exclude_area from test arg: {exclude_area_arg} -> {parsed_exclude}')
+          exclude_area = parsed_exclude
+        else:
+          logging.warning(f'{self._LOG_TAG}: Ignoring invalid image_comparison_exclude_area test arg.')
+
       comparator_method = getattr(self, comparator_method_name)
-      logging.info(f'{self._LOG_TAG}: Using {comparator_method} to compare images.')
-      return comparator_method(golden_image_path, test_image_path,exclude_area,include_area)
+      logging.info(f'{self._LOG_TAG}: Using {comparator_method.__name__} with include_area={include_area}, exclude_area={exclude_area}')
+      return comparator_method(golden_image_path, test_image_path, exclude_area, include_area)
