@@ -22,6 +22,7 @@ import android.platform.uiautomatorhelpers.BetterSwipe
 import android.platform.uiautomatorhelpers.DeviceHelpers.assertVisible
 import android.platform.uiautomatorhelpers.DeviceHelpers.click
 import android.platform.uiautomatorhelpers.DeviceHelpers.uiDevice
+import android.platform.uiautomatorhelpers.DeviceHelpers.waitForFirstObj
 import android.platform.uiautomatorhelpers.DeviceHelpers.waitForObj
 import android.platform.uiautomatorhelpers.PRECISE_GESTURE_INTERPOLATOR
 import androidx.test.uiautomator.BySelector
@@ -88,16 +89,19 @@ class VolumeDialog internal constructor() {
 
         /**
          * Method used for dragging and changing the volume. Note: Volume value cannot be more than
-         * 25 and less than 0.
+         * 25 and less than 0. Checks both portrait ("volume_dialog_slider") and landscape
+         * ("volume_dialog_slider_horizontal") sliders.
          *
          * @param volume value for volume to changed
          */
         private fun dragAndChangeVolume(volume: Int) {
-            val slider = sysuiResSelector("volume_dialog_slider")
-            val coordinates = getDragCoordinates(slider, volume)
             assertVolumeDialogVisible()
+            val portraitSlider = sysuiResSelector("volume_dialog_slider")
+            val landscapeSlider = sysuiResSelector("volume_dialog_slider_horizontal")
+            val (sliderObj, sliderSelector) = waitForFirstObj(portraitSlider, landscapeSlider)
+            val coordinates = getDragCoordinates(sliderSelector, volume)
             BetterSwipe.swipe(
-                waitForObj(slider).visibleCenter,
+                sliderObj.visibleCenter,
                 coordinates,
                 interpolator = PRECISE_GESTURE_INTERPOLATOR,
             )
