@@ -27,19 +27,6 @@ class LocalCuttlefishDHI(device_host_interaction.DeviceHostInteraction):
         self._cvd_proxy = cvd.CvdProxy()
 
     @property
-    def _multivm_request(self) -> bool:
-        """Returns whether the request targets a secondary VM.
-
-        This check is necessary because certain local cvd actions are only
-        fully functional when targeting the primary instance.
-
-        Returns:
-            bool: True if the request targets an instance other than device1,
-            False otherwise.
-        """
-        return self._device_info.instance_number > 1
-
-    @property
     def _instance_id(self) -> str:
         """Target instance identifier for CvdProxy."""
         return str(self._device_info.instance_number)
@@ -73,13 +60,6 @@ class LocalCuttlefishDHI(device_host_interaction.DeviceHostInteraction):
             ) from e
 
     def stop(self):
-        # TODO(497740110): Remove exception once issue is fixed.
-        if self._multivm_request:
-            raise device_host_interaction.DeviceHostInteractionError(
-                'Stopping a VM is not supported locally in a multi-VM'
-                ' environment. See b/497740110.'
-            )
-
         # Expected beginning and end status:
         #   [Running] -> Stopped
         self._log_info_dhi('Stopping VM')
@@ -98,18 +78,23 @@ class LocalCuttlefishDHI(device_host_interaction.DeviceHostInteraction):
         self._device_goes_offline()
 
     def start(self):
-        # TODO(497740110): Remove exception once issue is fixed.
-        if self._multivm_request:
-            raise device_host_interaction.DeviceHostInteractionError(
-                'Starting a VM is not supported locally in a multi-VM'
-                ' environment. See b/497740110.'
-            )
-
         self._log_info_dhi('Starting VM')
         # Expected beginning and end status:
         #   [Stopped] -> Running
+
+        # Explicitly passing the config is necessary because `cvd start`
+        # defaults to 'sdv_core_instance1', which breaks multi-target/multi-VM
+        # testing. The device instance must match the one the VM was originally
+        # created with. For simplicity, we use the default SDV config based on
+        # the device target and instance number.
+        # TODO(467096715): Support custom startup flags.
+        default_config_name = self._device_info.default_local_config_name
+
         try:
-            self._cvd_proxy.start(self._instance_id)
+            self._cvd_proxy.start(
+                self._instance_id,
+                extra_args=[f'--config={default_config_name}'],
+            )
         except cvd.CvdError as e:
             raise device_host_interaction.DeviceHostInteractionError(
                 f'Failed to start local CF VM: {e}'

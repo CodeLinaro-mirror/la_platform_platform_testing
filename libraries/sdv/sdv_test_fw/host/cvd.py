@@ -59,13 +59,17 @@ class CvdProxy:
             )
         return out
 
-    def start(self, instance_id: str) -> None:
+    def start(self, instance_id: str, extra_args: list[str] = None) -> None:
         """Starts a stopped CVD.
 
         Args:
             instance_id: The target instance identifier.
+            extra_args: Optional list of additional arguments to pass to the
+              start command.
         """
-        self.execute_command(cvd_common.CvdAction.START, instance_id)
+        self.execute_command(
+            cvd_common.CvdAction.START, instance_id, extra_args
+        )
 
     def stop(self, instance_id: str) -> None:
         """Stops a running CVD.

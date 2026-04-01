@@ -160,7 +160,7 @@ class DhiTestCase(unittest.TestCase):
                 with self.assertRaises(NotImplementedError):
                     getattr(self.dhi, method_name)()
 
-    def assert_methods_proxy_called_with(self, methods, expected_arg):
+    def assert_methods_called_with(self, methods, expected_arg):
         with mock.patch.object(
             self.dhi, '_device_goes_offline'
         ), mock.patch.object(
@@ -168,15 +168,22 @@ class DhiTestCase(unittest.TestCase):
         ), mock.patch(
             'sdv_test_fw.verification.polling.wait_for_true_or_raise_exception'
         ):
-            for method_name, mock_proxy_method in methods:
+            for method_info in methods:
+                method_name = method_info['name']
+                mock_host_method = method_info['host_method']
+                expected_kwargs = method_info.get('kwargs', {})
                 with self.subTest(method=method_name):
                     getattr(self.dhi, method_name)()
-                    mock_proxy_method.assert_called_once_with(expected_arg)
+                    mock_host_method.assert_called_once_with(
+                        expected_arg, **expected_kwargs
+                    )
 
     def assert_methods_raise_dhi_error(self, methods, error):
-        for method_name, mock_proxy_method in methods:
+        for method_info in methods:
+            method_name = method_info['name']
+            host_method = method_info['host_method']
             with self.subTest(method=method_name):
-                mock_proxy_method.side_effect = error
+                host_method.side_effect = error
                 with self.assertRaises(
                     device_host_interaction.DeviceHostInteractionError
                 ):
@@ -219,15 +226,23 @@ class LocalCuttlefishTest(DhiTestCase):
             self.mock_adb_device, self.mock_device_info
         )
 
+        self.mock_device_info.default_local_config_name = 'sdv_core_instance1'
         # Default to an empty JSON array so json.loads() does not throw a TypeError
         self.mock_cvd_proxy.status.return_value = '[]'
         self.implemented_methods = [
-            ('stop', self.mock_cvd_proxy.stop),
-            ('start', self.mock_cvd_proxy.start),
-            ('restart', self.mock_cvd_proxy.restart),
-            ('powerwash', self.mock_cvd_proxy.powerwash),
-            ('powerbtn', self.mock_cvd_proxy.powerbutton),
-            ('status', self.mock_cvd_proxy.status),
+            {'name': 'stop', 'host_method': self.mock_cvd_proxy.stop},
+            {
+                'name': 'start',
+                'host_method': self.mock_cvd_proxy.start,
+                'kwargs': {'extra_args': ['--config=sdv_core_instance1']},
+            },
+            {'name': 'restart', 'host_method': self.mock_cvd_proxy.restart},
+            {'name': 'powerwash', 'host_method': self.mock_cvd_proxy.powerwash},
+            {
+                'name': 'powerbtn',
+                'host_method': self.mock_cvd_proxy.powerbutton,
+            },
+            {'name': 'status', 'host_method': self.mock_cvd_proxy.status},
         ]
 
     def test_implementation(self):
@@ -239,7 +254,7 @@ class LocalCuttlefishTest(DhiTestCase):
         self.assertEqual(self.dhi._instance_id, '1')
 
     def test_methods_success(self):
-        self.assert_methods_proxy_called_with(self.implemented_methods, '1')
+        self.assert_methods_called_with(self.implemented_methods, '1')
 
     def test_status_return_value(self):
         self.mock_cvd_proxy.status.return_value = '[{"status": "Running"}]'

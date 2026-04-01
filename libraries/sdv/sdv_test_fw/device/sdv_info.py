@@ -23,6 +23,14 @@ DEVICE_TAG_PREFIX = 'device'
 
 
 def build_device_tag(device_id: int) -> str:
+    """Builds a standardized device tag string based on the device ID.
+
+    Args:
+        device_id: The integer identifier of the device.
+
+    Returns:
+        The formatted device tag string (e.g., 'device1').
+    """
     return f'{DEVICE_TAG_PREFIX}{device_id}'
 
 
@@ -100,6 +108,13 @@ class SdvInfo:
 
     @property
     def device_tag(self) -> str:
+        """Returns the device tag identifier for the device.
+
+        Typically follows the format 'device<number>' (e.g., 'device1').
+        Provides
+        special mapping for secondary VMs in hardware setups to align with
+        expectations.
+        """
         # In HW, only 2VMs is supported for multiVM tests. There is a temporary
         # workaround in the setup that requires the instance name for the second
         # VM to be instance3. TODO(458268779): Remove conditional when bug is
@@ -109,6 +124,16 @@ class SdvInfo:
                 return build_device_tag(device_id=2)
 
         return build_device_tag(self.instance_number)
+
+    @property
+    def default_local_config_name(self) -> str:
+        """Returns the default local configuration name for the device.
+
+        Returns:
+            The formatted config name string (e.g., 'sdv_core_instance1',
+            `sdv_core_instance2`, `sdv_ivi_instance1`, etc).
+        """
+        return f'sdv_{self._target.value}_{self.instance_name}'
 
     @property
     def instance_number(self) -> int:

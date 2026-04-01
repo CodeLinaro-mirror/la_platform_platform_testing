@@ -145,6 +145,11 @@ class DeviceHostInteraction(abc.ABC):
         The internal logic ensures the VM starts and it is online and responsive
         before returning.
 
+        The VM must be started using the same instance name it was originally
+        created with. Implementations must explicitly provide the default
+        configuration if the underlying host tool does not persist its config
+        automatically.
+
         Raises:
             DeviceHostInteractionError: There is any error during the process
             that prevents the VM from starting.
