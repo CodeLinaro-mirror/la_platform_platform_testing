@@ -43,7 +43,7 @@ class SdvSampleVsidlProviderTest(
         ' --service-bundle-package-name {package_name}'
         ' --service-bundle-name Manager'
         ' --query-variant publication-descriptor  --unit-type-package-name'
-        ' com.sdv.google.sample.vsidl_provider --unit-type-name'
+        ' com.android.sdv.sample.vsidl_provider --unit-type-name'
         ' TirePressure --client-fqin {client_fqin}{timestamp}'
     )
     VSIDL_RPC_METHOD_DESCRIPTOR_QUERY = (
@@ -51,7 +51,7 @@ class SdvSampleVsidlProviderTest(
         ' --service-bundle-package-name {package_name}'
         ' --service-bundle-name HelloService'
         ' --query-variant rpc-method-descriptor --unit-type-package-name'
-        ' com.sdv.google.sample.vsidl_provider --unit-type-name'
+        ' com.android.sdv.sample.vsidl_provider --unit-type-name'
         ' HelloInterface --method-name SayHello --client-fqin {client_fqin}{timestamp}'
     )
     VSIDL_MESSAGE_DESCRIPTOR_QUERY = (
@@ -59,7 +59,7 @@ class SdvSampleVsidlProviderTest(
         ' --service-bundle-package-name {package_name}'
         ' --service-bundle-name Manager'
         ' --query-variant message-descriptor --message-name'
-        ' com.sdv.google.sample.vsidl_provider.TirePressure --client-fqin'
+        ' com.android.sdv.sample.vsidl_provider.TirePressure --client-fqin'
         ' {client_fqin}{timestamp}'
     )
 
@@ -70,17 +70,17 @@ class SdvSampleVsidlProviderTest(
         'Querying VSIDL Provider Diagnostics from VM {from_vm} to VM {to_vm}.'
         ' Received response: DiagnosticsDeclaration {{ data_item:'
         ' [DataItem {{ id: "data_item", message_name:'
-        ' "com.sdv.google.sample.vsidl_provider.DataItem", is_writable: false,'
+        ' "com.android.sdv.sample.vsidl_provider.DataItem", is_writable: false,'
         ' special_fields: SpecialFields {{ unknown_fields: UnknownFields {{'
         ' fields: None }}, cached_size: CachedSize {{ size: 0 }} }} }}],'
         ' io_control: [], routine: [Routine {{ id: "routine", start:'
         ' MessageField(Some(Method {{ request:'
-        ' "com.sdv.google.sample.vsidl_provider.DataItem", response:'
+        ' "com.android.sdv.sample.vsidl_provider.DataItem", response:'
         ' "google.protobuf.Timestamp", special_fields: SpecialFields {{'
         ' unknown_fields: UnknownFields {{ fields: None }}, cached_size:'
         ' CachedSize {{ size: 0 }} }} }})), stop: MessageField(Some(Method {{'
         ' request: "google.protobuf.Empty", response:'
-        ' "com.sdv.google.sample.vsidl_provider.TirePressure", special_fields:'
+        ' "com.android.sdv.sample.vsidl_provider.TirePressure", special_fields:'
         ' SpecialFields {{ unknown_fields: UnknownFields {{ fields: None }},'
         ' cached_size: CachedSize {{ size: 0 }} }} }})), result:'
         ' MessageField(Some(Method {{ request: "google.protobuf.Empty",'
