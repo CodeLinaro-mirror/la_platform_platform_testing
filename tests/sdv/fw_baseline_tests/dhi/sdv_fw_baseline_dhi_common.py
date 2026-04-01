@@ -18,11 +18,23 @@ import logging
 
 from mobly import asserts
 from sdv_test_fw.device import sdv_device
+from sdv_test_fw.device import sdv_property
 from sdv_test_fw.device.dhi import device_host_interaction
 
 
 class SdvFwBaselineDHICommon:
     """Common device-level assertions and logic for DHI tests."""
+
+    def _verify_instance_name_after_booting(self, device: sdv_device.SdvDevice):
+        """Verifies that the instance name after booting matches the original one."""
+        instance_name = device.adb().prop.get(
+            sdv_property.SdvDeviceProperty.INSTANCE_NAME
+        )
+        asserts.assert_equal(
+            instance_name,
+            device.info.instance_name,
+            msg='Instance name changed after booting.',
+        )
 
     def verify_remote_instantiation(self, device: sdv_device.SdvDevice):
         asserts.assert_equal(device.vm.implementation_info, "remote CF VM")
@@ -42,6 +54,10 @@ class SdvFwBaselineDHICommon:
         except device_host_interaction.DeviceHostInteractionError as e:
             asserts.fail(f"Not possible to start VM: {e}")
 
+        # Instance name after booting must match the one before the VM was
+        # stopped.
+        self._verify_instance_name_after_booting(device)
+
     def verify_stop_start_vm(self, device: sdv_device.SdvDevice):
         self.verify_stop_vm(device)
         self.verify_start_vm(device)
@@ -52,11 +68,19 @@ class SdvFwBaselineDHICommon:
         except device_host_interaction.DeviceHostInteractionError as e:
             asserts.fail(f"Not possible to restart VM: {e}")
 
+        # Instance name after booting must match the one before the VM was
+        # restarted.
+        self._verify_instance_name_after_booting(device)
+
     def verify_powerwash_vm(self, device: sdv_device.SdvDevice):
         try:
             device.vm.powerwash()
         except device_host_interaction.DeviceHostInteractionError as e:
             asserts.fail(f"Not possible to powerwash VM: {e}")
+
+        # Instance name after booting must match the one before the VM was
+        # powerwashed.
+        self._verify_instance_name_after_booting(device)
 
     def verify_powerbtn_vm(self, device: sdv_device.SdvDevice):
         try:

@@ -122,11 +122,6 @@ class SdvFWBaselineDHITwoVMTest(
 
         Verify only the affected device is offline after stopping.
         """
-        # TODO(497740110): Re-enable for all once local issue is fixed.
-        asserts.skip_if(
-            self.is_local_run(),
-            "Start does not work locally for multiVM. See b/497740110",
-        )
         device = self.get_device(device_tag)
 
         self.verify_stop_vm(device)
