@@ -18,7 +18,7 @@ This class is not intended to be imported directly outside of the SDV Test
 Framework library. Use SdvDevice instead.
 """
 
-import multiprocessing
+import subprocess
 import time
 from typing import List
 
@@ -316,26 +316,62 @@ class SdvAdb:
     def execute_shell_command_in_subprocess(
         self, subprocess_name, shell_command
     ):
+        if subprocess_name in self.__subprocess_map:
+            raise Exception(
+                f'There is already a subprocess {subprocess_name} running,'
+                ' please use a different identifier.'
+            )
+
         self.log().info(
-            'Executing shell command <%s> in subprocess <%s>',
+            'Executing shell command <%s> in subprocess <%s> using Popen',
             shell_command,
             subprocess_name,
         )
 
-        def execute_command():
-            self.__android_device.adb.shell(shell_command)
+        serial = self.get_device_serial()
+        cmd = ['adb', '-s', serial, 'shell', shell_command]
 
-        # Execute Shell Command In Subprocess
-        subprocess_shell_command = multiprocessing.Process(
-            target=execute_command
-        )
-        subprocess_shell_command.start()
+        try:
+            # Execute Shell Command In Subprocess
+            proc = subprocess.Popen(
+                cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True
+            )
+            # Wait briefly to catch immediate remote errors (e.g., binary not found)
+            time.sleep(0.1)
 
-        # Wait for 1 second to start the process
-        time.sleep(1)
+            status = proc.poll()
+            if status is None:
+                self.log().info('Subprocess <%s> is running.', subprocess_name)
+            elif status == 0:
+                self.log().info(
+                    'Subprocess <%s> completed successfully.', subprocess_name
+                )
+            else:
+                _, err_output = proc.communicate()
+                err_output = err_output.strip() if err_output else 'No output'
 
-        #  Add subprocess to map so that it can be terminated later
-        self.__subprocess_map[subprocess_name] = subprocess_shell_command
+                error_msg = (
+                    f'Subprocess <{subprocess_name}> failed immediately (code'
+                    f' {status}). Error: {err_output}'
+                )
+                raise Exception(error_msg)
+
+            #  Add subprocess to map so that it can be terminated later
+            self.__subprocess_map[subprocess_name] = proc
+
+        except OSError as e:
+            error_msg = (
+                f'Subprocess <{subprocess_name}> encountered an OS error while'
+                f' starting: {e}'
+            )
+            raise Exception(error_msg) from e
+
+        except ValueError as e:
+            error_msg = (
+                f'Subprocess <{subprocess_name}> was called with invalid'
+                f' arguments: {e}'
+            )
+            raise Exception(error_msg) from e
 
     # Check if sub-process is running
     def is_subprocess_running(self, subprocess_name):
@@ -352,14 +388,15 @@ class SdvAdb:
             return False
 
         # Get Subprocess
-        subprocess_shell_command = self.__subprocess_map[subprocess_name]
+        proc = self.__subprocess_map[subprocess_name]
 
-        return subprocess_shell_command.is_alive()
+        # Popen.poll() returns None if the process is still running
+        return proc.poll() is None
 
     # Terminate Subprocess
     def terminate_subprocess(self, subprocess_name):
         self.log().info(
-            'Terminating subprocess <%s>',
+            'Terminating subprocess <%s> using Popen',
             subprocess_name,
         )
 
@@ -370,26 +407,17 @@ class SdvAdb:
             )
             return
 
-        #  Get Subprocess
-        subprocess_shell_command = self.__subprocess_map[subprocess_name]
+        #  Get Popen object
+        proc = self.__subprocess_map[subprocess_name]
 
-        # Terminate Subprocess
-        if subprocess_shell_command.is_alive():
-            subprocess_shell_command.kill()
-            # Wait for 1 second to terminate the process
-            time.sleep(1)
+        if proc.poll() is None:  # Check if still running
+            proc.terminate()
+            try:
+                proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait()
 
-        if subprocess_shell_command.is_alive():
-            subprocess_shell_command.terminate()  # Force Kill
-            # Wait for 1 second to terminate the process
-            time.sleep(1)
-
-        subprocess_shell_command.join()
-
-        if subprocess_shell_command.is_alive():
-            raise Exception(f'Failed to stop subprocess {subprocess_name}')
-
-        #  Remove subprocess from map
         del self.__subprocess_map[subprocess_name]
 
     # Terminate Subprocess
@@ -398,33 +426,8 @@ class SdvAdb:
             'Terminating all subprocesses ',
         )
 
-        for subprocess in self.__subprocess_map:
-            self.log().info(
-                'Terminating subprocess <%s>',
-                subprocess,
-            )
-
-            #  Get Subprocess
-            subprocess_shell_command = self.__subprocess_map[subprocess]
-
-            # Terminate Subprocess
-            if subprocess_shell_command.is_alive():
-                subprocess_shell_command.kill()
-
-            # Wait for 1 second to terminate the process
-            time.sleep(1)
-
-            if subprocess_shell_command.is_alive():
-                subprocess_shell_command.terminate()  # Force Kill
-                subprocess_shell_command.join()
-                # Wait for 1 second to terminate the process
-                time.sleep(1)
-
-            if subprocess_shell_command.is_alive():
-                raise Exception(f'Failed to stop subprocess {subprocess}')
-
-        #  Clear Subprocess Map
-        self.__subprocess_map.clear()
+        for subprocess_name in list(self.__subprocess_map):
+            self.terminate_subprocess(subprocess_name)
 
     # Grep given text from logcat
     def grep_from_logcat(self, grep, logcat_args=None, grep_args=None):
