@@ -25,6 +25,8 @@ from sdv_test_fw.device.sdv_property import SdvDeviceProperty
 
 
 class SdvHmRamSuspendResumeTest(sdv_base_test.SdvBaseTestClass):
+    CONSUMER_PROCESS_TAG = "vm_health_report_publication_consumer_process"
+
     def setup_class(self):
         super().setup_class()
         self.sdv_device_adb = self.get_device('device1').adb()
@@ -38,6 +40,10 @@ class SdvHmRamSuspendResumeTest(sdv_base_test.SdvBaseTestClass):
     def teardown_class(self):
         self.sdv_device_adb.prop.set(SdvDeviceProperty.AUTHZ_ENABLE, self.sdv_authz_enable_value)
         super().teardown_class()
+
+    def teardown_test(self):
+        self.sdv_device_adb.terminate_subprocess(self.CONSUMER_PROCESS_TAG)
+        super().teardown_test()
 
     def suspend_resume_device(self):
         session = self.sdv_device_adb.interactive_session()
@@ -58,7 +64,7 @@ class SdvHmRamSuspendResumeTest(sdv_base_test.SdvBaseTestClass):
 
     def test_no_transient_unhealthy_vm_report_across_suspend_resume_ram_cycles(self):
         self.sdv_device_adb.execute_shell_command_in_subprocess(
-            "vm_health_report_publication_consumer_process",
+            self.CONSUMER_PROCESS_TAG,
             "test_vm_health_subscriber"
         )
 
@@ -82,10 +88,6 @@ class SdvHmRamSuspendResumeTest(sdv_base_test.SdvBaseTestClass):
                 grep_re, grep_args="-E")
             asserts.assert_false(
                 unhealthy_log in logs, msg=f"Found vm unhealthy! logs: {logs}")
-
-        # TODO b/399673375: replace reboot with kill_subprocesses once it works
-        self.sdv_device_adb.reboot_device()
-
 
 if __name__ == "__main__":
     # Start Test Execution Using SDV Test Framework ( STF )

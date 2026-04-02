@@ -40,8 +40,7 @@ class SdvSampleServiceBundleLifecycleTest(
     )
 
     def execute_lifecycle_command(self, start_stop_launch_shutdown_param, lang):
-        return self.sdv_device.adb().execute_shell_command_in_subprocess(
-            "server_process_" + start_stop_launch_shutdown_param + "_" + lang,
+        return self.sdv_device.adb().execute_shell_command(
             self.LIFECYCLE_EXECUTION_COMMAND.format(
                 start_stop_launch_shutdown_param=start_stop_launch_shutdown_param,
                 lang=lang,

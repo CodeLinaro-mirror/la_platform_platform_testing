@@ -28,6 +28,8 @@ class SdvIviSampleApexUpdateTest(sdv_base_test.SdvBaseTestClass, UpdateManagerBa
   SDV_APEX_NAME = 'com.android.sdv.sample.apex.provider'
   IVI_APEX_NAME = 'com.android.sdv.sample.ivi.service'
 
+  IVI_SERVICE_TAG = 'ivi_service_bundle_process'
+
   APEX_HOST_DIR = 'out/host/**'
 
   RUN_IVI_SERVICE_CMD = '/apex/com.android.sdv.sample.ivi.service/bin/ivi_service_bundle_apex_update'
@@ -65,12 +67,7 @@ class SdvIviSampleApexUpdateTest(sdv_base_test.SdvBaseTestClass, UpdateManagerBa
         self.ivi_device.execute_shell_command(f'pm uninstall --versionCode 2 {self.IVI_APEX_NAME}')
         # APEX uninstall will only take effect after reboot
         self.ivi_device.reboot_device_and_verify_logcat()
-
-      # TODO: b/399673375 - remove the following after terminate_subprocess() is fixed, and confirming it's by default called in the teardown method provided by the framework
-      # Locally it can be checked by making sure 'adb shell pidof ivi_service_bundle_apex_update' returns empty after running the test
-      for pid_str in self.check_process_running():
-        pid = int(pid_str)
-        self.ivi_device.execute_shell_command(f'kill {pid}')
+      self.ivi_device.terminate_subprocess(self.IVI_SERVICE_TAG)
       super().teardown_test()
 
   def check_process_running(self):
@@ -98,7 +95,7 @@ class SdvIviSampleApexUpdateTest(sdv_base_test.SdvBaseTestClass, UpdateManagerBa
 
     # Validates version and log for IVI APEX V1 that talks to SDV APEX V1
     self.validate_apex_present(self.ivi_device, f'{self.IVI_APEX_NAME}@1')
-    self.ivi_device.execute_shell_command_in_subprocess(self.RUN_IVI_SERVICE_CMD, self.RUN_IVI_SERVICE_CMD)
+    self.ivi_device.execute_shell_command_in_subprocess(self.IVI_SERVICE_TAG, self.RUN_IVI_SERVICE_CMD)
     polling.wait_and_verify_expected_logs(self.ivi_device, self.IVI_SERVICE_LOG_KEYWORD, self.EXPECTED_DT_SUBSCRIBER_LOG_V1)
     polling.wait_and_verify_expected_logs(self.ivi_device, self.IVI_SERVICE_LOG_KEYWORD, self.EXPECTED_RPC_CLIENT_LOG_V1)
 
@@ -116,7 +113,7 @@ class SdvIviSampleApexUpdateTest(sdv_base_test.SdvBaseTestClass, UpdateManagerBa
     polling.wait_and_verify_expected_logs(self.sdv_core_device, self.DT_PUBLISHER_LOG_KEYWORD, self.EXPECTED_DT_PUBLISHER_LOG_V2)
 
     # Validates log for IVI APEX V1 that talks to SDV APEX V2
-    self.ivi_device.execute_shell_command_in_subprocess(self.RUN_IVI_SERVICE_CMD, self.RUN_IVI_SERVICE_CMD)
+    self.ivi_device.execute_shell_command_in_subprocess(self.IVI_SERVICE_TAG, self.RUN_IVI_SERVICE_CMD)
     # The IVI Service Bundle is already processing the updated Data Tunnel message because it parses the data via reflection
     polling.wait_and_verify_expected_logs(self.ivi_device, self.IVI_SERVICE_LOG_KEYWORD, self.EXPECTED_DT_SUBSCRIBER_LOG_V1)
     polling.wait_and_verify_expected_logs(self.ivi_device, self.IVI_SERVICE_LOG_KEYWORD, self.EXPECTED_DT_SUBSCRIBER_LOG_V2)
@@ -140,7 +137,7 @@ class SdvIviSampleApexUpdateTest(sdv_base_test.SdvBaseTestClass, UpdateManagerBa
     self.ivi_device.execute_shell_command(f'pm install --apex --force-non-staged {apex_destination_path_str}')
     # Validates version and log for IVI APEX V2 that talks to SDV APEX V2
     self.validate_apex_present(self.ivi_device, f'{self.IVI_APEX_NAME}@2')
-    self.ivi_device.execute_shell_command_in_subprocess(self.RUN_IVI_SERVICE_CMD, self.RUN_IVI_SERVICE_CMD)
+    self.ivi_device.execute_shell_command_in_subprocess(self.IVI_SERVICE_TAG, self.RUN_IVI_SERVICE_CMD)
     polling.wait_and_verify_expected_logs(self.ivi_device, self.IVI_SERVICE_LOG_KEYWORD, self.EXPECTED_DT_SUBSCRIBER_LOG_V1)
     polling.wait_and_verify_expected_logs(self.ivi_device, self.IVI_SERVICE_LOG_KEYWORD, self.EXPECTED_DT_SUBSCRIBER_LOG_V2)
     polling.wait_and_verify_expected_logs(self.ivi_device, self.IVI_SERVICE_LOG_KEYWORD, self.EXPECTED_RPC_CLIENT_LOG_V2)

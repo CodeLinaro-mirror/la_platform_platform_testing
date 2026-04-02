@@ -81,15 +81,8 @@ class SdvE2ETelemetryVpmIntegrationTest(
         self.sdv_device.adb().root_device()
 
     def execute_vepsm_command(self, *args: List[str]) -> None:
-        def terminate():
-            # TODO: b/399673375 - This does not work for whatever reason.
-            # self.sdv_device.adb().terminate_subprocess(log_file)
-
-            # TODO: b/428207473 Update the test to use interactive sessions similar to
-            # e2e_tests/vpm/sdv-vpm-power-suspend.py
-            self.sdv_device.adb().execute_shell_command(
-                shlex_join(['pkill', '-f', 'vepsm'])
-            )
+        def terminate(log_file: str):
+            self.sdv_device.adb().terminate_subprocess(log_file)
 
         while True:
             log_file = (
@@ -101,7 +94,7 @@ class SdvE2ETelemetryVpmIntegrationTest(
             for _ in range(10):
                 log = self.sdv_device.adb().read_file(log_file)
                 if 'Received power-state-report' in log:
-                    terminate()
+                    terminate(log_file)
                     return
                 else:
                     self.sdv_device.adb().log().info(
@@ -110,7 +103,7 @@ class SdvE2ETelemetryVpmIntegrationTest(
                     )
                 sleep(0.5)
 
-            terminate()
+            terminate(log_file)
 
     def suspend_and_resume(self):
         self.execute_vepsm_command('power-state', 'power-on')

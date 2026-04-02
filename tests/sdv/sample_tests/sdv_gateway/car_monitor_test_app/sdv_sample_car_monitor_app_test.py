@@ -40,6 +40,12 @@ class SdvSampleCarMonitorAppTest(sdv_base_test.SdvBaseTestClass):
     DT_SUBSCRIBER_CMD = 'sdv_dt_mw_subscriber_rs'
     SUNROOF_CLIENT_CMD = 'sdv_mw_sunroof_client'
 
+    CLUSTER_SERVER_TAG = 'cluster_server'
+    TPMS_SERVER_TAG = 'tpms_server'
+    DT_PUBLISHER_TAG = 'dt_publisher'
+    DT_SUBSCRIBER_TAG = 'dt_subscriber'
+    SUNROOF_CLIENT_TAG = 'sunroof_client'
+
     NATIVE_CLIENT_LOG_TAG = 'libsdvgatewayclient:'
     CAR_MONITOR_APP_LOG_TAG = 'SdvCarMonitorTestApp:'
     CLUSTER_SERVER_LOG_TAG = 'cluster_server:'
@@ -115,9 +121,10 @@ class SdvSampleCarMonitorAppTest(sdv_base_test.SdvBaseTestClass):
         no messages indicating RPC client are received during a specified duration.
         """
         logging.info(f"VERIFICATION: Ensuring no new DT messages are received for {duration_seconds} seconds")
-
+        # Terminate the DT publisher subprocess first to avoid any subprocess with same tag.
+        self.core_vm_device.terminate_subprocess(self.DT_PUBLISHER_TAG)
         self.core_vm_device.execute_shell_command_in_subprocess(
-            self.DT_PUBLISHER_CMD, self.DT_PUBLISHER_CMD)
+            self.DT_PUBLISHER_TAG, self.DT_PUBLISHER_CMD)
         time.sleep(duration_seconds)
         logcat_output = self.ivi_vm_device.execute_shell_command('logcat -d')
 
@@ -137,21 +144,11 @@ class SdvSampleCarMonitorAppTest(sdv_base_test.SdvBaseTestClass):
         self.ivi_vm_device.execute_shell_command(self.CLOSE_APP_CMD)
         self.ivi_vm_device.clear_logcat()
         self.core_vm_device.root_device()
-        # TODO: b/399673375 - remove the following after terminate_subprocess() is fixed, and confirming it's by default called in the teardown method provided by the framework
-        self._kill_service(self.core_vm_device, self.CLUSTER_SERVER_CMD)
-        self._kill_service(self.core_vm_device, self.TPMS_SERVER_CMD)
-        self._kill_service(self.core_vm_device, self.DT_PUBLISHER_CMD)
-        self._kill_service(self.core_vm_device, self.DT_SUBSCRIBER_CMD)
-        self._kill_service(self.core_vm_device, self.SUNROOF_CLIENT_CMD)
         self.core_vm_device.clear_logcat()
 
     def teardown_test(self):
         self.core_vm_device.terminate_all_subprocesses()
         super().teardown_test()
-
-    def _kill_service(self, device, service_name):
-        """Kills all the processes that are running the service."""
-        device.execute_shell_command(f'killall {service_name}', False)
 
     def test_internet_connectivity(self):
         self.ivi_vm_device.execute_shell_command(self.OPEN_APP_CMD)
@@ -171,10 +168,10 @@ class SdvSampleCarMonitorAppTest(sdv_base_test.SdvBaseTestClass):
 
     def test_cluster_server_sample(self):
         self.core_vm_device.execute_shell_command_in_subprocess(
-            self.CLUSTER_SERVER_CMD, self.CLUSTER_SERVER_CMD
+            self.CLUSTER_SERVER_TAG, self.CLUSTER_SERVER_CMD
         )
         self.core_vm_device.execute_shell_command_in_subprocess(
-            self.TPMS_SERVER_CMD, self.TPMS_SERVER_CMD
+            self.TPMS_SERVER_TAG, self.TPMS_SERVER_CMD
         )
         self.ivi_vm_device.execute_shell_command(self.OPEN_APP_CMD)
 
@@ -196,7 +193,7 @@ class SdvSampleCarMonitorAppTest(sdv_base_test.SdvBaseTestClass):
 
     def test_dt_publisher_sample(self):
         self.core_vm_device.execute_shell_command_in_subprocess(
-            self.DT_PUBLISHER_CMD, self.DT_PUBLISHER_CMD
+            self.DT_PUBLISHER_TAG, self.DT_PUBLISHER_CMD
         )
         self.ivi_vm_device.execute_shell_command(self.OPEN_APP_CMD)
         SdvSampleCarMonitorAppTest.wait_and_verify_expected_logs(
@@ -212,7 +209,7 @@ class SdvSampleCarMonitorAppTest(sdv_base_test.SdvBaseTestClass):
 
     def test_publish_tire_pressure_data_through_dt_sample(self):
         self.core_vm_device.execute_shell_command_in_subprocess(
-            self.DT_PUBLISHER_CMD, self.DT_PUBLISHER_CMD
+            self.DT_PUBLISHER_TAG, self.DT_PUBLISHER_CMD
         )
         self.ivi_vm_device.execute_shell_command(self.OPEN_APP_CMD)
         SdvSampleCarMonitorAppTest.wait_and_verify_expected_logs(
@@ -221,7 +218,7 @@ class SdvSampleCarMonitorAppTest(sdv_base_test.SdvBaseTestClass):
             expected_result=self.EXPECTED_DT_PUBLISHER_LOG,
         )
         self.core_vm_device.execute_shell_command_in_subprocess(
-            self.DT_SUBSCRIBER_CMD, self.DT_SUBSCRIBER_CMD
+            self.DT_SUBSCRIBER_TAG, self.DT_SUBSCRIBER_CMD
         )
         self.ivi_vm_device.execute_shell_command(
             self.BROADCAST_PUBLISH_TIRE_PRESSURE_EVENT_CMD
@@ -239,11 +236,8 @@ class SdvSampleCarMonitorAppTest(sdv_base_test.SdvBaseTestClass):
             grep_text=self.SUNROOF_SERVER_LOG_TAG,
             expected_result=self.EXPECTED_SUNROOF_SERVER_LOG,
         )
-        self.core_vm_device.execute_shell_command(
-            self.SUNROOF_CLIENT_CMD, self.SUNROOF_CLIENT_CMD
-        )
-        self.core_vm_device.execute_shell_command(
-            self.SUNROOF_CLIENT_CMD, self.SUNROOF_CLIENT_CMD
+        self.core_vm_device.execute_shell_command_in_subprocess(
+            self.SUNROOF_CLIENT_TAG, self.SUNROOF_CLIENT_CMD
         )
         SdvSampleCarMonitorAppTest.wait_and_verify_expected_logs(
             sdv_device=self.core_vm_device,
@@ -283,11 +277,11 @@ class SdvSampleCarMonitorAppTest(sdv_base_test.SdvBaseTestClass):
         internal logs and functional data transmission.
         """
         self.core_vm_device.execute_shell_command_in_subprocess(
-            self.CLUSTER_SERVER_CMD, self.CLUSTER_SERVER_CMD)
+            self.CLUSTER_SERVER_TAG, self.CLUSTER_SERVER_CMD)
         self.core_vm_device.execute_shell_command_in_subprocess(
-            self.TPMS_SERVER_CMD, self.TPMS_SERVER_CMD)
+            self.TPMS_SERVER_TAG, self.TPMS_SERVER_CMD)
         self.core_vm_device.execute_shell_command_in_subprocess(
-            self.DT_PUBLISHER_CMD, self.DT_PUBLISHER_CMD)
+            self.DT_PUBLISHER_TAG, self.DT_PUBLISHER_CMD)
 
         self.ivi_vm_device.execute_shell_command(self.OPEN_APP_CMD)
         SdvSampleCarMonitorAppTest.wait_and_verify_expected_logs(
@@ -334,11 +328,11 @@ class SdvSampleCarMonitorAppTest(sdv_base_test.SdvBaseTestClass):
         stops and can be resumed after restart.
         """
         self.core_vm_device.execute_shell_command_in_subprocess(
-            self.CLUSTER_SERVER_CMD, self.CLUSTER_SERVER_CMD)
+            self.CLUSTER_SERVER_TAG, self.CLUSTER_SERVER_CMD)
         self.core_vm_device.execute_shell_command_in_subprocess(
-            self.TPMS_SERVER_CMD, self.TPMS_SERVER_CMD)
+            self.TPMS_SERVER_TAG, self.TPMS_SERVER_CMD)
         self.core_vm_device.execute_shell_command_in_subprocess(
-            self.DT_PUBLISHER_CMD, self.DT_PUBLISHER_CMD)
+            self.DT_PUBLISHER_TAG, self.DT_PUBLISHER_CMD)
 
         self.ivi_vm_device.execute_shell_command(self.OPEN_APP_CMD)
         SdvSampleCarMonitorAppTest.wait_and_verify_expected_logs(
