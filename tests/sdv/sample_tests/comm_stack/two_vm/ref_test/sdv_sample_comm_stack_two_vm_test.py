@@ -19,6 +19,7 @@ import logging
 import helper
 from sdv_perfetto import perfetto_collector, collector_config
 from sdv_perfetto import perfetto_trace_processor
+from sdv_test_fw.verification import polling
 from sdv_test_fw.test_execution import sdv_base_test, sdv_test_runner
 
 
@@ -124,24 +125,25 @@ class SdvSampleCommStackTwoVMTest(sdv_base_test.SdvBaseTestClass):
         result_pub = self.sdv_device_1.execute_shell_command_in_subprocess_log(
             helper.COMM_STACK_PUB_COMMAND.format(message_size, helper.QUANTITY[val], helper.INTERVAL_MSEC[val])
         )
-        result_sub_1 = self.sdv_device_1.execute_shell_command(
-            helper.COMM_STACK_SUB_COMMAND.format(helper.QUANTITY[val] // 10)
-        )
-        result_sub_2 = self.sdv_device_2.execute_shell_command(
-            helper.COMM_STACK_SUB_COMMAND.format(helper.QUANTITY[val] // 10)
+        sub_command = helper.COMM_STACK_SUB_COMMAND.format(helper.QUANTITY[val] // 10)
+        expected_result = helper.COMM_STACK_SUB_EXPECTED_RESULT.format(helper.QUANTITY[val] // 10)
+
+        polling.wait_for_true(
+            lambda: helper.is_log_matching(
+                expected_result,
+                self.sdv_device_1.execute_shell_command(sub_command)
+            ),
+            timeout=5,
+            assert_msg=f'Subscriber 1 output did not contain the expected result: {expected_result}'
         )
 
-        asserts.assert_true(
-            helper.is_log_matching(helper.COMM_STACK_SUB_EXPECTED_RESULT.format(
-                    helper.QUANTITY[val] // 10
-                ), result_sub_1),
-            f'Expected result : {helper.COMM_STACK_SUB_EXPECTED_RESULT} \n matching failed with actual result: {result_sub_1}'
-        )
-        asserts.assert_true(
-            helper.is_log_matching(helper.COMM_STACK_SUB_EXPECTED_RESULT.format(
-                    helper.QUANTITY[val] // 10
-                ), result_sub_2),
-            f'Expected result : {helper.COMM_STACK_SUB_EXPECTED_RESULT} \n matching failed with actual result: {result_sub_2}'
+        polling.wait_for_true(
+            lambda: helper.is_log_matching(
+                expected_result,
+                self.sdv_device_2.execute_shell_command(sub_command)
+            ),
+            timeout=5,
+            assert_msg=f'Subscriber 2 output did not contain the expected result: {expected_result}'
         )
 
         result_last_message_1 = self.sdv_device_1.execute_shell_command(

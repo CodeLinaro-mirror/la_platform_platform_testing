@@ -19,6 +19,7 @@ import logging
 import helper
 from sdv_perfetto import perfetto_collector
 from sdv_perfetto import perfetto_trace_processor
+from sdv_test_fw.verification import polling
 from sdv_test_fw.test_execution import sdv_base_test
 from sdv_test_fw.test_execution import sdv_test_runner
 
@@ -100,19 +101,19 @@ class SdvSampleCommStackOneVMTest(sdv_base_test.SdvBaseTestClass):
         result_pub = self.sdv_device.execute_shell_command_in_subprocess_log(pub_command)
 
         sub_command = helper.COMM_STACK_SUB_COMMAND.format(helper.QUANTITY[val] // 10)
-        result_sub = self.sdv_device.execute_shell_command(sub_command)
+        expected_result = helper.COMM_STACK_SUB_EXPECTED_RESULT.format(helper.QUANTITY[val] // 10)
 
-        asserts.assert_true(
-            helper.is_log_matching(
-                helper.COMM_STACK_SUB_EXPECTED_RESULT.format(
-                    helper.QUANTITY[val] // 10
-                ),
-                result_sub,
+        polling.wait_for_true(
+            lambda: helper.is_log_matching(
+                expected_result,
+                self.sdv_device.execute_shell_command(sub_command)
             ),
-            'Expected result :'
-            f' {helper.COMM_STACK_SUB_EXPECTED_RESULT.format(helper.QUANTITY[val] // 10)} \n'
-            f' matching failed with actual result: {result_sub} \n'
-            f'command was: {sub_command}'
+            timeout=5,
+            assert_msg=(
+                f'Expected result : {expected_result} \n'
+                f' matching failed. \n'
+                f'command was: {sub_command}'
+            )
         )
 
         result_last_message = self.sdv_device.execute_shell_command(

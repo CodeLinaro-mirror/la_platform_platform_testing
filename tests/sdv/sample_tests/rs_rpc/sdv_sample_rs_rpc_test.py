@@ -14,12 +14,12 @@
 
 """SDV CommStack RS RPC Test"""
 
-from mobly import asserts
 import logging
 import helper
 
 from sdv_perfetto import perfetto_collector
 from sdv_perfetto import perfetto_trace_processor
+from sdv_test_fw.verification import polling
 from sdv_test_fw.test_execution import sdv_base_test, sdv_test_runner
 
 
@@ -95,12 +95,12 @@ class SdvSampleRsRpcTest(sdv_base_test.SdvBaseTestClass):
 
     # Check the log to see if the rpc client has started
     logging.info('checking logcat if the rpc client has started')
-    logcat_result = self.sdv_device_1.grep_from_logcat(self.LOGCAT_GREP_TEXT)
-    asserts.assert_in(
-          self.LOGCAT_EXPECTED_TEXT,
-          logcat_result,
-          f'The content [{self.LOGCAT_EXPECTED_TEXT}] was not found in the log'
-          f' [{logcat_result}]',
+    polling.wait_and_verify_expected_logs(
+          sdv_device=self.sdv_device_1,
+            grep_text=self.LOGCAT_GREP_TEXT,
+            expected_result=self.LOGCAT_EXPECTED_TEXT,
+            assert_msg=f'The content [{self.LOGCAT_EXPECTED_TEXT}] was not found in the log',
+            timeout=10
           )
 
   def teardown_test(self):

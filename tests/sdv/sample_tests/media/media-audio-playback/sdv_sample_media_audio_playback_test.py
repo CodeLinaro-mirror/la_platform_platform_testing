@@ -59,6 +59,8 @@ class SdvSampleMediaAudioPlaybackTest(sdv_base_test.SdvBaseTestClass, parameteri
     self.sdv_device.execute_shell_command_in_subprocess(
         'tinycap', f'tinycap2 /data/local/tmp/{filename} -D4 -d1 -t {duration}'
     )
+    # TODO(b/496194076) - Replace this sleep with polling for tinycap2 to finish initialization.
+    time.sleep(1)
 
   def audio_record_stop(self):
     """Starts audio recording on the device."""
