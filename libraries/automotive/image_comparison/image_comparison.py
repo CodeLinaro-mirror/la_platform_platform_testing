@@ -163,6 +163,10 @@ class CompareImagesUsingMSE(ImageComparator):
       self._golden_image = cv2.cvtColor(golden_image, cv2.COLOR_BGR2RGB)
       self._test_image = cv2.cvtColor(test_image, cv2.COLOR_BGR2RGB)
 
+      # Check if test image is solid color (common failure mode)
+      # Using np.unique is efficient for numpy arrays.
+      self._is_test_image_solid = len(np.unique(self._test_image)) <= 1
+
       image_size = (self._golden_image.shape[1],self._golden_image.shape[0])
 
       # apply the exclusion mask
@@ -170,7 +174,7 @@ class CompareImagesUsingMSE(ImageComparator):
         mask = self._create_exclusion_mask(image_size)
         self.apply_exclusion_mask(mask)
 
-      self._diff_image = cv2.subtract(self._golden_image, self._test_image)
+      self._diff_image = cv2.absdiff(self._golden_image, self._test_image)
 
     except Exception as e:
       raise ImageComparisonError(
@@ -185,13 +189,22 @@ class CompareImagesUsingMSE(ImageComparator):
     )
     # Convert PIL mask to a Numpy array
     mask_np = np.array(mask)
-    # Apply the mask
+    # Apply the mask. OpenCV's bitwise_and requires two input arrays.
+    # We AND the image with itself to keep the original pixels where
+    # the mask is non-zero, and set them to zero elsewhere.
     self._golden_image = cv2.bitwise_and(self._golden_image, self._golden_image, mask=mask_np)
-    self._test_image = cv2.bitwise_and(self._test_image, self._golden_image, mask=mask_np)
+    self._test_image = cv2.bitwise_and(self._test_image, self._test_image, mask=mask_np)
 
   def are_images_similar(self) -> bool:
+    if getattr(self, '_is_test_image_solid', False):
+      logging.info(
+          f'{_LOG_TAG}: Test image is a solid color. Failing comparison.'
+      )
+      return False
+
     height, width, _ = self._golden_image.shape
-    error_margin = np.sum(self._diff_image**2)
+    diff_float = self._diff_image.astype(float)
+    error_margin = np.sum(diff_float**2)
     mse = error_margin / (height * width)
     logging.info(
         f'{_LOG_TAG}: MSE value: {mse:.2f} (Threshold:'
@@ -247,6 +260,8 @@ class CompareImagesUsingPIL(ImageComparator):
       self._golden_image = golden_image
       self._test_image = test_image
 
+      self._is_test_image_solid = bool(self._test_image.getcolors(1))
+
       if self._exclude_area or self._include_area:
         mask = self._create_exclusion_mask(self._golden_image.size)
         self.apply_exclusion_mask(mask)
@@ -278,6 +293,12 @@ class CompareImagesUsingPIL(ImageComparator):
 
   def are_images_similar(self) -> bool:
     if not self._diff_image:
+      return False
+
+    if getattr(self, '_is_test_image_solid', False):
+      logging.info(
+          f'{_LOG_TAG}: Test image is a solid color. Failing comparison.'
+      )
       return False
 
     diff_bbox = self._diff_image.getbbox()
@@ -315,3 +336,4 @@ class CompareImagesUsingPIL(ImageComparator):
         f' {highlighted_diff_image_path}'
     )
     highlighted_diff_image.save(highlighted_diff_image_path)
+
