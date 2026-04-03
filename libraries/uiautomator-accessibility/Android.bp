@@ -38,19 +38,15 @@ android_library {
     name: "uiautomator-accessibility",
     defaults: ["uiautomator-accessibility_defaults"],
     static_libs: [
-        // This lib should have minimal dependencies, and never depend on sysui or launcher targets.
+        "aatf",
         "androidx.test.uiautomator_uiautomator",
         "androidx.test.runner",
         "androidx.test.rules",
-        "aatf",
-        "truth",
-        "junit",
-    ],
-    libs: [
         "hamcrest-library",
+        "junit",
         "microbenchmark-device-lib",
+        "truth",
     ],
-
     srcs: [
         // Note: this library should be kotlin first.
         // Unless absolutely necessary, try not to add java files here.
