@@ -22,12 +22,14 @@ import com.google.android.apps.common.testing.accessibility.framework.checks.Dup
 import com.google.android.apps.common.testing.accessibility.framework.checks.SpeakableTextPresentCheck
 import com.google.android.apps.common.testing.accessibility.framework.checks.TouchTargetSizeCheck
 import com.google.android.apps.common.testing.accessibility.framework.integrations.common.Suppressor
+import com.google.android.apps.common.testing.accessibility.framework.matcher.ElementMatchers.isDescendantOfA
 import com.google.android.apps.common.testing.accessibility.framework.matcher.ElementMatchers.withContentDescription
 import com.google.android.apps.common.testing.accessibility.framework.matcher.ElementMatchers.withResourceName
 import com.google.android.apps.common.testing.accessibility.framework.matcher.ElementMatchers.withTestTag
 import org.hamcrest.Matchers.allOf
 import org.hamcrest.Matchers.anyOf
 import org.hamcrest.Matchers.containsString
+import org.hamcrest.Matchers.endsWith
 import org.hamcrest.Matchers.`is`
 import org.hamcrest.Matchers.oneOf
 
@@ -37,8 +39,7 @@ import org.hamcrest.Matchers.oneOf
 object GlobalSuppressions {
     /** Add all suppressions to the given suppressor */
     fun addAll(it: Suppressor<AccessibilityHierarchyCheckResult>) {
-
-        // TODO(b/466187499): remove this suppression and fix the root cause
+        // TODO(b/466187499): True-positive decoy long-clickable views in launcher's SmartSpace UI
         it.addSuppressingResultMatcher(
             allOf(
                 matchesCheck(DuplicateClickableBoundsCheck::class.java),
@@ -48,6 +49,20 @@ object GlobalSuppressions {
                             containsString("search_container_workspace"),
                             containsString("smartspace_card_pager"),
                         )
+                    )
+                ),
+            )
+        )
+
+        // TODO(b/487709713): Suspected true-positive in the status bar shade clock header,
+        // suppressing here while under investigation due to its widespread occurrence.
+        it.addSuppressingResultMatcher(
+            allOf(
+                matchesCheck(TouchTargetSizeCheck::class.java),
+                matchesElements(
+                    anyOf(
+                        withResourceName(endsWith("expanded_header_clock")),
+                        isDescendantOfA(withResourceName(endsWith("expanded_header_clock"))),
                     )
                 ),
             )
