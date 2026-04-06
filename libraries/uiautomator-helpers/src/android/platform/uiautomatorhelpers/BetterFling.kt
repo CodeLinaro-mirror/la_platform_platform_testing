@@ -20,7 +20,7 @@ import android.graphics.Rect
 import android.platform.uiautomatorhelpers.DeviceHelpers.context
 import android.platform.uiautomatorhelpers.DeviceHelpers.uiDevice
 import android.platform.uiautomatorhelpers.SwipeUtils.calculateStartEndPoint
-import android.platform.uiautomatorhelpers.TracingUtils.trace
+import com.android.app.tracing.traceSection
 import android.util.TypedValue
 import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.UiObject2
@@ -57,7 +57,7 @@ object BetterFling {
         val (start, stop) =
             calculateStartEndPoint(rect, direction, percentage, marginDp.dpToPx().toInt())
 
-        trace("Fling $start -> $stop") {
+        traceSection("Fling $start -> $stop") {
             uiDevice.performActionAndWait(
                 { BetterSwipe.swipe(start, stop, duration) },
                 Until.scrollFinished(Direction.reverse(direction)),

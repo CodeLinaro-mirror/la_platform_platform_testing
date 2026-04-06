@@ -22,7 +22,7 @@ import android.content.Context
 import android.graphics.PointF
 import android.os.Bundle
 import android.os.SystemClock.uptimeMillis
-import android.platform.uiautomatorhelpers.TracingUtils.trace
+import com.android.app.tracing.traceSection
 import android.platform.uiautomatorhelpers.WaitUtils.ensureThat
 import android.platform.uiautomatorhelpers.WaitUtils.waitFor
 import android.platform.uiautomatorhelpers.WaitUtils.waitForNullable
@@ -193,15 +193,15 @@ object DeviceHelpers {
     fun UiDevice.waitForNullableObjects(
         selector: BySelector,
         timeout: Duration = SHORT_WAIT,
-    ): List<UiObject2>? = DeviceHelpers.waitForNullableObjects(selector, timeout)
+    ): List<UiObject2>? = DeviceHelpers.waitForPossibleEmpty(selector, timeout)
 
     /** Returns [true] when the [selector] is visible. */
     fun hasObject(selector: BySelector): Boolean =
-        trace("Checking if device has $selector") { uiDevice.hasObject(selector) }
+        traceSection("Checking if device has $selector") { uiDevice.hasObject(selector) }
 
     /** Finds an object with this selector and clicks on it. */
     fun BySelector.click() {
-        trace("Clicking $this") { waitForObj(this).click() }
+        traceSection("Clicking $this") { waitForObj(this).click() }
     }
 
     /**
@@ -274,7 +274,7 @@ object DeviceHelpers {
         timeout: Duration = LONG_WAIT,
         errorProvider: (() -> String)? = null,
     ) {
-        uiDevice.assertVisibility(
+        assertVisibility(
             selector = this,
             visible = true,
             timeout = timeout,
@@ -289,7 +289,7 @@ object DeviceHelpers {
         timeout: Duration = LONG_WAIT,
         errorProvider: (() -> String)? = null,
     ) {
-        uiDevice.assertVisibility(
+        assertVisibility(
             selector = this,
             visible = false,
             timeout = timeout,
@@ -317,7 +317,7 @@ object DeviceHelpers {
      */
     @JvmStatic
     fun shell(command: String): String {
-        trace("Executing shell command: $command") {
+        traceSection("Executing shell command: $command") {
             Log.d(TAG, "Executing Shell Command: $command at ${uptimeMillis()}ms")
             return try {
                 uiDevice.executeShellCommand(command)
@@ -372,7 +372,7 @@ object DeviceHelpers {
         interpolator: TimeInterpolator = FLING_GESTURE_INTERPOLATOR,
         displayId: Int = DEFAULT_DISPLAY,
     ) {
-        trace("Swiping ($startX,$startY) -> ($endX,$endY)") {
+        traceSection("Swiping ($startX,$startY) -> ($endX,$endY)") {
             BetterSwipe.swipe(
                 PointF(startX.toFloat(), startY.toFloat()),
                 PointF(endX.toFloat(), endY.toFloat()),

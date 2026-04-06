@@ -18,7 +18,7 @@ package android.platform.uiautomatorhelpers
 import android.graphics.Rect
 import android.platform.uiautomatorhelpers.DeviceHelpers.uiDevice
 import android.platform.uiautomatorhelpers.SwipeUtils.calculateStartEndPoint
-import android.platform.uiautomatorhelpers.TracingUtils.trace
+import com.android.app.tracing.traceSection
 import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
@@ -44,7 +44,7 @@ object BetterScroll {
     fun scroll(rect: Rect, direction: Direction, percentage: Float = DEFAULT_PERCENTAGE) {
         val (start, stop) = calculateStartEndPoint(rect, direction, percentage)
 
-        trace("Scrolling $start -> $stop") {
+        traceSection("Scrolling $start -> $stop") {
             uiDevice.performActionAndWait(
                 { BetterSwipe.swipe(start, stop) { pause() } },
                 Until.scrollFinished(Direction.reverse(direction)),
