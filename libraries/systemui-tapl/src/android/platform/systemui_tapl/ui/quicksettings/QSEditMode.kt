@@ -40,6 +40,10 @@ class QSEditMode(val displayId: Int = DEFAULT_DISPLAY) {
     private val editModeTitleSelector = By.text(EDIT_MODE_TITLE_TEXT).displayId(displayId)
     private val backArrowSelector = By.desc(BACK_ARROW_CONTENT_DESCRIPTION).displayId(displayId)
     private val removeButtonSelector = By.hasChild(By.text(REMOVE_BUTTON_TEXT)).displayId(displayId)
+    private val editModeLayoutTabRootSelector =
+        sysuiResSelector(EDIT_MODE_LAYOUT_TAB_ROOT_TAG, displayId)
+    private val editTabSelector = By.hasChild(By.text(EDIT_TAB_TEXT)).displayId(displayId)
+    private val layoutTabSelector = By.hasChild(By.text(LAYOUT_TAB_TEXT)).displayId(displayId)
 
     init {
         editModeTitleSelector.assertVisible()
@@ -96,6 +100,31 @@ class QSEditMode(val displayId: Int = DEFAULT_DISPLAY) {
     }
 
     /**
+     * Long presses [source] and drags to [target]
+     *
+     * This will throw an error if [source] or [target] isn't found.
+     */
+    fun longPressAndDrag(source: QSEditShadeComponent, target: QSEditShadeComponent) {
+        BetterSwipe.swipe(source.getClickTarget()) {
+            // Pause before the swipe to simulate a long press
+            pause()
+
+            // Get the target's click target after the long press to ensure it's not stale.
+            val endTarget = target.getClickTarget()
+
+            // Drag to the target's center
+            to(
+                end = endTarget,
+                duration = Duration.ofMillis(1000),
+                interpolator = DecelerateInterpolator(),
+            )
+
+            // Pause at the end of the gesture before releasing to make sure the list is updated
+            pause()
+        }
+    }
+
+    /**
      * Clicks on the top app bar Remove button
      *
      * Throws an [AssertionError] if the button isn't clickable
@@ -116,6 +145,44 @@ class QSEditMode(val displayId: Int = DEFAULT_DISPLAY) {
     fun assertRemoveButtonState(isEnabled: Boolean) {
         val uiObject = waitForObj(removeButtonSelector)
         assertEquals(isEnabled, uiObject.isEnabled)
+    }
+
+    /**
+     * Clicks on the bottom Edit tab button
+     *
+     * Throws an [AssertionError] if the button isn't clickable
+     */
+    fun selectEditTab() {
+        with(waitForObj(editTabSelector)) {
+            assertTrue(isClickable)
+            click()
+        }
+        currentTilesGridSelector.assertVisible()
+        assertEditTabSelected()
+    }
+
+    /**
+     * Clicks on the bottom Layout tab button
+     *
+     * Throws an [AssertionError] if the button isn't clickable
+     */
+    fun selectLayoutTab() {
+        with(waitForObj(layoutTabSelector)) {
+            assertTrue(isClickable)
+            click()
+        }
+        editModeLayoutTabRootSelector.assertVisible()
+        assertLayoutTabSelected()
+    }
+
+    /** Assert that the bottom Edit tab is selected. */
+    private fun assertEditTabSelected() {
+        with(waitForObj(editTabSelector)) { assertTrue(this.isSelected) }
+    }
+
+    /** Assert that the bottom Layout tab is selected. */
+    private fun assertLayoutTabSelected() {
+        with(waitForObj(layoutTabSelector)) { assertTrue(this.isSelected) }
     }
 
     private fun UiObject2.scrollUntilFound(selector: BySelector, scrollingUp: Boolean): UiObject2? {
@@ -148,5 +215,14 @@ class QSEditMode(val displayId: Int = DEFAULT_DISPLAY) {
 
         // https://hsv.googleplex.com/4623996246032384?node=92
         private val REMOVE_BUTTON_TEXT = "Remove"
+
+        // https://hsv.googleplex.com/6483475325517824?node=1381
+        private val EDIT_MODE_LAYOUT_TAB_ROOT_TAG = "EditModeLayoutTabRoot"
+
+        // https://hsv.googleplex.com/6699094562045952?node=1483
+        private val EDIT_TAB_TEXT = "Edit"
+
+        // https://hsv.googleplex.com/6699094562045952?node=1489
+        private val LAYOUT_TAB_TEXT = "Layout"
     }
 }
