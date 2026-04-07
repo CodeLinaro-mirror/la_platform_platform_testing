@@ -24,7 +24,7 @@ import android.os.SystemClock.sleep
 import android.platform.uiautomatorhelpers.DeviceHelpers.context
 import android.platform.uiautomatorhelpers.SwipeUtils.AXIS_GESTURE_SWIPE_FINGER_COUNT
 import android.platform.uiautomatorhelpers.SwipeUtils.CLASSIFICATION_MULTI_FINGER_SWIPE
-import android.platform.uiautomatorhelpers.TracingUtils.trace
+import com.android.app.tracing.traceSection
 import android.util.Log
 import android.view.Display.DEFAULT_DISPLAY
 import android.view.InputDevice
@@ -525,7 +525,7 @@ private fun calculateStepTime(displayId: Int = DEFAULT_DISPLAY): Duration {
 }
 
 private fun getTimeBetweenFrames(displayId: Int): Duration {
-    return trace("getMillisBetweenFrames") {
+    return traceSection("getMillisBetweenFrames") {
         val displayManager =
             context.getSystemService(DisplayManager::class.java)
                 ?: error("Couldn't get DisplayManager")

@@ -27,6 +27,7 @@ java_library {
         "androidx.test.rules",
         "truth",
         "junit",
+        "tracinglib-platform",
     ],
     srcs: [
         // Note: this library should be kotlin first.

@@ -17,7 +17,7 @@ package android.platform.uiautomatorhelpers
 import android.os.SystemClock.sleep
 import android.os.SystemClock.uptimeMillis
 import android.os.Trace
-import android.platform.uiautomatorhelpers.TracingUtils.trace
+import com.android.app.tracing.traceSection
 import android.platform.uiautomatorhelpers.WaitUtils.LoggerImpl.Companion.withEventualLogging
 import android.util.Log
 import androidx.test.uiautomator.StaleObjectException
@@ -112,14 +112,14 @@ object WaitUtils {
                 "ensure"
             }
         var i = 1
-        trace(traceName) {
+        traceSection(traceName) {
             val startTime = uptimeMillis()
             val timeoutMs = timeout.toMillis()
             Log.d(TAG, "Starting $traceName")
             withEventualLogging(logTimeDelta = true) {
                 log(traceName)
                 while (uptimeMillis() < startTime + timeoutMs) {
-                    trace("iteration $i") {
+                    traceSection("iteration $i") {
                         try {
                             if (condition()) {
                                 log("[#$i] Condition true")
@@ -203,7 +203,7 @@ object WaitUtils {
         val traceName =
             prefix +
                 " (settleTime=${minimumSettleTime.toMillis()}ms, deadline=${timeout.toMillis()}ms)"
-        trace(traceName) {
+        traceSection(traceName) {
             Log.d(TAG, "Starting $traceName")
             withEventualLogging(logTimeDelta = true) {
                 log(traceName)
@@ -230,7 +230,7 @@ object WaitUtils {
                         if (previousValueSet) {
                             Trace.endSection()
                         }
-                        TracingUtils.beginSectionSafe("New value: $newValue")
+                        beginSectionSafe("New value: $newValue")
                         previousValue = newValue
                         previousValueSet = true
                     } else if (now().isAfter(settledSince + minimumSettleTime)) {
@@ -321,9 +321,9 @@ object WaitUtils {
      * does seem to be present.
      */
     fun <T> retryIfStale(description: String, times: Int, block: () -> T): T {
-        return trace("retryIfStale: $description") outerTrace@{
+        return traceSection("retryIfStale: $description") outerTrace@{
             repeat(times) {
-                trace("attempt #$it") {
+                traceSection("attempt #$it") {
                     try {
                         return@outerTrace block()
                     } catch (e: StaleObjectException) {
@@ -332,9 +332,21 @@ object WaitUtils {
                 }
             }
             // Run the block once without catching
-            trace("final attempt") { block() }
+            traceSection("final attempt") { block() }
         }
     }
+
+    private const val MAX_TRACE_NAME_LEN = 127
+
+    private fun beginSectionSafe(sectionName: String) {
+        Trace.beginSection(sectionName.shortenedIfNeeded())
+    }
+
+    private fun String.shortenedIfNeeded(): String =
+        if (length > MAX_TRACE_NAME_LEN) {
+            Log.w(TAG, "Section name too long: \"$this\" (len=$length, max=$MAX_TRACE_NAME_LEN)")
+            substring(0, MAX_TRACE_NAME_LEN)
+        } else this
 
     /** Generic logging interface. */
     private interface Logger {
