@@ -39,12 +39,8 @@ public:
 };
 
 IgtSubtestParams subtests[] = {
-    {.name = "%s-rotation-180",
-     .desc = "Rotation test with 180 degree for (primary/sprite/cursor) planes",
-     .rationale = "plane rotation"},
-    {.name = "%s-rotation-%d",
-     .desc = "Rotation test with (90/270) degree for (primary/sprite) planes "
-             "of gen9+",
+    {.name = "*-rotation-*",
+     .desc = "Rotation test with different degrees for all planes",
      .rationale = "plane rotation"},
     {.name = "bad-pixel-format",
      .desc = "Checking unsupported pixel format for gen9+ with 90 degree of "
@@ -56,7 +52,7 @@ IgtSubtestParams subtests[] = {
     {.name = "multiplane-rotation",
      .desc = "Rotation test on both planes by making them fully visible",
      .rationale = "plane rotation"},
-    {.name = "multiplane-rotation-cropping-%s",
+    {.name = "multiplane-rotation-cropping-*",
      .desc =
          "Rotation test on both planes by cropping left/(bottom/top) corner of "
          "primary plane and right/(bottom/top) corner of sprite plane",
