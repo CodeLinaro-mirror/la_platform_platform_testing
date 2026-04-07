@@ -13,6 +13,8 @@
 # limitations under the License.
 
 import abc
+import enum
+import logging
 
 from mobly import signals
 
@@ -21,6 +23,30 @@ class DeviceHostInteractionError(signals.ControllerError):
     """Base exception for all Device Host Interaction (DHI) errors."""
 
     pass
+
+
+class VMStatus(enum.Enum):
+    """Standardized status states for the device host.
+
+    The values are based on the states of a Cuttlefish Virtual Device (cvd),
+    as it serves as the reference implementation for other architectures.
+    """
+
+    STARTING = 'starting'
+    RUNNING = 'running'
+    STOPPED = 'stopped'
+    UNKNOWN = 'unknown'
+
+    @classmethod
+    def from_str(cls, value: str | None):
+        if value is None:
+            logging.warning('DHI: VM status missing (None)')
+            return cls.UNKNOWN
+        try:
+            return cls(value.lower())
+        except ValueError:
+            logging.warning(f'DHI: Unknown VM status received: {value}')
+            return cls.UNKNOWN
 
 
 class DeviceHostInteraction(abc.ABC):
@@ -37,10 +63,26 @@ class DeviceHostInteraction(abc.ABC):
     def _not_implemented_error(self, name):
         """Raises NotImplementedError with information about the method"""
         raise NotImplementedError(
-            f"{name} is not been implemented for {self.implementation_info}."
-            " Please make sure you are running the test in the right"
-            " environment"
+            f'{name} has not been implemented for {self.implementation_info}.'
+            ' Please make sure you are running the test in the right'
+            ' environment'
         )
+
+    def _is_running(self) -> bool:
+        """Checks if the VM is currently in the RUNNING state.
+
+        Returns:
+            True if running, False otherwise.
+        """
+        return self.status() == VMStatus.RUNNING
+
+    def _is_stopped(self) -> bool:
+        """Checks if the VM is currently in the STOPPED state.
+
+        Returns:
+            True if stopped, False otherwise.
+        """
+        return self.status() == VMStatus.STOPPED
 
     @property
     @abc.abstractmethod
@@ -52,25 +94,69 @@ class DeviceHostInteraction(abc.ABC):
         """Run tasks required in the host at the end of a test"""
 
     @abc.abstractmethod
-    def status(self):
-        """Retrieves status of the VM"""
+    def status(self) -> VMStatus:
+        """Retrieves the status of the device host.
+
+        Returns:
+            VMStatus: The standardized state of the device.
+        """
 
     @abc.abstractmethod
     def stop(self):
-        """Stops a running VM"""
+        """Stops a running VM.
+
+        The internal logic ensures the VM stops and it is offline before
+        returning.
+
+        Raises:
+            DeviceHostInteractionError: There is any error during the process
+            that prevents the VM from stopping.
+        """
 
     @abc.abstractmethod
     def start(self):
-        """Starts a stopped VM"""
+        """Starts a stopped VM.
+
+        The internal logic ensures the VM starts and it is online and responsive
+        before returning.
+
+        Raises:
+            DeviceHostInteractionError: There is any error during the process
+            that prevents the VM from starting.
+        """
 
     @abc.abstractmethod
     def restart(self):
-        """Re-starts a running VM"""
+        """Restarts a running VM.
+
+        The internal logic ensures the VM restarts and it is online again and
+        responsive before returning.
+
+        Raises:
+            DeviceHostInteractionError: There is any error during the process
+            that impedes the VM to restart.
+        """
 
     @abc.abstractmethod
     def powerwash(self):
-        """Re-initializes and restarts the VM"""
+        """Re-initializes and restarts the VM.
+
+        The internal logic ensures the VM is online again and responsive before
+        returning.
+
+        Raises:
+            DeviceHostInteractionError: There is any error during the process
+            that impedes the VM to powerwash.
+        """
 
     @abc.abstractmethod
     def powerbtn(self):
-        """Trigger power button event on the VM"""
+        """Triggers a power button event on the VM.
+
+        Awakes a suspended device or does nothing if the device is not
+        suspended.
+
+        Raises:
+            DeviceHostInteractionError: There is any error while triggering
+            the power button event.
+        """

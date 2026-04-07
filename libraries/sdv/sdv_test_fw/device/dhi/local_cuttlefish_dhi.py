@@ -28,7 +28,7 @@ class LocalCuttlefishDHI(device_host_interaction.DeviceHostInteraction):
 
     # Not implemented methods must raise an error to ensure they are not used.
     # Move methods up once supported.
-    def status(self):
+    def status(self) -> device_host_interaction.VMStatus:
         self._not_implemented_error('status')
 
     def stop(self):

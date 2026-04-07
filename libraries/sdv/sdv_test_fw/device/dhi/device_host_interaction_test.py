@@ -21,6 +21,89 @@ from sdv_test_fw.device.dhi import local_cuttlefish_dhi
 from sdv_test_fw.device.dhi import remote_cuttlefish_dhi
 
 
+class VMStatusTest(unittest.TestCase):
+
+    def test_from_str_valid_states(self):
+        self.assertEqual(
+            device_host_interaction.VMStatus.from_str('running'),
+            device_host_interaction.VMStatus.RUNNING,
+        )
+        self.assertEqual(
+            device_host_interaction.VMStatus.from_str('STOPPED'),
+            device_host_interaction.VMStatus.STOPPED,
+        )
+        self.assertEqual(
+            device_host_interaction.VMStatus.from_str('Starting'),
+            device_host_interaction.VMStatus.STARTING,
+        )
+
+    def test_from_str_invalid_state_returns_unknown(self):
+        self.assertEqual(
+            device_host_interaction.VMStatus.from_str('invalid_state_123'),
+            device_host_interaction.VMStatus.UNKNOWN,
+        )
+
+    def test_from_none_state_returns_unknown(self):
+        self.assertEqual(
+            device_host_interaction.VMStatus.from_str(None),
+            device_host_interaction.VMStatus.UNKNOWN,
+        )
+
+
+class DhiBaseLogicTest(unittest.TestCase):
+    """Tests the shared boolean logic in the DeviceHostInteraction base class."""
+
+    class MockDHI(device_host_interaction.DeviceHostInteraction):
+        """Minimal concrete class to allow testing of base methods."""
+
+        def __init__(self):
+            self.fake_status = device_host_interaction.VMStatus.UNKNOWN
+
+        @property
+        def implementation_info(self):
+            return 'mock'
+
+        def status(self) -> device_host_interaction.VMStatus:
+            return self.fake_status
+
+        # Provide empty implementations for required abstract methods
+        def cleanup_tasks(self):
+            pass
+
+        def stop(self):
+            pass
+
+        def start(self):
+            pass
+
+        def restart(self):
+            pass
+
+        def powerwash(self):
+            pass
+
+        def powerbtn(self):
+            pass
+
+    def setUp(self):
+        self.dhi = self.MockDHI()
+
+    def test_running_status(self):
+        self.dhi.fake_status = device_host_interaction.VMStatus.RUNNING
+        self.assertTrue(self.dhi._is_running())
+        self.assertFalse(self.dhi._is_stopped())
+
+    def test_stopped_status(self):
+        self.dhi.fake_status = device_host_interaction.VMStatus.STOPPED
+        self.assertTrue(self.dhi._is_stopped())
+        self.assertFalse(self.dhi._is_running())
+
+    def test_unknown_status(self):
+        self.dhi.fake_status = device_host_interaction.VMStatus.UNKNOWN
+        self.assertFalse(self.dhi._is_running())
+        self.assertFalse(self.dhi._is_stopped())
+
+
 class DhiTestCase(unittest.TestCase):
     """Base class for DHI tests with common utilities."""
 
