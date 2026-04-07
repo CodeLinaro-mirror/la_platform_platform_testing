@@ -77,8 +77,8 @@ class SdvSampleApexUpdateTest(sdv_base_test.SdvBaseTestClass):
 
     PROVIDER_LOG_V1 = ["Provider serving pressure value 992.", "Provider publishing pressure value 42."]
     PROVIDER_LOG_V2 = ["Provider serving pressure value 992 and new field value 1.", "Provider publishing pressure value 42 and new field value 1."]
-    CONSUMER_LOG_V1 = ["Consumer consuming tire pressure data: 992", "Consumer reading subscribed data: \[TirePressure "]
-    CONSUMER_LOG_V2 = ["Consumer consuming tire pressure data: 992 and new response field data: 1", "Consumer reading subscribed data: \[TirePressure "]
+    CONSUMER_LOG_V1 = ["Consumer consuming tire pressure data: 992", r"Consumer reading subscribed data: \[TirePressure "]
+    CONSUMER_LOG_V2 = ["Consumer consuming tire pressure data: 992 and new response field data: 1", r"Consumer reading subscribed data: \[TirePressure "]
 
     # Validate communication works prior to any updates
     self.validate_communication(PROVIDER_LOG_V1 + CONSUMER_LOG_V1)
