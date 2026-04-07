@@ -57,7 +57,7 @@ class DisplaySafetyScreenshotUtil(screenshot_util.ScreenshotUtil):
     )
     # Look for "Display <id> (HWC display <display_id>)"
     # Example: Display 4619827353912518657 (HWC display 1): ...
-    match = re.search(f'Display (\d+) \(HWC display {display_id}\)', output)
+    match = re.search(rf'Display (\d+) \(HWC display {display_id}\)', output)
     if match:
       return match.group(1)
     logging.warning(

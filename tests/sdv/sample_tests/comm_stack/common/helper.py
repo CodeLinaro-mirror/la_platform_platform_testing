@@ -36,8 +36,8 @@ COMM_STACK_PUB_EXPECTED_RESULT = """
 {{
     "Status":"Ok",
     "Result":{{
-        "publisher_fqin":"instance\d+:google.sdv.comms.CommsClientApp/publisher",
-        "duration_msec":\d+,
+        "publisher_fqin":"instance\\d+:google.sdv.comms.CommsClientApp/publisher",
+        "duration_msec":\\d+,
         "messages_written":{}
     }}
 }}
@@ -50,12 +50,12 @@ COMM_STACK_SUB_EXPECTED_RESULT = """
 {{
     "Status":"Ok",
     "Result":{{
-        "duration_msec":\d+,
+        "duration_msec":\\d+,
         "messages_read":{},
         "messages_missed":0,
         "messages_corrupted":0,
         "messages_out_of_order":0,
-        "first_message":\d+
+        "first_message":\\d+
     }}
 }}
 """
@@ -67,9 +67,9 @@ LAST_MESSAGE_EXPECTED_RESULT = """
     {{
         "Status":"Ok",
         "Result":{{
-            "duration_msec":\d+,
+            "duration_msec":\\d+,
             "message_size":{},
-            "message":\[\s*(\d+,\s*)*\d+\s*\]
+            "message":\\[\\s*(\\d+,\\s*)*\\d+\\s*\\]
         }}
     }}
 """
@@ -81,11 +81,11 @@ LOCAL_PERF_EXPECTED_RESULT = """
     {{
         "Status":"Ok",
         "Result":{{
-            "total_duration_msec":\d+,
+            "total_duration_msec":\\d+,
             "total_messages":{},
             "total_bytes":{},
-            "avg_read_write_msg_nsec":\d+,
-            "avg_read_write_mbps":\d+
+            "avg_read_write_msg_nsec":\\d+,
+            "avg_read_write_mbps":\\d+
         }}
     }}
 """
@@ -102,18 +102,18 @@ PING_PONG_CLIENT_COMMAND = (
     ' --quantity {}'
     ' --message-size={}'
 )
-PING_PONG_EXPECTED_SERVER_RESULT = """{{"Status":"Ok","Result":{{"total_duration_msec":\d+,"messages_processed":{}}}}}"""
+PING_PONG_EXPECTED_SERVER_RESULT = """{{"Status":"Ok","Result":{{"total_duration_msec":\\d+,"messages_processed":{}}}}}"""
 PING_PONG_EXPECTED_CLIENT_RESULT = """
     {{
         "Status":"Ok",
         "Result":{{
-            "total_duration_msec":\d+,
+            "total_duration_msec":\\d+,
             "message_size": {},
             "messages_processed":{},
-            "min_round_trip_time_usec":\d+,
-            "max_round_trip_time_usec":\d+,
-            "avg_round_trip_time_usec":\d+,
-            "total_round_trip_time_usec":\d+,
+            "min_round_trip_time_usec":\\d+,
+            "max_round_trip_time_usec":\\d+,
+            "avg_round_trip_time_usec":\\d+,
+            "total_round_trip_time_usec":\\d+,
             "total_transmitted_bytes":{}
         }}
     }}
