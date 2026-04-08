@@ -27,11 +27,12 @@ COMM_STACK_PUB_COMMAND = (
     ' --service-unit-name publication --message-size {} --quantity {}'
     ' --interval-msec {}'
 )
-QUANTITY = [1000, 200, 100, 40, 20]
-QUANTITY_LOCAL_PERF = [1000, 10000, 100000, 1000000]
-QUANTITY_PING_PONG = [100, 1000, 10000]
-INTERVAL_MSEC = [10, 50, 100, 250, 500]
-MESSAGE_SIZE = [1024, 3096, 10240, 32768]
+QUANTITY = [1000, 200, 100, 40, 20]  # Message quantity for publisher
+SUBSCRIBER_QUANTITY = [100, 20, 10, 4, 2] # Message quantity for each subscriber
+QUANTITY_LOCAL_PERF = [1000, 10000, 100000, 1000000] # Message Quantity for local perf
+QUANTITY_PING_PONG = [100, 1000, 10000] # Message quantity for ping pong
+INTERVAL_MSEC = [10, 50, 100, 250, 500] # Message interval for publisher
+MESSAGE_SIZE = [1024, 3096, 10240, 32768] # Message size for publisher
 COMM_STACK_PUB_EXPECTED_RESULT = """
 {{
     "Status":"Ok",

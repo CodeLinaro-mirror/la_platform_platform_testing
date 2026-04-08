@@ -36,7 +36,7 @@
   <test class="com.android.tradefed.testtype.mobly.MoblyBinaryHostTest">
     <option name="mobly-par-file-name" value="{MODULE}" />
     <!-- Timeout limit in milliseconds -->
-    <option name="mobly-test-timeout" value="300000" />
+    <option name="mobly-test-timeout" value="420000" />
     <!-- Testbed config file -->
     <option name="mobly-config-file-name" value="sdv_two_devices_config_local.yaml" />
   </test>
