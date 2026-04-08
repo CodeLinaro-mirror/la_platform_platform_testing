@@ -17,6 +17,7 @@
 from mobly import asserts
 import logging
 import helper
+from sdv_perf_dashboard import crystalball_exporter
 from sdv_perfetto import perfetto_collector, collector_config
 from sdv_perfetto import perfetto_trace_processor
 from sdv_test_fw.verification import polling
@@ -62,71 +63,84 @@ class SdvSampleCommStackTwoVMTest(sdv_base_test.SdvBaseTestClass):
 
     self.perfetto_collector_1.start_trace(start_trace_delay=5)
 
-  def stop_trace(self):
-    trace_file_path = self.perfetto_collector_1.stop_trace(stop_trace_delay=30)
-    logging.info(f'trace_file_path: {trace_file_path}')
-    perfetto_trace = perfetto_trace_processor.PerfettoTraceProcessor(trace_file_path)
-    perfetto_trace.export_built_in_metrics_to_crystalball(
-        metric_names=['android_cpu', 'android_mem'],
-        output_dir=self.sdv_device_1.log_path(),
-        test_name=self.get_suite_name() + '#built_in_metrics',
-        omit_base_name=False,
-    )
-    results = perfetto_trace.query(helper.QUERY_COMMAND)
+  def export_performance_metrics(self, trace_file_path: str):
+      logging.info(f'trace_file_path: {trace_file_path}')
+      trace_processor = perfetto_trace_processor.PerfettoTraceProcessor(trace_file_path)
+      metrics = self.list_to_dict_for_crystalball(
+          self.get_latency_data(trace_processor)
+      )
+      crystalball_exporter.export_to_crystalball(
+          data={__class__.__name__ + '#' + 'latency': metrics},
+          output_dir=self.sdv_device_1.log_path(),
+          test_name=__class__.__name__ + '#' + 'latency',
+          omit_base_name=False,
+      )
+      trace_processor.export_built_in_metrics_to_crystalball(
+          metric_names=['android_cpu', 'android_mem'],
+          output_dir=self.sdv_device_1.log_path(),
+          test_name=self.get_suite_name() + '#built_in_metrics',
+          omit_base_name=False,
+      )
+
+  def get_latency_data(self, trace_processor: perfetto_trace_processor.PerfettoTraceProcessor) -> list[int]:
+    results = trace_processor.query(helper.QUERY_COMMAND)
     latency_data = [r.latency for r in results]
-    metrics = {}
-    for val in range(len(helper.QUANTITY)):
-      quantity = helper.QUANTITY[val]
-      interval = helper.INTERVAL_MSEC[val]
+    return latency_data
 
-      for message_size in helper.MESSAGE_SIZE:
-        group_size = quantity // 10
-        group_entries = []
-        percentiles_metrics = {}
-        if len(latency_data) >= group_size:
-          group_entries = [latency_data.pop(0) for _ in range(group_size)]
-          percentiles_metrics = helper.percentiles(group_entries, [90, 95, 99])
-        else:
-          logging.warning(f'Not enough latency data for group {quantity} // 10')
-          continue
+  def list_to_dict_for_crystalball(self, latency_data: list[int]) -> dict[str, int]:
+      metrics = {}
+      for val in range(len(helper.QUANTITY)):
+        publisher_quantity = helper.QUANTITY[val]
+        subscriber_quantity = helper.SUBSCRIBER_QUANTITY[val]
+        total_subscriber_quantity_of_2_vms = subscriber_quantity * 2
+        interval = helper.INTERVAL_MSEC[val]
+        for message_size in helper.MESSAGE_SIZE:
+          subscriber_latencies = []
+          percentiles_metrics = {}
+          if len(latency_data) >= total_subscriber_quantity_of_2_vms:
+            subscriber_latencies = [latency_data.pop(0) for _ in range(total_subscriber_quantity_of_2_vms)]
+            subscriber_latencies = [x for x in subscriber_latencies if x is not None]
+            if not subscriber_latencies:
+              logging.warning(f'All latency data is None for group {subscriber_quantity}')
+              continue
+            percentiles_metrics = helper.percentiles(subscriber_latencies, [90, 95, 99])
+          else:
+            logging.warning(f'Not enough latency data for group {subscriber_quantity}')
+            continue
 
-        if group_entries:
-          metrics[
-              f'Interval{interval}_messagesize{message_size}_quantity{quantity}_latency_min'
-          ] = min(group_entries)
-          metrics[
-              f'Interval{interval}_messagesize{message_size}_quantity{quantity}_latency_max'
-          ] = max(group_entries)
-          metrics[
-              f'Interval{interval}_messagesize{message_size}_quantity{quantity}_latency_avg'
-          ] = sum(group_entries) / len(group_entries)
-          metrics[
-              f'Interval{interval}_messagesize{message_size}_quantity{quantity}_latency_90'
-          ] = percentiles_metrics['90']
-          metrics[
-              f'Interval{interval}_messagesize{message_size}_quantity{quantity}_latency_95'
-          ] = percentiles_metrics['95']
-          metrics[
-              f'Interval{interval}_messagesize{message_size}_quantity{quantity}_latency_99'
-          ] = percentiles_metrics['99']
-    perfetto_trace_processor.export_to_crystalball(
-        {__class__.__name__ + '#' + 'latency': metrics},
-        output_dir=self.sdv_device_1.log_path(),
-        test_name=__class__.__name__ + '#' + 'latency',
-        omit_base_name=False,
-    )
+          if subscriber_latencies:
+            metrics[
+                f'Interval{interval}_messagesize{message_size}_quantity{publisher_quantity}_latency_min'
+            ] = min(subscriber_latencies)
+            metrics[
+                f'Interval{interval}_messagesize{message_size}_quantity{publisher_quantity}_latency_max'
+            ] = max(subscriber_latencies)
+            metrics[
+                f'Interval{interval}_messagesize{message_size}_quantity{publisher_quantity}_latency_avg'
+            ] = sum(subscriber_latencies) / len(subscriber_latencies)
+            metrics[
+                f'Interval{interval}_messagesize{message_size}_quantity{publisher_quantity}_latency_90'
+            ] = percentiles_metrics['90']
+            metrics[
+                f'Interval{interval}_messagesize{message_size}_quantity{publisher_quantity}_latency_95'
+            ] = percentiles_metrics['95']
+            metrics[
+                f'Interval{interval}_messagesize{message_size}_quantity{publisher_quantity}_latency_99'
+            ] = percentiles_metrics['99']
+      return metrics
 
   def test_comm_stack_two_vm_test(self):
     logging.info(
         f'{self.get_suite_name()}#{self.current_test_info.name} started'
     )
     for val in range(len(helper.QUANTITY)):
+      subscriber_quantity = helper.SUBSCRIBER_QUANTITY[val]
       for message_size in helper.MESSAGE_SIZE:
         result_pub = self.sdv_device_1.execute_shell_command_in_subprocess_log(
             helper.COMM_STACK_PUB_COMMAND.format(message_size, helper.QUANTITY[val], helper.INTERVAL_MSEC[val])
         )
-        sub_command = helper.COMM_STACK_SUB_COMMAND.format(helper.QUANTITY[val] // 10)
-        expected_result = helper.COMM_STACK_SUB_EXPECTED_RESULT.format(helper.QUANTITY[val] // 10)
+        sub_command = helper.COMM_STACK_SUB_COMMAND.format(subscriber_quantity)
+        expected_result = helper.COMM_STACK_SUB_EXPECTED_RESULT.format(subscriber_quantity)
 
         polling.wait_for_true(
             lambda: helper.is_log_matching(
@@ -168,7 +182,8 @@ class SdvSampleCommStackTwoVMTest(sdv_base_test.SdvBaseTestClass):
     )
 
   def teardown_test(self):
-    self.stop_trace()
+    trace_file_path = self.perfetto_collector_1.stop_trace(stop_trace_delay=30)
+    self.export_performance_metrics(trace_file_path)
     super().teardown_test()
 
   def teardown_class(self):
