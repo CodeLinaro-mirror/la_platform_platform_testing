@@ -43,12 +43,12 @@ SUB_EXPECTED_RESULT = """
 {{
     "Status":"Ok",
     "Result":{{
-        "duration_msec":\d+,
+        "duration_msec":\\d+,
         "messages_read":{},
         "messages_missed":0,
         "messages_corrupted":0,
         "messages_out_of_order":0,
-        "first_message":\d+
+        "first_message":\\d+
     }}
 }}
 """
