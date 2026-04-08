@@ -41,7 +41,6 @@ android_library {
     static_libs: [
         "PlatformMotionTestingComposeValues",
         "PlatformMotionTesting",
-        "PlatformTestingCompose",
         "androidx.compose.runtime_runtime",
         "androidx.compose.ui_ui",
         "androidx.compose.ui_ui-test-junit4",

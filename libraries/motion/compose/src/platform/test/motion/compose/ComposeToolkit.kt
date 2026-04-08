@@ -43,6 +43,7 @@ import androidx.compose.ui.test.TouchInjectionScope
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.junit4.ComposeTestRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 import kotlin.time.Duration
@@ -62,7 +63,6 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.rules.RuleChain
-import platform.test.compose.createComposeRule
 import platform.test.motion.Defaults
 import platform.test.motion.MotionTestRule
 import platform.test.motion.RecordedMotion

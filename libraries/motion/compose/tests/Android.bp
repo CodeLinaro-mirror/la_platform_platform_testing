@@ -33,7 +33,6 @@ android_test {
     static_libs: [
         "PlatformMotionTesting",
         "PlatformMotionTestingComposeValues",
-        "PlatformTestingCompose",
         "androidx.test.ext.junit",
         "androidx.test.runner",
         "androidx.compose.runtime_runtime",
@@ -59,7 +58,6 @@ android_robolectric_test {
     static_libs: [
         "PlatformMotionTesting",
         "PlatformMotionTestingComposeValues",
-        "PlatformTestingCompose",
         "androidx.test.ext.junit",
         "androidx.test.runner",
         "androidx.compose.runtime_runtime",
