@@ -17,7 +17,7 @@ package android.platform.uiautomatoraccessibility
 
 import android.platform.test.microbenchmark.Microbenchmark
 import android.platform.uiautomatoraccessibility.reporting.ResultsWriter
-import com.google.android.apps.common.testing.accessibility.framework.integrations.uiautomator.UiAutomatorAccessibilityTestRuleBase
+import com.google.android.apps.common.testing.accessibility.framework.integrations.uiautomator.UiAutomatorAccessibilityTestRule
 import org.junit.runner.Description
 import org.junit.runner.RunWith
 
@@ -60,7 +60,7 @@ import org.junit.runner.RunWith
  * @property deferCheckExceptions If true, accessibility check exceptions will be collected and
  *   thrown after the test completes. Otherwise, exceptions will be thrown immediately when they
  *   occur.
- * @see UiAutomatorAccessibilityTestRuleBase
+ * @see UiAutomatorAccessibilityTestRule
  */
 class PlatformUiAutomatorAccessibilityTestRule
 @JvmOverloads
@@ -69,7 +69,7 @@ constructor(
     runA11yCheckAfterTest: Boolean = true,
     deferCheckExceptions: Boolean = false,
 ) :
-    UiAutomatorAccessibilityTestRuleBase<PlatformUiAutomatorAccessibilityTestRule>(
+    UiAutomatorAccessibilityTestRule<PlatformUiAutomatorAccessibilityTestRule>(
         checkOnPaused,
         runA11yCheckAfterTest,
         deferCheckExceptions,
