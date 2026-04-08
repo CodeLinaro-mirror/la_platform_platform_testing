@@ -57,9 +57,10 @@ class DeviceHostInteraction(abc.ABC):
     host
     """
 
-    def __init__(self, adb_device, device_info):
+    def __init__(self, adb_device, device_info, host_manager):
         self._adb_device = adb_device
         self._device_info = device_info
+        self._host_manager = host_manager
 
     def _not_implemented_error(self, name):
         """Raises NotImplementedError with information about the method"""

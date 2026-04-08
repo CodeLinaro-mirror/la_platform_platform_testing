@@ -11,6 +11,7 @@
 // WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 // See the License for the specific language governing permissions and
 // limitations under the License.
+
 package {
     default_team: "trendy_team_auto_engprod",
     default_applicable_licenses: ["sdv_tests_license"],
@@ -43,5 +44,20 @@ python_defaults {
     ],
     test_suites: [
         "catbox",
+    ],
+}
+
+// Unit tests
+python_test_host {
+    name: "sdv_host_test_framework_unit_context_test",
+    srcs: ["context_test.py"],
+    main: "context_test.py",
+    libs: ["sdv_test_fw_lib"],
+    test_options: {
+        unit_test: true,
+    },
+    test_suites: [
+        "automotive-sdv-tests",
+        "general-tests",
     ],
 }

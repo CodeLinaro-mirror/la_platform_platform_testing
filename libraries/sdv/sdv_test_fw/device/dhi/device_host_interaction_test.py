@@ -59,10 +59,14 @@ class DhiBaseLogicTest(unittest.TestCase):
         """Minimal concrete class to allow testing of base methods."""
 
         def __init__(self):
-            self.fake_status = device_host_interaction.VMStatus.UNKNOWN
             mock_device_info = mock.MagicMock()
             mock_device_info.instance_name = 'instance1'
-            super().__init__(mock.MagicMock(), mock_device_info)
+
+            super().__init__(
+                mock.MagicMock(), mock_device_info, mock.MagicMock()
+            )
+
+            self.fake_status = device_host_interaction.VMStatus.UNKNOWN
 
         @property
         def implementation_info(self):
@@ -153,6 +157,7 @@ class DhiTestCase(unittest.TestCase):
         self.mock_adb_device = mock.MagicMock()
         self.mock_device_info = mock.MagicMock()
         self.mock_device_info.instance_number = 1
+        self.mock_host_manager = mock.MagicMock()
 
     def assert_not_implemented_methods(self, methods):
         for method_name in methods:
@@ -196,7 +201,7 @@ class HardwareTest(DhiTestCase):
         super().setUp()
 
         self.dhi = hardware_dhi.HardwareDHI(
-            self.mock_adb_device, self.mock_device_info
+            self.mock_adb_device, self.mock_device_info, self.mock_host_manager
         )
 
     def test_not_implemented_methods_raise_error(self):
@@ -215,15 +220,10 @@ class LocalCuttlefishTest(DhiTestCase):
     def setUp(self):
         super().setUp()
 
-        patcher = mock.patch(
-            'sdv_test_fw.device.dhi.local_cuttlefish_dhi.cvd.CvdProxy'
-        )
-        self.mock_cvd_proxy_class = patcher.start()
-        self.mock_cvd_proxy = self.mock_cvd_proxy_class.return_value
-        self.addCleanup(patcher.stop)
+        self.mock_cvd_proxy = self.mock_host_manager
 
         self.dhi = local_cuttlefish_dhi.LocalCuttlefishDHI(
-            self.mock_adb_device, self.mock_device_info
+            self.mock_adb_device, self.mock_device_info, self.mock_cvd_proxy
         )
 
         self.mock_device_info.default_local_config_name = 'sdv_core_instance1'
@@ -285,18 +285,8 @@ class RemoteCuttlefishTest(DhiTestCase):
     def setUp(self):
         super().setUp()
 
-        user_params = {'ho_base_url': 'http://localhost'}
-
-        # Patch host_orchestrator since it is required by RemoteCuttlefishDHI
-        patcher = mock.patch(
-            'sdv_test_fw.device.dhi.remote_cuttlefish_dhi.host_orchestrator',
-            create=True,
-        )
-        patcher.start()
-        self.addCleanup(patcher.stop)
-
         self.dhi = remote_cuttlefish_dhi.RemoteCuttlefishDHI(
-            self.mock_adb_device, self.mock_device_info, user_params
+            self.mock_adb_device, self.mock_device_info, self.mock_host_manager
         )
 
     def test_not_implemented_methods_raise_error(self):
@@ -312,19 +302,6 @@ class RemoteCuttlefishTest(DhiTestCase):
     def test_device_id_calculation(self):
         # setUp uses instance_number = 1, so device_id should be 0.
         self.assertEqual(self.dhi._device_id, 0)
-
-
-class RemoteCuttlefishInitTest(DhiTestCase):
-
-    def test_init_fails_without_ho_url(self):
-        user_params = {}  # No ho_base_url
-
-        with self.assertRaises(
-            device_host_interaction.DeviceHostInteractionError
-        ):
-            remote_cuttlefish_dhi.RemoteCuttlefishDHI(
-                self.mock_adb_device, self.mock_device_info, user_params
-            )
 
 
 if __name__ == '__main__':

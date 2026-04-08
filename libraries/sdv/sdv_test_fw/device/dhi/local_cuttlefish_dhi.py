@@ -22,10 +22,6 @@ from sdv_test_fw.verification import polling
 class LocalCuttlefishDHI(device_host_interaction.DeviceHostInteraction):
     """Implements device interaction with CF locally."""
 
-    def __init__(self, adb_device, device_info):
-        super().__init__(adb_device, device_info)
-        self._cvd_proxy = cvd.CvdProxy()
-
     @property
     def _instance_id(self) -> str:
         """Target instance identifier for CvdProxy."""
@@ -42,7 +38,7 @@ class LocalCuttlefishDHI(device_host_interaction.DeviceHostInteraction):
     def status(self) -> device_host_interaction.VMStatus:
         self._log_info_dhi('Checking status of VM')
         try:
-            status_output = self._cvd_proxy.status(self._instance_id)
+            status_output = self._host_manager.status(self._instance_id)
             status_json = json.loads(status_output)
 
             if not status_json:
@@ -64,7 +60,7 @@ class LocalCuttlefishDHI(device_host_interaction.DeviceHostInteraction):
         #   [Running] -> Stopped
         self._log_info_dhi('Stopping VM')
         try:
-            self._cvd_proxy.stop(self._instance_id)
+            self._host_manager.stop(self._instance_id)
         except cvd.CvdError as e:
             raise device_host_interaction.DeviceHostInteractionError(
                 f'Failed to stop local CF VM: {e}'
@@ -91,7 +87,7 @@ class LocalCuttlefishDHI(device_host_interaction.DeviceHostInteraction):
         default_config_name = self._device_info.default_local_config_name
 
         try:
-            self._cvd_proxy.start(
+            self._host_manager.start(
                 self._instance_id,
                 extra_args=[f'--config={default_config_name}'],
             )
@@ -114,7 +110,7 @@ class LocalCuttlefishDHI(device_host_interaction.DeviceHostInteraction):
         # restarting has been completed.
         # Expected status: [Running]
         try:
-            self._cvd_proxy.restart(self._instance_id)
+            self._host_manager.restart(self._instance_id)
         except cvd.CvdError as e:
             raise device_host_interaction.DeviceHostInteractionError(
                 f'Failed to restart local CF VM: {e}'
@@ -134,7 +130,7 @@ class LocalCuttlefishDHI(device_host_interaction.DeviceHostInteraction):
         # powerwashing has been completed.
         # Expected status: [Running]
         try:
-            self._cvd_proxy.powerwash(self._instance_id)
+            self._host_manager.powerwash(self._instance_id)
         except cvd.CvdError as e:
             raise device_host_interaction.DeviceHostInteractionError(
                 f'Failed to powerwash local CF VM: {e}'
@@ -153,7 +149,7 @@ class LocalCuttlefishDHI(device_host_interaction.DeviceHostInteraction):
         # We need to wait until the device is responsive to wake up if it was
         # sleeping.
         try:
-            self._cvd_proxy.powerbutton(self._instance_id)
+            self._host_manager.powerbutton(self._instance_id)
         except cvd.CvdError as e:
             raise device_host_interaction.DeviceHostInteractionError(
                 f'Failed to trigger power button on local CF VM: {e}'

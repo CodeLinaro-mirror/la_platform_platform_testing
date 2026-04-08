@@ -23,6 +23,7 @@ from mobly import base_test
 from mobly import signals
 from mobly.controllers import android_device
 from mobly.controllers.android_device_lib.services import logcat
+from sdv_test_fw import context
 from sdv_test_fw.device import sdv_device
 from sdv_test_fw.device import sdv_info
 from sdv_test_fw.device.sdv_property import SdvDeviceProperty
@@ -248,7 +249,7 @@ class SdvBaseTestClass(base_test.BaseTestClass):
 
     @property
     def feature_flags(self):
-        device = self.get_device("device1")
+        device = self.get_device('device1')
         if device:
             self._feature_flags = sdv_feature_flags.SdvFeatureFlags(device)
         return self._feature_flags
@@ -272,11 +273,10 @@ class SdvBaseTestClass(base_test.BaseTestClass):
     def is_local_run(self):
         """Checks if the test execution environment is local.
 
-        Relies on the 'env' user parameter existing and being set to 'local'.
-        When running tests locally, ensure that the test uses the testbed that
-        sets this parameter: "*_local.yaml"
+        When running tests locally, ensure that the test uses the testbed:
+        "*_local.yaml"
 
         Returns:
           bool: True if the test is running locally, False otherwise.
         """
-        return self.user_params.get('env') == 'local'
+        return context.is_local_run(self.user_params)
