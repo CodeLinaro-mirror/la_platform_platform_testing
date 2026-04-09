@@ -324,6 +324,12 @@ public class DialerSnippet implements Snippet {
         return mDialerHelper.get().verifyDialerRecentsTab();
     }
 
+    /** Open Dialer Recents tab */
+    @Rpc(description = "Open Dialer Recents page")
+    public void openDialerRecentsTab() {
+        mDialerHelper.get().openDialerRecentsTab();
+    }
+
     @Rpc(description = "is Contacts displayed in Dialer page ")
     public boolean verifyDialerContactsTab() {
         return mDialerHelper.get().verifyDialerContactsTab();

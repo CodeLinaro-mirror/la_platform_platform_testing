@@ -103,6 +103,11 @@ class CallUtils:
         logging.info("Open call history")
         self.device.mbs.openCallHistory()
 
+    def open_recents(self):
+        """Open recents"""
+        logging.info("Opening recents")
+        self.device.mbs.openDialerRecentsTab()
+
     def open_contacts(self):
         """Open contacts"""
         logging.info("Opening contacts")
