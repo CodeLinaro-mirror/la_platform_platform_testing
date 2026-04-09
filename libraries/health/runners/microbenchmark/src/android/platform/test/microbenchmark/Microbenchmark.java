@@ -34,10 +34,12 @@ import androidx.test.InstrumentationRegistry;
 
 import org.junit.After;
 import org.junit.Before;
+import org.junit.ClassRule;
 import org.junit.Rule;
 import org.junit.internal.AssumptionViolatedException;
 import org.junit.internal.runners.model.EachTestNotifier;
 import org.junit.internal.runners.model.ReflectiveCallable;
+import org.junit.rules.MethodRule;
 import org.junit.rules.RunRules;
 import org.junit.rules.TestRule;
 import org.junit.runner.Description;
@@ -249,9 +251,12 @@ public class Microbenchmark extends BlockJUnit4ClassRunner {
                             baseStatement.evaluate();
                         } finally {
                             long duration = SystemClock.uptimeMillis() - startTime;
-                            reportMetric(
+                            Map<String, Long> metrics = new HashMap<>();
+                            metrics.put(
                                     "cb_health_atTest_" + method.getName() + "_duration_ms",
                                     duration);
+                            collectTestRuleCounts(test, metrics);
+                            reportMetrics(metrics);
                         }
                     }
                 };
@@ -264,6 +269,38 @@ public class Microbenchmark extends BlockJUnit4ClassRunner {
             start = tightMethodRule.apply(start, describeChild(method));
         }
         return start;
+    }
+
+    private void collectTestRuleCounts(Object test, Map<String, Long> counts) {
+        // Rules (TestRule)
+        List<TestRule> rules =
+                getTestClass().getAnnotatedFieldValues(test, Rule.class, TestRule.class);
+        rules.addAll(getTestClass().getAnnotatedMethodValues(test, Rule.class, TestRule.class));
+        for (TestRule rule : rules) {
+            String name = "rule_" + rule.getClass().getSimpleName() + "_count";
+            counts.put(name, counts.getOrDefault(name, 0L) + 1L);
+        }
+
+        // Rules (MethodRule)
+        List<MethodRule> methodRules =
+                getTestClass().getAnnotatedFieldValues(test, Rule.class, MethodRule.class);
+        methodRules.addAll(
+                getTestClass().getAnnotatedMethodValues(test, Rule.class, MethodRule.class));
+        for (MethodRule rule : methodRules) {
+            String name = "rule_" + rule.getClass().getSimpleName() + "_count";
+            counts.put(name, counts.getOrDefault(name, 0L) + 1L);
+        }
+
+        // TightMethodRules
+        List<TestRule> tightRules =
+                getTestClass().getAnnotatedFieldValues(test, TightMethodRule.class, TestRule.class);
+        tightRules.addAll(
+                getTestClass()
+                        .getAnnotatedMethodValues(test, TightMethodRule.class, TestRule.class));
+        for (TestRule rule : tightRules) {
+            String name = "tight_rule_" + rule.getClass().getSimpleName() + "_count";
+            counts.put(name, counts.getOrDefault(name, 0L) + 1L);
+        }
     }
 
     @VisibleForTesting
@@ -505,6 +542,8 @@ public class Microbenchmark extends BlockJUnit4ClassRunner {
                         updateIterations(method);
                         Functional.notifyTestStartFailFinish(notifier, describeChild(method), e);
                     }
+                } finally {
+                    reportClassRuleCounts();
                 }
             }
         };
@@ -563,15 +602,27 @@ public class Microbenchmark extends BlockJUnit4ClassRunner {
     }
 
     private void reportMetric(String key, long value) {
+        Map<String, Long> metrics = new HashMap<>();
+        metrics.put(key, value);
+        reportMetrics(metrics);
+    }
+
+    private void reportMetrics(Map<String, Long> metrics) {
+        if (metrics.isEmpty()) {
+            return;
+        }
+
         Bundle b = new Bundle();
-        b.putLong(key, value);
+        for (Map.Entry<String, Long> entry : metrics.entrySet()) {
+            b.putLong(entry.getKey(), entry.getValue());
+        }
         InstrumentationRegistry.getInstrumentation().sendStatus(INST_STATUS_IN_PROGRESS, b);
     }
 
-    private Statement withNoMetricsAfters(EachTestNotifier eachNotifier, Object test,
-            Statement next) {
-        final List<FrameworkMethod> afters = getTestClass()
-                .getAnnotatedMethods(NoMetricAfter.class);
+    private Statement withNoMetricsAfters(
+            EachTestNotifier eachNotifier, Object test, Statement next) {
+        final List<FrameworkMethod> afters =
+                getTestClass().getAnnotatedMethods(NoMetricAfter.class);
         return new Statement() {
             @Override
             public void evaluate() throws Throwable {
@@ -667,6 +718,19 @@ public class Microbenchmark extends BlockJUnit4ClassRunner {
                 MultipleFailureException.assertEmpty(errors);
             }
         };
+    }
+
+    private void reportClassRuleCounts() {
+        Map<String, Long> metrics = new HashMap<>();
+        List<TestRule> classRules =
+                getTestClass().getAnnotatedFieldValues(null, ClassRule.class, TestRule.class);
+        classRules.addAll(
+                getTestClass().getAnnotatedMethodValues(null, ClassRule.class, TestRule.class));
+        for (TestRule rule : classRules) {
+            String name = "class_rule_" + rule.getClass().getSimpleName() + "_count";
+            metrics.put(name, metrics.getOrDefault(name, 0L) + 1L);
+        }
+        reportMetrics(metrics);
     }
 
     private Statement withTestEventsNotifier(EachTestNotifier eachNotifier, Statement next) {

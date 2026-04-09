@@ -17,6 +17,7 @@ package android.platform.test.microbenchmark;
 
 import static com.google.common.truth.Truth.assertThat;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeFalse;
 import static org.mockito.ArgumentMatchers.any;
@@ -1014,6 +1015,49 @@ public final class MicrobenchmarkTest {
         }
     }
 
+    @Test
+    public void testTrackRuleCounts() throws InitializationError {
+        android.app.Instrumentation mockInstrumentation =
+                Mockito.mock(android.app.Instrumentation.class);
+        Context mockContext = Mockito.mock(Context.class);
+        BatteryManager mockBatteryManager = Mockito.mock(BatteryManager.class);
+        Mockito.when(mockContext.getSystemService(Context.BATTERY_SERVICE))
+                .thenReturn(mockBatteryManager);
+        Mockito.when(mockInstrumentation.getContext()).thenReturn(mockContext);
+        android.app.Instrumentation originalInstrumentation =
+                InstrumentationRegistry.getInstrumentation();
+        Bundle originalArguments = InstrumentationRegistry.getArguments();
+
+        try {
+            InstrumentationRegistry.registerInstance(mockInstrumentation, originalArguments);
+
+            Microbenchmark runner = new Microbenchmark(RuleCountTest.class);
+            new JUnitCore().run(runner);
+
+            ArgumentCaptor<Bundle> bundleCaptor = ArgumentCaptor.forClass(Bundle.class);
+            verify(mockInstrumentation, Mockito.atLeastOnce())
+                    .sendStatus(Mockito.eq(2), bundleCaptor.capture());
+
+            List<Bundle> capturedBundles = bundleCaptor.getAllValues();
+            long classRuleCount = 0;
+            long ruleCount = 0;
+            long tightRuleCount = 0;
+
+            for (Bundle b : capturedBundles) {
+                classRuleCount += b.getLong("class_rule_MyTestWatcher_count", 0);
+                ruleCount += b.getLong("rule_MyTestWatcher_count", 0);
+                tightRuleCount += b.getLong("tight_rule_MyTestWatcher_count", 0);
+            }
+
+            assertEquals("Expected class rule count", 1, classRuleCount);
+            assertEquals("Expected rule count", 2, ruleCount);
+            assertEquals("Expected tight rule count", 2, tightRuleCount);
+
+        } finally {
+            InstrumentationRegistry.registerInstance(originalInstrumentation, originalArguments);
+        }
+    }
+
     private void injectArguments(Bundle extra) {
         Bundle args = mArgumentsBeforeTest.deepCopy();
         args.putAll(extra);
@@ -1059,6 +1103,27 @@ public final class MicrobenchmarkTest {
      * TightMethodRule} included, used in conjunction with {@link LoggingMicrobenchmark} to
      * determine all {@link Statement}s are evaluated in the proper order.
      */
+    @RunWith(Microbenchmark.class)
+    public static class RuleCountTest {
+        private static class MyTestWatcher extends org.junit.rules.TestWatcher {}
+
+        @org.junit.ClassRule
+        public static org.junit.rules.TestRule classRule1 = new MyTestWatcher();
+
+        @Rule public org.junit.rules.TestRule rule1 = new MyTestWatcher();
+
+        @Rule public org.junit.rules.TestRule rule2 = new MyTestWatcher();
+
+        @Microbenchmark.TightMethodRule
+        public org.junit.rules.TestRule tightRule1 = new MyTestWatcher();
+
+        @Microbenchmark.TightMethodRule
+        public org.junit.rules.TestRule tightRule2 = new MyTestWatcher();
+
+        @Test
+        public void testMethod() {}
+    }
+
     @RunWith(LoggingMicrobenchmark.class)
     public static class LoggingTest {
         @Microbenchmark.TightMethodRule
