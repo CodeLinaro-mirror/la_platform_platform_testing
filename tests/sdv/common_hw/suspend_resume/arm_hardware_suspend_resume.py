@@ -16,9 +16,8 @@ from dataclasses import dataclass
 import time
 import logging
 
-from sdv_test_fw.device import sdv_adb
-from sdv_test_fw.device.sdv_property import SdvDeviceProperty
-from sdv_test_fw.session import ssh_session
+from sdv_test_fw.device import sdv_device
+from sdv_test_fw.session import qnx_session
 
 KEEP_TTYS_ALIVE_COMMAND = "on -d -t /dev/null sh -c '(while true; do sleep 99999; done) > /dev/ttyp6'; on -d -t /dev/null sh -c '(while true; do sleep 99999; done) > /dev/ttyp7';"
 GET_VDEV_ADDRESS_COMMAND = "awk '/vdev pl011/ {{s=1}} /^$/ {{s=0}} s==1 && $1 == \"loc\" {{print $2}}' '/guests/android/sdv-{id}/sdv-{id}.conf'"
@@ -30,46 +29,6 @@ VEPSM_POWER_STATE_PREPARE_RAM_COMMAND = 'vepsm power-state prepare ram'
 VEPSM_POWER_STATE_PREPARE_RAM_EXPECTED_OUTPUT = "Received power-state-report from VPM WAIT_FOR_FINISH , reason HOST_REQUESTED"
 VEPSM_POWER_STATE_FINISH_RAM_COMMAND = 'vepsm power-state finish ram'
 ENABLE_UART_WAKE_IP = "echo enabled > /sys/devices/platform/vdevs/{loc}.uart/tty/ttyAMA0/power/wakeup"
-
-
-def _create_sdv_devlab_hypervisor_ssh_session(adb_device) -> ssh_session.SshSession:
-    """Note: one should close created ssh connection, s.disconnect() """
-    if not adb_device.prop.get(SdvDeviceProperty.CPU_ARCH) == "arm64-v8a":
-        raise Exception("Attempting to retrieve hypervisor ip address (for ssh purposes), "
-                        "in a non-sdvlab context. Check logic, the standard CI environment"
-                        "(crosvm, CF) does not support this")
-
-    hypervisor_ip = adb_device.get_device_serial().split(':')[0]
-    logging.info(f"Parsed hypervisor_ip: {hypervisor_ip}")
-
-    s = None
-    try:
-        # try tunnelled port first. When testing on local machine, local host might have both
-        # ports open, and tunnelled one is what points to the device host
-        ssh_port_when_tunneled_from_local_machine = "12222"
-        s = ssh_session.SshSession(
-            ip=hypervisor_ip,
-            port=ssh_port_when_tunneled_from_local_machine,
-            username="root",
-            password="root"
-        )
-        s.connect()
-    except Exception as e:
-        default_sdv_lab_ssh_port = "22"
-        logging.info(f"Could not connect to tunneled port:{ssh_port_when_tunneled_from_local_machine},"
-                     f"as per SDV instructions for using SDV Lab locally. exception: {e}."
-                     f"Trying with port: {default_sdv_lab_ssh_port},"
-                     "as it appears that test is ran from CI")
-        s.disconnect()
-        s = ssh_session.SshSession(
-            ip=hypervisor_ip,
-            port=default_sdv_lab_ssh_port,
-            username="root",
-            password="root"
-        )
-        s.connect()
-
-    return s
 
 
 def _prepare_device_and_host_for_resume(device_adb, device_id, host_ssh):
@@ -124,22 +83,32 @@ class SdvQnxDevice:
     A SDV instance with adb connectivity, hosted by a QNX hypervisor.
     qnx_device_id: corresponds to qvm config used to start the Device: eg: 1 <-> sdv-1.conf 2 <-> sdv-2.conf
     """
-    adb_device: sdv_adb.SdvAdb
+    sdv_device: sdv_device.SdvDevice
     qnx_guest_id: int
 
 
-def suspend_and_resume_devices(devices: list[SdvQnxDevice], extra_wait_in_suspend=0):
+def suspend_and_resume_devices(
+    devices: list[SdvQnxDevice], is_local_run: bool, extra_wait_in_suspend=0
+):
     """
     Suspends multiple devices simultaneously and resumes them individually after waiting for
     input wait time.
     """
+    if not devices[0].sdv_device.info.is_hardware:
+        raise Exception("Attempting to connect to hypervisor (for ssh purposes), "
+                        "in a non-sdvlab context. Check logic, the standard CI environment"
+                        "(crosvm, CF) does not support this")
+
     # assuming all SDV devices share a hypervisor for the time being. Use device 0 to get host ip
-    host_ssh = _create_sdv_devlab_hypervisor_ssh_session(devices[0].adb_device)
-    sessions = [d.adb_device.interactive_session() for d in devices]
+    host_ssh = qnx_session.QnxSession(
+        ip=devices[0].sdv_device.info.ip, is_local_run=is_local_run
+    )
+    host_ssh.connect()
+    sessions = [d.sdv_device.adb().interactive_session() for d in devices]
 
     for d, device_session in zip(devices, sessions):
         _prepare_device_and_host_for_resume(
-            d.adb_device, d.qnx_guest_id, host_ssh)
+            d.sdv_device.adb(), d.qnx_guest_id, host_ssh)
         _trigger_suspend(device_session)
 
     # Device suspension is not instantaneous (approx 100ms measured on RPi, from VPM command),
@@ -157,5 +126,7 @@ def suspend_and_resume_devices(devices: list[SdvQnxDevice], extra_wait_in_suspen
     host_ssh.disconnect()
 
 
-def suspend_and_resume_device(adb_device: SdvQnxDevice, extra_wait_in_suspend=0):
-    suspend_and_resume_devices([adb_device], extra_wait_in_suspend)
+def suspend_and_resume_device(
+    qnx_device: SdvQnxDevice, is_local_run: bool, extra_wait_in_suspend=0
+):
+    suspend_and_resume_devices([qnx_device], is_local_run, extra_wait_in_suspend)

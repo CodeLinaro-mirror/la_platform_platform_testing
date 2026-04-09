@@ -23,18 +23,24 @@ class SdvCuj22BaseHW(SdvCuj22Base):
     CLIENT_DEVICE_QNX_ID = 2
 
     def setup_cuj22_devices_hw(self):
-        self.adb_device_server = self.get_device('device1').adb()
-        self.adb_device_client = self.get_device('device2').adb()
+        self.sdv_device_server = self.get_device('device1')
+        self.sdv_device_client = self.get_device('device2')
 
-        self.adb_device_server.execute_shell_command(
+        # TODO(b/467541199): Remove adb_device_* from SdvCuj22Base and use
+        # sdv_device_* instead to support extended functionality. We still need
+        # adb_device_* for supporting the base class functionality.
+        self.adb_device_server = self.sdv_device_server.adb()
+        self.adb_device_client = self.sdv_device_client.adb()
+
+        self.sdv_device_server.adb().execute_shell_command(
             SETPROP_PERSIST_ORCH_FOO_SERVER
         )
-        self.adb_device_server.reboot_device_and_verify_logcat()
+        self.sdv_device_server.adb().reboot_device_and_verify_logcat()
 
-        self.adb_device_client.execute_shell_command(
+        self.sdv_device_client.adb().execute_shell_command(
             SETPROP_PERSIST_ORCH_BAR_CLIENT
         )
-        self.adb_device_client.reboot_device_and_verify_logcat()
+        self.sdv_device_client.adb().reboot_device_and_verify_logcat()
 
     def verify_logcat_content_suspend_resume_tests(self):
         self.verify_logs_pub_sub_foo_message()

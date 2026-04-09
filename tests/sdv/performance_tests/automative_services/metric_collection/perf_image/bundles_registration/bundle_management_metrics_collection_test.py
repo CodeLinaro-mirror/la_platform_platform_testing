@@ -55,36 +55,46 @@ class BundleManagementMetricsCollectionTest(sdv_base_test.SdvBaseTestClass):
 
     def setup_class(self):
         super().setup_class()
-        self.sdv_device_adb = self.get_device('device1').adb()
+        self.sdv_device = self.get_device("device1")
         self.metrics_dict = {}
 
-        self.architecture = self.sdv_device_adb.prop.get(SdvDeviceProperty.CPU_ARCH)
+        self.architecture = self.sdv_device.adb().prop.get(
+            SdvDeviceProperty.CPU_ARCH
+        )
 
-        self.original_authz_enable = self.sdv_device_adb.prop.get(SdvDeviceProperty.AUTHZ_ENABLE)
-        self.sdv_device_adb.prop.set(SdvDeviceProperty.AUTHZ_ENABLE, "permissions_only")
+        self.original_authz_enable = self.sdv_device.adb().prop.get(
+            SdvDeviceProperty.AUTHZ_ENABLE
+        )
+        self.sdv_device.adb().prop.set(
+            SdvDeviceProperty.AUTHZ_ENABLE, "permissions_only"
+        )
 
         # logd spam causes logcat to miss logs. Reduce verbosity, as test relies on logged events:
-        self.sdv_device_adb.prop.set(SdvDeviceProperty.LOG_TAG, "I")
+        self.sdv_device.adb().prop.set(SdvDeviceProperty.LOG_TAG, "I")
 
     def teardown_class(self):
         perfetto_trace_processor.export_to_crystalball(
             self.metrics_dict,
-            self.sdv_device_adb.log_path(),
+            self.sdv_device.adb().log_path(),
             "bundle_management",
             omit_base_name=False,
         )
-        self.sdv_device_adb.prop.set(SdvDeviceProperty.AUTHZ_ENABLE, self.original_authz_enable)
+        self.sdv_device.adb().prop.set(
+            SdvDeviceProperty.AUTHZ_ENABLE, self.original_authz_enable
+        )
         super().teardown_class()
 
     def set_and_wait_for_default_vm_state(self):
         # clear logat, wait for main ring buffer
-        self.sdv_device_adb.clear_logcat()
+        self.sdv_device.adb().clear_logcat()
         self._poll_logcat_grep(re="beginning of main")
 
         # reset any vpm state persisted by previous test
-        self.sdv_device_adb.prop.set(SdvDeviceProperty.VPM_POWER_STATE, "POWER_OFF_EXIT")
+        self.sdv_device.adb().prop.set(
+            SdvDeviceProperty.VPM_POWER_STATE, "POWER_OFF_EXIT"
+        )
 
-        self.sdv_device_adb.reboot_device_and_verify_logcat()
+        self.sdv_device.adb().reboot_device_and_verify_logcat()
 
         self._poll_logcat_grep(
             r"Finished enforcing mode .*POWER_OFF_EXIT")
@@ -105,7 +115,7 @@ class BundleManagementMetricsCollectionTest(sdv_base_test.SdvBaseTestClass):
     def test_collect_bundle_metrics_suspend_to_ram(self):
         def reboot_and_change_vpm_power_state():
             self.set_and_wait_for_default_vm_state()
-            session = self.sdv_device_adb.interactive_session()
+            session = self.sdv_device.adb().interactive_session()
             # VPM logic allows ram suspension only post power-on state, move to power-on first:
             session.send_command_and_wait_for_outputs(
                 "vepsm power-state power-on",
@@ -132,7 +142,7 @@ class BundleManagementMetricsCollectionTest(sdv_base_test.SdvBaseTestClass):
     def test_collect_bundle_metrics_custom_mode_destroy_bundles(self):
         def reboot_and_send_custom_mode():
             self.set_and_wait_for_default_vm_state()
-            session = self.sdv_device_adb.interactive_session()
+            session = self.sdv_device.adb().interactive_session()
             session.send_command_and_wait_for_outputs(
                 "performance_custom_mode_dispatcher destroy",
                 [r"Set custom mode result was: Ok\(SetCustomStateResponse",]
@@ -153,7 +163,7 @@ class BundleManagementMetricsCollectionTest(sdv_base_test.SdvBaseTestClass):
     def test_collect_bundle_metrics_resume_from_ram_cuttlefish(self):
         def reboot_suspend_to_ram_and_resume():
             self.set_and_wait_for_default_vm_state()
-            session = self.sdv_device_adb.interactive_session()
+            session = self.sdv_device.adb().interactive_session()
             session.send_command_and_wait_for_outputs(
                 "vepsm power-state power-on",
                 ["Received power-state-report from VPM ON , reason HOST_REQUESTED",]
@@ -163,7 +173,7 @@ class BundleManagementMetricsCollectionTest(sdv_base_test.SdvBaseTestClass):
                 ["Received power-state-report from VPM WAIT_FOR_FINISH",],
             )
             self._poll_orch_dump_bundle_state(BundleState.CREATED)
-            self.sdv_device_adb.execute_shell_command("rtcwake -m no -s 5")
+            self.sdv_device.adb().execute_shell_command("rtcwake -m no -s 5")
             session.send_command_and_wait_for_outputs(
                 "vepsm power-state finish ram",
                 ["Received power-state-report from VPM SUSPEND_TO_RAM_EXIT , reason HOST_REQUESTED",],
@@ -201,10 +211,8 @@ class BundleManagementMetricsCollectionTest(sdv_base_test.SdvBaseTestClass):
         def reboot_suspend_to_ram_and_resume():
             self.set_and_wait_for_default_vm_state()
             suspend_and_resume_device(
-                SdvQnxDevice(
-                    adb_device=self.sdv_device_adb,
-                    qnx_guest_id=1
-                )
+                SdvQnxDevice(sdv_device=self.sdv_device, qnx_guest_id=1),
+                is_local_run=self.is_local_run(),
             )
             self._poll_orch_dump_bundle_state(BundleState.STARTED)
 
@@ -271,7 +279,7 @@ class BundleManagementMetricsCollectionTest(sdv_base_test.SdvBaseTestClass):
 
     def _poll_logcat_grep(self, re):
         lines = BundleManagementMetricsCollectionTest._poll_fun(
-            lambda: self.sdv_device_adb.grep_from_logcat(
+            lambda: self.sdv_device.adb().grep_from_logcat(
                 re, logcat_args="-v time,monotonic", grep_args="-E"),)
         asserts.assert_is_not_none(lines, f'Found no loglines for regex {re}!')
         logging.info(f'Found lines "{lines}" for regex "{re}"')
@@ -280,7 +288,7 @@ class BundleManagementMetricsCollectionTest(sdv_base_test.SdvBaseTestClass):
     def _poll_orch_dump_bundle_state(self, expected_state: BundleState):
         def is_expected_state() -> bool:
             BUNDLE_NAME_PATTERN = "com.android.sdv.performance.apex"
-            dump = self.sdv_device_adb.execute_shell_command(
+            dump = self.sdv_device.adb().execute_shell_command(
                 "dumpsys com.google.sdv.ISdvAgent/orch"
             )
             for line in dump.splitlines():
