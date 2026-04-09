@@ -75,6 +75,7 @@ class SdvInfoProperties(unittest.TestCase):
         # prop.get but it is set directly. We are overriding the members in each
         # test with default valid values so the prop result does not matter.
         mock_adb_device.prop.get.return_value = "sdv_core_cf-userdebug"
+        mock_adb_device.get_device_serial.return_value = "192.168.1.100:5555"
         self.info = sdv_info.SdvInfo(mock_adb_device)
         self.set_info_members()
 
@@ -82,6 +83,14 @@ class SdvInfoProperties(unittest.TestCase):
         self.info.instance_name = "instance1"
         self.info._target = target
         self.info._vm = vm
+
+    def test_ip(self):
+        self.info.serial = "192.168.1.100:5555"
+        self.assertEqual(self.info.ip, "192.168.1.100")
+
+    def test_port(self):
+        self.info.serial = "192.168.1.100:5555"
+        self.assertEqual(self.info.port, "5555")
 
     def test_instance_number(self):
         self.assertEqual(self.info.instance_number, 1)
