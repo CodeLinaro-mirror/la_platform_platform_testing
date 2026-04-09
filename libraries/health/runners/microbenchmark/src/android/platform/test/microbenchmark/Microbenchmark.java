@@ -32,6 +32,8 @@ import android.util.Log;
 import androidx.annotation.VisibleForTesting;
 import androidx.test.InstrumentationRegistry;
 
+import org.junit.After;
+import org.junit.Before;
 import org.junit.Rule;
 import org.junit.internal.AssumptionViolatedException;
 import org.junit.internal.runners.model.EachTestNotifier;
@@ -150,6 +152,8 @@ public class Microbenchmark extends BlockJUnit4ClassRunner {
     private static final String ALIGN_WITH_CHARGE_COUNTER_OPTION = "align-with-charge-counter";
     private static final String COUNTER_DECREMENT_TIMEOUT_OPTION = "counter-decrement-timeout_ms";
 
+    private static final int INST_STATUS_IN_PROGRESS = 2;
+
     private final String mIterationSep;
     private final Bundle mArguments;
     private final boolean mRenameIterations;
@@ -235,7 +239,22 @@ public class Microbenchmark extends BlockJUnit4ClassRunner {
      */
     @Override
     protected Statement methodInvoker(FrameworkMethod method, Object test) {
-        Statement start = super.methodInvoker(method, test);
+        final Statement baseStatement = super.methodInvoker(method, test);
+        Statement start =
+                new Statement() {
+                    @Override
+                    public void evaluate() throws Throwable {
+                        long startTime = SystemClock.uptimeMillis();
+                        try {
+                            baseStatement.evaluate();
+                        } finally {
+                            long duration = SystemClock.uptimeMillis() - startTime;
+                            reportMetric(
+                                    "cb_health_atTest_" + method.getName() + "_duration_ms",
+                                    duration);
+                        }
+                    }
+                };
         // Wrap the multiple-iteration test method with trace points.
         start = getTracePointRule().apply(start, describeChild(method));
         // Invoke special @TightMethodRules that wrap @Test methods.
@@ -514,7 +533,17 @@ public class Microbenchmark extends BlockJUnit4ClassRunner {
                                     getTestClass().getAnnotatedMethods(NoMetricBefore.class));
                     Collections.reverse(noMetricBefores);
                     for (FrameworkMethod noMetricBefore : noMetricBefores) {
-                        noMetricBefore.invokeExplosively(test);
+                        long startTime = SystemClock.uptimeMillis();
+                        try {
+                            noMetricBefore.invokeExplosively(test);
+                        } finally {
+                            long duration = SystemClock.uptimeMillis() - startTime;
+                            reportMetric(
+                                    "cb_health_atNoMetricBefore_"
+                                            + noMetricBefore.getName()
+                                            + "_duration_ms",
+                                    duration);
+                        }
                     }
                 } catch (AssumptionViolatedException e) {
                     eachNotifier.fireTestStarted();
@@ -533,6 +562,12 @@ public class Microbenchmark extends BlockJUnit4ClassRunner {
         };
     }
 
+    private void reportMetric(String key, long value) {
+        Bundle b = new Bundle();
+        b.putLong(key, value);
+        InstrumentationRegistry.getInstrumentation().sendStatus(INST_STATUS_IN_PROGRESS, b);
+    }
+
     private Statement withNoMetricsAfters(EachTestNotifier eachNotifier, Object test,
             Statement next) {
         final List<FrameworkMethod> afters = getTestClass()
@@ -548,13 +583,84 @@ public class Microbenchmark extends BlockJUnit4ClassRunner {
                 } finally {
                     for (FrameworkMethod each : afters) {
                         try {
-                            each.invokeExplosively(test);
+                            long startTime = SystemClock.uptimeMillis();
+                            try {
+                                each.invokeExplosively(test);
+                            } finally {
+                                // We need an extra finally block because addFailedAssumption and
+                                // addFailure trigger listener behaviors.
+                                long duration = SystemClock.uptimeMillis() - startTime;
+                                reportMetric(
+                                        "cb_health_atNoMetricAfter_"
+                                                + each.getName()
+                                                + "_duration_ms",
+                                        duration);
+                            }
                         } catch (AssumptionViolatedException e) {
                             eachNotifier.addFailedAssumption(e);
                             errors.add(e);
                         } catch (Throwable e) {
                             eachNotifier.addFailure(e);
                             errors.add(e);
+                        }
+                    }
+                }
+                MultipleFailureException.assertEmpty(errors);
+            }
+        };
+    }
+
+    @Override
+    protected Statement withBefores(FrameworkMethod method, Object target, Statement statement) {
+        List<FrameworkMethod> befores = getTestClass().getAnnotatedMethods(Before.class);
+        if (befores.isEmpty()) {
+            return statement;
+        }
+        return new Statement() {
+            @Override
+            public void evaluate() throws Throwable {
+                for (FrameworkMethod before : befores) {
+                    long startTime = SystemClock.uptimeMillis();
+                    try {
+                        before.invokeExplosively(target);
+                    } finally {
+                        long duration = SystemClock.uptimeMillis() - startTime;
+                        reportMetric(
+                                "cb_health_atBefore_" + before.getName() + "_duration_ms",
+                                duration);
+                    }
+                }
+                statement.evaluate();
+            }
+        };
+    }
+
+    @Override
+    protected Statement withAfters(FrameworkMethod method, Object target, Statement statement) {
+        List<FrameworkMethod> afters = getTestClass().getAnnotatedMethods(After.class);
+        if (afters.isEmpty()) {
+            return statement;
+        }
+        return new Statement() {
+            @Override
+            public void evaluate() throws Throwable {
+                List<Throwable> errors = new ArrayList<Throwable>();
+                try {
+                    statement.evaluate();
+                } catch (Throwable e) {
+                    errors.add(e);
+                } finally {
+                    for (FrameworkMethod after : afters) {
+                        long startTime = SystemClock.uptimeMillis();
+                        try {
+                            after.invokeExplosively(target);
+                        } catch (Throwable e) {
+                            errors.add(e);
+                        } finally {
+                            long duration = SystemClock.uptimeMillis() - startTime;
+                            reportMetric(
+                                    "cb_health_atAfter_" + after.getName() + "_duration_ms",
+                                    duration);
                         }
                     }
                 }
