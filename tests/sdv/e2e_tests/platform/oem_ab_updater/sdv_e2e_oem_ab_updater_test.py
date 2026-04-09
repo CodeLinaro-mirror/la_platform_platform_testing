@@ -12,9 +12,9 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""SDV Oem Updater E2E Test
+"""SDV Oem A/B Updater E2E Test
 
-Verify core Oem Updater flows.
+Verify core Oem A/B Updater flows.
 
 Ensure that a sdv_core_cf VM with custom partitions is running before the test
 is started.
@@ -30,7 +30,7 @@ OEM_AB_PAYLOAD_FILE_PATH = '/oem_ab/test_payload'
 OEM_AB_UPDATES_PAYLOAD_FILE_PATH = '/oem_ab_updates/test_payload'
 
 
-class SdvE2EOemUpdaterTest(sdv_base_test.SdvBaseTestClass):
+class SdvE2EOemAbUpdaterTest(sdv_base_test.SdvBaseTestClass):
 
   UPDATE_CLIENT_PATH = '/product/bin/sdv_oem_partition_update_client'
   # Teardown commands

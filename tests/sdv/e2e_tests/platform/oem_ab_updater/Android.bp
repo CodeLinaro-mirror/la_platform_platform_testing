@@ -18,9 +18,9 @@ package {
 }
 
 python_test_host {
-    name: "SdvE2EOemUpdaterTest",
-    main: "sdv_e2e_oem_updater_test.py",
-    srcs: ["sdv_e2e_oem_updater_test.py"],
+    name: "SdvE2EOemAbUpdaterTest",
+    main: "sdv_e2e_oem_ab_updater_test.py",
+    srcs: ["sdv_e2e_oem_ab_updater_test.py"],
     data: [
         ":sdv_test_fw_device_configs",
     ],
