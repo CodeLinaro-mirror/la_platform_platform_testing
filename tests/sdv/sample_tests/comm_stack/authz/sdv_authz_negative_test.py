@@ -117,18 +117,28 @@ class SdvAuthzNegativeTest(sdv_base_test.SdvBaseTestClass):
 
     def setup_services_for_test(self, tested_service_fqin, test_driver_fqin, authz_mode):
         """ Setup testing services on VMs. """
-        for adb_device, fqin in [
-            (self.tested_service_device, tested_service_fqin),
-            (self.test_driver_device, test_driver_fqin)
+
+        # Set AuthZ mode before reboots.
+        self.tested_service_device.prop.set(SdvDeviceProperty.AUTHZ_ENABLE, authz_mode)
+        self.test_driver_device.prop.set(SdvDeviceProperty.AUTHZ_ENABLE, authz_mode)
+
+        # Reboot and wait for device online to make sure early boot logcat is captured.
+        for adb_device in [
+            self.tested_service_device,
+            self.test_driver_device
         ]:
             adb_device.wait_for_device_online()
             adb_device.reboot_device()
             adb_device.wait_for_device_online()
-
-            self.tested_service_device.prop.set(SdvDeviceProperty.AUTHZ_ENABLE, authz_mode)
-            self.test_driver_device.prop.set(SdvDeviceProperty.AUTHZ_ENABLE, authz_mode)
-
+            # Set AuthZ mode after reboot.
+            adb_device.prop.set(SdvDeviceProperty.AUTHZ_ENABLE, authz_mode)
             adb_device.verify_logcat_is_running()
+
+        # Create and start service bundles under test.
+        for adb_device, fqin in [
+            (self.tested_service_device, tested_service_fqin),
+            (self.test_driver_device, test_driver_fqin)
+        ]:
             adb_device.execute_shell_command(self.CREATE_SERVICE_BUNDLE_COMMAND.format(service_fqin = fqin))
             adb_device.execute_shell_command(self.START_SERVICE_BUNDLE_COMMAND.format(service_fqin = fqin))
 
