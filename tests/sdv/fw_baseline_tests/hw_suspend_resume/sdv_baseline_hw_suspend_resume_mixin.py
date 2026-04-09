@@ -37,8 +37,8 @@ from typing import List
 
 from mobly import asserts
 import pexpect
-from pexpect import pxssh
 import qnx_process_management
+from sdv_test_fw.session import ssh_session
 from sdv_test_fw.verification import polling
 
 
@@ -173,46 +173,14 @@ class SdvBaselineHwSuspendResumeMixin:
             qnx_port = self.LOCAL_PORT
         logging.info(f"QNX port: {qnx_port}")
 
-        try:
-            self.host_session = pxssh.pxssh()
-            self.host_session.login(
-                qnx_ip,
-                port=qnx_port,
-                username=self.SSH_USERNAME,
-                password=self.SSH_PASSWORD,
-            )
-        except pxssh.ExceptionPxssh as e:
-            logging.error(f"pxssh failed on login: {e}")
-            raise
-
+        self.host_session = ssh_session.SshSession(
+            ip=qnx_ip,
+            port=qnx_port,
+            username=self.SSH_USERNAME,
+            password=self.SSH_PASSWORD,
+        )
+        self.host_session.connect()
         logging.info(f"Connection to QNX successful")
-
-    def host_command(
-        self, command, timeout=5, output_last_line_only=False
-    ) -> list | str:
-        try:
-            self.host_session.sendline(command)
-            self.host_session.prompt(timeout=timeout)
-
-        except pexpect.TIMEOUT:
-            logging.error(f"{command} timed out")
-            raise
-
-        host_output = self.host_session.before.decode("utf-8")
-
-        logging.debug("Host command sent:")
-        logging.debug("START-------------------")
-        logging.debug(host_output)
-        logging.debug("-------------------END")
-
-        output_lines = host_output.splitlines()
-
-        if output_last_line_only:
-            last_line = output_lines[-1] if output_lines else ""
-            logging.debug(f"Return only last line: {last_line}")
-            return last_line
-
-        return output_lines
 
     # ==========================================================================
     # Power Button Emulation Setup
@@ -227,7 +195,7 @@ class SdvBaselineHwSuspendResumeMixin:
         logging.info(f"Start daemon {vm_config.daemon_label} in hypervisor")
 
         if qnx_process_management.processes_are_running(
-            command_executor=self.host_command,
+            command_executor=self.host_session.send_command,
             process_identifier=vm_config.daemon_label,
         ):
             logging.info(
@@ -235,7 +203,7 @@ class SdvBaselineHwSuspendResumeMixin:
             )
             return
 
-        self.host_command(
+        self.host_session.send_command(
             self.FAKE_POWERBTN_DAEMON.format(
                 dev_file=vm_config.dev_file,
                 daemon_label=vm_config.daemon_label,
@@ -248,7 +216,7 @@ class SdvBaselineHwSuspendResumeMixin:
 
         # The output is with format 0x1c090000. We are only interested on
         # the value after 0x
-        vdevs_memory_location = self.host_command(
+        vdevs_memory_location = self.host_session.send_command(
             self.ADDRESS_COMMAND.format(sdv_guest_id=vm_config.sdv_guest_id),
             output_last_line_only=True,
         )[2:]
@@ -268,7 +236,7 @@ class SdvBaselineHwSuspendResumeMixin:
     # ==========================================================================
 
     def _device_status(self, vm_config):
-        status = self.host_command(
+        status = self.host_session.send_command(
             self.SDV_VM_STATUS.format(sdv_guest_name=vm_config.sdv_guest_name),
             output_last_line_only=True,
         )
@@ -284,7 +252,8 @@ class SdvBaselineHwSuspendResumeMixin:
             )
 
             qvm_processes_info = qnx_process_management.query_processes_info(
-                command_executor=self.host_command, process_identifier="qvm"
+                command_executor=self.host_session.send_command,
+                process_identifier="qvm",
             )
             # extract_current_qvm_pid logs the pid of the qvm process so we only
             # need to call it for debugging.
@@ -310,7 +279,8 @@ class SdvBaselineHwSuspendResumeMixin:
         # To ensure the verification of suspend resume is reliable, we store
         # the pid of the running VM to verify it has not changed when we resume.
         qvm_processes_info = qnx_process_management.query_processes_info(
-            command_executor=self.host_command, process_identifier="qvm"
+            command_executor=self.host_session.send_command,
+            process_identifier="qvm",
         )
         vm_config.qvm_pid = qvm_processes_info
         asserts.assert_is_not_none(
@@ -359,7 +329,9 @@ class SdvBaselineHwSuspendResumeMixin:
     def pwm_resume(self, pwm_session, vm_config):
         logging.info(f"Waking up {vm_config.sdv_guest_name} VM from host")
 
-        self.host_command(self.WAKE_UP.format(dev_file=vm_config.dev_file))
+        self.host_session.send_command(
+            self.WAKE_UP.format(dev_file=vm_config.dev_file)
+        )
 
         logging.info(f"Waiting for {vm_config.sdv_guest_name} to wake up.")
         result = polling.wait_for_true(
@@ -394,7 +366,8 @@ class SdvBaselineHwSuspendResumeMixin:
             f" reliability of test"
         )
         qvm_processes_info = qnx_process_management.query_processes_info(
-            command_executor=self.host_command, process_identifier="qvm"
+            command_executor=self.host_session.send_command,
+            process_identifier="qvm",
         )
         asserts.assert_equal(
             vm_config.extract_current_qvm_pid(qvm_processes_info),

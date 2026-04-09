@@ -48,7 +48,8 @@ class SdvBaselineHwSuspendResumeTestVerification:
         logging.info(f"{vm_config.sdv_guest_name} VM status: {status}")
 
         qvm_processes_info = qnx_process_management.query_processes_info(
-            command_executor=self.host_command, process_identifier="qvm"
+            command_executor=self.host_session.send_command,
+            process_identifier="qvm",
         )
         qvm_pid = vm_config.extract_current_qvm_pid(qvm_processes_info)
         logging.info(f"{vm_config.sdv_guest_name} qvm process pid: {qvm_pid}")
@@ -103,7 +104,7 @@ class SdvBaselineHwSuspendResumeTestVerification:
         Since the QNX connection is shared across all VMs, this verification
         is independent of specific device configurations.
         """
-        output_last_line = self.host_command(
+        output_last_line = self.host_session.send_command(
             f"echo {self.VERIFY_CONNECTION_TEXT}", output_last_line_only=True
         )
 
@@ -121,7 +122,7 @@ class SdvBaselineHwSuspendResumeTestVerification:
         """
         asserts.assert_true(
             qnx_process_management.processes_are_running(
-                command_executor=self.host_command,
+                command_executor=self.host_session.send_command,
                 process_identifier=vm_config.daemon_label,
             ),
             f"Daemon to wake up {vm_config.sdv_guest_name} is not running",
