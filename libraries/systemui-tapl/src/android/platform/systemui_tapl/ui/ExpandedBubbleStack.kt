@@ -50,6 +50,11 @@ class ExpandedBubbleStack internal constructor() {
     val bubbles: List<Bubble>
         get() = bubbleViews.map { bubbleView: UiObject2 -> Bubble(bubbleView) }
 
+    /** Returns true if expanded view is visible. */
+    fun isExpandedViewVisible(): Boolean {
+        return uiDevice.hasObject(BUBBLE_EXPANDED_VIEW)
+    }
+
     /**
      * Returns bubble bar handle.
      *
