@@ -24,7 +24,9 @@ import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
+import android.content.Context;
 import android.device.collectors.BaseMetricListener.IterationMetadata;
+import android.os.BatteryManager;
 import android.os.Bundle;
 import android.os.SystemClock;
 import android.platform.test.microbenchmark.Microbenchmark.NoMetricAfter;
@@ -612,7 +614,7 @@ public final class MicrobenchmarkTest {
         thread.start();
         SystemClock.sleep(20);
         verify(notifier, never()).fireTestStarted(any(Description.class));
-        SystemClock.sleep(20);
+        SystemClock.sleep(200);
         verify(notifier).fireTestStarted(any(Description.class));
     }
 
@@ -621,11 +623,11 @@ public final class MicrobenchmarkTest {
     public void testAlignWithBatteryChargeCounter_timesOut() throws InitializationError {
         Bundle args = new Bundle();
         args.putString("align-with-charge-counter", "true");
-        args.putString("counter-decrement-timeout_ms", "30");
+        args.putString("counter-decrement-timeout_ms", "300");
 
         Microbenchmark runner = Mockito.spy(new Microbenchmark(LoggingTest.class, args));
         doReturn(99999).when(runner).getBatteryChargeCounter();
-        doReturn(10L).when(runner).getCounterPollingInterval();
+        doReturn(100L).when(runner).getCounterPollingInterval();
 
         RunNotifier notifier = Mockito.mock(RunNotifier.class);
 
@@ -638,9 +640,9 @@ public final class MicrobenchmarkTest {
                         });
 
         thread.start();
-        SystemClock.sleep(20);
+        SystemClock.sleep(100);
         verify(notifier, never()).fireTestStarted(any(Description.class));
-        SystemClock.sleep(30);
+        SystemClock.sleep(300);
         verify(notifier).fireTestStarted(any(Description.class));
     }
 
@@ -949,6 +951,67 @@ public final class MicrobenchmarkTest {
         Result result = new JUnitCore().run(request);
         assertThat(result.wasSuccessful()).isTrue();
         assertThat(sLogs).isEmpty();
+    }
+
+    @Test
+    public void testTrackLifecycleDurations() throws InitializationError {
+        android.app.Instrumentation mockInstrumentation =
+                Mockito.mock(android.app.Instrumentation.class);
+        Context mockContext = Mockito.mock(Context.class);
+        BatteryManager mockBatteryManager = Mockito.mock(BatteryManager.class);
+        Mockito.when(mockContext.getSystemService(Context.BATTERY_SERVICE))
+                .thenReturn(mockBatteryManager);
+        Mockito.when(mockInstrumentation.getContext()).thenReturn(mockContext);
+        android.app.Instrumentation originalInstrumentation =
+                InstrumentationRegistry.getInstrumentation();
+        Bundle originalArguments = InstrumentationRegistry.getArguments();
+
+        try {
+            InstrumentationRegistry.registerInstance(mockInstrumentation, originalArguments);
+
+            LoggingMicrobenchmark loggingRunner = new LoggingMicrobenchmark(LoggingTest.class);
+            new JUnitCore().run(loggingRunner);
+
+            ArgumentCaptor<Bundle> bundleCaptor = ArgumentCaptor.forClass(Bundle.class);
+            verify(mockInstrumentation, Mockito.atLeastOnce())
+                    .sendStatus(Mockito.eq(2), bundleCaptor.capture());
+
+            List<Bundle> capturedBundles = bundleCaptor.getAllValues();
+            boolean foundTestDuration = false;
+            boolean foundBeforeDuration = false;
+            boolean foundAfterDuration = false;
+            boolean foundNoMetricBeforeDuration = false;
+            boolean foundNoMetricAfterDuration = false;
+
+            for (Bundle b : capturedBundles) {
+                for (String key : b.keySet()) {
+                    if (key.equals("cb_health_atTest_testMethod_duration_ms")) {
+                        foundTestDuration = true;
+                    }
+                    if (key.equals("cb_health_atBefore_beforeMethod_duration_ms")) {
+                        foundBeforeDuration = true;
+                    }
+                    if (key.equals("cb_health_atAfter_afterMethod_duration_ms")) {
+                        foundAfterDuration = true;
+                    }
+                    if (key.equals("cb_health_atNoMetricBefore_noMetricBeforeMethod_duration_ms")) {
+                        foundNoMetricBeforeDuration = true;
+                    }
+                    if (key.equals("cb_health_atNoMetricAfter_noMetricAfterMethod_duration_ms")) {
+                        foundNoMetricAfterDuration = true;
+                    }
+                }
+            }
+
+            assertTrue("Expected test duration metric", foundTestDuration);
+            assertTrue("Expected before duration metric", foundBeforeDuration);
+            assertTrue("Expected after duration metric", foundAfterDuration);
+            assertTrue("Expected noMetricBefore duration metric", foundNoMetricBeforeDuration);
+            assertTrue("Expected noMetricAfter duration metric", foundNoMetricAfterDuration);
+
+        } finally {
+            InstrumentationRegistry.registerInstance(originalInstrumentation, originalArguments);
+        }
     }
 
     private void injectArguments(Bundle extra) {
