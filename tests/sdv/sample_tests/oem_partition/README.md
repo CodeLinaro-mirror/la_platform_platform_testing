@@ -22,13 +22,13 @@ The additional partition is defined under
 
 ## Test Execution
 
-The `oem_ab.img` and `oem_metadata.img` files can be pulled either from ab/ or
+The `oem_ab_a.img`, `oem_ab_b.img`, and `oem_ab_metadata.img` files can be pulled either from ab/ or
 built locally with `m`.
 
 Create 1 VM and mount the additional OEM partition:
 
 ```sh
-cvd create --custom_partition_path=$OUT/oem_ab.img;$OUT/oem_metadata.img --config=sdv_core_instance1
+cvd create --custom_partition_path="$OUT/oem_ab_a.img;$OUT/oem_ab_b.img;$OUT/oem_ab_metadata.img" --config=sdv_core_instance1
 ```
 
 ### atest
