@@ -68,6 +68,12 @@ class QuickSettings internal constructor(val displayId: Int = DEFAULT_DISPLAY) {
         return PowerPanel()
     }
 
+    /** Presses Power button to open the power menu. */
+    fun openLargeScreenPowerMenu(): LargeScreenPowerMenu {
+        waitForObj(sysuiResSelector(POWER_BTN_RES_ID)).click()
+        return LargeScreenPowerMenu()
+    }
+
     /** Presses Settings button to open Settings. */
     fun openSettings() {
         waitForObj(sysuiResSelector(SETTINGS_BUTTON_RES_ID, displayId)).click()
