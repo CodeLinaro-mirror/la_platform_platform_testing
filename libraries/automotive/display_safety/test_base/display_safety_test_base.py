@@ -114,6 +114,17 @@ class DisplaySafetyBaseTestClass(test_base.SpectatioHostBaseTestClass):
   def setup_class(self) -> None:
     super().setup_class()
 
+    if hasattr(self, 'device2'):
+      fingerprint1 = self.device1.adb.getprop('ro.build.fingerprint') or ''
+      fingerprint2 = self.device2.adb.getprop('ro.build.fingerprint') or ''
+      logging.info(f'{self._LOG_TAG}: Device1 fingerprint: {fingerprint1}')
+      logging.info(f'{self._LOG_TAG}: Device2 fingerprint: {fingerprint2}')
+      if ('_auto' in fingerprint1 or '_ivi' in fingerprint1) and ('_media' in fingerprint2 or '_har' in fingerprint2):
+        logging.info(f'{self._LOG_TAG}: Swapping device controllers: Assigning SDV_MEDIA to device1 and SDV_IVI to device2.')
+        self.device1, self.device2 = self.device2, self.device1
+      else:
+        logging.info(f'{self._LOG_TAG}: Device controllers already aligned: Assigning SDV_MEDIA to device1 and SDV_IVI to device2.')
+
     logging.info(
         f'{self._LOG_TAG}: Registering and setting up Display Safety services.')
 
@@ -327,6 +338,7 @@ class DisplaySafetyBaseTestClass(test_base.SpectatioHostBaseTestClass):
       Returns:
           True if the images are similar, False otherwise.
     """
+
     logging.info(f'{self._LOG_TAG}: Comparing images.')
     comparator = self._create_image_comparator(
         golden_image_path, test_image_path
@@ -347,7 +359,6 @@ class DisplaySafetyBaseTestClass(test_base.SpectatioHostBaseTestClass):
       for telltale in self.TELLTALE_SIGNS:
         client.post_telltale_status(telltale, is_on=False)
     logging.info(f'{self._LOG_TAG}: UI reset complete.')
-
   def teardown_class(self):
     if self.device_type == self.DeviceType.SDV_MEDIA:
       logging.info(f'{self._LOG_TAG}: Restarting fake vehicle data service.')
