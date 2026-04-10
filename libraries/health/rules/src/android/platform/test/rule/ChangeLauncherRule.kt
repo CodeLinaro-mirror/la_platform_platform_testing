@@ -18,22 +18,49 @@ package android.platform.test.rule
 
 import android.content.ComponentName
 import android.os.Process
+import android.platform.uiautomatorhelpers.DeviceHelpers.shell
 import android.platform.uiautomatorhelpers.WaitResult
 import android.platform.uiautomatorhelpers.WaitUtils.waitToBecomeTrue
 import android.util.Log
 import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
 import org.junit.runner.Description
 
 /**
  * Changes the default launcher to the given component name and reverting after the test.
  *
- * The rule will result in an assertion failure if the change is unsuccessful.
+ * Can also optionally install the launcher before and uninstall after the test.
+ *
+ * The rule will result in failures if the install/change is unsuccessful.
  */
-class ChangeLauncherRule(private val launcherComponent: ComponentName) : TestWatcher() {
+class ChangeLauncherRule
+@JvmOverloads
+constructor(
+    private val launcherComponent: ComponentName,
+    private val launcherToInstallApkPath: String? = null,
+) : TestWatcher() {
     private lateinit var previousComponentName: ComponentName
 
     override fun starting(description: Description?) {
         previousComponentName = getDefaultLauncher()
+
+        launcherToInstallApkPath?.let { path ->
+            val fileCheck = shell("ls $path").trim()
+            if (fileCheck != path) {
+                throw RuntimeException("APK not found at path: $path. Found: $fileCheck")
+            }
+
+            // -r (reinstall), -t (test), -g (grant permissions), --force-queryable, and --user
+            val result = shell("pm install -r -t -g --force-queryable --user current $path")
+            assertWithMessage("Launcher install failed: $result").that(result).contains("Success")
+
+            val waitResult = waitToBecomeTrue {
+                shell("pm list packages ${launcherComponent.packageName}").isNotBlank()
+            }
+            assertWithMessage("Launcher was not installed")
+                .that(waitResult.result)
+                .isEqualTo(WaitResult.WaitSuccess)
+        }
 
         setDefaultLauncher(launcherComponent)
         super.starting(description)
@@ -41,20 +68,33 @@ class ChangeLauncherRule(private val launcherComponent: ComponentName) : TestWat
 
     override fun finished(description: Description?) {
         super.finished(description)
-        // Reset Launcher to previous component
-        setDefaultLauncher(previousComponentName)
+        try {
+            // Reset Launcher to previous component
+            setDefaultLauncher(previousComponentName)
+        } finally {
+            if (launcherToInstallApkPath != null) {
+                val packageName = launcherComponent.packageName
+                if (shell("pm list packages $packageName").isBlank()) {
+                    Log.d(TAG, "$packageName was not found. Nothing to uninstall.")
+                } else {
+                    val result = shell("pm uninstall --user current $packageName")
+                    assertWithMessage("Launcher install was not able to be uninstalled")
+                        .that(result)
+                        .contains("Success")
+                }
+            }
+        }
     }
 
     private fun getDefaultLauncher(): ComponentName {
-        val defaultLauncherCmdOutput =
-            uiDevice.executeShellCommand("cmd shortcut get-default-launcher")
+        val defaultLauncherCmdOutput = shell("cmd shortcut get-default-launcher")
         val matches = LAUNCHER_COMPONENT_REGEX.find(defaultLauncherCmdOutput)!!.groupValues
         return ComponentName(matches[1], matches[2])
     }
 
-    fun setDefaultLauncher(componentName: ComponentName) {
+    private fun setDefaultLauncher(componentName: ComponentName) {
         Log.d(TAG, "Setting default launcher to: $componentName")
-        uiDevice.executeShellCommand(
+        shell(
             "cmd package set-home-activity --user ${Process.myUserHandle().identifier} " +
                 "${componentName.packageName}/${componentName.className}"
         )
