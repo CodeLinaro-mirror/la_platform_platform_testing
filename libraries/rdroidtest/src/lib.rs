@@ -48,7 +48,7 @@ macro_rules! test {
             }
         );
     };
-    ($test_name:ident, ignore_if: $ignore_expr:expr) => {
+    ($test_name:ident, ignore_if: $ignore_expr:expr_2021) => {
         $crate::_paste::paste!(
             #[$crate::_linkme::distributed_slice($crate::runner::RDROIDTEST_TESTS)]
             fn [< __test_ $test_name >]() -> $crate::_libtest_mimic::Trial {
@@ -70,7 +70,7 @@ macro_rules! test {
             }
         );
     };
-    (with_result, $test_name:ident, ignore_if: $ignore_expr:expr) => {
+    (with_result, $test_name:ident, ignore_if: $ignore_expr:expr_2021) => {
         $crate::_paste::paste!(
             #[$crate::_linkme::distributed_slice($crate::runner::RDROIDTEST_TESTS)]
             fn [< __test_ $test_name >]() -> $crate::_libtest_mimic::Trial {
@@ -108,7 +108,7 @@ macro_rules! test {
 /// ```
 #[macro_export]
 macro_rules! ptest {
-    ($test_name:ident, $param_gen:expr) => {
+    ($test_name:ident, $param_gen:expr_2021) => {
         $crate::_paste::paste!(
             #[$crate::_linkme::distributed_slice($crate::runner::RDROIDTEST_PTESTS)]
             fn [< __ptest_ $test_name >]() -> Vec<$crate::_libtest_mimic::Trial> {
@@ -125,7 +125,7 @@ macro_rules! ptest {
             }
         );
     };
-    ($test_name:ident, $param_gen:expr, ignore_if: $ignore_expr:expr) => {
+    ($test_name:ident, $param_gen:expr_2021, ignore_if: $ignore_expr:expr_2021) => {
         $crate::_paste::paste!(
             #[$crate::_linkme::distributed_slice($crate::runner::RDROIDTEST_PTESTS)]
             fn [< __ptest_ $test_name >]() -> Vec<$crate::_libtest_mimic::Trial> {
@@ -143,7 +143,7 @@ macro_rules! ptest {
             }
         );
     };
-    (with_result, $test_name:ident, $param_gen:expr) => {
+    (with_result, $test_name:ident, $param_gen:expr_2021) => {
         $crate::_paste::paste!(
             #[$crate::_linkme::distributed_slice($crate::runner::RDROIDTEST_PTESTS)]
             fn [< __ptest_ $test_name >]() -> Vec<$crate::_libtest_mimic::Trial> {
@@ -160,7 +160,7 @@ macro_rules! ptest {
             }
         );
     };
-    (with_result, $test_name:ident, $param_gen:expr, ignore_if: $ignore_expr:expr) => {
+    (with_result, $test_name:ident, $param_gen:expr_2021, ignore_if: $ignore_expr:expr_2021) => {
         $crate::_paste::paste!(
             #[$crate::_linkme::distributed_slice($crate::runner::RDROIDTEST_PTESTS)]
             fn [< __ptest_ $test_name >]() -> Vec<$crate::_libtest_mimic::Trial> {
@@ -185,7 +185,7 @@ macro_rules! ptest {
 #[doc(hidden)]
 #[macro_export]
 macro_rules! _prepend_module_path {
-    ($test_name:expr) => {{
+    ($test_name:expr_2021) => {{
         match module_path!().split_once("::") {
             Some((_, path)) => format!("{}::{}", path, $test_name),
             None => format!("{}", $test_name),
