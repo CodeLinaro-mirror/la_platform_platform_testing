@@ -37,6 +37,7 @@ import org.junit.Assert.assertTrue
 class QSEditMode(val displayId: Int = DEFAULT_DISPLAY) {
     private val editModeRootSelector = sysuiResSelector(EDIT_MODE_ROOT_TAG, displayId)
     private val currentTilesGridSelector = sysuiResSelector(CURRENT_TILES_GRID_TAG, displayId)
+    private val availableTilesGridSelector = sysuiResSelector(AVAILABLE_TILES_GRID_TAG, displayId)
     private val editModeTitleSelector = By.text(EDIT_MODE_TITLE_TEXT).displayId(displayId)
     private val backArrowSelector = By.desc(BACK_ARROW_CONTENT_DESCRIPTION).displayId(displayId)
     private val removeButtonSelector = By.hasChild(By.text(REMOVE_BUTTON_TEXT)).displayId(displayId)
@@ -175,6 +176,10 @@ class QSEditMode(val displayId: Int = DEFAULT_DISPLAY) {
         assertLayoutTabSelected()
     }
 
+    fun assertAvailableTilesDisappeared() {
+        availableTilesGridSelector.assertInvisible()
+    }
+
     /** Assert that the bottom Edit tab is selected. */
     private fun assertEditTabSelected() {
         with(waitForObj(editTabSelector)) { assertTrue(this.isSelected) }
@@ -206,6 +211,9 @@ class QSEditMode(val displayId: Int = DEFAULT_DISPLAY) {
 
         // https://hsv.googleplex.com/4784770226585600?node=20
         private val CURRENT_TILES_GRID_TAG = "CurrentTilesGrid"
+
+        // https://hsv.googleplex.com/4784770226585600?node=45
+        private val AVAILABLE_TILES_GRID_TAG = "AvailableTilesGrid"
 
         // https://hsv.googleplex.com/4784770226585600?node=97
         private val EDIT_MODE_TITLE_TEXT = "Edit tiles"
