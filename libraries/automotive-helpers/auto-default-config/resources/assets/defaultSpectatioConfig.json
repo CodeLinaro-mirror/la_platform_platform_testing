@@ -1050,6 +1050,15 @@
       "VALUE": "notification_body_icon",
       "PACKAGE": "com.android.systemui"
     },
+    "NOTIFICATION_SMALL_ICON": {
+      "TYPE": "RESOURCE_ID",
+      "VALUE": "notification_body_small_icon",
+      "PACKAGE": "com.android.systemui"
+    },
+    "NOTIFICATION_TITLE_ICON": {
+      "TYPE": "RESOURCE_ID",
+      "VALUE": "notification_body_title_icon"
+    },
     "NOTIFICATION_BODY": {
       "TYPE": "RESOURCE_ID",
       "VALUE": "notification_body",
