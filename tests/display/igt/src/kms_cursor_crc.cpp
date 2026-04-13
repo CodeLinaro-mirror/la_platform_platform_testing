@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2025 The Android Open Source Project
+ * Copyright (C) 2026 The Android Open Source Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -24,25 +24,21 @@ namespace igt {
 namespace {
 
 /**
- * TEST: drm mm
- * Description: Basic sanity check of DRM's range manager (struct drm_mm)
- * Category: Core
- * Mega feature: General Core features
- * Sub-category: Memory management tests
- * Functionality: drm_mm
- * Feature: mapping
- * Test category: GEM_Legacy
+ * TEST: kms cursor crc
+ * Category: Display
+ * Description: Pixel-perfect validation of cursor rendering using hardware CRC
+ * Functionality: cursor
  */
 
-class DrmMmTests : public ::testing::TestWithParam<IgtSubtestParams>,
-                             public IgtTestHelper {
+class KmsCursorCrcTests : public ::testing::Test,
+                          public IgtTestHelper {
 public:
-  DrmMmTests() : IgtTestHelper("drm_mm") {}
+  KmsCursorCrcTests() : IgtTestHelper("kms_cursor_crc") {}
 };
 
-TEST_F(DrmMmTests, TestDrmMm) {
-  std::string desc = "Basic sanity check of DRM's range manager";
-  std::string rationale = "Test the memory management range manager which manages memory allocation and fragmentation.";
+TEST_F(KmsCursorCrcTests, TestCursorCrc) {
+  std::string desc = "Pixel-perfect validation of cursor rendering using hardware CRC";
+  std::string rationale = "flickering or broken cursor is a P0 issue";
   runTest(desc, rationale);
 }
 

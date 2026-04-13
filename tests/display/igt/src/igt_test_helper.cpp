@@ -78,14 +78,35 @@ TestResult getSubtestTestResultFromLog(const std::string &log,
 }
 
 TestResult getTestResultFromLog(std::string &log) {
-  std::for_each(log.begin(), log.end(), [](char &c) { c = ::tolower(c); });
+  std::string lowerLog = log;
+  std::for_each(lowerLog.begin(), lowerLog.end(), [](char &c) { c = ::tolower(c); });
 
-  if (log.find("fail") != std::string::npos) {
+  if (lowerLog.find("fail") != std::string::npos) {
     return TestResult::kFail;
-  } else if (log.find("skip") != std::string::npos) {
-    return TestResult::kSkip;
-  } else if (log.find("success") != std::string::npos) {
+  }
+
+  // Count occurrences of "success" and "skip" to provide better info.
+  int successCount = 0;
+  size_t pos = 0;
+  while ((pos = lowerLog.find("success", pos)) != std::string::npos) {
+    successCount++;
+    pos += 7;
+  }
+
+  int skipCount = 0;
+  pos = 0;
+  while ((pos = lowerLog.find("skip", pos)) != std::string::npos) {
+    skipCount++;
+    pos += 4;
+  }
+
+  LOG(INFO) << "IGT Binary Execution Summary: Successes=" << successCount
+            << ", Skips=" << skipCount;
+
+  if (successCount > 0) {
     return TestResult::kPass;
+  } else if (skipCount > 0) {
+    return TestResult::kSkip;
   } else {
     return TestResult::kUnknown;
   }
