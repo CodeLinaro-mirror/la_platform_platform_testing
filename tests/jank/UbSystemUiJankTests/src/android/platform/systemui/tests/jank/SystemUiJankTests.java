@@ -146,7 +146,7 @@ public class SystemUiJankTests extends JankTestBase {
         ContentResolver contentResolver = getInstrumentation().getContext().getContentResolver();
         Settings.Secure.putInt(contentResolver, Settings.Secure.DOZE_ALWAYS_ON, 1);
 
-        mLauncher = new LauncherInstrumentation(getInstrumentation());
+        mLauncher = new LauncherInstrumentation();
         mDevice.executeShellCommand("pm disable com.google.android.music");
     }
 
