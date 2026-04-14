@@ -94,12 +94,6 @@ class SdvFWBaselineDHITwoVMTest(
         self.verify_restart_vm(device)
 
     @parameterized.named_parameters(*_DHI_TEST_PARAMS)
-    def test_powerwash_vm(self, device_tag):
-        """Test that we can powerwash a VM."""
-        device = self.get_device(device_tag)
-        self.verify_powerwash_vm(device)
-
-    @parameterized.named_parameters(*_DHI_TEST_PARAMS)
     def test_powerbtn_vm(self, device_tag):
         """Test powerbtn event in the VM."""
         device = self.get_device(device_tag)

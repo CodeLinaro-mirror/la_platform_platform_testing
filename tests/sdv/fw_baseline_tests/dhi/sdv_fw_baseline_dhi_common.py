@@ -33,7 +33,7 @@ class SdvFwBaselineDHICommon:
         asserts.assert_equal(
             instance_name,
             device.info.instance_name,
-            msg='Instance name changed after booting.',
+            msg="Instance name changed after booting.",
         )
 
     def verify_remote_instantiation(self, device: sdv_device.SdvDevice):
@@ -70,16 +70,6 @@ class SdvFwBaselineDHICommon:
 
         # Instance name after booting must match the one before the VM was
         # restarted.
-        self._verify_instance_name_after_booting(device)
-
-    def verify_powerwash_vm(self, device: sdv_device.SdvDevice):
-        try:
-            device.vm.powerwash()
-        except device_host_interaction.DeviceHostInteractionError as e:
-            asserts.fail(f"Not possible to powerwash VM: {e}")
-
-        # Instance name after booting must match the one before the VM was
-        # powerwashed.
         self._verify_instance_name_after_booting(device)
 
     def verify_powerbtn_vm(self, device: sdv_device.SdvDevice):

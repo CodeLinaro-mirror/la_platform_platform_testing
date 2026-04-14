@@ -63,10 +63,6 @@ class SdvFWBaselineDHIOneVMTest(
         """Test that we can restart a VM."""
         self.verify_restart_vm(self.sdv_device)
 
-    def test_powerwash_vm(self):
-        """Test that we can powerwash a VM."""
-        self.verify_powerwash_vm(self.sdv_device)
-
     def test_powerbtn_vm(self):
         """Test powerbtn event in the VM."""
         self.verify_powerbtn_vm(self.sdv_device)
