@@ -139,12 +139,14 @@ std::string IgtTestHelper::generateGTestName(
     const ::testing::TestParamInfo<IgtSubtestParams> &info) {
   std::string dashedName(info.param.name);
 
-  // Many subtest names include * which is not a valid GTest name.
-  size_t pos = dashedName.find("*");
-  while (pos != std::string::npos) {
-    dashedName.erase(pos, 1);
-    pos = dashedName.find("*", pos);
+  // Sanitize the name by keeping only alphanumeric characters and the '-' separator.
+  std::string sanitized;
+  for (char c : dashedName) {
+    if (std::isalnum(static_cast<unsigned char>(c)) || c == '-') {
+      sanitized += c;
+    }
   }
+  dashedName = sanitized;
 
   // convert test-name to PascalCase
   std::stringstream ss(dashedName);
@@ -156,6 +158,11 @@ std::string IgtTestHelper::generateGTestName(
       word[0] = std::toupper(word[0]);
       pascalCaseName += word;
     }
+  }
+
+  // GTest requires a non-empty alphanumeric name.
+  if (pascalCaseName.empty()) {
+    return "Subtest" + std::to_string(info.index);
   }
 
   return pascalCaseName;
