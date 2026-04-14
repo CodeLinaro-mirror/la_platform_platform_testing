@@ -32,6 +32,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.focus.FocusManager
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalCursorBlinkEnabled
@@ -40,6 +41,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
 import androidx.compose.ui.test.junit4.v2.AndroidComposeTestRule as AndroidComposeTestRuleV2
 import androidx.compose.ui.test.onRoot
@@ -210,6 +212,9 @@ class ComposeScreenshotTestRule(
      * [testSpec]. If [content] is `null`, we will take a screenshot of the current [composeRule]
      * content. [setupActivity] runs before setting [content], [beforeActivity] runs between setting
      * [content] and taking the screenshot.
+     *
+     * @param captureNodeOnly If true, crops the screenshot to exactly the bounds of the node found
+     *   by [viewFinder]. If false (default), captures the entire screen's root View.
      */
     fun screenshotTest(
         goldenIdentifier: String,
@@ -217,6 +222,7 @@ class ComposeScreenshotTestRule(
         beforeScreenshot: () -> Unit = {},
         setupActivity: () -> Unit = {},
         viewFinder: () -> SemanticsNodeInteraction = { composeRule.onRoot() },
+        captureNodeOnly: Boolean = false,
         content: (@Composable () -> Unit)? = null,
     ) {
         // Make sure that the activity draws full screen and fits the whole display instead of the
@@ -267,8 +273,15 @@ class ComposeScreenshotTestRule(
         }
         composeRule.waitForIdle()
 
-        val view = (viewFinder().fetchSemanticsNode().root as ViewRootForTest).view
-        val bitmap = view.captureToBitmapAsync().get(10, TimeUnit.SECONDS)
+        val bitmap =
+            if (captureNodeOnly) {
+                // Use Compose's native image capture to crop strictly to the found node
+                viewFinder().captureToImage().asAndroidBitmap()
+            } else {
+                val view = (viewFinder().fetchSemanticsNode().root as ViewRootForTest).view
+                view.captureToBitmapAsync().get(10, TimeUnit.SECONDS)
+            }
+
         screenshotRule.assertBitmapAgainstGolden(bitmap, goldenIdentifier, matcher)
     }
 
