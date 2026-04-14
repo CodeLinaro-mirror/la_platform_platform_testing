@@ -17,6 +17,7 @@ import enum
 import logging
 
 from mobly import signals
+from mobly.controllers.android_device_lib import adb
 
 
 class DeviceHostInteractionError(signals.ControllerError):
@@ -56,9 +57,10 @@ class DeviceHostInteraction(abc.ABC):
     host
     """
 
-    def __init__(self, adb_device, device_info):
+    def __init__(self, adb_device, device_info, host_manager):
         self._adb_device = adb_device
         self._device_info = device_info
+        self._host_manager = host_manager
 
     def _not_implemented_error(self, name):
         """Raises NotImplementedError with information about the method"""
@@ -67,6 +69,30 @@ class DeviceHostInteraction(abc.ABC):
             ' Please make sure you are running the test in the right'
             ' environment'
         )
+
+    def _log_info_dhi(self, log):
+        logging.info(f'[DHI|{self._device_info.instance_name}] {log}')
+
+    def _device_goes_offline(self):
+        self._log_info_dhi('Waiting for VM to be offline.')
+        try:
+            self._adb_device.wait_for_device_offline()
+        except Exception as e:
+            raise DeviceHostInteractionError(
+                f'Device failed to go offline: {e}'
+            ) from e
+
+    def _device_goes_online_and_responds(self):
+        self._log_info_dhi('Waiting for VM to be online.')
+        try:
+            self._adb_device.wait_for_device_online()
+        except adb.AdbTimeoutError as e:
+            raise DeviceHostInteractionError(
+                f'Device failed to go online: {e}'
+            ) from e
+
+        if not self._adb_device.is_shell_reachable():
+            raise DeviceHostInteractionError('Device is not reachable by ADB')
 
     def _is_running(self) -> bool:
         """Checks if the VM is currently in the RUNNING state.
@@ -119,6 +145,11 @@ class DeviceHostInteraction(abc.ABC):
 
         The internal logic ensures the VM starts and it is online and responsive
         before returning.
+
+        The VM must be started using the same instance name it was originally
+        created with. Implementations must explicitly provide the default
+        configuration if the underlying host tool does not persist its config
+        automatically.
 
         Raises:
             DeviceHostInteractionError: There is any error during the process

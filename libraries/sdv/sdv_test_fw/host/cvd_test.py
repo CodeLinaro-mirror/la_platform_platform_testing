@@ -36,6 +36,17 @@ class CvdProxyTest(unittest.TestCase):
         )
 
     @mock.patch.object(utils, 'run_command')
+    def test_start_success_with_extra_args(self, mock_run_command):
+        """Tests successful execution for start command with extra arguments."""
+        mock_run_command.return_value = (0, 'output', 'stderr')
+
+        self.proxy.start('1', extra_args=['--config=auto', '--flag'])
+        mock_run_command.assert_called_once_with(
+            ['cvd', '--instance_name=1', 'start', '--config=auto', '--flag'],
+            universal_newlines=True,
+        )
+
+    @mock.patch.object(utils, 'run_command')
     def test_start_failure(self, mock_run_command):
         """Tests execution failure handling for start command."""
         mock_run_command.return_value = (1, 'output', 'error')

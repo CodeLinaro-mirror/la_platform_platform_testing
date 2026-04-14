@@ -113,6 +113,27 @@ class SdvInfoProperties(unittest.TestCase):
 
         mock_logging_error.assert_called()
 
+    def test_default_local_config_name_for_core(self):
+        self.set_info_members(target=sdv_info.SdvTarget.CORE)
+        self.info.instance_name = "instance1"
+        self.assertEqual(
+            self.info.default_local_config_name, "sdv_core_instance1"
+        )
+
+    def test_default_local_config_name_for_ivi(self):
+        self.set_info_members(target=sdv_info.SdvTarget.IVI)
+        self.info.instance_name = "instance2"
+        self.assertEqual(
+            self.info.default_local_config_name, "sdv_ivi_instance2"
+        )
+
+    def test_default_local_config_name_for_media(self):
+        self.set_info_members(target=sdv_info.SdvTarget.MEDIA)
+        self.info.instance_name = "instance3"
+        self.assertEqual(
+            self.info.default_local_config_name, "sdv_media_instance3"
+        )
+
     def test_when_vm_is_cf(self):
         self.set_info_members(vm=sdv_info.SdvVm.CF)
 

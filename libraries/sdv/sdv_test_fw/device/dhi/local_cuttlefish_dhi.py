@@ -12,11 +12,20 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import json
+
 from sdv_test_fw.device.dhi import device_host_interaction
+from sdv_test_fw.host import cvd
+from sdv_test_fw.verification import polling
 
 
 class LocalCuttlefishDHI(device_host_interaction.DeviceHostInteraction):
     """Implements device interaction with CF locally."""
+
+    @property
+    def _instance_id(self) -> str:
+        """Target instance identifier for CvdProxy."""
+        return str(self._device_info.instance_number)
 
     @property
     def implementation_info(self):
@@ -26,22 +35,124 @@ class LocalCuttlefishDHI(device_host_interaction.DeviceHostInteraction):
         # No cleanup tasks required
         pass
 
-    # Not implemented methods must raise an error to ensure they are not used.
-    # Move methods up once supported.
     def status(self) -> device_host_interaction.VMStatus:
-        self._not_implemented_error('status')
+        self._log_info_dhi('Checking status of VM')
+        try:
+            status_output = self._host_manager.status(self._instance_id)
+            status_json = json.loads(status_output)
+
+            if not status_json:
+                self._log_info_dhi('VM status: VMStatus.UNKNOWN')
+                return device_host_interaction.VMStatus.UNKNOWN
+
+            status = device_host_interaction.VMStatus.from_str(
+                status_json[0].get('status')
+            )
+            self._log_info_dhi(f'VM status: {status}')
+            return status
+        except cvd.CvdError as e:
+            raise device_host_interaction.DeviceHostInteractionError(
+                f'Failed to get status for local CF VM: {e}'
+            ) from e
 
     def stop(self):
-        self._not_implemented_error('stop')
+        # Expected beginning and end status:
+        #   [Running] -> Stopped
+        self._log_info_dhi('Stopping VM')
+        try:
+            self._host_manager.stop(self._instance_id)
+        except cvd.CvdError as e:
+            raise device_host_interaction.DeviceHostInteractionError(
+                f'Failed to stop local CF VM: {e}'
+            ) from e
+
+        polling.wait_for_true_or_raise_exception(
+            lambda: self._is_stopped(),
+            exception_msg='VM not stopped after stop',
+            exception_class=device_host_interaction.DeviceHostInteractionError,
+        )
+        self._device_goes_offline()
 
     def start(self):
-        self._not_implemented_error('start')
+        self._log_info_dhi('Starting VM')
+        # Expected beginning and end status:
+        #   [Stopped] -> Running
+
+        # Explicitly passing the config is necessary because `cvd start`
+        # defaults to 'sdv_core_instance1', which breaks multi-target/multi-VM
+        # testing. The device instance must match the one the VM was originally
+        # created with. For simplicity, we use the default SDV config based on
+        # the device target and instance number.
+        # TODO(467096715): Support custom startup flags.
+        default_config_name = self._device_info.default_local_config_name
+
+        try:
+            self._host_manager.start(
+                self._instance_id,
+                extra_args=[f'--config={default_config_name}'],
+            )
+        except cvd.CvdError as e:
+            raise device_host_interaction.DeviceHostInteractionError(
+                f'Failed to start local CF VM: {e}'
+            ) from e
+
+        polling.wait_for_true_or_raise_exception(
+            lambda: self._is_running(),
+            exception_msg='VM not running after started',
+            exception_class=device_host_interaction.DeviceHostInteractionError,
+        )
+        self._device_goes_online_and_responds()
 
     def restart(self):
-        self._not_implemented_error('restart')
+        self._log_info_dhi('Restarting VM')
+        # The status does not internally change even if the VM is restarted.
+        # We need to verify the device is online and responsive to ensure
+        # restarting has been completed.
+        # Expected status: [Running]
+        try:
+            self._host_manager.restart(self._instance_id)
+        except cvd.CvdError as e:
+            raise device_host_interaction.DeviceHostInteractionError(
+                f'Failed to restart local CF VM: {e}'
+            ) from e
+
+        # The `cvd restart` command is synchronous and returns only after the
+        # device has completed its boot. Checking for the device to go offline
+        # is unreliable and can cause false failures because the device might
+        # reboot faster than the check occurs. Therefore, we only verify that
+        # the device is online and responsive after the command completes.
+        self._device_goes_online_and_responds()
 
     def powerwash(self):
-        self._not_implemented_error('powerwash')
+        self._log_info_dhi('Powerwashing VM')
+        # The status does not internally change even if the VM is powerwashed.
+        # We need to verify the device is online and responsive to ensure
+        # powerwashing has been completed.
+        # Expected status: [Running]
+        try:
+            self._host_manager.powerwash(self._instance_id)
+        except cvd.CvdError as e:
+            raise device_host_interaction.DeviceHostInteractionError(
+                f'Failed to powerwash local CF VM: {e}'
+            ) from e
+
+        # The `cvd powerwash` command is synchronous and returns only after the
+        # device has completed its boot. Checking for the device to go offline
+        # is unreliable and can cause false failures because the device might
+        # reboot faster than the check occurs. Therefore, we only verify that
+        # the device is online and responsive after the command completes.
+        self._device_goes_online_and_responds()
 
     def powerbtn(self):
-        self._not_implemented_error('powerbtn')
+        self._log_info_dhi('Powerbtn event in VM')
+        # Expected status: [Running]
+        # We need to wait until the device is responsive to wake up if it was
+        # sleeping.
+        try:
+            self._host_manager.powerbutton(self._instance_id)
+        except cvd.CvdError as e:
+            raise device_host_interaction.DeviceHostInteractionError(
+                f'Failed to trigger power button on local CF VM: {e}'
+            ) from e
+
+        self._device_goes_online_and_responds()

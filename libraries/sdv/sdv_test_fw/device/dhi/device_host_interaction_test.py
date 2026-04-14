@@ -15,10 +15,12 @@
 import unittest
 from unittest import mock
 
+from mobly.controllers.android_device_lib import adb
 from sdv_test_fw.device.dhi import device_host_interaction
 from sdv_test_fw.device.dhi import hardware_dhi
 from sdv_test_fw.device.dhi import local_cuttlefish_dhi
 from sdv_test_fw.device.dhi import remote_cuttlefish_dhi
+from sdv_test_fw.host import cvd
 
 
 class VMStatusTest(unittest.TestCase):
@@ -57,6 +59,13 @@ class DhiBaseLogicTest(unittest.TestCase):
         """Minimal concrete class to allow testing of base methods."""
 
         def __init__(self):
+            mock_device_info = mock.MagicMock()
+            mock_device_info.instance_name = 'instance1'
+
+            super().__init__(
+                mock.MagicMock(), mock_device_info, mock.MagicMock()
+            )
+
             self.fake_status = device_host_interaction.VMStatus.UNKNOWN
 
         @property
@@ -103,14 +112,86 @@ class DhiBaseLogicTest(unittest.TestCase):
         self.assertFalse(self.dhi._is_running())
         self.assertFalse(self.dhi._is_stopped())
 
+    def test_device_goes_offline_success(self):
+        self.dhi._device_goes_offline()
+        self.dhi._adb_device.wait_for_device_offline.assert_called_once()
+
+    def test_device_goes_offline_raises_error(self):
+        self.dhi._adb_device.wait_for_device_offline.side_effect = Exception(
+            'test error'
+        )
+        with self.assertRaises(
+            device_host_interaction.DeviceHostInteractionError
+        ):
+            self.dhi._device_goes_offline()
+
+    def test_device_goes_online_and_responds_success(self):
+        self.dhi._adb_device.is_shell_reachable.return_value = True
+        self.dhi._device_goes_online_and_responds()
+        self.dhi._adb_device.wait_for_device_online.assert_called_once()
+        self.dhi._adb_device.is_shell_reachable.assert_called_once()
+
+    def test_device_goes_online_and_responds_raises_error_on_timeout(self):
+        self.dhi._adb_device.wait_for_device_online.side_effect = (
+            adb.AdbTimeoutError('cmd', 10)
+        )
+        with self.assertRaises(
+            device_host_interaction.DeviceHostInteractionError
+        ):
+            self.dhi._device_goes_online_and_responds()
+
+    def test_device_goes_online_and_responds_raises_error_on_unreachable(self):
+        self.dhi._adb_device.is_shell_reachable.return_value = False
+        with self.assertRaisesRegex(
+            device_host_interaction.DeviceHostInteractionError,
+            'Device is not reachable by ADB',
+        ):
+            self.dhi._device_goes_online_and_responds()
+
 
 class DhiTestCase(unittest.TestCase):
     """Base class for DHI tests with common utilities."""
+
+    def setUp(self):
+        super().setUp()
+        self.mock_adb_device = mock.MagicMock()
+        self.mock_device_info = mock.MagicMock()
+        self.mock_device_info.instance_number = 1
+        self.mock_host_manager = mock.MagicMock()
 
     def assert_not_implemented_methods(self, methods):
         for method_name in methods:
             with self.subTest(method=method_name):
                 with self.assertRaises(NotImplementedError):
+                    getattr(self.dhi, method_name)()
+
+    def assert_methods_called_with(self, methods, expected_arg):
+        with mock.patch.object(
+            self.dhi, '_device_goes_offline'
+        ), mock.patch.object(
+            self.dhi, '_device_goes_online_and_responds'
+        ), mock.patch(
+            'sdv_test_fw.verification.polling.wait_for_true_or_raise_exception'
+        ):
+            for method_info in methods:
+                method_name = method_info['name']
+                mock_host_method = method_info['host_method']
+                expected_kwargs = method_info.get('kwargs', {})
+                with self.subTest(method=method_name):
+                    getattr(self.dhi, method_name)()
+                    mock_host_method.assert_called_once_with(
+                        expected_arg, **expected_kwargs
+                    )
+
+    def assert_methods_raise_dhi_error(self, methods, error):
+        for method_info in methods:
+            method_name = method_info['name']
+            host_method = method_info['host_method']
+            with self.subTest(method=method_name):
+                host_method.side_effect = error
+                with self.assertRaises(
+                    device_host_interaction.DeviceHostInteractionError
+                ):
                     getattr(self.dhi, method_name)()
 
 
@@ -119,9 +200,9 @@ class HardwareTest(DhiTestCase):
     def setUp(self):
         super().setUp()
 
-        mock_adb_device = mock.MagicMock()
-        mock_device_info = mock.MagicMock()
-        self.dhi = hardware_dhi.HardwareDHI(mock_adb_device, mock_device_info)
+        self.dhi = hardware_dhi.HardwareDHI(
+            self.mock_adb_device, self.mock_device_info, self.mock_host_manager
+        )
 
     def test_not_implemented_methods_raise_error(self):
         # Verify that calling methods that are not implemented raises an error.
@@ -139,21 +220,64 @@ class LocalCuttlefishTest(DhiTestCase):
     def setUp(self):
         super().setUp()
 
-        mock_adb_device = mock.MagicMock()
-        mock_device_info = mock.MagicMock()
+        self.mock_cvd_proxy = self.mock_host_manager
+
         self.dhi = local_cuttlefish_dhi.LocalCuttlefishDHI(
-            mock_adb_device, mock_device_info
+            self.mock_adb_device, self.mock_device_info, self.mock_cvd_proxy
         )
 
-    def test_not_implemented_methods_raise_error(self):
-        # Verify that calling methods that are not implemented raises an error.
-        self.assert_not_implemented_methods(
-            ['status', 'stop', 'start', 'restart', 'powerwash', 'powerbtn']
-        )
+        self.mock_device_info.default_local_config_name = 'sdv_core_instance1'
+        # Default to an empty JSON array so json.loads() does not throw a TypeError
+        self.mock_cvd_proxy.status.return_value = '[]'
+        self.implemented_methods = [
+            {'name': 'stop', 'host_method': self.mock_cvd_proxy.stop},
+            {
+                'name': 'start',
+                'host_method': self.mock_cvd_proxy.start,
+                'kwargs': {'extra_args': ['--config=sdv_core_instance1']},
+            },
+            {'name': 'restart', 'host_method': self.mock_cvd_proxy.restart},
+            {'name': 'powerwash', 'host_method': self.mock_cvd_proxy.powerwash},
+            {
+                'name': 'powerbtn',
+                'host_method': self.mock_cvd_proxy.powerbutton,
+            },
+            {'name': 'status', 'host_method': self.mock_cvd_proxy.status},
+        ]
 
     def test_implementation(self):
         # Verify the implementation is instantiated correctly by retrieving its info.
         self.assertEqual(self.dhi.implementation_info, 'local CF VM')
+
+    def test_instance_id_retrieval(self):
+        # setUp uses instance_number = 1, so _instance_id should be '1'.
+        self.assertEqual(self.dhi._instance_id, '1')
+
+    def test_methods_success(self):
+        self.assert_methods_called_with(self.implemented_methods, '1')
+
+    def test_status_return_value(self):
+        self.mock_cvd_proxy.status.return_value = '[{"status": "Running"}]'
+        self.assertEqual(
+            self.dhi.status(), device_host_interaction.VMStatus.RUNNING
+        )
+
+    def test_status_return_value_empty(self):
+        self.mock_cvd_proxy.status.return_value = '[]'
+        self.assertEqual(
+            self.dhi.status(), device_host_interaction.VMStatus.UNKNOWN
+        )
+
+    def test_status_return_no_status(self):
+        self.mock_cvd_proxy.status.return_value = '[{"no_status": "value"}]'
+        self.assertEqual(
+            self.dhi.status(), device_host_interaction.VMStatus.UNKNOWN
+        )
+
+    def test_methods_raise_dhi_error_on_cvd_error(self):
+        self.assert_methods_raise_dhi_error(
+            self.implemented_methods, cvd.CvdError('test error')
+        )
 
 
 class RemoteCuttlefishTest(DhiTestCase):
@@ -161,21 +285,8 @@ class RemoteCuttlefishTest(DhiTestCase):
     def setUp(self):
         super().setUp()
 
-        mock_adb_device = mock.MagicMock()
-        mock_device_info = mock.MagicMock()
-        mock_device_info.instance_number = 1
-        user_params = {'ho_base_url': 'http://localhost'}
-
-        # Patch host_orchestrator since it is required by RemoteCuttlefishDHI
-        patcher = mock.patch(
-            'sdv_test_fw.device.dhi.remote_cuttlefish_dhi.host_orchestrator',
-            create=True,
-        )
-        patcher.start()
-        self.addCleanup(patcher.stop)
-
         self.dhi = remote_cuttlefish_dhi.RemoteCuttlefishDHI(
-            mock_adb_device, mock_device_info, user_params
+            self.mock_adb_device, self.mock_device_info, self.mock_host_manager
         )
 
     def test_not_implemented_methods_raise_error(self):
@@ -191,21 +302,6 @@ class RemoteCuttlefishTest(DhiTestCase):
     def test_device_id_calculation(self):
         # setUp uses instance_number = 1, so device_id should be 0.
         self.assertEqual(self.dhi._device_id, 0)
-
-
-class RemoteCuttlefishInitTest(unittest.TestCase):
-
-    def test_init_fails_without_ho_url(self):
-        mock_adb_device = mock.MagicMock()
-        mock_device_info = mock.MagicMock()
-        user_params = {}  # No ho_base_url
-
-        with self.assertRaises(
-            device_host_interaction.DeviceHostInteractionError
-        ):
-            remote_cuttlefish_dhi.RemoteCuttlefishDHI(
-                mock_adb_device, mock_device_info, user_params
-            )
 
 
 if __name__ == '__main__':
