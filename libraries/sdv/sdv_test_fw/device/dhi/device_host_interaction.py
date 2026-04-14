@@ -169,18 +169,6 @@ class DeviceHostInteraction(abc.ABC):
         """
 
     @abc.abstractmethod
-    def powerwash(self):
-        """Re-initializes and restarts the VM.
-
-        The internal logic ensures the VM is online again and responsive before
-        returning.
-
-        Raises:
-            DeviceHostInteractionError: There is any error during the process
-            that impedes the VM to powerwash.
-        """
-
-    @abc.abstractmethod
     def powerbtn(self):
         """Triggers a power button event on the VM.
 

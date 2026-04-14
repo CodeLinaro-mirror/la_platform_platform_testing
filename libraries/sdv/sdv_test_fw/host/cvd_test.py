@@ -84,18 +84,8 @@ class CvdProxyTest(unittest.TestCase):
         )
 
     @mock.patch.object(utils, 'run_command')
-    def test_powerwash_success(self, mock_run_command):
-        """Tests successful execution of powerwash command."""
-        mock_run_command.return_value = (0, 'output', 'stderr')
-
-        self.proxy.powerwash('1')
-        mock_run_command.assert_called_once_with(
-            ['cvd', '--instance_name=1', 'powerwash'], universal_newlines=True
-        )
-
-    @mock.patch.object(utils, 'run_command')
     def test_powerbutton_returns_output(self, mock_run_command):
-        """Tests successful execution of restart command."""
+        """Tests successful execution of powerbutton command."""
         mock_run_command.return_value = (0, 'output', 'stderr')
 
         self.proxy.powerbutton('1')

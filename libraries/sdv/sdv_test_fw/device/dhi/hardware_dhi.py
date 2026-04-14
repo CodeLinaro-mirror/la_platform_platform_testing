@@ -40,8 +40,5 @@ class HardwareDHI(device_host_interaction.DeviceHostInteraction):
     def restart(self):
         self._not_implemented_error('restart')
 
-    def powerwash(self):
-        self._not_implemented_error('powerwash')
-
     def powerbtn(self):
         self._not_implemented_error('powerbtn')

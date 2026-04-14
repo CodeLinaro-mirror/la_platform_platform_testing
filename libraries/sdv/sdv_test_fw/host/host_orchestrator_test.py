@@ -161,16 +161,6 @@ class HostOrchestratorInterfaceTest(BaseHostOrchestratorTest):
             self.op_done,
         ]
 
-    def test_powerwash(self):
-        self._setup_successful_action_sequence()
-
-        self.ho.powerwash(0)
-
-        expected_request = ho_requests.cvd_action(
-            "g1", "cvd-1", cvd_common.CvdAction.POWERWASH, payload=None
-        )
-        self.mock_api_client.execute.assert_any_call(expected_request)
-
     def test_powerbtn(self):
         self._setup_successful_action_sequence()
 

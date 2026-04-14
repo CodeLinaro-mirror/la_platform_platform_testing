@@ -135,18 +135,6 @@ class HoRequestsFactoryTest(unittest.TestCase):
         self.assertEqual(request.method, api_client.HttpMethod.POST)
         self.assertIsNone(request.payload)
 
-    def test_cvd_action_powerwash(self):
-        """Verifies the POWERWASH action request format."""
-        request = ho_requests.cvd_action(
-            group="cvd-group",
-            name="cvd-1",
-            action=cvd_common.CvdAction.POWERWASH,
-        )
-
-        self.assertEqual(request.path, "cvds/cvd-group/cvd-1/:powerwash")
-        self.assertEqual(request.method, api_client.HttpMethod.POST)
-        self.assertIsNone(request.payload)
-
     def test_cvd_action_powerbtn(self):
         """Verifies the POWERBTN action request format."""
         request = ho_requests.cvd_action(

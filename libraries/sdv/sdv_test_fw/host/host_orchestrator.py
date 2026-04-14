@@ -52,19 +52,6 @@ class HostOrchestrator:
     # Public Interface
     # ==========================================================================
 
-    def powerwash(self, device_index: int):
-        """Powerwashes (factory resets) a specific CVD.
-
-        Args:
-            device_index: The zero-based index of the device in the host's
-              device list.
-
-        Raises:
-            HostOrchestratorError: If the device_index is out of bounds,
-            the API request fails, or the operation times out.
-        """
-        self._perform_action(device_index, cvd_common.CvdAction.POWERWASH)
-
     def powerbtn(self, device_index: int):
         """Simulates a power button press on a specific CVD.
 

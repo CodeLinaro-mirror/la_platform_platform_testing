@@ -123,26 +123,6 @@ class LocalCuttlefishDHI(device_host_interaction.DeviceHostInteraction):
         # the device is online and responsive after the command completes.
         self._device_goes_online_and_responds()
 
-    def powerwash(self):
-        self._log_info_dhi('Powerwashing VM')
-        # The status does not internally change even if the VM is powerwashed.
-        # We need to verify the device is online and responsive to ensure
-        # powerwashing has been completed.
-        # Expected status: [Running]
-        try:
-            self._host_manager.powerwash(self._instance_id)
-        except cvd.CvdError as e:
-            raise device_host_interaction.DeviceHostInteractionError(
-                f'Failed to powerwash local CF VM: {e}'
-            ) from e
-
-        # The `cvd powerwash` command is synchronous and returns only after the
-        # device has completed its boot. Checking for the device to go offline
-        # is unreliable and can cause false failures because the device might
-        # reboot faster than the check occurs. Therefore, we only verify that
-        # the device is online and responsive after the command completes.
-        self._device_goes_online_and_responds()
-
     def powerbtn(self):
         self._log_info_dhi('Powerbtn event in VM')
         # Expected status: [Running]

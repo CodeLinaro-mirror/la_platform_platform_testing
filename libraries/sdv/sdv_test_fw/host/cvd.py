@@ -87,14 +87,6 @@ class CvdProxy:
         """
         self.execute_command(cvd_common.CvdAction.RESTART, instance_id)
 
-    def powerwash(self, instance_id: str) -> None:
-        """Powerwashes a CVD.
-
-        Args:
-            instance_id: The target instance identifier.
-        """
-        self.execute_command(cvd_common.CvdAction.POWERWASH, instance_id)
-
     def powerbutton(self, instance_id: str) -> None:
         """Presses the power button on a CVD.
 

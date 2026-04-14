@@ -88,9 +88,6 @@ class DhiBaseLogicTest(unittest.TestCase):
         def restart(self):
             pass
 
-        def powerwash(self):
-            pass
-
         def powerbtn(self):
             pass
 
@@ -207,7 +204,7 @@ class HardwareTest(DhiTestCase):
     def test_not_implemented_methods_raise_error(self):
         # Verify that calling methods that are not implemented raises an error.
         self.assert_not_implemented_methods(
-            ['status', 'stop', 'start', 'restart', 'powerwash', 'powerbtn']
+            ['status', 'stop', 'start', 'restart', 'powerbtn']
         )
 
     def test_implementation(self):
@@ -237,7 +234,6 @@ class LocalCuttlefishTest(DhiTestCase):
                 'kwargs': {'extra_args': ['--config=sdv_core_instance1']},
             },
             {'name': 'restart', 'host_method': self.mock_cvd_proxy.restart},
-            {'name': 'powerwash', 'host_method': self.mock_cvd_proxy.powerwash},
             {
                 'name': 'powerbtn',
                 'host_method': self.mock_cvd_proxy.powerbutton,
@@ -292,7 +288,7 @@ class RemoteCuttlefishTest(DhiTestCase):
     def test_not_implemented_methods_raise_error(self):
         # Verify that calling methods that are not implemented raises an error.
         self.assert_not_implemented_methods(
-            ['status', 'stop', 'start', 'restart', 'powerwash', 'powerbtn']
+            ['status', 'stop', 'start', 'restart', 'powerbtn']
         )
 
     def test_implementation(self):

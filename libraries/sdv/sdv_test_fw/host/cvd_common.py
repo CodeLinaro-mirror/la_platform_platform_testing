@@ -22,5 +22,4 @@ class CvdAction(enum.Enum):
     START = 'start'
     STOP = 'stop'
     RESTART = 'restart'
-    POWERWASH = 'powerwash'
     POWER_BUTTON = 'powerbtn'
