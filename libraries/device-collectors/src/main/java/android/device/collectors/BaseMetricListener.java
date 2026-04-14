@@ -143,27 +143,34 @@ public class BaseMetricListener extends InstrumentationRunListener {
 
     @Override
     public final void testRunStarted(Description description) throws Exception {
+        long startTime = System.currentTimeMillis();
         Trace.beginSection(this.getClass().getSimpleName() + ":testRunStarted");
         setUp();
         if (!mDisableMetricCollection) {
             try {
-                mRunData = createDataRecord();
-                onTestRunStart(mRunData, description);
+                onTestRunStart(getRunData(), description);
             } catch (RuntimeException e) {
                 // Prevent exception from reporting events.
                 Log.e(getTag(), "Exception during onTestRunStart.", e);
             }
         }
         super.testRunStarted(description);
+        getRunData()
+                .addStringMetric(
+                        String.format(
+                                "cb_health_%s_testRunStarted_duration_ms",
+                                this.getClass().getSimpleName()),
+                        String.valueOf(System.currentTimeMillis() - startTime));
         Trace.endSection();
     }
 
     @Override
     public final void testRunFinished(Result result) throws Exception {
+        long startTime = System.currentTimeMillis();
         Trace.beginSection(this.getClass().getSimpleName() + ":testRunFinished");
         if (!mDisableMetricCollection) {
             try {
-                onTestRunEnd(mRunData, result);
+                onTestRunEnd(getRunData(), result);
             } catch (RuntimeException e) {
                 // Prevent exception from reporting events.
                 Log.e(getTag(), "Exception during onTestRunEnd.", e);
@@ -171,6 +178,12 @@ public class BaseMetricListener extends InstrumentationRunListener {
         }
         cleanUp();
         super.testRunFinished(result);
+        getRunData()
+                .addStringMetric(
+                        String.format(
+                                "cb_health_%s_testRunFinished_duration_ms",
+                                this.getClass().getSimpleName()),
+                        String.valueOf(System.currentTimeMillis() - startTime));
         Trace.endSection();
     }
 
@@ -200,6 +213,7 @@ public class BaseMetricListener extends InstrumentationRunListener {
 
     @Override
     public final void testStarted(Description description) throws Exception {
+        long startTime = System.currentTimeMillis();
         mIsTestIgnored = false;
         Trace.beginSection(this.getClass().getSimpleName() + ":testStarted");
         // Update the current invocation before proceeding with metric collection.
@@ -207,46 +221,71 @@ public class BaseMetricListener extends InstrumentationRunListener {
         mTestIdInvocationCount.compute(
                 description.toString(), (key, value) -> (value == null) ? 1 : value + 1);
 
+        if (mTestData != null) {
+            mTestData.clear();
+        }
+
         if (shouldRun(description)) {
             try {
-                mTestData = createDataRecord();
-                onTestStart(mTestData, description);
+                onTestStart(getTestData(), description);
             } catch (RuntimeException e) {
                 // Prevent exception from reporting events.
                 Log.e(getTag(), "Exception during onTestStart.", e);
             }
         }
         super.testStarted(description);
+        getTestData()
+                .addStringMetric(
+                        String.format(
+                                "cb_health_%s_testStarted_duration_ms",
+                                this.getClass().getSimpleName()),
+                        String.valueOf(System.currentTimeMillis() - startTime));
         Trace.endSection();
     }
 
     @Override
     public final void testFailure(Failure failure) throws Exception {
+        long startTime = System.currentTimeMillis();
+        Trace.beginSection(this.getClass().getSimpleName() + ":testFailure");
         Description description = failure.getDescription();
         if (shouldRun(description)) {
             try {
-                onTestFail(mTestData, description, failure);
+                onTestFail(getTestData(), description, failure);
             } catch (RuntimeException e) {
                 // Prevent exception from reporting events.
                 Log.e(getTag(), "Exception during onTestFail.", e);
             }
         }
         super.testFailure(failure);
+        getTestData()
+                .addStringMetric(
+                        String.format(
+                                "cb_health_%s_testFailure_duration_ms",
+                                this.getClass().getSimpleName()),
+                        String.valueOf(System.currentTimeMillis() - startTime));
+        Trace.endSection();
     }
 
     @Override
     public final void testFinished(Description description) throws Exception {
+        long startTime = System.currentTimeMillis();
         Trace.beginSection(this.getClass().getSimpleName() + ":testFinished");
         if (shouldRun(description)) {
             try {
-                onTestEnd(mTestData, description);
+                onTestEnd(getTestData(), description);
             } catch (RuntimeException e) {
                 // Prevent exception from reporting events.
                 Log.e(getTag(), "Exception during onTestEnd.", e);
             }
+            getTestData()
+                    .addStringMetric(
+                            String.format(
+                                    "cb_health_%s_testFinished_duration_ms",
+                                    this.getClass().getSimpleName()),
+                            String.valueOf(System.currentTimeMillis() - startTime));
             // For ignored tests, we still run onTestEnd for clean up, but we do not report
             // metrics.
-            if (!mIsTestIgnored && mTestData.hasMetrics()) {
+            if (!mIsTestIgnored && getTestData().hasMetrics()) {
                 // Only send the status progress if there are metrics
                 if (mReportAsInstrumentationResults) {
                     getInstrumentation().addResults(mTestData.createBundleFromMetrics());
@@ -482,6 +521,20 @@ public class BaseMetricListener extends InstrumentationRunListener {
     /** Sets whether metrics should be reported directly to instrumentation results. */
     public final void setReportAsInstrumentationResults(boolean enabled) {
         mReportAsInstrumentationResults = enabled;
+    }
+
+    public final DataRecord getRunData() {
+        if (mRunData == null) {
+            mRunData = createDataRecord();
+        }
+        return mRunData;
+    }
+
+    public final DataRecord getTestData() {
+        if (mTestData == null) {
+            mTestData = createDataRecord();
+        }
+        return mTestData;
     }
 
     /** Returns the name of the current class to be used as a logging tag. */

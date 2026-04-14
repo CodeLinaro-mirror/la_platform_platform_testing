@@ -236,8 +236,9 @@ public class DeviceCollectorsTest extends BaseHostJUnit4Test {
         TestRunResult result = results.iterator().next();
         assertFalse(result.isRunFailure());
         assertFalse(result.hasFailedTests());
-        // The default interval value is one minute so it will only have time to run once.
-        assertEquals(1, result.getRunMetrics().size());
+        // The default interval value is one minute so it will only have time to run once. The other
+        // two metrics are from duration of the test run.
+        assertEquals(3, result.getRunMetrics().size());
         assertTrue(result.getRunMetrics().containsKey("collect0"));
     }
 
@@ -253,9 +254,13 @@ public class DeviceCollectorsTest extends BaseHostJUnit4Test {
         boolean res = runDeviceTests(options);
         assertTrue(res);
         TestRunResult result = getLastDeviceRunResults();
-        assertTrue(result.getRunMetrics().isEmpty());
+        for (String key : result.getRunMetrics().keySet()) {
+            assertTrue(key.startsWith("cb_health_"));
+        }
         for (Entry<TestDescription, TestResult> testResult : result.getTestResults().entrySet()) {
-            assertTrue(testResult.getValue().getMetrics().isEmpty());
+            for (String key : testResult.getValue().getMetrics().keySet()) {
+                assertTrue(key.startsWith("cb_health_"));
+            }
         }
     }
 }

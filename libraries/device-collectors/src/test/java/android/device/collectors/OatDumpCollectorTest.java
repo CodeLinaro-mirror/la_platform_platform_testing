@@ -54,8 +54,9 @@ public final class OatDumpCollectorTest {
     @Test
     public void testCollectOatDump_onRunStartAndRunEnd() throws Exception {
         Bundle bundle = new Bundle();
-        // This test relies on actual output from com.android.systemui, which we expect is stable.
-        bundle.putString(OatDumpCollector.OAT_DUMP_PROCESS, "com.android.systemui");
+        // This test relies on actual output from com.android.systemui, which we expect is stable
+        // smaller than systemui.systemui
+        bundle.putString(OatDumpCollector.OAT_DUMP_PROCESS, "com.android.providers.settings");
         File outputDir =
                 InstrumentationRegistry.getInstrumentation().getContext().getExternalCacheDir();
         bundle.putString(OatDumpCollector.ADDITIONAL_TEST_OUTPUT_DIR, outputDir.getAbsolutePath());

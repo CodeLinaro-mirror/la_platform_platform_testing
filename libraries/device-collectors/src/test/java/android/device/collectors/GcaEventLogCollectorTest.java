@@ -88,7 +88,7 @@ public class GcaEventLogCollectorTest {
 
         Bundle resultBundle = new Bundle();
         listener.instrumentationRunFinished(System.out, resultBundle, new Result());
-        assertEquals(0, resultBundle.size());
+        assertEquals(2, resultBundle.size());
 
         ArgumentCaptor<Bundle> capture = ArgumentCaptor.forClass(Bundle.class);
         Mockito.verify(mMockInstrumentation, times(2))
@@ -99,8 +99,9 @@ public class GcaEventLogCollectorTest {
         // Include the log collected from the failed test.
         assertEquals(2, capturedBundle.size());
         Bundle check = capturedBundle.get(0);
-        assertEquals(1, check.size());
+        assertEquals(3, check.size());
         for (String key : check.keySet()) {
+            if (key.startsWith("cb_health_")) continue;
             assertTrue(
                     key.contains(
                             String.format(
@@ -109,8 +110,9 @@ public class GcaEventLogCollectorTest {
                                     TEST_DESCRIPTION.getMethodName())));
         }
         Bundle checkFail = capturedBundle.get(1);
-        assertEquals(1, checkFail.size());
+        assertEquals(4, checkFail.size());
         for (String key : checkFail.keySet()) {
+            if (key.startsWith("cb_health_")) continue;
             assertTrue(
                     key.contains(
                             String.format(
@@ -144,19 +146,20 @@ public class GcaEventLogCollectorTest {
         Bundle resultBundle = new Bundle();
         listener.instrumentationRunFinished(System.out, resultBundle, new Result());
 
-        assertEquals(0, resultBundle.size());
+        assertEquals(2, resultBundle.size());
 
         ArgumentCaptor<Bundle> capture = ArgumentCaptor.forClass(Bundle.class);
-        Mockito.verify(mMockInstrumentation, times(2))
+        Mockito.verify(mMockInstrumentation, times(3))
                 .sendStatus(
                         Mockito.eq(SendToInstrumentation.INST_STATUS_IN_PROGRESS),
                         capture.capture());
         List<Bundle> capturedBundle = capture.getAllValues();
         // Include the log collected from the failed test.
-        assertEquals(2, capturedBundle.size());
+        assertEquals(3, capturedBundle.size());
         Bundle check1 = capturedBundle.get(0);
-        assertEquals(1, check1.size());
+        assertEquals(3, check1.size());
         for (String key : check1.keySet()) {
+            if (key.startsWith("cb_health_")) continue;
             assertTrue(
                     key.contains(
                             String.format(
@@ -165,14 +168,20 @@ public class GcaEventLogCollectorTest {
                                     TEST_DESCRIPTION.getMethodName())));
         }
         Bundle check2 = capturedBundle.get(1);
-        assertEquals(1, check2.size());
+        assertEquals(3, check2.size());
         for (String key : check2.keySet()) {
+            if (key.startsWith("cb_health_")) continue;
             assertTrue(
                     key.contains(
                             String.format(
                                     "session_%s_%s_2_",
                                     TEST_DESCRIPTION.getClassName(),
                                     TEST_DESCRIPTION.getMethodName())));
+        }
+        Bundle check3 = capturedBundle.get(2);
+        assertEquals(3, check3.size());
+        for (String key : check3.keySet()) {
+            assertTrue(key.startsWith("cb_health_"));
         }
     }
 
@@ -197,8 +206,9 @@ public class GcaEventLogCollectorTest {
         Bundle resultBundle = new Bundle();
         listener.instrumentationRunFinished(System.out, resultBundle, new Result());
 
-        assertEquals(1, resultBundle.size());
+        assertEquals(3, resultBundle.size());
         for (String key : resultBundle.keySet()) {
+            if (key.startsWith("cb_health_")) continue;
             assertTrue(key.contains("session_run_"));
         }
     }

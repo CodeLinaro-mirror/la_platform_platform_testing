@@ -140,12 +140,12 @@ public class BaseMetricListenerInstrumentedTest {
         Bundle check = capturedBundle.get(0);
         assertEquals(TEST_START_VALUE + "method", check.getString(TEST_START_KEY));
         assertEquals(TEST_END_VALUE + "method", check.getString(TEST_END_KEY));
-        assertEquals(2, check.size());
+        assertEquals(4, check.size());
 
         // Check that final bundle contains run results
         assertEquals(RUN_START_VALUE, resultBundle.getString(RUN_START_KEY));
         assertEquals(RUN_END_VALUE, resultBundle.getString(RUN_END_KEY));
-        assertEquals(2, resultBundle.size());
+        assertEquals(4, resultBundle.size());
     }
 
     /**
@@ -187,12 +187,12 @@ public class BaseMetricListenerInstrumentedTest {
         Bundle check = capturedBundle.get(0);
         assertEquals(TEST_START_VALUE + "method", check.getString(TEST_START_KEY));
         assertEquals(TEST_END_VALUE + "method", check.getString(TEST_END_KEY));
-        assertEquals(2, check.size());
+        assertEquals(4, check.size());
         // Got a call from the method3
         Bundle check2 = capturedBundle.get(1);
         assertEquals(TEST_START_VALUE + "method3", check2.getString(TEST_START_KEY));
         assertEquals(TEST_END_VALUE + "method3", check2.getString(TEST_END_KEY));
-        assertEquals(2, check2.size());
+        assertEquals(4, check2.size());
     }
 
     /**
@@ -236,7 +236,7 @@ public class BaseMetricListenerInstrumentedTest {
         // Got call from method2
         assertEquals(TEST_START_VALUE + "method2", check.getString(TEST_START_KEY));
         assertEquals(TEST_END_VALUE + "method2", check.getString(TEST_END_KEY));
-        assertEquals(2, check.size());
+        assertEquals(4, check.size());
     }
 
     /**
@@ -279,7 +279,7 @@ public class BaseMetricListenerInstrumentedTest {
         Bundle check = capturedBundle.get(0);
         assertEquals(TEST_START_VALUE + "method2", check.getString(TEST_START_KEY));
         assertEquals(TEST_END_VALUE + "method2", check.getString(TEST_END_KEY));
-        assertEquals(2, check.size());
+        assertEquals(4, check.size());
     }
 
     /**
@@ -323,7 +323,7 @@ public class BaseMetricListenerInstrumentedTest {
         Bundle check = capturedBundle.get(0);
         assertEquals(TEST_START_VALUE + "method2", check.getString(TEST_START_KEY));
         assertEquals(TEST_END_VALUE + "method2", check.getString(TEST_END_KEY));
-        assertEquals(2, check.size());
+        assertEquals(4, check.size());
     }
 
     /** Test that the parsing of the skip metrics option in setUpAdditionalArgs() is executed. */
@@ -345,11 +345,11 @@ public class BaseMetricListenerInstrumentedTest {
         Bundle resultBundle = new Bundle();
         mListener.instrumentationRunFinished(System.out, resultBundle, new Result());
 
-        Mockito.verify(mMockInstrumentation, Mockito.never())
+        Mockito.verify(mMockInstrumentation, Mockito.times(1))
                 .sendStatus(Mockito.anyInt(), Mockito.any());
 
         // We have skipped reporting metrics, so no run metrics should be in the bundle either.
-        assertEquals(0, resultBundle.size());
+        assertEquals(2, resultBundle.size());
     }
 
     @MetricOption(group = "testGroup")
@@ -398,6 +398,8 @@ public class BaseMetricListenerInstrumentedTest {
                         assertEquals(value, data.getString(arg));
                     }
                 };
+
+        listener.setInstrumentation(mMockInstrumentation);
 
         Description runDescription = Description.createSuiteDescription("run");
         Description test1Description = Description.createTestDescription("class", "method1");
@@ -569,17 +571,17 @@ public class BaseMetricListenerInstrumentedTest {
         Bundle check = capturedBundle.get(0);
         assertEquals(TEST_START_VALUE + "method", check.getString(TEST_START_KEY));
         assertEquals(TEST_END_VALUE + "method", check.getString(TEST_END_KEY));
-        assertEquals(2, check.size());
+        assertEquals(4, check.size());
 
         Bundle check2 = capturedBundle.get(1);
         assertEquals(TEST_START_VALUE + "method", check2.getString(TEST_START_KEY));
         assertEquals(TEST_END_VALUE + "method", check2.getString(TEST_END_KEY));
-        assertEquals(2, check2.size());
+        assertEquals(4, check2.size());
 
         // Check that final bundle contains run results
         assertEquals(RUN_START_VALUE, resultBundle.getString(RUN_START_KEY));
         assertEquals(RUN_END_VALUE, resultBundle.getString(RUN_END_KEY));
-        assertEquals(2, resultBundle.size());
+        assertEquals(4, resultBundle.size());
     }
 
 
@@ -622,17 +624,17 @@ public class BaseMetricListenerInstrumentedTest {
         Bundle check = capturedBundle.get(0);
         assertEquals(TEST_START_VALUE + "method", check.getString(TEST_START_KEY));
         assertEquals(TEST_END_VALUE + "method", check.getString(TEST_END_KEY));
-        assertEquals(2, check.size());
+        assertEquals(4, check.size());
 
         Bundle check2 = capturedBundle.get(1);
         assertEquals(TEST_START_VALUE + "method", check2.getString(TEST_START_KEY));
         assertEquals(TEST_END_VALUE + "method", check2.getString(TEST_END_KEY));
-        assertEquals(2, check2.size());
+        assertEquals(4, check2.size());
 
         // Check that final bundle contains run results
         assertEquals(RUN_START_VALUE, resultBundle.getString(RUN_START_KEY));
         assertEquals(RUN_END_VALUE, resultBundle.getString(RUN_END_KEY));
-        assertEquals(2, resultBundle.size());
+        assertEquals(4, resultBundle.size());
     }
 
     /**
@@ -677,22 +679,22 @@ public class BaseMetricListenerInstrumentedTest {
         Bundle check = capturedBundle.get(0);
         assertEquals(TEST_START_VALUE + "method", check.getString(TEST_START_KEY));
         assertEquals(TEST_END_VALUE + "method", check.getString(TEST_END_KEY));
-        assertEquals(2, check.size());
+        assertEquals(4, check.size());
 
         Bundle check2 = capturedBundle.get(1);
         assertEquals(TEST_START_VALUE + "method", check2.getString(TEST_START_KEY));
         assertEquals(TEST_END_VALUE + "method", check2.getString(TEST_END_KEY));
-        assertEquals(2, check2.size());
+        assertEquals(4, check2.size());
 
         Bundle check3 = capturedBundle.get(2);
         assertEquals(TEST_START_VALUE + "method", check3.getString(TEST_START_KEY));
         assertEquals(TEST_END_VALUE + "method", check3.getString(TEST_END_KEY));
-        assertEquals(2, check2.size());
+        assertEquals(4, check3.size());
 
         // Check that final bundle contains run results
         assertEquals(RUN_START_VALUE, resultBundle.getString(RUN_START_KEY));
         assertEquals(RUN_END_VALUE, resultBundle.getString(RUN_END_KEY));
-        assertEquals(2, resultBundle.size());
+        assertEquals(4, resultBundle.size());
     }
 
     /**
@@ -731,17 +733,17 @@ public class BaseMetricListenerInstrumentedTest {
         Bundle check = capturedBundle.get(0);
         assertEquals(TEST_START_VALUE + "method", check.getString(TEST_START_KEY));
         assertEquals(TEST_END_VALUE + "method", check.getString(TEST_END_KEY));
-        assertEquals(2, check.size());
+        assertEquals(4, check.size());
 
         Bundle check2 = capturedBundle.get(1);
         assertEquals(TEST_START_VALUE + "method", check2.getString(TEST_START_KEY));
         assertEquals(TEST_END_VALUE + "method", check2.getString(TEST_END_KEY));
-        assertEquals(2, check2.size());
+        assertEquals(4, check2.size());
 
         // Check that final bundle contains run results
         assertEquals(RUN_START_VALUE, resultBundle.getString(RUN_START_KEY));
         assertEquals(RUN_END_VALUE, resultBundle.getString(RUN_END_KEY));
-        assertEquals(2, resultBundle.size());
+        assertEquals(4, resultBundle.size());
     }
 
     /** Test that the report as instrumentation result option works. */
