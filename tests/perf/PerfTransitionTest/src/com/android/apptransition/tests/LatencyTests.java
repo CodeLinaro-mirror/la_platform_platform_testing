@@ -123,7 +123,7 @@ public class LatencyTests extends Instrumentation {
         }
         // Need to run strategy initialization code as a precondition for tests.
         LauncherStrategyFactory.getInstance(mDevice);
-        mLauncher = new LauncherInstrumentation(getInstrumentation());
+        mLauncher = new LauncherInstrumentation();
     }
 
     @After

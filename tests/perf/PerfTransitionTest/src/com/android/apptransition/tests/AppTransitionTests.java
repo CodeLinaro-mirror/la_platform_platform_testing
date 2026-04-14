@@ -111,7 +111,7 @@ public class AppTransitionTests extends Instrumentation {
         mDevice = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation());
         LauncherStrategyFactory factory = LauncherStrategyFactory.getInstance(mDevice);
         mLauncherStrategy = factory.getLauncherStrategy();
-        mLauncher = new LauncherInstrumentation(getInstrumentation());
+        mLauncher = new LauncherInstrumentation();
         mHasLeanback = hasLeanback(getInstrumentation().getTargetContext());
 
         // Inject an instance of instrumentation only if leanback. This enables to launch any app

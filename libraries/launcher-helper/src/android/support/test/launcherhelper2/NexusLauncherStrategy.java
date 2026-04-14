@@ -17,7 +17,6 @@ package android.support.test.launcherhelper2;
 
 import android.graphics.Point;
 
-import androidx.test.InstrumentationRegistry;
 import androidx.test.uiautomator.By;
 import androidx.test.uiautomator.BySelector;
 import androidx.test.uiautomator.Direction;
@@ -48,14 +47,7 @@ public class NexusLauncherStrategy extends BaseLauncher3Strategy {
         } catch (IOException e) {
             Assert.fail("Failed to set swipe_up_to_switch_apps_enabled, caused by: " + e);
         }
-        try {
-            mLauncher = new LauncherInstrumentation(InstrumentationRegistry.getInstrumentation());
-
-        } catch (IllegalStateException | NoClassDefFoundError e) {
-            mLauncher =
-                    new LauncherInstrumentation(
-                            androidx.test.InstrumentationRegistry.getInstrumentation());
-        }
+        mLauncher = new LauncherInstrumentation();
     }
 
     @Override
