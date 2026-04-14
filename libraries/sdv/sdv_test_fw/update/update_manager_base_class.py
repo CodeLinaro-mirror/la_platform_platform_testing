@@ -51,6 +51,7 @@ class UpdateManagerBaseClass:
     INTERRUPT_ACTION_ARG = "--interrupt-action"
     PRODUCT_POST_INSTALL_LOG = "This /product partition post_install script of UpdateEngine."
     SYSTEM_POST_INSTALL_LOG = "This is /system partition post_install script of UpdateEngine."
+    SERVICE_CONTROL_COMMAND = "setprop ctl.{} {}"
     # Post install scripts are executed when "Status" is "5".
     # "000%" indicdates that the first post install script has started.
     POST_INSTALL_PROGRESS_LOG = "Status: 5, Progress: 000%"
@@ -255,6 +256,12 @@ class UpdateManagerBaseClass:
                           get_opposite_slot(initial_current_slot))
 
         self.assert_user_data_preserved()
+
+    def start_service(self, service):
+        self.adb_shell(self.SERVICE_CONTROL_COMMAND.format("start", service))
+
+    def stop_service(self, service):
+        self.adb_shell(self.SERVICE_CONTROL_COMMAND.format("stop", service))
 
     def assert_in(self, search_term, search_space):
         asserts.assert_in(search_term, search_space)
