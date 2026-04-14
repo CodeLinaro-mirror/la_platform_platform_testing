@@ -16,8 +16,10 @@
 
 package platform.test.compose
 
+import android.Manifest
 import android.app.ActivityOptions
 import androidx.activity.ComponentActivity
+import androidx.annotation.RequiresPermission
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
 import androidx.compose.ui.test.junit4.v2.AndroidComposeTestRule as AndroidComposeTestRuleV2
 import androidx.test.ext.junit.rules.ActivityScenarioRule
@@ -31,13 +33,12 @@ import kotlin.coroutines.EmptyCoroutineContext
  * This variant disables task launch / close animation, reducing the wall-time needed to run a
  * single test. There are no functional differences compared to [createComposeRule].
  *
- * To use this, tests must declare the following permission (which also requires the test to be
- * signed using the respective platform certificate).
- *
- * `<uses-permission android:name="android.permission.START_TASKS_FROM_RECENTS"/>`
+ * NOTE: The START_TASKS_FROM_RECENTS permission requires the test binary to be signed using the
+ * respective platform certificate.
  *
  * @see androidx.compose.ui.test.junit4.v2.createComposeRule
  */
+@RequiresPermission(Manifest.permission.START_TASKS_FROM_RECENTS)
 fun createComposeRule():
     AndroidComposeTestRule<ActivityScenarioRule<ComponentActivity>, ComponentActivity> {
     // TODO: Default this to true
@@ -50,14 +51,15 @@ fun createComposeRule():
  * This variant disables task launch / close animation, reducing the wall-time needed to run a
  * single test. There are no functional differences compared to [createComposeRule].
  *
- * To use this, tests must declare the following permission (which also requires the test to be
- * signed using the respective platform certificate).
+ * NOTE: The START_TASKS_FROM_RECENTS permission requires the test binary to be signed using the
+ * respective platform certificate.
  *
  * `<uses-permission android:name="android.permission.START_TASKS_FROM_RECENTS"/>`
  *
  * @param effectContext The [CoroutineContext] used to run the composition.
  * @see androidx.compose.ui.test.junit4.v2.createComposeRule
  */
+@RequiresPermission(Manifest.permission.START_TASKS_FROM_RECENTS)
 fun createComposeRule(
     effectContext: CoroutineContext
 ): AndroidComposeTestRule<ActivityScenarioRule<ComponentActivity>, ComponentActivity> {
@@ -70,16 +72,15 @@ fun createComposeRule(
  * This variant disables task launch / close animation, reducing the wall-time needed to run a
  * single test. There are no functional differences compared to [createComposeRule].
  *
- * To use this, tests must declare the following permission (which also requires the test to be
- * signed using the respective platform certificate).
- *
- * `<uses-permission android:name="android.permission.START_TASKS_FROM_RECENTS"/>`
+ * NOTE: The START_TASKS_FROM_RECENTS permission requires the test binary to be signed using the
+ * respective platform certificate.
  *
  * @param useV2ComposeTestRule Whether to use the V2 implementation of [AndroidComposeTestRule],
  *   which ensures more deterministic scheduling of coroutines using the `StandardTestDispatcher`
  * @see androidx.compose.ui.test.junit4.v2.createComposeRule
  */
 @Deprecated("pass in `useV2ComposeTestRule = false` to ensure a v1 ComposeTestRule is created.")
+@RequiresPermission(Manifest.permission.START_TASKS_FROM_RECENTS)
 fun createComposeRule(
     useV2ComposeTestRule: Boolean
 ): AndroidComposeTestRule<ActivityScenarioRule<ComponentActivity>, ComponentActivity> {
