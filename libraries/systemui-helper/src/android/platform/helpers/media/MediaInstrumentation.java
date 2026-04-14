@@ -165,7 +165,7 @@ public final class MediaInstrumentation {
                 notification = mDevice.wait(Until.findObject(umoSelector), WAIT_TIME_MILLIS);
             }
             assertNotNull("Unable to find UMO.", notification);
-            if (scrollQs) {
+            if (scrollQs && !ShadeUtils.isSplitShadeConfig(DeviceHelpers.getContext())) {
                 // The UMO may still not be fully visible, double check its visibility.
                 notification = ensureUMOFullyVisible(notification);
             }
