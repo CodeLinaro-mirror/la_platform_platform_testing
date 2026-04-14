@@ -70,8 +70,6 @@ public class AutoNotificationMockingHelperImpl extends AbstractStandardAppHelper
                         NotificationManager.IMPORTANCE_HIGH);
         mNotificationManager.createNotificationChannel(channel);
         NOTIFICATION_REQUIRED_FIELDS.add(
-                getUiElementFromConfig(AutomotiveConfigConstants.APP_ICON));
-        NOTIFICATION_REQUIRED_FIELDS.add(
                 getUiElementFromConfig(AutomotiveConfigConstants.NOTIFICATION_TITLE));
         NOTIFICATION_REQUIRED_FIELDS.add(
                 getUiElementFromConfig(AutomotiveConfigConstants.NOTIFICATION_CONTENT));
@@ -165,6 +163,18 @@ public class AutoNotificationMockingHelperImpl extends AbstractStandardAppHelper
         if (!checkNotificationExists(title)) {
             throw new RuntimeException(
                     String.format("Unable to find notification with title %s", title));
+        }
+        BySelector largeIconSelector = getUiElementFromConfig(AutomotiveConfigConstants.APP_ICON);
+        BySelector smallIconSelector =
+                getUiElementFromConfig(AutomotiveConfigConstants.NOTIFICATION_SMALL_ICON);
+        BySelector titleIconSelector =
+                getUiElementFromConfig(AutomotiveConfigConstants.NOTIFICATION_TITLE_ICON);
+        if (!getSpectatioUiUtil().hasUiElement(largeIconSelector)
+                && !getSpectatioUiUtil().hasUiElement(smallIconSelector)
+                && !getSpectatioUiUtil().hasUiElement(titleIconSelector)) {
+            throw new RuntimeException(
+                    "Validation Failed: No icon variant found for notification with title "
+                            + title);
         }
         for (BySelector selector : NOTIFICATION_REQUIRED_FIELDS) {
             UiObject2 obj = getSpectatioUiUtil().findUiObject(selector);
