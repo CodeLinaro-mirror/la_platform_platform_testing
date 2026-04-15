@@ -90,6 +90,11 @@ class SdvFWBaselineDHITwoVMTest(
     @parameterized.named_parameters(*_DHI_TEST_PARAMS)
     def test_restart_vm(self, device_tag):
         """Test that we can restart a VM."""
+        # TODO(b/505241414): Remove skip once supported.
+        asserts.skip_if(
+            not self.is_local_run(),
+            "Restart is not supported in HO.",
+        )
         device = self.get_device(device_tag)
         self.verify_restart_vm(device)
 
@@ -116,6 +121,11 @@ class SdvFWBaselineDHITwoVMTest(
 
         Verify only the affected device is offline after stopping.
         """
+        # TODO(b/505240108): Remove skip once supported.
+        asserts.skip_if(
+            not self.is_local_run(),
+            "Stop/Start is not supported for multiVM in HO.",
+        )
         device = self.get_device(device_tag)
 
         self.verify_stop_vm(device)
