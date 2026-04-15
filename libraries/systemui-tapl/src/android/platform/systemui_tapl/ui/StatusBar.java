@@ -67,7 +67,7 @@ public class StatusBar {
     private static final String DATA_SAVER_ICON_DESC = "Data Saver is on";
     // https://hsv.googleplex.com/6227911158792192?node=18
     static final String DOCK_DEFEND_ICON_SUFFIX_STRING = "charging paused for battery protection";
-    static final String DND_ICON_DESC = "Do Not Disturb";
+    static final String DND_ICON_DESC = "Do Not Disturb is on";
     private static final String WIFI_ICON_ID = "wifi_combo";
     // Corresponds with OngoingActivityChip.STATUS_BAR_CHIP_CONTENT_ID
     private static final String STATUS_BAR_CHIP_CONTENT_ID = "ongoing_activity_chip_content";
