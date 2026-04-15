@@ -16,7 +16,9 @@
 
 package android.platform.test.rule;
 
-import static androidx.test.InstrumentationRegistry.getInstrumentation;
+import static android.platform.uiautomatorhelpers.DeviceHelpers.shell;
+
+import static androidx.test.platform.app.InstrumentationRegistry.getInstrumentation;
 
 import static com.android.systemui.shared.system.QuickStepContract.NAV_BAR_MODE_3BUTTON_OVERLAY;
 import static com.android.systemui.shared.system.QuickStepContract.NAV_BAR_MODE_GESTURAL_OVERLAY;
@@ -24,14 +26,10 @@ import static com.android.systemui.shared.system.QuickStepContract.NAV_BAR_MODE_
 import android.content.pm.PackageManager;
 import android.util.Log;
 
-import androidx.test.uiautomator.UiDevice;
-
 import com.android.launcher3.tapl.LauncherInstrumentation;
 import com.android.systemui.shared.system.QuickStepContract;
 
 import org.junit.runner.Description;
-
-import java.io.IOException;
 
 /** This rule runs the test in the specified navigation mode. */
 public class NavigationModeRule extends TestWatcher {
@@ -74,15 +72,8 @@ public class NavigationModeRule extends TestWatcher {
         }
 
         Log.d(TAG, "setActiveOverlay: " + overlayPackage + "...");
-        try {
-            UiDevice.getInstance(getInstrumentation()).executeShellCommand(
-                    "cmd overlay enable-exclusive --category " + overlayPackage);
-            UiDevice.getInstance(getInstrumentation())
-                    .executeShellCommand("am wait-for-broadcast-barrier");
-        } catch (IOException e) {
-            e.printStackTrace();
-            return false;
-        }
+        shell("cmd overlay enable-exclusive --category " + overlayPackage);
+        shell("am wait-for-broadcast-barrier");
 
         return true;
     }
