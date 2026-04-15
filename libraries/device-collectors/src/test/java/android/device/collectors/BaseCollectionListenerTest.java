@@ -238,7 +238,7 @@ public class BaseCollectionListenerTest {
 
         mListener.testRunStarted(FAKE_DESCRIPTION);
         mListener.testStarted(FAKE_TEST_DESCRIPTION);
-        mListener.testFinished(FAKE_TEST_DESCRIPTION);
+        mListener.onTestEnd(mListener.createDataRecord(), FAKE_TEST_DESCRIPTION);
         assertThrows(
                 RuntimeException.class,
                 () -> mListener.onTestRunEnd(mListener.createDataRecord(), new Result()));

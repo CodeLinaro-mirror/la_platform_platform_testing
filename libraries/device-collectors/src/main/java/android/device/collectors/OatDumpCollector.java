@@ -108,7 +108,7 @@ public class OatDumpCollector extends BaseMetricListener {
                         getInstrumentation().getUiAutomation().executeShellCommand(oatDumpCommand);
                 FileInputStream oatDumpInputStream = new FileInputStream(pfd.getFileDescriptor())) {
 
-            byte[] buffer = new byte[1024];
+            byte[] buffer = new byte[65536];
             int length;
 
             while ((length = oatDumpInputStream.read(buffer)) > 0) {

@@ -47,28 +47,39 @@ public class TestWatcher implements TestRule {
         return new Statement() {
             @Override
             public void evaluate() throws Throwable {
+                long startTime;
                 try {
+                    startTime = System.currentTimeMillis();
                     Trace.beginSection(clz.getSimpleName() + ":starting");
                     starting(description);
                     Trace.endSection();
+                    reportMetrics("cb_health_%s_starting_duration_ms", startTime);
                     base.evaluate();
+                    startTime = System.currentTimeMillis();
                     Trace.beginSection(clz.getSimpleName() + ":succeeded");
                     succeeded(description);
                     Trace.endSection();
+                    reportMetrics("cb_health_%s_succeeded_duration_ms", startTime);
                 } catch (AssumptionViolatedException e) {
+                    startTime = System.currentTimeMillis();
                     Trace.beginSection(clz.getSimpleName() + ":skipped");
                     skipped(e, description);
                     Trace.endSection();
+                    reportMetrics("cb_health_%s_skipped_duration_ms", startTime);
                     throw e;
                 } catch (Throwable e) {
+                    startTime = System.currentTimeMillis();
                     Trace.beginSection(clz.getSimpleName() + ":failed");
                     failed(e, description);
                     Trace.endSection();
+                    reportMetrics("cb_health_%s_failed_duration_ms", startTime);
                     throw e;
                 } finally {
+                    startTime = System.currentTimeMillis();
                     Trace.beginSection(clz.getSimpleName() + ":finished");
                     finished(description);
                     Trace.endSection();
+                    reportMetrics("cb_health_%s_finished_duration_ms", startTime);
                 }
             }
         };
@@ -127,5 +138,13 @@ public class TestWatcher implements TestRule {
     /** Returns the {@link Context} for this application. */
     protected Context getContext() {
         return InstrumentationRegistry.getContext();
+    }
+
+    private void reportMetrics(String format, long startTime) {
+        Bundle results = new Bundle();
+        results.putString(
+                String.format(format, clz.getSimpleName()),
+                String.valueOf(System.currentTimeMillis() - startTime));
+        androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().addResults(results);
     }
 }

@@ -125,8 +125,15 @@ public class BatterystatsCollectorHostTest extends BaseHostJUnit4Test {
         assertFalse(result.isRunFailure());
         assertFalse(result.hasFailedTests());
 
-        assertEquals(1, result.getRunMetrics().size());
-        String metricFileKey = result.getRunMetrics().keySet().iterator().next();
+        int count = 0;
+        String metricFileKey = null;
+        for (String key : result.getRunMetrics().keySet()) {
+            if (key.startsWith("cb_health_")) continue;
+            count++;
+            metricFileKey = key;
+        }
+
+        assertEquals(1, count);
         assertTrue(metricFileKey.contains(BATTERYSTATS_COLLECTOR));
     }
 
