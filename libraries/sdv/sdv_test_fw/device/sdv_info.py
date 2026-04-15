@@ -21,6 +21,10 @@ from sdv_test_fw.device import sdv_property
 
 DEVICE_TAG_PREFIX = 'device'
 
+# Supported QVM Guest Names
+QVM_CORE_1 = 'sdv-1'
+QVM_CORE_2 = 'sdv-2'
+
 
 def build_device_tag(device_id: int) -> str:
     """Builds a standardized device tag string based on the device ID.
@@ -229,3 +233,30 @@ class SdvInfo:
           bool: True if the device is identified as SDV, False otherwise.
         """
         return self.is_core or self.is_media
+
+    @property
+    def qvm_guest_name(self) -> str:
+        """Returns the QVM guest name (e.g., 'sdv-1') based on the device info.
+
+        Relevant only for HW. Supported only for CORE devices.
+
+        Returns:
+            str: The QVM guest name.
+
+        Raises:
+            SdvDeviceInfoError: If the device target is not supported.
+        """
+        if not self.is_hardware:
+            raise SdvDeviceInfoError('QVM guest name is only relevant for HW')
+
+        if not self.is_core:
+            raise SdvDeviceInfoError(
+                f'QVM guest name is not yet supported for: {self._target.value}'
+            )
+
+        # Framework setup ensures a static mapping:
+        #   device1 -> instance1 (sdv-1)
+        #   device2 -> instance3 (sdv-2)
+        # Extract the numeric part from the device tag (e.g., 'device1' -> '1')
+        device_num = self.device_tag.replace(DEVICE_TAG_PREFIX, '')
+        return f'sdv-{device_num}'

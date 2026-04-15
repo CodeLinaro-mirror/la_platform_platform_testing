@@ -93,6 +93,35 @@ class QnxSession(ssh_session.SshSession):
         logging.debug("Processes info %s", processes_info)
         return processes_info
 
+    def send_command(
+        self,
+        command: str,
+        timeout: int = 5,
+        output_last_line_only: bool = False,
+    ) -> list[str] | str:
+        """Sends a command to the host and returns the output.
+
+        Overrides the base SshSession method to catch any underlying
+        SshSessionError and re-raise it as QnxSessionError.
+
+        Args:
+            command: The command string to execute.
+            timeout: The timeout in seconds to wait for the command to finish.
+            output_last_line_only: If True, returns only the last line of the
+              output.
+
+        Returns:
+            A list of output lines, or a single string containing the last line
+            if output_last_line_only is True.
+
+        Raises:
+            QnxSessionError: If there is any error running the command in QNX.
+        """
+        try:
+            return super().send_command(command, timeout, output_last_line_only)
+        except ssh_session.SshSessionError as e:
+            raise QnxSessionError(f"Command failed in QNX: {e}") from e
+
     def get_processes_info_by_name(self, process_name: str) -> list[str]:
         """Retrieves process information filtering by the executable name.
 
@@ -170,6 +199,36 @@ class QnxSession(ssh_session.SshSession):
 
         logging.debug("List of processes pids: %s", pids)
         return pids
+
+    def get_pid_filtered_by_pattern(
+        self, process_name: str, pattern: str
+    ) -> str | None:
+        """Gets the PID of a process by name, further filtered by a pattern.
+
+        Args:
+            process_name: The name of the process/executable to search for.
+            pattern: A substring pattern to match in the arguments.
+
+        Returns:
+            The PID as a string, or None if no match is found.
+        """
+        processes_info = self.get_processes_info_by_name(process_name)
+        for process_info in processes_info:
+            if pattern in process_info:
+                # Expects PID as first column from process 'pidin'
+                pid = process_info.split()[0]
+                logging.debug(
+                    "Process %s with pattern %s found: %s",
+                    process_name,
+                    pattern,
+                    pid,
+                )
+                return pid
+
+        logging.debug(
+            "Process %s with pattern %s not found", process_name, pattern
+        )
+        return None
 
     def process_is_running(
         self, process_name: str | None = None, pattern: str | None = None

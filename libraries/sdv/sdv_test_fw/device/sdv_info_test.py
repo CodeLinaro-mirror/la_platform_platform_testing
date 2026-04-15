@@ -195,6 +195,40 @@ class SdvInfoProperties(unittest.TestCase):
             self.info.is_core, "Should be False for a media target."
         )
 
+    @mock.patch.object(
+        sdv_info.SdvInfo, "device_tag", new_callable=mock.PropertyMock
+    )
+    def test_qvm_guest_name_core_device1(self, mock_device_tag):
+        mock_device_tag.return_value = "device1"
+        self.set_info_members(
+            target=sdv_info.SdvTarget.CORE, vm=sdv_info.SdvVm.HW
+        )
+        self.assertEqual(self.info.qvm_guest_name, sdv_info.QVM_CORE_1)
+
+    @mock.patch.object(
+        sdv_info.SdvInfo, "device_tag", new_callable=mock.PropertyMock
+    )
+    def test_qvm_guest_name_core_device2(self, mock_device_tag):
+        mock_device_tag.return_value = "device2"
+        self.set_info_members(
+            target=sdv_info.SdvTarget.CORE, vm=sdv_info.SdvVm.HW
+        )
+        self.assertEqual(self.info.qvm_guest_name, sdv_info.QVM_CORE_2)
+
+    def test_qvm_guest_name_raises_error_if_not_hardware(self):
+        self.set_info_members(
+            target=sdv_info.SdvTarget.CORE, vm=sdv_info.SdvVm.CF
+        )
+        with self.assertRaises(sdv_info.SdvDeviceInfoError):
+            _ = self.info.qvm_guest_name
+
+    def test_qvm_guest_name_raises_error_if_not_core(self):
+        self.set_info_members(
+            target=sdv_info.SdvTarget.IVI, vm=sdv_info.SdvVm.HW
+        )
+        with self.assertRaises(sdv_info.SdvDeviceInfoError):
+            _ = self.info.qvm_guest_name
+
 
 if __name__ == "__main__":
     unittest.main()
