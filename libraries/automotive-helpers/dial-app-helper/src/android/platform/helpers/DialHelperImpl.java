@@ -20,14 +20,19 @@ import android.app.Instrumentation;
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothManager;
 import android.content.Context;
+import android.graphics.Rect;
 import android.platform.helpers.ScrollUtility.ScrollActions;
 import android.platform.helpers.ScrollUtility.ScrollDirection;
 import android.platform.helpers.exceptions.UnknownUiException;
 import android.platform.spectatio.exceptions.MissingUiElementException;
 
+import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.uiautomator.By;
 import androidx.test.uiautomator.BySelector;
+import androidx.test.uiautomator.UiDevice;
 import androidx.test.uiautomator.UiObject2;
+import androidx.test.uiautomator.UiScrollable;
+import androidx.test.uiautomator.UiSelector;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -1002,5 +1007,31 @@ public class DialHelperImpl extends AbstractStandardAppHelper implements IAutoDi
                             String.format("Scroll up one page on contacts list"));
         }
         return swipeResult;
+    }
+
+    @Override
+    public void performPaneScroll(boolean isDown) {
+        try {
+            UiScrollable contactList = new UiScrollable(new UiSelector().scrollable(true));
+            if (contactList.exists()) {
+                Rect bounds = contactList.getBounds();
+                int centerX = bounds.centerX();
+                int padding = (int) (bounds.height() * 0.2);
+                int startY, endY;
+
+                if (isDown) {
+                    startY = bounds.bottom - padding;
+                    endY = bounds.top + padding;
+                } else {
+                    startY = bounds.top + padding;
+                    endY = bounds.bottom - padding;
+                }
+                UiDevice device =
+                        UiDevice.getInstance(InstrumentationRegistry.getInstrumentation());
+                device.swipe(centerX, startY, centerX, endY, 10);
+            }
+        } catch (Exception e) {
+            throw new RuntimeException("Scroll failed: " + e.getMessage(), e);
+        }
     }
 }

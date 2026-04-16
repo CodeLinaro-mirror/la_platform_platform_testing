@@ -295,13 +295,13 @@ public class DialerSnippet implements Snippet {
     /** Scroll contacts down one page */
     @Rpc(description = "Scroll contacts down one page.")
     public void scrollContactsDownOnePage() {
-        mDialerHelper.get().scrollDownOnePage();
+        mDialerHelper.get().performPaneScroll(true);
     }
 
     /** Scroll contacts up one page */
     @Rpc(description = "Scroll contacts up one page.")
     public void scrollContactsUpOnePage() {
-        mDialerHelper.get().scrollUpOnePage();
+        mDialerHelper.get().performPaneScroll(false);
     }
 
     @Rpc(description = "Get list of visible contacts")

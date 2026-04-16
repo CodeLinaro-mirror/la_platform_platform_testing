@@ -21,6 +21,9 @@ package {
 java_library {
     name: "snippet-utilities",
     static_libs: [
+        "androidx.test.uiautomator_uiautomator",
+        "androidx.test.runner",
+        "androidx.test.rules",
         "android-support-multidex",
     ],
     srcs: ["src/**/*.java"],
