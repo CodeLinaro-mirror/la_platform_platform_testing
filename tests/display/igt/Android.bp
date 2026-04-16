@@ -38,28 +38,6 @@ cc_defaults {
 }
 
 cc_test {
-    name: "IgtCoreAuthTestCases",
-    defaults: ["platform_igt_gpu_tools_default"],
-    srcs: [
-        "src/core_auth.cpp",
-    ],
-    data_bins: [
-        "//external/igt-gpu-tools:core_auth",
-    ],
-}
-
-cc_test {
-    name: "IgtDrmMmTestCases",
-    defaults: ["platform_igt_gpu_tools_default"],
-    srcs: [
-        "src/drm_mm.cpp",
-    ],
-    data_bins: [
-        "//external/igt-gpu-tools:drm_mm",
-    ],
-}
-
-cc_test {
     name: "IgtKmsAddfbBasicTestCases",
     defaults: ["platform_igt_gpu_tools_default"],
     srcs: [
@@ -89,6 +67,17 @@ cc_test {
     ],
     data_bins: [
         "//external/igt-gpu-tools:kms_atomic",
+    ],
+}
+
+cc_test {
+    name: "IgtKmsAtomicTransitionTestCases",
+    defaults: ["platform_igt_gpu_tools_default"],
+    srcs: [
+        "src/kms_atomic_transition.cpp",
+    ],
+    data_bins: [
+        "//external/igt-gpu-tools:kms_atomic_transition",
     ],
 }
 
@@ -137,6 +126,17 @@ cc_test {
 }
 
 cc_test {
+    name: "IgtKmsCursorCrcTestCases",
+    defaults: ["platform_igt_gpu_tools_default"],
+    srcs: [
+        "src/kms_cursor_crc.cpp",
+    ],
+    data_bins: [
+        "//external/igt-gpu-tools:kms_cursor_crc",
+    ],
+}
+
+cc_test {
     name: "IgtKmsCursorEdgeWalkTestCases",
     defaults: ["platform_igt_gpu_tools_default"],
     srcs: [
@@ -166,17 +166,6 @@ cc_test {
     ],
     data_bins: [
         "//external/igt-gpu-tools:kms_display_modes",
-    ],
-}
-
-cc_test {
-    name: "IgtKmsHdmiInjectTestCases",
-    defaults: ["platform_igt_gpu_tools_default"],
-    srcs: [
-        "src/kms_hdmi_inject.cpp",
-    ],
-    data_bins: [
-        "//external/igt-gpu-tools:kms_hdmi_inject",
     ],
 }
 
@@ -342,6 +331,17 @@ cc_test {
     ],
     data_bins: [
         "//external/igt-gpu-tools:kms_tiled_display",
+    ],
+}
+
+cc_test {
+    name: "IgtKmsUniversalPlaneTestCases",
+    defaults: ["platform_igt_gpu_tools_default"],
+    srcs: [
+        "src/kms_universal_plane.cpp",
+    ],
+    data_bins: [
+        "//external/igt-gpu-tools:kms_universal_plane",
     ],
 }
 
