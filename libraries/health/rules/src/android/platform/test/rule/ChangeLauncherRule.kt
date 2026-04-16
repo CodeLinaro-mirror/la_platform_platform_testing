@@ -19,10 +19,8 @@ package android.platform.test.rule
 import android.content.ComponentName
 import android.os.Process
 import android.platform.uiautomatorhelpers.DeviceHelpers.shell
-import android.platform.uiautomatorhelpers.WaitResult
-import android.platform.uiautomatorhelpers.WaitUtils.waitToBecomeTrue
+import android.platform.uiautomatorhelpers.WaitUtils.ensureThat
 import android.util.Log
-import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import org.junit.runner.Description
 
@@ -54,12 +52,9 @@ constructor(
             val result = shell("pm install -r -t -g --force-queryable --user current $path")
             assertWithMessage("Launcher install failed: $result").that(result).contains("Success")
 
-            val waitResult = waitToBecomeTrue {
+            ensureThat(errorProvider = { "Launcher was not installed" }) {
                 shell("pm list packages ${launcherComponent.packageName}").isNotBlank()
             }
-            assertWithMessage("Launcher was not installed")
-                .that(waitResult.result)
-                .isEqualTo(WaitResult.WaitSuccess)
         }
 
         setDefaultLauncher(launcherComponent)
@@ -77,10 +72,11 @@ constructor(
                 if (shell("pm list packages $packageName").isBlank()) {
                     Log.d(TAG, "$packageName was not found. Nothing to uninstall.")
                 } else {
-                    val result = shell("pm uninstall --user current $packageName")
-                    assertWithMessage("Launcher install was not able to be uninstalled")
-                        .that(result)
-                        .contains("Success")
+                    ensureThat(
+                        errorProvider = { "Launcher install was not able to be uninstalled" }
+                    ) {
+                        shell("pm uninstall --user current $packageName").contains("Success")
+                    }
                 }
             }
         }
@@ -98,9 +94,9 @@ constructor(
             "cmd package set-home-activity --user ${Process.myUserHandle().identifier} " +
                 "${componentName.packageName}/${componentName.className}"
         )
-        val waitResult = waitToBecomeTrue { getDefaultLauncher() == componentName }
-        assertThat(waitResult.result).isEqualTo(WaitResult.WaitSuccess)
+        ensureThat { getDefaultLauncher() == componentName }
         uiDevice.pressHome()
+        ensureThat { uiDevice.currentPackageName == componentName.packageName }
     }
 
     private companion object {
