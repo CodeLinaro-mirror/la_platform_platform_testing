@@ -220,12 +220,13 @@ constructor(
     }
 
     /**
-     * Clicks share button in toolbar.
+     * Clicks share button.
      *
      * This will trigger the app dialog when the share button is clicked.
      */
-    fun clickShareButtonInToolbar() {
-        findObject(By.descContains(SHARE_BUTTON_DESC)).also { it.click() }
+    fun clickShareButton() {
+        openThreeDotsMenu()
+        device.wait(Until.findObject(By.textContains("Share")), WAIT_TIME_IN_MILLISECONDS)?.click()
         device.waitForIdle()
     }
 
