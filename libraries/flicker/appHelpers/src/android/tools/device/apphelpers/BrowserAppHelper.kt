@@ -143,14 +143,8 @@ constructor(
         // on the draggable tab area.
         val startDraggingPoint =
             Point(/* x= */ windowBounds.left + 300, /* y= */ windowBounds.top + 40)
-        // Define the drag end point. This point is intentionally outside the original window bounds
-        // (100px left, 100px up from the window's top-left corner) to simulate dragging the tab
-        // clear of the window, triggering the "tear" action.
         val endDraggingPoint =
-            when (direction) {
-                TabDraggingDirection.TOP_LEFT ->
-                    Point(/* x= */ windowBounds.left - 100, /* y= */ windowBounds.top - 100)
-            }
+            Point(windowBounds.left + direction.xDiff, windowBounds.top + direction.yDiff)
         device.drag(
             startDraggingPoint.x,
             startDraggingPoint.y,
@@ -256,8 +250,8 @@ constructor(
             ?: error("Can't find object $selector")
 
     companion object {
-        enum class TabDraggingDirection {
-            TOP_LEFT
+        enum class TabDraggingDirection(val xDiff: Int, val yDiff: Int) {
+            TOP_LEFT(xDiff = -100, yDiff = -100)
         }
 
         private const val TAG = "BrowserAppHelper"
