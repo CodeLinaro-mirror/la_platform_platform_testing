@@ -99,7 +99,7 @@ class SdvBaselineHwSuspendResumeTwoVMTest(
             " This is a known limitation"
         )
         # End connection to QNX.
-        self.host_session.logout()
+        self.host_session.disconnect()
         super().teardown_class()
 
     def test_verify_host_connection(self):

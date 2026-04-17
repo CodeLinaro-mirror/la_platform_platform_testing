@@ -19,6 +19,21 @@ from mobly import asserts
 import pexpect
 
 
+class SessionLoggerAdapter(logging.LoggerAdapter):
+    """Adds [Session|adb_serial|extra_label] prefix to all log messages."""
+
+    def process(self, msg, kwargs):
+        adb_serial = self.extra.get("adb_serial")
+        session_label = self.extra.get("extra_label")
+
+        # Format: [Session|adb_serial|extra_label]
+        label = "|".join(
+            [s for s in ["Session", adb_serial, session_label] if s]
+        )
+
+        return f"[{label}] {msg}", kwargs
+
+
 class Session:
     """Represents an interactive session."""
 
@@ -33,8 +48,10 @@ class Session:
               for logs with format [Session|adb_serial|session_label] <log>
         """
         self.adb_serial = adb_serial
-        self._label = "|".join(
-            [s for s in ["Session", adb_serial, session_label] if s]
+
+        self.log = SessionLoggerAdapter(
+            logging.getLogger(__name__),
+            {"adb_serial": adb_serial, "extra_label": session_label},
         )
 
         self.session = self._create_session()
@@ -52,7 +69,7 @@ class Session:
         Raises:
             Exception: If there is an error creating the session.
         """
-        logging.info(f"[{self._label}] Connect to session.")
+        self.log.info("Connect to session.")
         try:
             if self.adb_serial:
                 return pexpect.spawn(f"adb -s {self.adb_serial} shell")
@@ -69,7 +86,7 @@ class Session:
         spawned. This method closes the existing session and replaces it with
         a new instance.
         """
-        logging.info(f"[{self._label}] Reconnect to session.")
+        self.log.info("Reconnect to session.")
         self.session.close(force=True)
         self.session = self._create_session()
 
@@ -83,7 +100,7 @@ class Session:
             None: This method does not return any value. It sends the command
             and handles the interaction with the session.
         """
-        logging.info(f"[{self._label}] Send command: {command}")
+        self.log.info(f"Send command: {command}")
         self.session.sendline(command)
 
     def get_output(self):
@@ -102,7 +119,7 @@ class Session:
             force (bool, optional): Force to close the session. False by
               default.
         """
-        logging.info(f"[{self._label}] Close session.")
+        self.log.info("Close session.")
         self.session.close(force=force)
 
     def send_command_and_wait_for_outputs(self, command, outputs, timeout=30):
@@ -135,11 +152,11 @@ class Session:
             specified timeout.
         """
         for text in outputs:
-            logging.info(f"[{self._label}] Waiting for output: {text}")
+            self.log.info(f"Waiting for output: {text}")
             try:
                 self.session.expect(text, timeout=timeout)
             except pexpect.TIMEOUT:
-                session_content = self.session.before.decode("utf-8")
+                session_content = self.get_output()
                 asserts.fail(
                     f"Expected output '{text}' was not found within {timeout}"
                     f" seconds.\nSession content:\n{session_content}"
