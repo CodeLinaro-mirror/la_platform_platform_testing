@@ -18,6 +18,7 @@ package com.android.helpers;
 
 import android.os.ParcelFileDescriptor;
 import android.os.SystemClock;
+import android.os.Trace;
 import android.util.Log;
 
 import androidx.annotation.VisibleForTesting;
@@ -249,7 +250,7 @@ public class PerfettoHelper {
 
             // Start perfetto tracing.
             Log.i(LOG_TAG, "Starting perfetto tracing with command: " + perfettoCmd);
-            String startOutput = mUIDevice.executeShellCommand(perfettoCmd);
+            String startOutput = executeShellCommand(perfettoCmd);
 
             // Persist perfetto pid in a file and use it for cleanup if the instrumentation
             // crashes.
@@ -305,12 +306,11 @@ public class PerfettoHelper {
 
     private boolean canSetupBeforeStartCollecting() throws IOException {
         // Remove already existing temporary output trace file if any.
-        String output =
-                mUIDevice.executeShellCommand(String.format(REMOVE_CMD, mTmpOutputFilePath));
+        String output = executeShellCommand(String.format(REMOVE_CMD, mTmpOutputFilePath));
         Log.i(LOG_TAG, String.format("Perfetto output file cleanup - %s", output));
 
         // Create new temporary output trace file before tracing.
-        output = mUIDevice.executeShellCommand(String.format(CREATE_FILE_CMD, mTmpOutputFilePath));
+        output = executeShellCommand(String.format(CREATE_FILE_CMD, mTmpOutputFilePath));
         if (output.isEmpty()) {
             Log.i(LOG_TAG, "Perfetto output file create success.");
         } else {
@@ -392,34 +392,46 @@ public class PerfettoHelper {
      */
     public boolean stopPerfetto(int perfettoProcId) {
         try {
-            Log.i(LOG_TAG, String.format("Killing the process id - %d", perfettoProcId));
-            String stopOutput =
-                    mUIDevice.executeShellCommand(String.format(PERFETTO_STOP_CMD, perfettoProcId));
-            Log.i(LOG_TAG, String.format("Perfetto stop command output - %s", stopOutput));
-        } catch (IOException ioe) {
-            Log.e(LOG_TAG, "Unable to execute kill command due to " + ioe.getMessage());
-            return false;
-        }
-
-        int waitCount = 0;
-        while (isTestPerfettoRunning(perfettoProcId)) {
-            // 60 secs timeout for perfetto shutdown.
-            if (waitCount < PERFETTO_KILL_WAIT_COUNT) {
-                // Check every 5 secs if perfetto stopped successfully.
-                SystemClock.sleep(PERFETTO_KILL_WAIT_TIME);
-                waitCount++;
-                continue;
+            Trace.beginSection("stopPerfetto");
+            try {
+                Log.i(LOG_TAG, String.format("Killing the process id - %d", perfettoProcId));
+                String stopOutput =
+                        executeShellCommand(String.format(PERFETTO_STOP_CMD, perfettoProcId));
+                Log.i(LOG_TAG, String.format("Perfetto stop command output - %s", stopOutput));
+            } catch (IOException ioe) {
+                Log.e(LOG_TAG, "Unable to execute kill command due to " + ioe.getMessage());
+                return false;
             }
-            Log.i(LOG_TAG, "Perfetto did not stop.");
-            return false;
+
+            try {
+                Trace.beginSection("pollPerfettoProcessDead");
+                int waitCount = 0;
+                while (isTestPerfettoRunning(perfettoProcId)) {
+                    // 60 secs timeout for perfetto shutdown.
+                    if (waitCount < PERFETTO_KILL_WAIT_COUNT) {
+                        // Check every 5 secs if perfetto stopped successfully.
+                        SystemClock.sleep(PERFETTO_KILL_WAIT_TIME);
+                        waitCount++;
+                        continue;
+                    }
+                    Log.i(LOG_TAG, "Perfetto did not stop.");
+                    return false;
+                }
+            } finally {
+                Trace.endSection();
+            }
+            Log.i(LOG_TAG, "Perfetto stopped successfully.");
+            boolean isRemoved = sPerfettoProcessIds.remove(perfettoProcId);
+            Log.i(
+                    LOG_TAG,
+                    String.format("Process id removed status %s", Boolean.toString(isRemoved)));
+            Log.i(
+                    LOG_TAG,
+                    String.format("Perfetto process id %d removed for tracking", perfettoProcId));
+            return true;
+        } finally {
+            Trace.endSection();
         }
-        Log.i(LOG_TAG, "Perfetto stopped successfully.");
-        boolean isRemoved = sPerfettoProcessIds.remove(perfettoProcId);
-        Log.i(LOG_TAG, String.format("Process id removed status %s", Boolean.toString(isRemoved)));
-        Log.i(
-                LOG_TAG,
-                String.format("Perfetto process id %d removed for tracking", perfettoProcId));
-        return true;
     }
 
     /**
@@ -484,7 +496,7 @@ public class PerfettoHelper {
     private boolean isTestPerfettoRunning(int perfettoProcId) {
         try {
             String perfettoProcStatus =
-                    mUIDevice.executeShellCommand(
+                    executeShellCommand(
                             String.format(PERFETTO_PROC_ID_EXIST_CHECK, perfettoProcId));
             Log.i(LOG_TAG, String.format("Perfetto process id status check - %s",
                     perfettoProcStatus));
@@ -511,8 +523,7 @@ public class PerfettoHelper {
         if (mCheckEmptyMetrics) {
             try {
                 String checkFileSizeResult =
-                        mUIDevice.executeShellCommand(
-                                String.format(CHECK_FILE_SIZE_CMD, mTmpOutputFilePath));
+                        executeShellCommand(String.format(CHECK_FILE_SIZE_CMD, mTmpOutputFilePath));
                 Log.i(LOG_TAG, "checkFileSizeResult = " + checkFileSizeResult);
                 String[] result = checkFileSizeResult.split("\\s+");
                 if (Integer.parseInt(result[0]) == 0) {
@@ -529,7 +540,7 @@ public class PerfettoHelper {
         Path path = Paths.get(destinationFile);
         String destDirectory = path.getParent().toString();
         try {
-            mUIDevice.executeShellCommand(String.format("mkdir -p %s", destDirectory));
+            executeShellCommand(String.format("mkdir -p %s", destDirectory));
         } catch (IOException ioe) {
             Log.e(
                     LOG_TAG,
@@ -547,7 +558,7 @@ public class PerfettoHelper {
         //       in b/162072200, to prevent this, ensure the files are readable after copying
         try {
             String copyResult =
-                    mUIDevice.executeShellCommand(
+                    executeShellCommand(
                             String.format(COPY_CMD, mTmpOutputFilePath, destinationFile));
             if (!copyResult.isEmpty()) {
                 Log.e(LOG_TAG, String.format(
@@ -555,8 +566,8 @@ public class PerfettoHelper {
                         mTmpOutputFilePath, destinationFile, copyResult));
                 return false;
             }
-            String chmodResult = mUIDevice.executeShellCommand(String.format(
-                    CHMOD_READ_CMD, destinationFile));
+            String chmodResult =
+                    executeShellCommand(String.format(CHMOD_READ_CMD, destinationFile));
             if (!chmodResult.isEmpty()) {
                 Log.e(LOG_TAG, String.format(
                         "Unable to set read permission on perfetto output file %s due to %s",
@@ -565,8 +576,8 @@ public class PerfettoHelper {
             }
             // This will silently fail on unrooted devices due to missing sepolicy for file writing,
             // but it will be cleaned up by perfetto on the next run.
-            String removeResult = mUIDevice.executeShellCommand(String.format(
-                    REMOVE_CMD, mTmpOutputFilePath));
+            String removeResult =
+                    executeShellCommand(String.format(REMOVE_CMD, mTmpOutputFilePath));
             if (!removeResult.isEmpty()) {
                 Log.e(
                         LOG_TAG,
@@ -626,5 +637,14 @@ public class PerfettoHelper {
 
     public String getPerfettoFilePrefix() {
         return PERFETTO_PID_FILE_PREFIX;
+    }
+
+    private String executeShellCommand(String cmd) throws IOException {
+        try {
+            Trace.beginSection("executeShellCommand");
+            return mUIDevice.executeShellCommand(cmd);
+        } finally {
+            Trace.endSection();
+        }
     }
 }
