@@ -37,79 +37,11 @@ from typing import List
 
 from mobly import asserts
 import pexpect
-from sdv_test_fw.session import qnx_session
+from sdv_test_fw.host import qvm_manager
 from sdv_test_fw.verification import polling
 
 
-@dataclasses.dataclass()
-class QnxVmConfig:
-    dev_file: str
-    sdv_guest_id: str
-    # Because of b/484317350, for suspend resume we need to keep track of the
-    # pid of qvm process to ensure it did not silently restart. Its value is
-    # handled by the logic itself.
-    _qvm_pid: str | None = dataclasses.field(
-        init=False, default=None, repr=False
-    )
-
-    @property
-    def sdv_guest_name(self) -> str:
-        return f"sdv-{self.sdv_guest_id}"
-
-    @property
-    def daemon_label(self) -> str:
-        return f"powerbtn-daemon-{self.sdv_guest_name}"
-
-    @property
-    def qvm_pid(self) -> str | None:
-        return self._qvm_pid
-
-    def extract_current_qvm_pid(self, qvm_processes: List[str]) -> str | None:
-        for qvm_process_info in qvm_processes:
-            # We store the pid of the qvm for the corresponding VM.
-            if self.sdv_guest_name not in qvm_process_info:
-                continue
-
-            # The pid is expected to be the first element
-            qvm_pid = qvm_process_info.split()[0]
-
-            logging.debug(f"{self.sdv_guest_name} qvm pid {qvm_pid}")
-            return qvm_pid
-
-        logging.error(f"No qvm process found for {self.sdv_guest_name}")
-
-    @qvm_pid.setter
-    def qvm_pid(self, qvm_processes: List[str]):
-        self._qvm_pid = self.extract_current_qvm_pid(qvm_processes)
-
-
 class SdvBaselineHwSuspendResumeMixin:
-    # ==========================================================================
-    # Hypervisor and Devices Config
-    # ==========================================================================
-    # Framework setup ensures a static mapping:
-    #   device1 -> instance1 (sdv-1)
-    #   device2 -> instance3 (sdv-2)
-    DEVICE1_VM_CONFIG = QnxVmConfig(dev_file="/dev/ttyp6", sdv_guest_id="1")
-    DEVICE2_VM_CONFIG = QnxVmConfig(dev_file="/dev/ttyp7", sdv_guest_id="2")
-
-    # ==========================================================================
-    # Setup Commands
-    # ==========================================================================
-
-    FAKE_POWERBTN_DAEMON = (
-        "on -d -t /dev/null sh -c '(while true; do sleep 98765; done) >"
-        " {dev_file}' {daemon_label}"
-    )
-
-    ADDRESS_COMMAND = (
-        'awk \'/vdev pl011/ {{s=1}} /^$/ {{s=0}} s==1 && $1 == "loc" {{print'
-        " $2}}' '/guests/android/sdv-{sdv_guest_id}/sdv-{sdv_guest_id}.conf'"
-    )
-    ENABLE_WAKEUP = (
-        "echo enabled >"
-        " /sys/devices/platform/vdevs/{memory_address}.uart/tty/ttyAMA0/power/wakeup"
-    )
 
     # ==========================================================================
     # VPM Commands
@@ -121,149 +53,46 @@ class SdvBaselineHwSuspendResumeMixin:
         " HOST_REQUESTED"
     )
 
-    WAKE_UP = "echo >> {dev_file}"
-
-    # ==========================================================================
-    # Device Status
-    # ==========================================================================
-
-    # The absence of the env file indicates the VM may be rebooting or something
-    # happened, so it is not possible to check its status. This is an edge case
-    # but we need to ensure the file exists before parsing it to accurately
-    # distinguish between 'Suspended' and 'Running' states.
-    SDV_VM_STATUS = (
-        "[ -e /dev/qvm/{sdv_guest_name}/env ] && {{ "
-        "cat /dev/qvm/{sdv_guest_name}/env "
-        "| grep 'last_known_ip' "
-        "| awk 'NR > 1 {{ if ($5 != \"0\") exit 1 }}' "
-        "&& echo 'Suspended' || echo 'Running'; "
-        "}} || echo 'Not available'"
-    )
-    VM_SUSPENDED = "Suspended"
-    VM_RUNNING = "Running"
-    VM_STATUS_NOT_AVAILABLE = "Not available"
-
-    # ==========================================================================
-
-    # ==========================================================================
-    # Hypervisor QNX Interaction
-    # ==========================================================================
-
-    def connect_to_hypervisor_qnx(self):
-        # Hypervisor QNX is common for all VMs. We use device1 as it always
-        # exists independently of the number of VMs the test requires.
-        self.host_session = qnx_session.QnxSession(
-            ip=self.sdv_device1.info.ip, is_local_run=self.is_local_run()
-        )
-        self.host_session.connect()
-
-    def disconnect_hypervisor_qnx(self):
-        # If the test failed during setup because it is not possible to reach
-        # the device, host_session is not initialized and does not exist.
-        if hasattr(self, "host_session"):
-            self.host_session.disconnect()
-
     # ==========================================================================
     # Power Button Emulation Setup
     # ==========================================================================
 
-    def _start_fake_powerbtn_daemon(self, vm_config):
-        # Only start the daemon if there is not one running already in the
-        # hypervisor. This is to avoid spawning multiple processes in the QNX
-        # that cannot be killed and have the same purpose. Minimize the number
-        # of zombie processes we leave in the hypervisor after the test
-        # finalizes.
-        logging.info(f"Start daemon {vm_config.daemon_label} in hypervisor")
+    def enable_fake_powerbtn(self, device):
+        guest_name = device.info.qvm_guest_name
+        logging.info("Enable fake powerbtn for %s", guest_name)
 
-        if self.host_session.process_is_running(pattern=vm_config.daemon_label):
-            logging.info(
-                f"Daemon with tag {vm_config.daemon_label} already running"
-            )
-            return
+        # Host side preparation
+        self.qvm_manager.prepare_vm(guest_name)
 
-        self.host_session.send_command(
-            self.FAKE_POWERBTN_DAEMON.format(
-                dev_file=vm_config.dev_file,
-                daemon_label=vm_config.daemon_label,
-            )
-        )
-
-    def enable_fake_powerbtn(self, device, vm_config):
-        logging.info(f"Prepare fake powerbtn for {vm_config.sdv_guest_name}")
-        self._start_fake_powerbtn_daemon(vm_config)
-
-        # The output is with format 0x1c090000. We are only interested on
-        # the value after 0x
-        vdevs_memory_location = self.host_session.send_command(
-            self.ADDRESS_COMMAND.format(sdv_guest_id=vm_config.sdv_guest_id),
-            output_last_line_only=True,
-        )[2:]
-
-        logging.info(
-            f"{vm_config.sdv_guest_name} memory location:"
-            f" {vdevs_memory_location}"
-        )
-
-        device.adb().execute_shell_command(
-            self.ENABLE_WAKEUP.format(memory_address=vdevs_memory_location)
-        )
-        logging.info(f"Fake powerbtn enabled in {vm_config.sdv_guest_name}")
+        # Device side preparation
+        cmd = self.qvm_manager.get_device_enable_powerbtn_cmd(guest_name)
+        device.adb().execute_shell_command(cmd)
+        logging.info("Fake powerbtn enabled in %s", guest_name)
 
     # ==========================================================================
     # Device Status Verification
     # ==========================================================================
 
-    def _device_status(self, vm_config):
-        status = self.host_session.send_command(
-            self.SDV_VM_STATUS.format(sdv_guest_name=vm_config.sdv_guest_name),
-            output_last_line_only=True,
-        )
-        logging.debug(f"{vm_config.sdv_guest_name} VM status: {status}")
+    def _device_status(self, device):
+        return self.qvm_manager.get_vm_status(device.info.qvm_guest_name)
 
-        # If the VM is not available, we log an error and continue to be able to
-        # check if it is a temporary issue and autostart fixes it. We retrieve
-        # qvm pid to verify if the VM is running or not.
-        if status == self.VM_STATUS_NOT_AVAILABLE:
-            logging.error(
-                "Not possible to check status of the"
-                f" {vm_config.sdv_guest_name} VM"
-            )
+    def _device_is_suspended(self, device):
+        return self._device_status(device) == qvm_manager.QvmStatus.SUSPENDED
 
-            qvm_processes_info = self.host_session.get_processes_info_by_name(
-                "qvm"
-            )
-            # extract_current_qvm_pid logs the pid of the qvm process so we only
-            # need to call it for debugging.
-            vm_config.extract_current_qvm_pid(qvm_processes_info)
-
-        return status
-
-    def _device_is_suspended(self, vm_config):
-        return self._device_status(vm_config) == self.VM_SUSPENDED
-
-    def _device_is_running(self, vm_config):
-        return self._device_status(vm_config) == self.VM_RUNNING
+    def _device_is_running(self, device):
+        return self._device_status(device) == qvm_manager.QvmStatus.RUNNING
 
     # ==========================================================================
     # Power Management
     # ==========================================================================
 
-    def pwm_suspend_to_ram(self, pwm_session, vm_config):
-        logging.info(
-            f"Suspend {vm_config.sdv_guest_name} VM using Power Management"
-        )
+    def pwm_suspend_to_ram(self, pwm_session, device):
+        guest_name = device.info.qvm_guest_name
+        logging.info("Suspend %s VM using Power Management", guest_name)
 
-        # To ensure the verification of suspend resume is reliable, we store
-        # the pid of the running VM to verify it has not changed when we resume.
-        qvm_processes_info = self.host_session.get_processes_info_by_name("qvm")
-        vm_config.qvm_pid = qvm_processes_info
-        asserts.assert_is_not_none(
-            vm_config.qvm_pid,
-            msg=(
-                "Not possible to obtain the pid for the"
-                f" {vm_config.sdv_guest_name} VM"
-            ),
-        )
+        # To ensure the verification of suspend resume is reliable, we update
+        # the pid of the running VM to verify it does not change after resumed.
+        self.qvm_manager.update_vm_pid(guest_name)
 
         pwm_session.send_command_and_wait_for_outputs(
             self.VEPSM_POWER_STATE.format(vpm_action="power-on"),
@@ -290,29 +119,28 @@ class SdvBaselineHwSuspendResumeMixin:
         # Waiting for the device to suspend before carrying out any other
         # action is vital to avoid unexpected behavior and ensure reliability in
         # suspend and resume testing.
-        logging.info(f"Waiting for {vm_config.sdv_guest_name} to suspend.")
+        logging.info("Waiting for VM %s to suspend", guest_name)
         result = polling.wait_for_true(
             self._device_is_suspended,
-            vm_config,
+            device,
             timeout=30,
-            assert_msg=f"{vm_config.sdv_guest_name} did not suspend",
+            assert_msg=f"VM {guest_name} did not suspend",
         )
 
-        logging.info(f"{vm_config.sdv_guest_name} VM suspended successfully")
+        logging.info("VM %s suspended successfully", guest_name)
 
-    def pwm_resume(self, pwm_session, vm_config):
-        logging.info(f"Waking up {vm_config.sdv_guest_name} VM from host")
+    def pwm_resume(self, pwm_session, device):
+        guest_name = device.info.qvm_guest_name
+        logging.info("Waking up VM %s from host.", guest_name)
 
-        self.host_session.send_command(
-            self.WAKE_UP.format(dev_file=vm_config.dev_file)
-        )
+        self.qvm_manager.powerbtn(guest_name)
 
-        logging.info(f"Waiting for {vm_config.sdv_guest_name} to wake up.")
+        logging.info("Waiting for VM %s to wake up.", guest_name)
         result = polling.wait_for_true(
             self._device_is_running,
-            vm_config,
+            device,
             timeout=30,
-            assert_msg=f"{vm_config.sdv_guest_name} did not resume",
+            assert_msg=f"{guest_name} did not resume",
         )
 
         try:
@@ -329,9 +157,10 @@ class SdvBaselineHwSuspendResumeMixin:
             # disconnection to aid in debugging potential side effects
             # and restart the interactive session so it is available if needed.
             logging.debug(
-                f"PWM session for {vm_config.sdv_guest_name} was disconnected"
-                " while the device was suspended. It was not possible to"
-                " verify power-state-report log after resuming."
+                "PWM session for VM %s was disconnected while the device was"
+                " suspended. It was not possible to verify power-state-report"
+                " log after resuming.",
+                guest_name,
             )
             pwm_session.reconnect()
 
@@ -339,15 +168,16 @@ class SdvBaselineHwSuspendResumeMixin:
             f"Verify VM has not been silently restarted to ensure the"
             f" reliability of test"
         )
-        qvm_processes_info = self.host_session.get_processes_info_by_name("qvm")
+        current_pid = self.qvm_manager.get_current_vm_pid(guest_name)
+        stored_pid = self.qvm_manager.get_stored_vm_pid(guest_name)
         asserts.assert_equal(
-            vm_config.extract_current_qvm_pid(qvm_processes_info),
-            vm_config.qvm_pid,
+            current_pid,
+            stored_pid,
             msg=(
-                f"{vm_config.sdv_guest_name} VM restarted silently during the"
+                f"VM {guest_name} restarted silently during the"
                 " test, so suspend resume cycle cannot be validated. See"
                 " b/484317350"
             ),
         )
 
-        logging.info(f"{vm_config.sdv_guest_name} VM resumed successfully")
+        logging.info("VM %s resumed successfully", guest_name)
