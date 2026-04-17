@@ -145,11 +145,9 @@ open class NotificationStack internal constructor(val fromLockscreen: Boolean) {
 
     /** Returns the [NotificationShelf] if visible, otherwise [null]. */
     fun tryGetNotificationShelf(): NotificationShelf? {
-        return retryIfStale(description = "tryGetNotificationShelf", times = 3) {
-            return@retryIfStale waitForValueToSettle(
-                /* errorMessage= */ { "Notification shelf didn't settle." }) {
-                notificationShelfObject?.let { NotificationShelf(rect = it.visibleBounds) }
-            }
+        return waitForValueToSettle(
+            /* errorMessage= */ { "Notification shelf didn't settle." }) {
+            notificationShelfObject?.let { NotificationShelf(rect = it.visibleBounds) }
         }
     }
 
