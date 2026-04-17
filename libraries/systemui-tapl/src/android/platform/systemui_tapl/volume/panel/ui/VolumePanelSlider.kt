@@ -37,7 +37,9 @@ internal class VolumePanelSliderImpl(container: UiObject2, @SliderStream streamT
     VolumePanelSlider {
 
     private val sliderObject: UiObject2 =
-        container.waitForObj(DeviceUtils.sysuiResSelector(SliderStream.getResourceId(streamType))) {
+        container.waitForObj(
+            DeviceUtils.sysuiResSelector(SliderStream.getResourceId(streamType)).enabled(true)
+        ) {
             "Can't find slider=$streamType"
         }
 
