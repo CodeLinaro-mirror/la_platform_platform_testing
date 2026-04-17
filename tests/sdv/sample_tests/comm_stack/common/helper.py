@@ -13,21 +13,25 @@
 # limitations under the License.
 
 """SDV CommStack Test common functions."""
+
 import logging
 import re
 import time
 from typing import List
+
 from mobly import asserts
-
 import numpy as np
+from sdv_perf_dashboard import crystalball_exporter
+from sdv_perfetto import perfetto_trace_processor
 
-
+LATENCY_METRIC_POSTFIX = '#latency'
+BUILT_IN_METRICS_POSTFIX = '#built_in_metrics'
 COMM_STACK_PUB_COMMAND = (
     '/system/bin/sdv_comms_client_rs publish --instance-name publisher'
     ' --service-unit-name publication --message-size {} --quantity {}'
     ' --interval-msec {}'
 )
-QUANTITY = [1000, 200, 100, 40, 20]  # Message quantity for publisher
+PUBLISHER_QUANTITY = [1000, 200, 100, 40, 20]  # Message quantity for publisher
 SUBSCRIBER_QUANTITY = [100, 20, 10, 4, 2] # Message quantity for each subscriber
 QUANTITY_LOCAL_PERF = [1000, 10000, 100000, 1000000] # Message Quantity for local perf
 QUANTITY_PING_PONG = [100, 1000, 10000] # Message quantity for ping pong
@@ -191,3 +195,101 @@ def percentiles(data: List[int], percentile_values: List[int]) -> dict[int, int]
     asserts.assert_less(p,100, 'Percentile value should be less than 100')
     result[str(p)] = np.percentile(data_np, int(p))
   return result
+
+
+def get_latency_data(trace_processor: perfetto_trace_processor.PerfettoTraceProcessor) -> list[int]:
+  results = trace_processor.query(QUERY_COMMAND)
+  latency_data = [r.latency for r in results]
+  return latency_data
+
+
+def list_to_dict_for_crystalball(latency_data: list[int], num_subscribers_multiplier: int = 1) -> dict[str, int]:
+  """Converts a list of latency data to a dictionary for CrystalBall export.
+  This function calculates the min, max, avg, 90th, 95th, and 99th percentile
+  latencies for each combination of message size, publisher quantity, and
+  interval.
+  Args:
+      latency_data: List of latency data.
+      num_subscribers_multiplier: Multiplier for subscriber-based scenarios.
+  Returns:
+      Dictionary of latency metrics for CrystalBall export.
+  """
+  metrics = {}
+  for val in range(len(PUBLISHER_QUANTITY)):
+    publisher_quantity = PUBLISHER_QUANTITY[val]
+    subscriber_quantity = SUBSCRIBER_QUANTITY[val]
+    total_subscriber_quantity = subscriber_quantity * num_subscribers_multiplier
+    interval = INTERVAL_MSEC[val]
+    for message_size in MESSAGE_SIZE:
+      subscriber_latencies = []
+      percentiles_metrics = {}
+      if len(latency_data) >= total_subscriber_quantity:
+        subscriber_latencies = [latency_data.pop(0) for _ in range(total_subscriber_quantity)]
+        subscriber_latencies = [x for x in subscriber_latencies if x is not None]
+        if not subscriber_latencies:
+          logging.warning(f'All latency data is None for group {subscriber_quantity}')
+          continue
+        percentiles_metrics = percentiles(subscriber_latencies, [90, 95, 99])
+      else:
+        logging.warning(f'Not enough latency data for group {subscriber_quantity}')
+        continue
+
+      if subscriber_latencies:
+        metrics[
+            f'Interval{interval}_messagesize{message_size}_quantity{publisher_quantity}_latency_min'
+        ] = min(subscriber_latencies)
+        metrics[
+            f'Interval{interval}_messagesize{message_size}_quantity{publisher_quantity}_latency_max'
+        ] = max(subscriber_latencies)
+        metrics[
+            f'Interval{interval}_messagesize{message_size}_quantity{publisher_quantity}_latency_avg'
+        ] = sum(subscriber_latencies) / len(subscriber_latencies)
+        metrics[
+            f'Interval{interval}_messagesize{message_size}_quantity{publisher_quantity}_latency_90'
+        ] = percentiles_metrics['90']
+        metrics[
+            f'Interval{interval}_messagesize{message_size}_quantity{publisher_quantity}_latency_95'
+        ] = percentiles_metrics['95']
+        metrics[
+            f'Interval{interval}_messagesize{message_size}_quantity{publisher_quantity}_latency_99'
+        ] = percentiles_metrics['99']
+  return metrics
+
+
+def export_performance_metrics(
+    trace_file_path: str,
+    output_dir: str,
+    metrics_name: str,
+    built_in_metrics_name: str,
+    num_subscribers_multiplier: int = 1,
+):
+  """Exports performance metrics from a Perfetto trace file to CrystalBall.
+
+  This function processes a Perfetto trace file to extract latency data,
+  calculates percentiles and min/max/avg latencies, and exports them to
+  CrystalBall. It also exports built-in Android CPU and memory metrics.
+
+  Args:
+      trace_file_path: Path to the Perfetto trace file.
+      output_dir: Directory where CrystalBall output files will be saved.
+      metrics_name: Name used for custom latency metrics.
+      built_in_metrics_name: Name used for built-in Android metrics.
+      num_subscribers_multiplier: Multiplier for subscriber-based scenarios.
+  """
+  logging.info(f'trace_file_path: {trace_file_path}')
+  trace_processor = perfetto_trace_processor.PerfettoTraceProcessor(trace_file_path)
+  metrics = list_to_dict_for_crystalball(
+      get_latency_data(trace_processor), num_subscribers_multiplier
+  )
+  crystalball_exporter.export_to_crystalball(
+      data={metrics_name : metrics},
+      output_dir=output_dir,
+      test_name=metrics_name,
+      omit_base_name=False,
+  )
+  trace_processor.export_built_in_metrics_to_crystalball(
+      metric_names=['android_cpu', 'android_mem'],
+      output_dir=output_dir,
+      test_name=built_in_metrics_name,
+      omit_base_name=False,
+  )
