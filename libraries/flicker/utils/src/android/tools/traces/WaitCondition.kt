@@ -77,11 +77,11 @@ private constructor(
         var success = false
         for (i in 0..retryLimit) {
             val result = doWaitForRetry(i)
-            success = result.first
-            currState = result.second
+            success = result?.first ?: false
+            currState = result?.second
             if (success) {
                 break
-            } else if (i < retryLimit) {
+            } else if (i < retryLimit && currState != null) {
                 onRetry?.accept(currState)
             }
         }
@@ -94,10 +94,16 @@ private constructor(
         }
     }
 
-    private fun doWaitForRetry(retryNr: Int): Pair<Boolean, T> {
+    private fun doWaitForRetry(retryNr: Int): Pair<Boolean, T>? {
         onStart?.accept("doWaitForRetry")
         try {
-            val currState = supplier.get()
+            val currState: T =
+                try {
+                    supplier.get()
+                } catch (e: Exception) {
+                    onLog?.accept("***Failed to get state: ${e.message}", false)
+                    return null
+                }
             return if (condition.isSatisfied(currState)) {
                 onLog?.accept("***Waiting for $condition ... Success!", false)
                 onSuccess?.accept(currState)
@@ -106,7 +112,9 @@ private constructor(
                 val detailedMessage = condition.getMessage(currState)
                 val isError = retryNr + 1 >= retryLimit
                 onLog?.accept(
-                    "***Waiting for $detailedMessage... retry=${retryNr + 1}/$retryLimit", isError)
+                    "***Waiting for $detailedMessage... retry=${retryNr + 1}/$retryLimit",
+                    isError,
+                )
                 Pair(false, currState)
             }
         } finally {
