@@ -99,7 +99,6 @@ public interface IAutoMediaCenterHelper extends IAppHelper {
      * clicks to go back to previous screen
      */
     void clickBackButton();
-
     /**
      * Setup expectations: media test app is open.
      *

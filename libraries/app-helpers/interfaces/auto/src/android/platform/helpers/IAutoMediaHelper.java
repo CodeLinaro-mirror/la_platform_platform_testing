@@ -234,6 +234,13 @@ public interface IAutoMediaHelper extends IAppHelper, Scrollable {
     void minimizeNowPlaying();
 
     /**
+     * Setup expectations: media test app is open.
+     *
+     * <p>check if the settings button is displayed on media app
+     */
+    boolean isTestMediaAppSettingsDisplayed();
+
+    /**
      * Setup expectations: media test app is open and Minimize control bar present.
      *
      * <p>This method is used to maximize the play back screen.
@@ -323,6 +330,9 @@ public interface IAutoMediaHelper extends IAppHelper, Scrollable {
      * <p>This method validates media card previous button is displaying
      */
     boolean isMediaCardPreviousButtonDisplaying();
+
+    /** This method waits until the given element is present */
+    void waitUntilTheElementPresent(String elementText);
 
     /**
      * Setup expectations: Media card is open and playing any song.
@@ -421,6 +431,13 @@ public interface IAutoMediaHelper extends IAppHelper, Scrollable {
      * <p>This method returns the Radio station name
      */
     String getRadioStationName();
+
+    /**
+     * Setup expectations: on home screen.
+     *
+     * <p>This method is used to open Test Media screen.
+     */
+    void openTestMediaApp();
 
     /**
      * Setup expectations: Media app is open
@@ -607,4 +624,7 @@ public interface IAutoMediaHelper extends IAppHelper, Scrollable {
      * <p>This method is used to verify the extended menu is opened on Media Card Widget.
      */
     boolean isExtendedMenuDisplayedOnMediaCard();
+
+    /** This method stops opened Media app. */
+    void stopMediaApp();
 }

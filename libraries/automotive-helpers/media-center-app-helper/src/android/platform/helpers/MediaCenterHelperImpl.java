@@ -556,6 +556,30 @@ public class MediaCenterHelperImpl extends AbstractStandardAppHelper implements 
 
     /** {@inheritDoc} */
     @Override
+    public boolean isTestMediaAppSettingsDisplayed() {
+        BySelector testMediaAppSettingsSelector =
+                getUiElementFromConfig(AutomotiveConfigConstants.MEDIA_APP_SETTINGS);
+        getSpectatioUiUtil().waitForUiObject(testMediaAppSettingsSelector);
+
+        return getSpectatioUiUtil().hasUiElement(testMediaAppSettingsSelector);
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public void openTestMediaApp() {
+        mAppGridHelper.get().open();
+        mAppGridHelper.get().openApp("Test Media App");
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public void waitUntilTheElementPresent(String elementText) {
+        BySelector elementSelector = By.text(elementText);
+        getSpectatioUiUtil().waitForUiObject(elementSelector);
+    }
+
+    /** {@inheritDoc} */
+    @Override
     public void openTestMediaAppSearch() {
         BySelector testMediaAppSearchSelector =
                 getUiElementFromConfig(AutomotiveConfigConstants.MEDIA_APP_SEARCH);
@@ -1239,5 +1263,11 @@ public class MediaCenterHelperImpl extends AbstractStandardAppHelper implements 
                         AutomotiveConfigConstants.MEDIA_CARD_EXTENDED_MENU_CLOSE_BUTTON);
         UiObject2 extendedmenucloseObject = getSpectatioUiUtil().findUiObject(extendedmenuclose);
         getSpectatioUiUtil().clickAndWait(extendedmenucloseObject);
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public void stopMediaApp() {
+        executeWorkflow(AutomotiveConfigConstants.KILL_MEDIA_APP);
     }
 }

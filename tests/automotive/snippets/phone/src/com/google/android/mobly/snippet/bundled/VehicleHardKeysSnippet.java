@@ -18,6 +18,7 @@ package com.google.android.mobly.snippet.bundled;
 
 import android.platform.helpers.HelperAccessor;
 import android.platform.helpers.IAutoVehicleHardKeysHelper;
+import android.platform.helpers.IAutoVehicleHardKeysHelper.DrivingState;
 
 import com.google.android.mobly.snippet.Snippet;
 import com.google.android.mobly.snippet.rpc.Rpc;
@@ -83,5 +84,23 @@ public class VehicleHardKeysSnippet implements Snippet {
     @Rpc(description = "Toggle Mute key")
     public void tuneMuteKey() {
         mHelper.get().tuneMuteKey();
+    }
+
+    /** Set Vehicle Driving State to parked */
+    @Rpc(description = "Set Vehicle Driving State")
+    public void setDrivingStateToParked() {
+        mHelper.get().setDrivingState(DrivingState.PARKED);
+    }
+
+    /** Set Vehicle Driving State to Moving */
+    @Rpc(description = "Set Vehicle Driving State to Moving")
+    public void setDrivingStateToMoving() {
+        mHelper.get().setDrivingState(DrivingState.MOVING);
+    }
+
+    /** Set Vehicle Speed */
+    @Rpc(description = "Set Vehicle Speed")
+    public void setSpeed(int speed) {
+        mHelper.get().setSpeed(speed);
     }
 }

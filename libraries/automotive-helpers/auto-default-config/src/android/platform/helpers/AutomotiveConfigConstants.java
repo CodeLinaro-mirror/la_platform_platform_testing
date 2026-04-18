@@ -154,6 +154,7 @@ public class AutomotiveConfigConstants {
     public static final String CONTACTS_PACKAGE = "CONTACTS_PACKAGE";
     public static final String RADIO_PACKAGE = "RADIO_PACKAGE";
     public static final String APPS_INITIAL_DIALOGS = "DISMISS_APPS_INITIAL_DIALOGS";
+    public static final String APPS_INITIAL_DIALOGS_RTL = "DISMISS_APPS_INITIAL_DIALOGS_RTL";
     public static final String CONTACTS_DIALOG_BOX = "CONTACTS_DIALOG_BOX";
     public static final String UNPIN_APP_BUTTON = "UNPIN_APP_BUTTON";
     public static final String PIN_APP_BUTTON = "PIN_APP_BUTTON";
@@ -252,6 +253,7 @@ public class AutomotiveConfigConstants {
     public static final String DEVELOPER_OPTIONS_SWITCH = "DEVELOPER_OPTIONS_SWITCH";
     public static final String RESET_OPTIONS_MENU = "RESET_OPTIONS_MENU";
     public static final String LANGUAGES_AND_INPUT_MENU = "LANGUAGES_AND_INPUT_MENU";
+    public static final String LANGUAGES_AND_INPUT_MENU_RTL = "LANGUAGES_AND_INPUT_MENU_RTL";
     public static final String DEVICE_MODEL = "DEVICE_MODEL";
     public static final String ANDROID_VERSION = "ANDROID_VERSION";
     public static final String ANDROID_SECURITY_PATCH_LEVEL = "ANDROID_SECURITY_PATCH_LEVEL";
@@ -262,6 +264,7 @@ public class AutomotiveConfigConstants {
     public static final String RESET_APP_PREFERENCES = "RESET_APP_PREFERENCES";
     public static final String RESET_APPS = "RESET_APPS";
     public static final String LANGUAGES_MENU = "LANGUAGES_MENU";
+    public static final String LANGUAGES_MENU_RTL = "LANGUAGES_MENU_RTL";
     public static final String LANGUAGES_MENU_IN_SELECTED_LANGUAGE =
             "LANGUAGES_MENU_IN_SELECTED_LANGUAGE";
     public static final String SETTINGS_SUMMARY = "SETTINGS_SUMMARY";
@@ -425,6 +428,7 @@ public class AutomotiveConfigConstants {
     // Same NEXT_BUTTON is applicable for Media Center
     public static final String NEXT_BUTTON = "NEXT_BUTTON";
     public static final String DONE_BUTTON = "DONE_BUTTON";
+    public static final String KILL_MEDIA_APP = "KILL_MEDIA_APP";
     public static final String MEDIA_APP_SCROLL_ACTION = "MEDIA_APP_SCROLL_ACTION";
     public static final String MEDIA_APP_SCROLL_DIRECTION = "MEDIA_APP_SCROLL_DIRECTION";
     public static final String MEDIA_APP_SCROLL_FORWARD_BUTTON = "MEDIA_APP_SCROLL_FORWARD_BUTTON";
