@@ -35,6 +35,19 @@ import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+/**
+ * Test class to verify Hardware Composer (HWC) compliance when toggling display power.
+ *
+ * <p>This test ensures that the HWC correctly manages the underlying DRM components (connectors,
+ * encoders, and CRTCs) during power state transitions. Specifically:
+ *
+ * <ul>
+ *   <li><b>Power Off:</b> When a display is powered off, the associated connector should have no
+ *       active encoder, and the previously active encoder should have no associated CRTC.
+ *   <li><b>Power Reset:</b> When power is reset, the display should return to an active state with
+ *       a valid encoder and CRTC.
+ * </ul>
+ */
 @RunWith(DeviceJUnit4ClassRunner.class)
 public class ToggleDisplayPowerTest extends BaseHostJUnit4Test {
     private static final long WAIT_TIME_MS = 2000;
@@ -92,6 +105,10 @@ public class ToggleDisplayPowerTest extends BaseHostJUnit4Test {
         Thread.sleep(WAIT_TIME_MS);
     }
 
+    /**
+     * Verifies that at the start of the test, the display is connected and has an active encoder
+     * and CRTC.
+     */
     @Test
     public void testInitialState() throws DeviceNotAvailableException {
         ConnectorInfo connector = getConnectedConnector();
@@ -110,6 +127,10 @@ public class ToggleDisplayPowerTest extends BaseHostJUnit4Test {
                 .isNotEqualTo(0);
     }
 
+    /**
+     * Verifies that powering off a display correctly detaches the encoder from the connector and
+     * the CRTC from the encoder.
+     */
     @Test
     public void testPowerOff() throws DeviceNotAvailableException, InterruptedException {
         String displayId = getPrimaryDisplayId();
@@ -137,6 +158,10 @@ public class ToggleDisplayPowerTest extends BaseHostJUnit4Test {
                 .isEqualTo(0);
     }
 
+    /**
+     * Verifies that resetting display power restores the connection, bringing back the active
+     * encoder and CRTC.
+     */
     @Test
     public void testPowerReset() throws DeviceNotAvailableException, InterruptedException {
         String displayId = getPrimaryDisplayId();
