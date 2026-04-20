@@ -35,6 +35,27 @@ import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+/**
+ * Tests hardware-accelerated color management features by inspecting the Color Transform Matrix
+ * (CTM).
+ *
+ * <p>This test verifies that setting changes for features like Night Light, Color Correction
+ * (Daltonizer), and Color Inversion are correctly propagated to the hardware level (DRM/KMS CTM).
+ * If multiple displays are connected, the test will inspect all available DRM outputs.
+ *
+ * <p>Specifically, because the test parses the entire output of {@code modetest -p}, it scans and
+ * verifies the CTM properties on all connected displays simultaneously.
+ *
+ * <p>Features covered include:
+ *
+ * <ul>
+ *   <li><b>Night Light:</b> Warm color temperature adjustment (blue light reduction).
+ *   <li><b>Color Blindness / Accessibility:</b> Color Correction (Daltonization) for various types
+ *       of color blindness.
+ *   <li><b>Grayscale:</b> Monochrome display mode (often implemented via Daltonizer).
+ *   <li><b>Color Inversion:</b> Inverting colors for accessibility.
+ * </ul>
+ */
 @RunWith(DeviceJUnit4ClassRunner.class)
 public class HardwareColorTest extends BaseHostJUnit4Test {
     private ITestDevice mDevice;
@@ -149,6 +170,11 @@ public class HardwareColorTest extends BaseHostJUnit4Test {
         mCtmValues = ctmValues;
     }
 
+    /**
+     * Verifies that enabling Night Light alters the hardware CTM from the identity matrix.
+     *
+     * <p>Night Light is expected to be hardware-accelerated on supported devices.
+     */
     @Test
     public void testSetNightLight() throws DeviceNotAvailableException, InterruptedException {
         enableSecureSetting(NIGHT_LIGHT_SETTING);
@@ -158,6 +184,11 @@ public class HardwareColorTest extends BaseHostJUnit4Test {
         for (String value : mCtmValues) assertThat(value).isNotEqualTo(CTM_IDENTITY);
     }
 
+    /**
+     * Verifies that enabling Color Correction (Daltonization/Grayscale) alters the hardware CTM.
+     *
+     * <p>This covers accessibility features for color blindness and grayscale modes.
+     */
     @Test
     public void testSetColorCorrection() throws DeviceNotAvailableException, InterruptedException {
         enableSecureSetting(COLOR_ACCESSIBILITY_SETTING);
@@ -167,6 +198,13 @@ public class HardwareColorTest extends BaseHostJUnit4Test {
         for (String value : mCtmValues) assertThat(value).isNotEqualTo(CTM_IDENTITY);
     }
 
+    /**
+     * Verifies the behavior of Color Inversion on the hardware CTM.
+     *
+     * <p>Note: Color inversion is not supported in DRM HWC and must be performed by the client
+     * (software), in which case the hardware CTM remains the identity matrix (meaning no color
+     * transformation is applied by the hardware).
+     */
     @Test
     public void testSetColorInversion() throws DeviceNotAvailableException, InterruptedException {
         enableSecureSetting(COLOR_INVERSION_SETTING);
