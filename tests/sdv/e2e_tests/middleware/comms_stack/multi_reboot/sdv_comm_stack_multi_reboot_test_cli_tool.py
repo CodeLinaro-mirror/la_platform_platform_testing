@@ -36,15 +36,10 @@ class SdvCommsStackMultiRebootTest(
         self.adb_device_server = self.get_device('device1').adb()
         self.adb_device_client = self.get_device('device2').adb()
 
-        self.original_authz_value_server = self.adb_device_server.prop.get(SdvDeviceProperty.AUTHZ_ENABLE)
-        self.original_authz_value_client = self.adb_device_client.prop.get(SdvDeviceProperty.AUTHZ_ENABLE)
-
     def test_multi_reboot(self):
         logging.info(
             f'{self.get_suite_name()}#{self.current_test_info.name} started'
         )
-
-        self.adb_device_server.prop.set(SdvDeviceProperty.AUTHZ_ENABLE, 'false')
 
         self.adb_device_server.execute_shell_command_in_subprocess('pub', 'sdv_comms_client_rs publish --package-name com.android.sdv.sample.foo --bundle-name ServiceBundleFoo --instance-name instance --service-unit-name com-android-sdv-sample-foo-foo-message-unique --service-unit-type FooMessage --quantity 100000 --interval-msec 500')
 
@@ -59,7 +54,6 @@ class SdvCommsStackMultiRebootTest(
             time.sleep(random.uniform(0.0, 1.0))
             self.adb_device_client.reboot_device()
             self.adb_device_client.wait_for_device_online()
-            self.adb_device_client.prop.set(SdvDeviceProperty.AUTHZ_ENABLE, 'false')
             sub_command_output = self.adb_device_client.execute_shell_command('sdv_comms_client_rs subscribe --package-name com.android.sdv.sample.foo --bundle-name ServiceBundleFoo --instance-name instance --service-unit-name com-android-sdv-sample-foo-foo-message-unique --quantity 1')
             asserts.assert_in('"Status":"Ok"', sub_command_output)
 
@@ -68,12 +62,6 @@ class SdvCommsStackMultiRebootTest(
         logging.info(
             f'{self.get_suite_name()}#{self.current_test_info.name} ended'
         )
-
-    def teardown_class(self):
-        self.adb_device_server.prop.set(SdvDeviceProperty.AUTHZ_ENABLE, self.original_authz_value_server)
-
-        self.adb_device_client.prop.set(SdvDeviceProperty.AUTHZ_ENABLE, self.original_authz_value_client)
-
 
 
 if __name__ == '__main__':
