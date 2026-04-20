@@ -94,7 +94,7 @@ class QSHeader internal constructor() {
     fun verifyDndIconIsVisible() {
         By.pkg("com.android.systemui")
             .clazz("android.widget.ImageView")
-            .desc(StatusBar.DND_ICON_DESC)
+            .descContains(StatusBar.DND_ICON_DESC)
             .assertVisible(SHORT_WAIT)
     }
 
