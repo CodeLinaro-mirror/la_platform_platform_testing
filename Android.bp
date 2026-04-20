@@ -94,7 +94,6 @@ test_package {
         "UiBenchMicrobenchmark",
         "uwb_snippet",
         "wifi_aware_snippet_new",
-        "wifi_direct_mobly_snippet",
         "wifi_mobly_snippet",
         "WifiStrengthScannerUtil",
     ],
