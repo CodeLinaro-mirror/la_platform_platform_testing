@@ -37,7 +37,6 @@ from typing import List
 
 from mobly import asserts
 import pexpect
-import qnx_process_management
 from sdv_test_fw.session import qnx_session
 from sdv_test_fw.verification import polling
 
@@ -71,9 +70,8 @@ class QnxVmConfig:
             if self.sdv_guest_name not in qvm_process_info:
                 continue
 
-            qvm_pid = qnx_process_management.get_pid_from_process_info(
-                qvm_process_info
-            )
+            # The pid is expected to be the first element
+            qvm_pid = qvm_process_info.split()[0]
 
             logging.debug(f"{self.sdv_guest_name} qvm pid {qvm_pid}")
             return qvm_pid
@@ -177,10 +175,7 @@ class SdvBaselineHwSuspendResumeMixin:
         # finalizes.
         logging.info(f"Start daemon {vm_config.daemon_label} in hypervisor")
 
-        if qnx_process_management.processes_are_running(
-            command_executor=self.host_session.send_command,
-            process_identifier=vm_config.daemon_label,
-        ):
+        if self.host_session.process_is_running(pattern=vm_config.daemon_label):
             logging.info(
                 f"Daemon with tag {vm_config.daemon_label} already running"
             )
@@ -234,9 +229,8 @@ class SdvBaselineHwSuspendResumeMixin:
                 f" {vm_config.sdv_guest_name} VM"
             )
 
-            qvm_processes_info = qnx_process_management.query_processes_info(
-                command_executor=self.host_session.send_command,
-                process_identifier="qvm",
+            qvm_processes_info = self.host_session.get_processes_info_by_name(
+                "qvm"
             )
             # extract_current_qvm_pid logs the pid of the qvm process so we only
             # need to call it for debugging.
@@ -261,10 +255,7 @@ class SdvBaselineHwSuspendResumeMixin:
 
         # To ensure the verification of suspend resume is reliable, we store
         # the pid of the running VM to verify it has not changed when we resume.
-        qvm_processes_info = qnx_process_management.query_processes_info(
-            command_executor=self.host_session.send_command,
-            process_identifier="qvm",
-        )
+        qvm_processes_info = self.host_session.get_processes_info_by_name("qvm")
         vm_config.qvm_pid = qvm_processes_info
         asserts.assert_is_not_none(
             vm_config.qvm_pid,
@@ -348,10 +339,7 @@ class SdvBaselineHwSuspendResumeMixin:
             f"Verify VM has not been silently restarted to ensure the"
             f" reliability of test"
         )
-        qvm_processes_info = qnx_process_management.query_processes_info(
-            command_executor=self.host_session.send_command,
-            process_identifier="qvm",
-        )
+        qvm_processes_info = self.host_session.get_processes_info_by_name("qvm")
         asserts.assert_equal(
             vm_config.extract_current_qvm_pid(qvm_processes_info),
             vm_config.qvm_pid,

@@ -13,6 +13,7 @@
 # limitations under the License.
 
 import unittest
+from unittest import mock
 
 from sdv_test_fw.session import qnx_session
 
@@ -37,6 +38,103 @@ class QnxSessionTest(unittest.TestCase):
         self.assertEqual(session._username, "root")
         self.assertEqual(session._password, "root")
         self.assertEqual(session.log.extra.get("extra_label"), "QNX")
+
+    def test_filter_process_info_rows(self):
+        session = qnx_session.QnxSession(self.ip)
+        raw_output = [
+            "  pid Arguments",
+            "200732 dummy_proc /path/to/dummy1.conf",
+            "  ",
+            "not_a_pid something",
+            "200734 dummy_proc /path/to/dummy2.conf",
+        ]
+        expected = [
+            "200732 dummy_proc /path/to/dummy1.conf",
+            "200734 dummy_proc /path/to/dummy2.conf",
+        ]
+        self.assertEqual(
+            session._filter_process_info_rows(raw_output), expected
+        )
+
+    @mock.patch.object(qnx_session.QnxSession, "send_command")
+    def test_get_processes_info_by_name_success(self, mock_send_command):
+        session = qnx_session.QnxSession(self.ip)
+        mock_send_command.return_value = [
+            "200732 dummy_proc /path/to/dummy1.conf"
+        ]
+
+        result = session.get_processes_info_by_name("dummy_proc")
+        mock_send_command.assert_called_once_with("pidin -p dummy_proc -f aA")
+        self.assertEqual(result, ["200732 dummy_proc /path/to/dummy1.conf"])
+
+    @mock.patch.object(qnx_session.QnxSession, "send_command")
+    def test_get_processes_info_by_name_empty(self, mock_send_command):
+        session = qnx_session.QnxSession(self.ip)
+        self.assertEqual(session.get_processes_info_by_name(""), [])
+        mock_send_command.assert_not_called()
+
+    @mock.patch.object(qnx_session.QnxSession, "send_command")
+    def test_get_processes_info_by_pattern_success(self, mock_send_command):
+        session = qnx_session.QnxSession(self.ip)
+        mock_send_command.return_value = [
+            "200732 dummy_proc /path/to/dummy1.conf"
+        ]
+
+        result = session.get_processes_info_by_pattern("dummy1.conf")
+        mock_send_command.assert_called_once_with(
+            "pidin -f aA | grep [d]ummy1.conf"
+        )
+        self.assertEqual(result, ["200732 dummy_proc /path/to/dummy1.conf"])
+
+    @mock.patch.object(qnx_session.QnxSession, "send_command")
+    def test_get_processes_info_by_pattern_empty(self, mock_send_command):
+        session = qnx_session.QnxSession(self.ip)
+        self.assertEqual(session.get_processes_info_by_pattern(""), [])
+        mock_send_command.assert_not_called()
+
+    @mock.patch.object(qnx_session.QnxSession, "get_processes_info_by_pattern")
+    def test_get_pids_with_pattern(self, mock_by_pattern):
+        session = qnx_session.QnxSession(self.ip)
+        mock_by_pattern.return_value = ["5678 proc_pattern"]
+
+        self.assertEqual(session.get_pids(pattern="pat"), ["5678"])
+        mock_by_pattern.assert_called_once_with("pat")
+
+    @mock.patch.object(qnx_session.QnxSession, "get_processes_info_by_name")
+    def test_get_pids_with_process_name(self, mock_by_name):
+        session = qnx_session.QnxSession(self.ip)
+        mock_by_name.return_value = ["1234 proc_name"]
+
+        self.assertEqual(session.get_pids(process_name="proc"), ["1234"])
+        mock_by_name.assert_called_once_with("proc")
+
+    def test_get_pids_with_no_arguments(self):
+        session = qnx_session.QnxSession(self.ip)
+        with self.assertRaisesRegex(
+            qnx_session.QnxSessionError,
+            "Expected process_name or pattern not provided.",
+        ):
+            session.get_pids()
+
+    def test_get_pids_with_both_arguments_raises_error(self):
+        session = qnx_session.QnxSession(self.ip)
+        with self.assertRaisesRegex(
+            qnx_session.QnxSessionError,
+            "Only process_name or pattern should be provided.",
+        ):
+            session.get_pids(process_name="proc", pattern="pat")
+
+    @mock.patch.object(qnx_session.QnxSession, "get_pids")
+    def test_process_is_running_true(self, mock_get_pids):
+        session = qnx_session.QnxSession(self.ip)
+        mock_get_pids.return_value = ["1234"]
+        self.assertTrue(session.process_is_running(process_name="proc"))
+
+    @mock.patch.object(qnx_session.QnxSession, "get_pids")
+    def test_process_is_running_false(self, mock_get_pids):
+        session = qnx_session.QnxSession(self.ip)
+        mock_get_pids.return_value = []
+        self.assertFalse(session.process_is_running(process_name="proc"))
 
 
 if __name__ == "__main__":

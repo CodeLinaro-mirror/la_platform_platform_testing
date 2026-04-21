@@ -25,7 +25,6 @@ import time
 from mobly import asserts
 from mobly import signals
 from mobly.controllers.android_device_lib import adb
-import qnx_process_management
 import sdv_baseline_hw_suspend_resume_mixin as hw_suspend_resume
 
 
@@ -47,10 +46,7 @@ class SdvBaselineHwSuspendResumeTestVerification:
         status = self._device_status(vm_config)
         logging.info(f"{vm_config.sdv_guest_name} VM status: {status}")
 
-        qvm_processes_info = qnx_process_management.query_processes_info(
-            command_executor=self.host_session.send_command,
-            process_identifier="qvm",
-        )
+        qvm_processes_info = self.host_session.get_processes_info_by_name("qvm")
         qvm_pid = vm_config.extract_current_qvm_pid(qvm_processes_info)
         logging.info(f"{vm_config.sdv_guest_name} qvm process pid: {qvm_pid}")
 
@@ -121,9 +117,8 @@ class SdvBaselineHwSuspendResumeTestVerification:
             vm_config: The VM config for the device being tested.
         """
         asserts.assert_true(
-            qnx_process_management.processes_are_running(
-                command_executor=self.host_session.send_command,
-                process_identifier=vm_config.daemon_label,
+            self.host_session.process_is_running(
+                pattern=vm_config.daemon_label
             ),
             f"Daemon to wake up {vm_config.sdv_guest_name} is not running",
         )
