@@ -27,6 +27,8 @@ class SdvSampleSuspendResumeBothTest(
     def setup_class(self):
         super().setup_class()
 
+        self.setup_cuj22_devices_hw()
+
     @parameterized.named_parameters(
         {
             'testcase_name': '15_seconds_wait',
@@ -38,19 +40,21 @@ class SdvSampleSuspendResumeBothTest(
             f'{self.get_suite_name()}#{self.current_test_info.name} started'
         )
 
-        self.setup_cuj22_devices_hw()
         self.verify_logcat_content_suspend_resume_tests()
         suspend_and_resume_devices(
             [
                 SdvQnxDevice(
-                    adb_device=self.adb_device_server,
-                    qnx_guest_id=self.SERVER_DEVICE_QNX_ID
+                    sdv_device=self.sdv_device_server,
+                    qnx_guest_id=self.SERVER_DEVICE_QNX_ID,
                 ),
                 SdvQnxDevice(
-                    adb_device=self.adb_device_client,
-                    qnx_guest_id=self.CLIENT_DEVICE_QNX_ID
+                    sdv_device=self.sdv_device_client,
+                    qnx_guest_id=self.CLIENT_DEVICE_QNX_ID,
                 )
-            ], wait_time)
+            ],
+            is_local_run=self.is_local_run(),
+            extra_wait_in_suspend=wait_time
+        )
         self.verify_logcat_content_suspend_resume_tests()
 
         logging.info(

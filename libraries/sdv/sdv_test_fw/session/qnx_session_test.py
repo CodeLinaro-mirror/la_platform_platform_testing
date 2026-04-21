@@ -1,0 +1,43 @@
+# Copyright (C) 2026 The Android Open Source Project
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+import unittest
+
+from sdv_test_fw.session import qnx_session
+
+
+class QnxSessionTest(unittest.TestCase):
+
+    def setUp(self):
+        self.ip = "192.168.1.100"
+
+    def test_init_local_run(self):
+        session = qnx_session.QnxSession(self.ip, is_local_run=True)
+        self.assertEqual(session._ip, "192.168.1.100")
+        self.assertEqual(session._port, 12222)
+        self.assertEqual(session._username, "root")
+        self.assertEqual(session._password, "root")
+        self.assertEqual(session.log.extra.get("extra_label"), "QNX")
+
+    def test_init_lab_run(self):
+        session = qnx_session.QnxSession(self.ip, is_local_run=False)
+        self.assertEqual(session._ip, "192.168.1.100")
+        self.assertEqual(session._port, 22)
+        self.assertEqual(session._username, "root")
+        self.assertEqual(session._password, "root")
+        self.assertEqual(session.log.extra.get("extra_label"), "QNX")
+
+
+if __name__ == "__main__":
+    unittest.main()

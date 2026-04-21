@@ -43,9 +43,12 @@ class SdvSampleSuspendResumeServerTest(
 
         suspend_and_resume_device(
             SdvQnxDevice(
-                adb_device=self.adb_device_server,
+                sdv_device=self.sdv_device_server,
                 qnx_guest_id=self.SERVER_DEVICE_QNX_ID
-            ), wait_time)
+            ),
+            is_local_run=self.is_local_run(),
+            extra_wait_in_suspend=wait_time
+        )
 
         self.verify_logcat_content_suspend_resume_tests()
         logging.info(

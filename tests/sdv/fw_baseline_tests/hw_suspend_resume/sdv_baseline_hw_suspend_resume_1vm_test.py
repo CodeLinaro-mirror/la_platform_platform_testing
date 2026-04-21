@@ -47,8 +47,7 @@ class SdvBaselineHwSuspendResumeOneVMTest(
         self.sdv_device1 = self.get_device("device1")
 
         # Hypervisor QNX is common for all VMs, so it is only necessary
-        # to connect once. We use device1 serial as it always exists
-        # independently of he number of VMs the test requires.
+        # to connect once.
         self.connect_to_hypervisor_qnx()
         self.enable_fake_powerbtn(self.sdv_device1, self.DEVICE1_VM_CONFIG)
 
@@ -86,8 +85,7 @@ class SdvBaselineHwSuspendResumeOneVMTest(
             "Not possible to fully clean spawned daemon for powerbtn in QNX."
             " This is a known limitation"
         )
-        # End connection to QNX.
-        self.host_session.disconnect()
+        self.disconnect_hypervisor_qnx()
         super().teardown_class()
 
     def test_verify_host_connection(self):

@@ -93,11 +93,12 @@ class SdvInfo:
         Args:
             adb_device: SdvAdb for interacting with the device.
         """
-        # TODO(467096713): Extend with more relevant information (e.g. device serial)
 
         self.instance_name = adb_device.prop.get(
             sdv_property.SdvDeviceProperty.INSTANCE_NAME
         )
+
+        self.serial = adb_device.get_device_serial()
 
         # The target and VM architecture can be inferred from the flavor of the device.
         device_flavor = adb_device.prop.get(
@@ -153,6 +154,24 @@ class SdvInfo:
                 f' format: {self.INSTANCE_NAME_PREFIX}<number>'
             )
         return int(self.instance_name[len(self.INSTANCE_NAME_PREFIX) :])
+
+    @property
+    def ip(self) -> str:
+        """Returns the IP address of the device.
+
+        Returns:
+          str: The IP address extracted from the device serial.
+        """
+        return self.serial.split(':')[0]
+
+    @property
+    def port(self) -> str:
+        """Returns the port of the device.
+
+        Returns:
+          str: The port extracted from the device serial.
+        """
+        return self.serial.split(':')[1]
 
     @property
     def is_cuttlefish(self) -> bool:

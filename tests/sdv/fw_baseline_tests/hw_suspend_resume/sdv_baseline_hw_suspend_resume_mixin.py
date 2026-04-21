@@ -38,7 +38,7 @@ from typing import List
 from mobly import asserts
 import pexpect
 import qnx_process_management
-from sdv_test_fw.session import ssh_session
+from sdv_test_fw.session import qnx_session
 from sdv_test_fw.verification import polling
 
 
@@ -89,11 +89,6 @@ class SdvBaselineHwSuspendResumeMixin:
     # ==========================================================================
     # Hypervisor and Devices Config
     # ==========================================================================
-    LOCAL_PORT = "12222"
-    LAB_PORT = "22"
-    SSH_USERNAME = "root"
-    SSH_PASSWORD = "root"
-
     # Framework setup ensures a static mapping:
     #   device1 -> instance1 (sdv-1)
     #   device2 -> instance3 (sdv-2)
@@ -157,30 +152,18 @@ class SdvBaselineHwSuspendResumeMixin:
     # ==========================================================================
 
     def connect_to_hypervisor_qnx(self):
-        # Hypervisor QNX is common for all VMs. We take device1 serial it always
+        # Hypervisor QNX is common for all VMs. We use device1 as it always
         # exists independently of the number of VMs the test requires.
-        logging.info(f"Connect to QNX")
-        sdv_device1_serial = self.sdv_device1.adb().get_device_serial()
-        logging.info(f"device1 serial: {sdv_device1_serial}")
-
-        # connect to QNX
-        qnx_ip = sdv_device1_serial.split(":")[0]
-        logging.info(f"QNX IP: {qnx_ip}")
-
-        # The port differs locally and in CI/CD
-        qnx_port = self.LAB_PORT
-        if self.is_local_run():
-            qnx_port = self.LOCAL_PORT
-        logging.info(f"QNX port: {qnx_port}")
-
-        self.host_session = ssh_session.SshSession(
-            ip=qnx_ip,
-            port=qnx_port,
-            username=self.SSH_USERNAME,
-            password=self.SSH_PASSWORD,
+        self.host_session = qnx_session.QnxSession(
+            ip=self.sdv_device1.info.ip, is_local_run=self.is_local_run()
         )
         self.host_session.connect()
-        logging.info(f"Connection to QNX successful")
+
+    def disconnect_hypervisor_qnx(self):
+        # If the test failed during setup because it is not possible to reach
+        # the device, host_session is not initialized and does not exist.
+        if hasattr(self, "host_session"):
+            self.host_session.disconnect()
 
     # ==========================================================================
     # Power Button Emulation Setup

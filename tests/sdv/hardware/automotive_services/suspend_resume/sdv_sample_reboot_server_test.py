@@ -12,12 +12,12 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""SDV Suspend Resume Test"""
+"""SDV CUJ22 Reboot Server Test"""
 
 import logging
 import time
-from sdv_test_fw.test_execution import sdv_base_test, sdv_test_runner
 from cuj22_common.sdv_cuj22_base_hw import SdvCuj22BaseHW
+from sdv_test_fw.test_execution import sdv_base_test, sdv_test_runner
 
 
 class SdvSampleRebootServerTest(
@@ -26,16 +26,16 @@ class SdvSampleRebootServerTest(
     def setup_class(self):
         super().setup_class()
 
+        self.setup_cuj22_devices_hw()
+
     def test_reboot_server(self):
         logging.info(
             f'{self.get_suite_name()}#{self.current_test_info.name} started'
         )
 
-        self.setup_cuj22_devices_hw()
         self.verify_logcat_content_suspend_resume_tests()
 
-        self.adb_device_server.reboot_device_and_verify_logcat()
-
+        self.sdv_device_server.adb().reboot_device_and_verify_logcat()
         self.verify_logcat_content_suspend_resume_tests()
 
         logging.info(
