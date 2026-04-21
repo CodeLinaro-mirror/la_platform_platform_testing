@@ -18,7 +18,6 @@ package com.google.android.display.color;
 
 import static com.google.common.truth.Truth.assertWithMessage;
 
-import com.android.cuttlefish.tests.CfVkmsEdidHelper;
 import com.android.cuttlefish.tests.CfVkmsTester;
 import com.android.tradefed.device.DeviceNotAvailableException;
 import com.android.tradefed.device.ITestDevice;
@@ -63,8 +62,7 @@ public class ToggleDisplayPowerTest extends BaseHostJUnit4Test {
             List<CfVkmsTester.VkmsConnectorSetup> connectorConfigs =
                     List.of(
                             CfVkmsTester.VkmsConnectorSetup.builder()
-                                    .setType(CfVkmsTester.ConnectorType.EDP)
-                                    .setMonitor(CfVkmsEdidHelper.EdpDisplay.REDRIX)
+                                    .setMonitor(CfVkmsTester.Monitor.REDRIX)
                                     .setEnabledAtStart(true)
                                     .build());
             mVkmsTester = CfVkmsTester.createWithConfig(mDevice, connectorConfigs);

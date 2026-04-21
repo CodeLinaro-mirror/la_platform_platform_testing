@@ -22,18 +22,16 @@
         <option name="cleanup" value="true" />
         <option name="append-bitness" value="false" />
         <option name="push" value="{MODULE}->/data/local/tmp/{MODULE}" />
-        <option name="push-file" key="setup_vkms_connectors_for_atest" value="/data/local/tmp/setup_vkms_connectors_for_atest"/>
-        <option name="push-file" key="teardown_vkms" value="/data/local/tmp/teardown_vkms"/>
     </target_preparer>
 
     <target_preparer class="com.android.tradefed.targetprep.RunCommandTargetPreparer">
         <option name="run-command" value="stop" />
         <option name="run-command" value="stop vendor.hwcomposer-3" />
         <!-- If we're running on an AVD (product name includes "cf_"), setup VKMS with an eDP with cursor+primary+6 overlay planes -->
-        <option name="run-command" value="getprop ro.product.name | grep -q 'cf_' &amp;&amp; /data/local/tmp/setup_vkms_connectors_for_atest --config eDP,6,REDRIX" />
+        <option name="run-command" value="if getprop ro.product.name | grep -q 'cf_'; then vkms_controller setup --screen=name=REDRIX,planes=6; fi" />
         <option name="run-command" value="start vendor.hwcomposer-3" />
         <option name="teardown-command" value="stop vendor.hwcomposer-3" />
-        <option name="teardown-command" value="getprop ro.product.name | grep -q 'cf_' &amp;&amp; /data/local/tmp/teardown_vkms"/>
+        <option name="teardown-command" value="if getprop ro.product.name | grep -q 'cf_'; then vkms_controller reset; fi"/>
         <option name="teardown-command" value="start vendor.hwcomposer-3" />
         <option name="teardown-command" value="start" />
     </target_preparer>

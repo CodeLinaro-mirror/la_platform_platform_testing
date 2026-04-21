@@ -19,27 +19,38 @@ package {
 
 cc_defaults {
     name: "hcct_vkms_test_defaults",
+    enabled: false,
+    target: {
+        android_x86_64: {
+            enabled: true,
+        },
+        android_x86: {
+            enabled: true,
+        },
+    },
     defaults: [
+        "hcct_defaults",
         "hwc_deps",
     ],
     shared_libs: [
         "libcutils",
         "liblog",
+        "libjsoncpp",
     ],
     static_libs: [
         "libgtest",
         "libgtest_main",
         "hwc_tester",
-        "vkms_tester",
+        "libvkms_tester",
+        "libcuttlefish_utils",
+        "libcuttlefish_fs",
     ],
     cflags: [
         "-Wall",
         "-Werror",
     ],
     test_config_template: "config_template.xml",
-    test_suites: [
-        "general-tests",
-    ],
+    test_suites: ["device-tests"],
 }
 
 cc_test {

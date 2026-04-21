@@ -20,15 +20,13 @@
     <target_preparer class="com.android.compatibility.common.tradefed.targetprep.FilePusher">
         <option name="append-bitness" value="false"/>
         <option name="push-file" key="VtsHalGraphicsComposer3_TargetTest" value="/data/local/tmp/VtsHalGraphicsComposer3_TargetTest"/>
-        <option name="push-file" key="setup_vkms_connectors_for_atest" value="/data/local/tmp/setup_vkms_connectors_for_atest"/>
-        <option name="push-file" key="teardown_vkms" value="/data/local/tmp/teardown_vkms"/>
     </target_preparer>
 
     <target_preparer class="com.android.tradefed.targetprep.RunCommandTargetPreparer">
         <option name="run-command" value="stop"/>
         <option name="run-command" value="stop vendor.hwcomposer-3"/>
-        <option name="run-command" value="/data/local/tmp/setup_vkms_connectors_for_atest --config eDP,0,REDRIX DP,1,HP_Spectre32_4K_DP HDMIA,2,ACI_9155_ASUS_VH238_HDMI HDMIA,3,HWP_12447_HP_Z24i_HDMI DP,4,DEL_61463_DELL_U2410_DP"/>
-        <option name="teardown-command" value="/data/local/tmp/teardown_vkms"/>
+        <option name="run-command" value="vkms_controller setup --screen=name=REDRIX --screen=name=HP_Spectre32_4K_DP,planes=1 --screen=name=ACI_9155_ASUS_VH238_HDMI,planes=2 --screen=name=HWP_12447_HP_Z24i_HDMI,planes=3 --screen=name=DEL_61463_DELL_U2410_DP,planes=4"/>
+        <option name="teardown-command" value="vkms_controller reset"/>
         <option name="teardown-command" value="start vendor.hwcomposer-3"/>
         <option name="teardown-command" value="start"/>
     </target_preparer>
