@@ -76,7 +76,7 @@ object ShadeUtils {
      */
     @JvmStatic
     @JvmOverloads
-    fun isSplitShadeConfig(context: Context = getShadeDisplayContext()): Boolean {
+    fun isSplitShadeConfig(context: Context): Boolean {
         if (Flags.dualShade()) {
             return false // Split shade cannot be shown
         }
