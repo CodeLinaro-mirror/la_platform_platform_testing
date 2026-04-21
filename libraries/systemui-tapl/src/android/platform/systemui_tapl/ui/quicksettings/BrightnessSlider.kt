@@ -75,19 +75,9 @@ class BrightnessSlider internal constructor(private val displayId: Int = DEFAULT
         }
     }
 
-    // The Mirror slider has the same id as the original one, so we get it from the container
-    private val brightnessSliderMirror: UiObject2
-        get() {
-            // The Mirror slider has the same id as the original one, so we get it from the
-            // container
-            return waitForObj(sysuiResSelector(UI_BRIGHTNESS_MIRROR_CONTAINER_ID, displayId))
-                .waitForObj(sysuiResSelector(UI_TOGGLE_SEEKBAR_ID, displayId))
-        }
-
     companion object {
         private const val UI_TOGGLE_SEEKBAR_ID = "slider"
         private const val UI_BRIGHTNESS_SLIDER_ID = "brightness_slider"
-        private const val UI_BRIGHTNESS_MIRROR_CONTAINER_ID = "brightness_mirror_container"
         private const val UI_NOTIFICATION_SHADE_ID = "notification_shade"
 
         fun sliderSelector(displayId: Int = DEFAULT_DISPLAY) =
