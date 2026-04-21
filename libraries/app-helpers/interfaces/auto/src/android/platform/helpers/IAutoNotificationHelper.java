@@ -81,6 +81,13 @@ public interface IAutoNotificationHelper extends Scrollable, IAppHelper {
     String getNotificationContent(String title);
 
     /**
+     * Setup expectations: None.
+     *
+     * <p>Swipe down from status bar to open notifications.
+     */
+    void openNotificationUsingSwipeDown();
+
+    /**
      * Setup expectations: A notification is received.
      *
      * <p>Swipe away a received notification to remove.

@@ -28,10 +28,7 @@ import androidx.test.uiautomator.UiObject2;
 
 import java.util.List;
 
-/**
- * Helper for Notifications on Automotive device openNotification() for swipeDown is removed- Not
- * supported in UDC- bug b/285387870
- */
+/** Helper for Notifications on Automotive device */
 public class AutoNotificationHelperImpl extends AbstractStandardAppHelper
         implements IAutoNotificationHelper {
 
@@ -197,6 +194,13 @@ public class AutoNotificationHelperImpl extends AbstractStandardAppHelper
         }
 
         return false;
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public void openNotificationUsingSwipeDown() {
+        // Swipe Down From top of screen to the bottom in one step
+        getSpectatioUiUtil().swipeDown();
     }
 
     /** {@inheritDoc} */
