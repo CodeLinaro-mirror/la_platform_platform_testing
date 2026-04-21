@@ -401,6 +401,14 @@ public interface IAutoDialHelper extends IAppHelper, Scrollable {
      * <p>This method is used to check if Recents tab is present in dialer page
      */
     boolean verifyDialerRecentsTab();
+
+    /**
+     * Setup expectations: The dialer page is open
+     *
+     * <p>This method opens Recents tab on dialer page
+     */
+    void openDialerRecentsTab();
+
     /**
      * Setup expectations: The dialer page is open
      *

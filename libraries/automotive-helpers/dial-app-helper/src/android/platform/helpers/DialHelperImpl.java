@@ -931,6 +931,18 @@ public class DialHelperImpl extends AbstractStandardAppHelper implements IAutoDi
                 getUiElementFromConfig(AutomotiveConfigConstants.DIALER_RECENTS);
         return getSpectatioUiUtil().hasUiElement(dialerRecentsSelector);
     }
+
+    /** {@inheritDoc} */
+    @Override
+    public void openDialerRecentsTab() {
+        BySelector dialerRecentsSelector =
+                getUiElementFromConfig(AutomotiveConfigConstants.DIALER_RECENTS);
+        UiObject2 dialerRecents = getSpectatioUiUtil().findUiObject(dialerRecentsSelector);
+        getSpectatioUiUtil()
+                .validateUiObject(dialerRecents, AutomotiveConfigConstants.DIALER_RECENTS);
+        getSpectatioUiUtil().clickAndWait(dialerRecents);
+    }
+
     /** {@inheritDoc} */
     @Override
     public boolean verifyDialerContactsTab() {
