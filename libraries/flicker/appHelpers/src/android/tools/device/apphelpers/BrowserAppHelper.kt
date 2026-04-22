@@ -90,6 +90,13 @@ constructor(
 
     /** Clicks add to home screen button in menu and clicks add when the dialog appear. */
     fun clickAddToHomeScreenInMenu() {
+        val scrollable =
+            androidx.test.uiautomator.UiScrollable(
+                androidx.test.uiautomator.UiSelector().scrollable(true)
+            )
+        if (scrollable.exists()) {
+            scrollable.scrollTextIntoView(ADD_TO_HOME_SCREEN_TEXT)
+        }
         findObject(By.text(ADD_TO_HOME_SCREEN_TEXT)).also { it.click() }
         findObject(By.res(packageName, "positive_button")).also { it.click() }
         device.waitForIdle()
