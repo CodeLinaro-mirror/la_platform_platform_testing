@@ -40,6 +40,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ShortcutInfo;
 import android.content.pm.ShortcutManager;
+import android.content.res.Resources;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
@@ -51,6 +52,8 @@ import android.widget.RemoteViews;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+
+import com.android.systemui.Flags;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -1512,6 +1515,26 @@ public class NotificationController {
      */
     public void setDebugNotificationFilter(boolean enabled) {
         setDebugNotificationFilter(enabled ? List.of(PACKAGE_NAME) : null);
+    }
+
+    /** Returns true if every HUN is expanded by default based on flags and config. */
+    public boolean isEveryHunExpandedByDefault() {
+        if (!Flags.defaultHunExpansion()) {
+            return false;
+        }
+
+        final Context context = getInstrumentation().getContext();
+        boolean configEnabled = false;
+        try {
+            final Resources res =
+                    context.getPackageManager().getResourcesForApplication("com.android.systemui");
+            final int resId =
+                    res.getIdentifier("config_enableHUNExpansion", "bool", "com.android.systemui");
+            configEnabled = resId != 0 && res.getBoolean(resId);
+        } catch (android.content.pm.PackageManager.NameNotFoundException e) {
+            throw new RuntimeException(e);
+        }
+        return configEnabled;
     }
 
     /**
