@@ -127,8 +127,10 @@ constructor(
                 .onStart { Trace.beginSection(it) }
                 .onEnd { Trace.endSection() }
                 .onSuccess { updateCurrState(it) }
-                .onFailure {
-                    updateCurrState(it)
+                .onFailure { dump ->
+                    if (dump != null) {
+                        updateCurrState(dump)
+                    }
                     val perfettoDump = DeviceDumpParser.lastPerfettoTraceData
 
                     if (perfettoDump.isNotEmpty()) {

@@ -55,7 +55,7 @@ private constructor(
     private val condition: Condition<T>,
     private val retryLimit: Int,
     private val onLog: BiConsumer<String, Boolean>?,
-    private val onFailure: Consumer<T>?,
+    private val onFailure: Consumer<T?>?,
     private val onRetry: Consumer<T>?,
     private val onSuccess: Consumer<T>?,
     private val onStart: Consumer<String>?,
@@ -131,7 +131,6 @@ private constructor(
             }
         onLog?.accept("***Waiting for $detailedMessage ... Failed!", true)
         if (onFailure != null) {
-            require(currState != null) { "Missing last result for failure notification" }
             onFailure.accept(currState)
         }
     }
@@ -140,7 +139,7 @@ private constructor(
         private val conditions = mutableListOf<Condition<T>>()
         private var onStart: Consumer<String>? = null
         private var onEnd: Consumer<String>? = null
-        private var onFailure: Consumer<T>? = null
+        private var onFailure: Consumer<T?>? = null
         private var onRetry: Consumer<T>? = null
         private var onSuccess: Consumer<T>? = null
         private var onLog: BiConsumer<String, Boolean>? = null
@@ -164,7 +163,7 @@ private constructor(
          * Executes the action when the condition does not satisfy within the time limit. The passed
          * object to the consumer will be the last result from the supplier.
          */
-        fun onFailure(onFailure: Consumer<T>): Builder<T> = apply { this.onFailure = onFailure }
+        fun onFailure(onFailure: Consumer<T?>): Builder<T> = apply { this.onFailure = onFailure }
 
         fun onLog(onLog: BiConsumer<String, Boolean>): Builder<T> = apply { this.onLog = onLog }
 
