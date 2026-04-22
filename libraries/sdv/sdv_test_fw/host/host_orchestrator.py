@@ -37,6 +37,8 @@ class HostOrchestrator:
     start/stop, and polling for operation completion.
     """
 
+    DEFAULT_ACTION_TIMEOUT = 30
+
     def __init__(self, host_orchestrator_url: str):
         """Initializes the Host Orchestrator client.
 
@@ -76,8 +78,10 @@ class HostOrchestrator:
             HostOrchestratorError: If the device_index is out of bounds,
             the API request fails, or the operation times out.
         """
+        # Start action takes at least 50 seconds to perform in some targets. We
+        # need to increase the timeout to avoid triggering error.
         self._perform_action(
-            device_index, cvd_common.CvdAction.START, payload={}
+            device_index, cvd_common.CvdAction.START, payload={}, timeout=90
         )
 
     def stop(self, device_index: int):
@@ -163,6 +167,7 @@ class HostOrchestrator:
         device_index: int,
         action: cvd_common.CvdAction,
         payload: Optional[Dict[str, Any]] = None,
+        timeout: int = DEFAULT_ACTION_TIMEOUT,
     ):
         """Executes a generic action on a CVD and waits for completion.
 
@@ -173,6 +178,8 @@ class HostOrchestrator:
             device_index: The zero-based index of the target device.
             action: The CvdAction enum member indicating the action to perform.
             payload: Optional dictionary payload to include in the request body.
+            timeout: The maximum time in seconds to wait for the operation to
+              complete.
 
         Raises:
             HostOrchestratorError: If the device_index is invalid, the action
@@ -197,7 +204,7 @@ class HostOrchestrator:
             # We use wait_and_return_result so we can raise a TimeoutError
             # instead of the default assert raised if we use wait_for_true.
             result = polling.wait_and_return_result(
-                self._poll_operation_completion, operation.name
+                self._poll_operation_completion, operation.name, timeout=timeout
             )
 
             if result is None:

@@ -15,9 +15,12 @@
 import abc
 import enum
 import logging
+from typing import Any
 
 from mobly import signals
 from mobly.controllers.android_device_lib import adb
+from sdv_test_fw.device import sdv_adb
+from sdv_test_fw.device import sdv_info
 
 
 class DeviceHostInteractionError(signals.ControllerError):
@@ -57,23 +60,54 @@ class DeviceHostInteraction(abc.ABC):
     host
     """
 
-    def __init__(self, adb_device, device_info, host_manager):
+    def __init__(
+        self,
+        adb_device: sdv_adb.SdvAdb,
+        device_info: sdv_info.SdvInfo,
+        host_manager: Any,
+    ):
+        """Initializes the Device Host Interaction interface.
+
+        Args:
+            adb_device: The SdvAdb object used to interact with the device.
+            device_info: The SdvInfo object containing device details.
+            host_manager: The host manager instance used in the implementation.
+        """
         self._adb_device = adb_device
         self._device_info = device_info
         self._host_manager = host_manager
 
-    def _not_implemented_error(self, name):
-        """Raises NotImplementedError with information about the method"""
+    def _not_implemented_error(self, name: str):
+        """Raises NotImplementedError with information about the method.
+
+        Args:
+            name: The name of the method that is not implemented.
+
+        Raises:
+            NotImplementedError: Providing information about the missing
+            implementation.
+        """
         raise NotImplementedError(
             f'{name} has not been implemented for {self.implementation_info}.'
             ' Please make sure you are running the test in the right'
             ' environment'
         )
 
-    def _log_info_dhi(self, log):
+    def _log_info_dhi(self, log: str):
+        """Logs an informational message with the device instance name.
+
+        Args:
+            log: The message to be logged.
+        """
         logging.info(f'[DHI|{self._device_info.instance_name}] {log}')
 
     def _device_goes_offline(self):
+        """Waits for the device to go offline.
+
+        Raises:
+            DeviceHostInteractionError: If the device fails to go offline or an
+            exception occurs.
+        """
         self._log_info_dhi('Waiting for VM to be offline.')
         try:
             self._adb_device.wait_for_device_offline()
@@ -83,6 +117,12 @@ class DeviceHostInteraction(abc.ABC):
             ) from e
 
     def _device_goes_online_and_responds(self):
+        """Waits for the device to go online and respond to ADB shell commands.
+
+        Raises:
+            DeviceHostInteractionError: If the device fails to go online, times
+            out, or is unreachable by ADB.
+        """
         self._log_info_dhi('Waiting for VM to be online.')
         try:
             self._adb_device.wait_for_device_online()
@@ -112,7 +152,7 @@ class DeviceHostInteraction(abc.ABC):
 
     @property
     @abc.abstractmethod
-    def implementation_info(self):
+    def implementation_info(self) -> str:
         """String with information about the implementation class."""
 
     @abc.abstractmethod

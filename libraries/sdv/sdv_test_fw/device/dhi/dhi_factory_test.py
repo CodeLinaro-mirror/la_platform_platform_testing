@@ -57,12 +57,18 @@ class DhiFactoryTest(unittest.TestCase):
     @mock.patch(
         'sdv_test_fw.device.dhi.dhi_factory.remote_cuttlefish_dhi.RemoteCuttlefishDHI'
     )
+    @mock.patch('sdv_test_fw.device.dhi.dhi_factory.context.is_multivm_request')
     @mock.patch('sdv_test_fw.device.dhi.dhi_factory.context.is_local_run')
     def test_create_remote_cuttlefish_dhi(
-        self, mock_is_local_run, mock_remote_dhi_class, mock_ho_class
+        self,
+        mock_is_local_run,
+        mock_is_multivm_request,
+        mock_remote_dhi_class,
+        mock_ho_class,
     ):
         self.mock_device_info.is_cuttlefish = True
         mock_is_local_run.return_value = False
+        mock_is_multivm_request.return_value = True
         self.user_params['ho_base_url'] = 'http://ho.example.com'
 
         result = dhi_factory.create_dhi_controller(
@@ -75,6 +81,7 @@ class DhiFactoryTest(unittest.TestCase):
             self.mock_adb_device,
             self.mock_device_info,
             mock_ho_class.return_value,
+            mock_is_multivm_request.return_value,
         )
         self.assertEqual(result, mock_remote_dhi_class.return_value)
 

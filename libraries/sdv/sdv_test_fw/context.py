@@ -29,3 +29,15 @@ def is_local_run(user_params: dict) -> bool:
         bool: True if the test is running locally, False otherwise.
     """
     return user_params.get('env') == 'local'
+
+
+def is_multivm_request(user_params: dict) -> bool:
+    """Checks if the test execution environment targets multiple VMs.
+
+    Args:
+        user_params: The Mobly test user parameters dictionary.
+
+    Returns:
+        bool: True if the test requires more than one device, False otherwise.
+    """
+    return user_params.get('number_of_devices', 1) > 1

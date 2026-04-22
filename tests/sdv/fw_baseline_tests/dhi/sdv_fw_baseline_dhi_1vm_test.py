@@ -61,6 +61,11 @@ class SdvFWBaselineDHIOneVMTest(
 
     def test_restart_vm(self):
         """Test that we can restart a VM."""
+        # TODO(b/505241414): Remove skip once supported.
+        asserts.skip_if(
+            not self.is_local_run(),
+            "Restart is not supported in HO API yet.",
+        )
         self.verify_restart_vm(self.sdv_device)
 
     def test_powerbtn_vm(self):

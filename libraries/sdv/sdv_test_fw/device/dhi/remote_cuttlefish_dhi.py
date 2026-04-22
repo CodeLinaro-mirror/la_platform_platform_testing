@@ -12,6 +12,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+from sdv_test_fw.device import sdv_adb
+from sdv_test_fw.device import sdv_info
 from sdv_test_fw.device.dhi import device_host_interaction
 from sdv_test_fw.host import host_orchestrator
 
@@ -19,36 +21,108 @@ from sdv_test_fw.host import host_orchestrator
 class RemoteCuttlefishDHI(device_host_interaction.DeviceHostInteraction):
     """Implements device interaction with CF remotely."""
 
+    def __init__(
+        self,
+        adb_device: sdv_adb.SdvAdb,
+        device_info: sdv_info.SdvInfo,
+        host_manager: host_orchestrator.HostOrchestrator,
+        is_multivm_request: bool,
+    ):
+        """Initializes the RemoteCuttlefishDHI implementation.
+
+        Args:
+            adb_device: The SdvAdb object used to interact with the device.
+            device_info: The SdvInfo object containing device details.
+            host_manager: Remote implementation expects HostOrchestrator
+              manager.
+            is_multivm_request: Boolean indicating if the request targets a
+              multi-VM environment.
+        """
+        super().__init__(adb_device, device_info, host_manager)
+        # Start/Stop actions are not fully functional in Host Orchestrator for
+        # multiVM scenarios. Remove overridden initialization when all actions
+        # are fully supported.
+        self._is_multivm_request = is_multivm_request
+
     @property
     def _device_id(self) -> int:
-        """Returns the identifier of the device for Host Orchestrator."""
-        # Host orchestrator receives requests for devices in a 0 to N_DEVICES-1
-        # format. It is assumed the devices are in order so the instances
-        # correlate with the index in the list (e.g., 0 - instance1,
-        # 1 - instance2, 2 - instance3, etc.).
+        """Returns the identifier of the device for Host Orchestrator.
+
+        Host orchestrator receives requests for devices in a 0 to N_DEVICES-1
+        format. It is assumed the devices are in order so the instances
+        correlate with the index in the list (e.g., 0 - instance1,
+        1 - instance2, 2 - instance3, etc.).
+
+        Returns:
+            The zero-based index of the device instance.
+        """
         return self._device_info.instance_number - 1
 
     @property
-    def implementation_info(self):
+    def implementation_info(self) -> str:
         return 'remote CF VM'
 
     def cleanup_tasks(self):
         # No cleanup tasks required
         pass
 
+    def stop(self):
+        # TODO(b/505240108): Start/Stop do not work in multiVM scenarios.
+        if self._is_multivm_request:
+            raise device_host_interaction.DeviceHostInteractionError(
+                'Stopping a VM is not supported in multiVM scenarios.'
+            )
+
+        self._log_info_dhi('Stopping VM')
+        try:
+            self._host_manager.stop(self._device_id)
+        except host_orchestrator.HostOrchestratorError as e:
+            raise device_host_interaction.DeviceHostInteractionError(
+                f'Failed to stop remote CF VM: {e}'
+            ) from e
+
+        # Host Orchestrator internally ensures the action completes before
+        # returning, so we simply need to verify the device goes offline.
+        self._device_goes_offline()
+
+    def start(self):
+        # TODO(b/505240108): Start/Stop do not work for multiVM scenarios.
+        if self._is_multivm_request:
+            raise device_host_interaction.DeviceHostInteractionError(
+                'Starting a VM is not supported in multiVM scenarios.'
+            )
+
+        self._log_info_dhi('Starting VM')
+        try:
+            self._host_manager.start(self._device_id)
+        except host_orchestrator.HostOrchestratorError as e:
+            raise device_host_interaction.DeviceHostInteractionError(
+                f'Failed to start remote CF VM: {e}'
+            ) from e
+
+        # Host Orchestrator internally ensures the action completes before
+        # returning, so we simply need to verify the device is back online.
+        self._device_goes_online_and_responds()
+
+    def powerbtn(self):
+        self._log_info_dhi('Powerbtn event in VM')
+        try:
+            self._host_manager.powerbtn(self._device_id)
+        except host_orchestrator.HostOrchestratorError as e:
+            raise device_host_interaction.DeviceHostInteractionError(
+                f'Failed to trigger power button on remote CF VM: {e}'
+            ) from e
+
+        # Host Orchestrator internally ensures the action completes before
+        # returning, so we simply need to verify the device is still online.
+        self._device_goes_online_and_responds()
+
     # Not implemented methods must raise an error to ensure they are not used.
     # Move methods up once supported.
     def status(self) -> device_host_interaction.VMStatus:
+        # TODO(b/505242819): Not supported in Host Orchestrator.
         self._not_implemented_error('status')
 
-    def stop(self):
-        self._not_implemented_error('stop')
-
-    def start(self):
-        self._not_implemented_error('start')
-
     def restart(self):
+        # TODO(b/505241414): Not supported in Host Orchestrator.
         self._not_implemented_error('restart')
-
-    def powerbtn(self):
-        self._not_implemented_error('powerbtn')
