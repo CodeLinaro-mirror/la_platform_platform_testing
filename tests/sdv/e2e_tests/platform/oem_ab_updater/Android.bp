@@ -37,7 +37,6 @@ python_test_host {
     name: "SdvE2EOemAbUpdaterRebootTest",
     main: "sdv_e2e_oem_ab_updater_reboot_test.py",
     srcs: ["sdv_e2e_oem_ab_updater_reboot_test.py"],
-    libs: ["mobly"],
     data: [
         ":sdv_test_fw_device_configs",
     ],
