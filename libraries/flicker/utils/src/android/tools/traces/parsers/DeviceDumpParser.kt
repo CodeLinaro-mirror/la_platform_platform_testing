@@ -60,38 +60,38 @@ class DeviceDumpParser {
             ignoreLayersInVirtualDisplay: Boolean,
         ): NullableDeviceStateDump {
             return withTracing("fromNullableDump") {
-                    val hasSfDump = dumpTypes.contains(DumpType.SF)
-                    val hasWmDump = dumpTypes.contains(DumpType.WM)
+                lastPerfettoTraceData = perfettoTrace
 
-                    var wmState: WindowManagerState? = null
-                    var layerState: LayerTraceEntry? = null
+                val hasSfDump = dumpTypes.contains(DumpType.SF)
+                val hasWmDump = dumpTypes.contains(DumpType.WM)
 
-                    if (perfettoTrace.isNotEmpty()) {
-                        TraceProcessorSession.loadPerfettoTrace(perfettoTrace) { session ->
-                            if (hasSfDump) {
-                                layerState =
-                                    LayersTraceParser(
-                                            ignoreLayersInVirtualDisplay =
-                                                ignoreLayersInVirtualDisplay
-                                        )
-                                        .parse(session, clearCache = clearCacheAfterParsing)
-                                        .entries
-                                        .first()
-                            }
+                var wmState: WindowManagerState? = null
+                var layerState: LayerTraceEntry? = null
 
-                            if (hasWmDump) {
-                                wmState =
-                                    WindowManagerTraceParser()
-                                        .parse(session, clearCache = clearCacheAfterParsing)
-                                        .entries
-                                        .first()
-                            }
+                if (perfettoTrace.isNotEmpty()) {
+                    TraceProcessorSession.loadPerfettoTrace(perfettoTrace) { session ->
+                        if (hasSfDump) {
+                            layerState =
+                                LayersTraceParser(
+                                        ignoreLayersInVirtualDisplay = ignoreLayersInVirtualDisplay
+                                    )
+                                    .parse(session, clearCache = clearCacheAfterParsing)
+                                    .entries
+                                    .first()
+                        }
+
+                        if (hasWmDump) {
+                            wmState =
+                                WindowManagerTraceParser()
+                                    .parse(session, clearCache = clearCacheAfterParsing)
+                                    .entries
+                                    .firstOrNull()
                         }
                     }
-
-                    NullableDeviceStateDump(wmState = wmState, layerState = layerState)
                 }
-                .also { lastPerfettoTraceData = perfettoTrace }
+
+                NullableDeviceStateDump(wmState = wmState, layerState = layerState)
+            }
         }
 
         /** See [fromNullableDump] */
