@@ -43,29 +43,27 @@ class SdvBaselineHwSuspendResumeTwoVMTest(
 ):
 
     def setup_class(self):
+        logging.info("Setup before test.")
         super().setup_class()
         self.sdv_device1 = self.get_device("device1")
         self.sdv_device2 = self.get_device("device2")
 
-        # Hypervisor QNX is common for all VMs, so it is only necessary
+        # QVM Manager is common for all VMs, so it is only necessary
         # to connect once.
-        self.connect_to_hypervisor_qnx()
-        self.enable_fake_powerbtn(self.sdv_device1, self.DEVICE1_VM_CONFIG)
-        self.enable_fake_powerbtn(self.sdv_device2, self.DEVICE2_VM_CONFIG)
+        self.connect_to_qvm_manager()
+        self.enable_fake_powerbtn(self.sdv_device1)
+        self.enable_fake_powerbtn(self.sdv_device2)
 
     def setup_test(self):
+        logging.info("Setting up before test case.")
         super().setup_test()
 
-        self.infra_error_if_device_is_not_responsive(
-            self.sdv_device1, self.DEVICE1_VM_CONFIG
-        )
-        self.infra_error_if_device_is_not_responsive(
-            self.sdv_device2, self.DEVICE2_VM_CONFIG
-        )
+        self.infra_error_if_device_is_not_responsive(self.sdv_device1)
+        self.infra_error_if_device_is_not_responsive(self.sdv_device2)
 
         # Useful for debugging specific errors in the test.
-        self.log_vm_info(self.DEVICE1_VM_CONFIG)
-        self.log_vm_info(self.DEVICE2_VM_CONFIG)
+        self.log_vm_info(self.sdv_device1)
+        self.log_vm_info(self.sdv_device2)
 
         # Open sessions for Power Management
         self.sdv_device1_pwm_session = (
@@ -79,8 +77,8 @@ class SdvBaselineHwSuspendResumeTwoVMTest(
         logging.info("Cleaning up after test case.")
 
         # Useful for debugging specific errors in the test.
-        self.log_vm_info(self.DEVICE1_VM_CONFIG)
-        self.log_vm_info(self.DEVICE2_VM_CONFIG)
+        self.log_vm_info(self.sdv_device1)
+        self.log_vm_info(self.sdv_device2)
 
         # end Power Management session
         self.sdv_device1_pwm_session.close()
@@ -97,23 +95,19 @@ class SdvBaselineHwSuspendResumeTwoVMTest(
             "Not possible to fully clean spawned daemon for powerbtn in QNX."
             " This is a known limitation"
         )
-        self.disconnect_hypervisor_qnx()
+        self.disconnect_qvm_manager()
         super().teardown_class()
 
     def test_verify_host_connection(self):
         self.verify_host_connection()
 
     def test_powerbtn_daemon_is_running_in_host(self):
-        self.verify_powerbtn_daemon_is_running_in_host(self.DEVICE1_VM_CONFIG)
-        self.verify_powerbtn_daemon_is_running_in_host(self.DEVICE2_VM_CONFIG)
+        self.verify_powerbtn_daemon_is_running_in_host(self.sdv_device1)
+        self.verify_powerbtn_daemon_is_running_in_host(self.sdv_device2)
 
     def test_device_is_responsive(self):
-        self.verify_device_is_responsive(
-            self.DEVICE1_VM_CONFIG, self.sdv_device1
-        )
-        self.verify_device_is_responsive(
-            self.DEVICE2_VM_CONFIG, self.sdv_device2
-        )
+        self.verify_device_is_responsive(self.sdv_device1)
+        self.verify_device_is_responsive(self.sdv_device2)
 
     @parameterized.named_parameters(
         {
@@ -127,10 +121,10 @@ class SdvBaselineHwSuspendResumeTwoVMTest(
     )
     def test_suspend_resume_hw(self, idle_seconds):
         self.verify_device_suspend_resume(
-            self.DEVICE1_VM_CONFIG, self.sdv_device1_pwm_session, idle_seconds
+            self.sdv_device1, self.sdv_device1_pwm_session, idle_seconds
         )
         self.verify_device_suspend_resume(
-            self.DEVICE2_VM_CONFIG, self.sdv_device2_pwm_session, idle_seconds
+            self.sdv_device2, self.sdv_device2_pwm_session, idle_seconds
         )
 
 

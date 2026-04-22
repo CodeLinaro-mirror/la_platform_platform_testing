@@ -16,6 +16,7 @@ import unittest
 from unittest import mock
 
 from sdv_test_fw.session import qnx_session
+from sdv_test_fw.session import ssh_session
 
 
 class QnxSessionTest(unittest.TestCase):
@@ -54,6 +55,24 @@ class QnxSessionTest(unittest.TestCase):
         ]
         self.assertEqual(
             session._filter_process_info_rows(raw_output), expected
+        )
+
+    @mock.patch("sdv_test_fw.session.ssh_session.SshSession.send_command")
+    def test_send_command_raises_qnx_session_error(
+        self, mock_base_send_command
+    ):
+        session = qnx_session.QnxSession(self.ip)
+        mock_base_send_command.side_effect = ssh_session.SshSessionError(
+            "Base error"
+        )
+
+        with self.assertRaisesRegex(
+            qnx_session.QnxSessionError, "Command failed in QNX: Base error"
+        ):
+            session.send_command("dummy_command")
+
+        mock_base_send_command.assert_called_once_with(
+            "dummy_command", 5, False
         )
 
     @mock.patch.object(qnx_session.QnxSession, "send_command")
@@ -135,6 +154,29 @@ class QnxSessionTest(unittest.TestCase):
         session = qnx_session.QnxSession(self.ip)
         mock_get_pids.return_value = []
         self.assertFalse(session.process_is_running(process_name="proc"))
+
+    @mock.patch.object(qnx_session.QnxSession, "get_processes_info_by_name")
+    def test_get_pid_filtered_by_pattern_found(self, mock_by_name):
+        session = qnx_session.QnxSession(self.ip)
+        mock_by_name.return_value = [
+            "200732 dummy_proc /path/to/dummy1.conf",
+            "200734 dummy_proc /path/to/dummy2.conf",
+        ]
+
+        pid = session.get_pid_filtered_by_pattern("dummy_proc", "dummy2")
+        self.assertEqual(pid, "200734")
+        mock_by_name.assert_called_once_with("dummy_proc")
+
+    @mock.patch.object(qnx_session.QnxSession, "get_processes_info_by_name")
+    def test_get_pid_filtered_by_pattern_not_found(self, mock_by_name):
+        session = qnx_session.QnxSession(self.ip)
+        mock_by_name.return_value = [
+            "200732 dummy_proc /path/to/dummy1.conf",
+        ]
+
+        pid = session.get_pid_filtered_by_pattern("dummy_proc", "missing")
+        self.assertIsNone(pid)
+        mock_by_name.assert_called_once_with("dummy_proc")
 
 
 if __name__ == "__main__":
