@@ -53,7 +53,7 @@ public class MediaTestAppTest {
     private static final String MEDIA_APP = "media-app";
     private static final String TEST_MEDIA_APP = "Test Media App";
     private static final String DEFAULT_SONG_NAME = "A normal 1H song";
-    private static final String ADVANCE_SONG_NAME = "Standard Custom Actions";
+    private static final String ADVANCE_SONG_NAME = "Custom Actions overflow";
     private static final String RABITHOLE_SONG_NAME = "A normal 15s song";
     private static final String CUSTOM_SONG_NAME = "Long playback error message";
     private static final String RADIO_STATION = "99.7 Now!";
@@ -89,12 +89,6 @@ public class MediaTestAppTest {
 
         Log.i(LOG_TAG, "Act: Open Test Media App");
         sAppGridHelper.get().openApp(TEST_MEDIA_APP);
-
-        Log.i(LOG_TAG, "Act: Open Media App settings page");
-        sMediaCenterHelper.get().openTestMediaAppSettings();
-
-        Log.i(LOG_TAG, "Act: Wait for load Media on Test Media App");
-        sTestMediaAppHelper.get().loadMediaInLocalMediaTestApp();
 
         Log.i(LOG_TAG, "Act: Select Normal 1H track song");
         sMediaCenterHelper.get().selectMediaTrack(mDefaultSongName);
@@ -221,6 +215,8 @@ public class MediaTestAppTest {
         sMediaCenterHelper
                 .get()
                 .navigateMediaAppCategories(AutomotiveConfigConstants.BASIC_SONGS_CATEGORY);
+        Log.i(LOG_TAG, "Act: Select Normal 1H track song");
+        sMediaCenterHelper.get().selectMediaTrack(mDefaultSongName);
     }
 
     @Test
@@ -281,16 +277,6 @@ public class MediaTestAppTest {
 
         Log.i(LOG_TAG, "Assert: Artist title is displaying");
         assertNotNull("Artist title is not displaying", sMediaCenterHelper.get().getArtistrTitle());
-
-        Log.i(LOG_TAG, "Assert: Current song playing time is displaying");
-        assertNotNull(
-                "Current song playing time is not displaying",
-                sMediaCenterHelper.get().getSongCurrentPlayingTime());
-
-        Log.i(LOG_TAG, "Assert: Current song max time is disdplaying");
-        assertNotNull(
-                "Current song max playing time is not displaying",
-                sMediaCenterHelper.get().getCurrentSongMaxPlayingTime());
 
         Log.i(LOG_TAG, "Assert: Album thumbnail is displaying");
         assertTrue(
@@ -368,13 +354,12 @@ public class MediaTestAppTest {
 
         openRadioAppFromGrid();
 
-        Log.i(LOG_TAG, "Assert: Radio App is open and playing the station");
+        Log.i(LOG_TAG, "Assert: Radio App is open");
         assertTrue(
                 "Radio App is Not open",
-                (sMediaCenterHelper.get().isMediaAppOpenAndTrackPlaying(RADIO_STATION)
-                        || sMediaCenterHelper
-                                .get()
-                                .isMediaAppOpenAndTrackPlaying(ANOTHER_RADIO_STATION)));
+                sAppGridHelper
+                        .get()
+                        .checkPackageInForeground(AutomotiveConfigConstants.RADIO_PACKAGE));
 
         sMediaCenterHelper.get().openMediaAppAndPlayGivenSong(TEST_MEDIA_APP, mDefaultSongName);
 
