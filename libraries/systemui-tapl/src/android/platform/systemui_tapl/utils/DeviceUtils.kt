@@ -26,6 +26,7 @@ const val SYSUI_PACKAGE = "com.android.systemui"
 const val SETTINGS_PACKAGE = "com.android.settings"
 const val LAUNCHER_PACKAGE = "com.google.android.apps.nexuslauncher"
 private const val ANDROID_PACKAGE = "android"
+private const val CHOOSER_PACKAGE = "com.android.intentresolver"
 
 object DeviceUtils {
     @JvmField val SHORT_WAIT: Duration = Duration.ofMillis(1_500)
@@ -70,8 +71,8 @@ object DeviceUtils {
         By.pkg(LAUNCHER_PACKAGE).desc(contentDescription)
 
     /**
-     * Returns a [BySelector] of a resource with the given pattern in the content description
-     * in launcher package.
+     * Returns a [BySelector] of a resource with the given pattern in the content description in
+     * launcher package.
      */
     @JvmStatic
     fun launcherDescSelector(contentDescription: Pattern): BySelector =
@@ -80,4 +81,7 @@ object DeviceUtils {
     /** Returns a [BySelector] of a resource in android package. */
     @JvmStatic
     fun androidResSelector(resourceId: String): BySelector = By.res(ANDROID_PACKAGE, resourceId)
+
+    @JvmStatic
+    fun chooserResSelector(resourceId: String): BySelector = By.res(CHOOSER_PACKAGE, resourceId)
 }

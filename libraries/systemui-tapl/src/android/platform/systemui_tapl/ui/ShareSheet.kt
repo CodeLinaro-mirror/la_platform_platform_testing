@@ -17,7 +17,7 @@
 package android.platform.systemui_tapl.ui
 
 import android.graphics.Point
-import android.platform.systemui_tapl.utils.DeviceUtils.androidResSelector
+import android.platform.systemui_tapl.utils.DeviceUtils.chooserResSelector
 import android.platform.test.scenario.tapl_common.TaplUiDevice
 import android.platform.uiautomatorhelpers.DeviceHelpers.uiDevice
 import android.platform.uiautomatorhelpers.DeviceHelpers.waitForObj
@@ -29,7 +29,7 @@ import com.google.common.truth.Truth.assertThat
 class ShareSheet internal constructor() {
     init {
         TaplUiDevice.waitForObject(
-            androidResSelector(RESOLVER_LIST_ID),
+            chooserResSelector(RESOLVER_LIST_ID),
             objectName = "share sheet page",
         )
     }
@@ -50,7 +50,7 @@ class ShareSheet internal constructor() {
     private companion object {
         const val RESOLVER_LIST_ID = "resolver_list"
         const val HEADER_ID = "chooser_header"
-        val HEADER_SELECTOR = androidResSelector(HEADER_ID)
+        val HEADER_SELECTOR = chooserResSelector(HEADER_ID)
         const val UI_RESPONSE_TIMEOUT_MSECS = 3000
     }
 }
