@@ -428,6 +428,18 @@ internal constructor(
         Root.get().bubbleBar
     }
 
+    /** suppress the heads-up notification by swipe up. */
+    fun suppressHunsForPackageWithSwipeUp(): Notification = also {
+        val center = notification.visibleCenter
+        uiDevice.betterSwipe(
+            startX = center.x,
+            startY = center.y,
+            endX = uiDevice.displayWidth / 2,
+            endY = 0,
+            interpolator = FLING_GESTURE_INTERPOLATOR,
+        )
+    }
+
     /** Taps the snooze button on the notification */
     fun snooze(): Notification = also {
         ensureThat { notification.isLongClickable }
