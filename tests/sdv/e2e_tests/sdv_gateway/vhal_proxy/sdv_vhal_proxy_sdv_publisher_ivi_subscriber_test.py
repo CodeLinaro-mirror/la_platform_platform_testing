@@ -31,7 +31,9 @@ class SdvVhalProxySdvPublisherIviSubscriberTest(
 
     SDV_TIRE_PRESSURE_CMD = '/vendor/bin/sdv_tire_pressure'
     VHAL_PROXY_LOG_TAG = 'VhalProxy'
-    EXPECTED_VHAL_PROXY_LOG = 'New event'
+    EXPECTED_VHAL_PROXY_LOG_TIRE_PRESSURE = 'prop: 392168201'
+    SDV_PARKING_BRAKE_CMD = 'sdv_parking_brake_state'
+    EXPECTED_VHAL_PROXY_LOG_PARKING_BRAKE = 'prop: 287310850'
 
     def setup_class(self):
         """
@@ -62,9 +64,31 @@ class SdvVhalProxySdvPublisherIviSubscriberTest(
         polling.wait_and_verify_expected_logs(
             self.ivi_vm_device,
             logcat_args=f'{self.VHAL_PROXY_LOG_TAG}:V *:S',
-            grep_text=self.EXPECTED_VHAL_PROXY_LOG,
+            grep_text=self.EXPECTED_VHAL_PROXY_LOG_TIRE_PRESSURE,
             timeout=60,
             assert_msg='VhalProxy did not receive new events from the sdv_tire_pressure publisher.',
+        )
+
+    def test_sdv_publisher_ivi_subscriber_parking_brake(self):
+        """
+        Verifies that a VHAL property publisher on an SDV Core VM can
+        successfully send events to a subscriber on an IVI VM through the
+        VHAL proxy for parking brake state.
+        """
+        # Start the mock parking brake state service on the SDV Core VM in the
+        # background.
+        self.core_vm_device.execute_shell_command_in_subprocess(
+            self.SDV_PARKING_BRAKE_CMD, self.SDV_PARKING_BRAKE_CMD
+        )
+
+        # Wait for and verify that the VhalProxy on the IVI VM receives new
+        # events.
+        polling.wait_and_verify_expected_logs(
+            self.ivi_vm_device,
+            logcat_args=f'{self.VHAL_PROXY_LOG_TAG}:V *:S',
+            grep_text=self.EXPECTED_VHAL_PROXY_LOG_PARKING_BRAKE,
+            timeout=60,
+            assert_msg='VhalProxy did not receive new events from the sdv_parking_brake_state publisher.',
         )
 
 
