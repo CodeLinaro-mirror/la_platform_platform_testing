@@ -39,7 +39,7 @@ class SdvDeviceProperty(enum.Enum):
     INSTANCE_NAME = "ro.boot.sdv.instance_name"
     KEYMINT_RPC_HBK = "ro.boot.sdv.keymint.rpc.hbk"
     PREPROVISIONED_VVMTRUSTSTORE = "ro.boot.sdv.preprovisioned_vvmtruststore"
-    VVMFACTORYTRUSTSTORE = "ro.boot.sdv.vvmfactorytrust"
+    VVMFACTORYTRUST = "ro.boot.sdv.vvmfactorytrust"
     VIRT_ADDRESS = "ro.boot.virt.address"
     VIRT_VM2_ADDRESS = "ro.boot.virt.vm2"
     BUILD_FLAVOR = "ro.build.flavor"
