@@ -54,6 +54,9 @@ import java.util.regex.Pattern;
 public class StatusBar {
 
     private static final BySelector PERCENTAGE_SELECTOR = By.text(Pattern.compile("\\d+%"));
+    // Matches a 12h or 24h time format.
+    private static final Pattern REGEX_TIME_PATTERN =
+            Pattern.compile("^(?:[01]?\\d|2[0-3]):[0-5]\\d");
     private static final String BATTERY_ID = "battery";
     static final String BATTERY_LEVEL_TEXT_ID = "battery_percentage_view";
     static final String CLOCK_ID = "clock";
@@ -189,10 +192,8 @@ public class StatusBar {
 
     /** Assert that clock indicator is visible. */
     private void verifyClockIsVisible() {
-        // Matches 12h or 24h time format
-        Pattern timePattern = Pattern.compile("^(?:[01]?\\d|2[0-3]):[0-5]\\d");
         DeviceHelpers.waitForObj(
-                By.displayId(mDisplayId).pkg("com.android.systemui").text(timePattern),
+                By.displayId(mDisplayId).pkg("com.android.systemui").text(REGEX_TIME_PATTERN),
                 LONG_WAIT,
                 () -> "Clock should be visible.");
     }
@@ -302,7 +303,7 @@ public class StatusBar {
     public UiObject2 getClock() {
         return DeviceHelpers.INSTANCE.waitForObj(
                 /* UiDevice= */ getUiDevice(),
-                /* selector= */ statusBarSelector(CLOCK_ID),
+                /* selector= */ By.pkg("com.android.systemui").text(REGEX_TIME_PATTERN),
                 /* timeout= */ SHORT_WAIT,
                 /* errorProvider= */ () -> "Clock not found.");
     }
