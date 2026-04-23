@@ -17,12 +17,12 @@
 package android.tools.flicker.assertors.assertions
 
 import android.graphics.Rect
-import android.os.SystemProperties
 import android.tools.PlatformConsts.DESKTOP_MODE_INITIAL_WINDOW_HEIGHT_PROPORTION
 import android.tools.flicker.ScenarioInstance
 import android.tools.flicker.assertions.FlickerChecker
 import android.tools.flicker.assertors.ComponentTemplate
 import android.tools.helpers.WindowUtils
+import com.android.internal.policy.DesktopModeLaunchBoundsUtils.DESKTOP_MODE_INITIAL_BOUNDS_SCALE
 
 class AppWindowHasDesktopModeInitialBoundsAtTheEnd(private val component: ComponentTemplate) :
     AssertionTemplateWithComponent(component) {
@@ -33,10 +33,7 @@ class AppWindowHasDesktopModeInitialBoundsAtTheEnd(private val component: Compon
             val displayBounds =
                 entry.physicalDisplayBounds ?: error("Missing physical display bounds")
             val stableBounds = WindowUtils.getInsetDisplayBounds(scenarioInstance.endRotation)
-            val desktopModeInitialBoundsScale =
-                SystemProperties.getInt("persist.wm.debug.desktop_mode_initial_bounds_scale", 72) /
-                    100f
-
+            val desktopModeInitialBoundsScale = DESKTOP_MODE_INITIAL_BOUNDS_SCALE
             val desiredWidth = displayBounds.width().times(desktopModeInitialBoundsScale)
             val desiredHeight = displayBounds.height().times(desktopModeInitialBoundsScale)
 
