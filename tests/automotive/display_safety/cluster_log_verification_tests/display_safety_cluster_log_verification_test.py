@@ -31,6 +31,11 @@ class DisplaySafetyClusterLogVerificationTest(
 
   _HAR_LOGCAT_GREP_TEXT: str = 'harry-app'
 
+  _DEVICE_PROCESS_MAPPING: dict[str, tuple[str, str]] = {
+      'device2': ('com.android.car.driverui', 'IVI (device2)'),
+      'device1': ('harry', 'HAR (device1)'),
+  }
+
   def setup_class(self):
     self.default_log_level = 'D'
     super().setup_class()
@@ -48,6 +53,15 @@ class DisplaySafetyClusterLogVerificationTest(
     # Wait for the commands to take effect and be processed
     time.sleep(2)
 
+  def _verify_process_running(self, device, process_name: str, device_name: str):
+    """Verifies that a process is active and running on the given device."""
+    logging.info(f'{self._LOG_TAG}: Verifying process "{process_name}" is running on {device_name}.')
+    pid = device.adb.execute_shell_command(f'pidof {process_name}', raise_exception=False)
+    if not pid:
+      self.asserts.abort_class(
+          f'Pre-flight check failed: Process "{process_name}" is not running on {device_name}.'
+      )
+
   def setup_test(self):
     super().setup_test()
 
@@ -55,13 +69,20 @@ class DisplaySafetyClusterLogVerificationTest(
     logging.info(f'{self._LOG_TAG}: Clearing logcat buffer on HAR (device1).')
     self.device1.adb.clear_logcat()
 
+    # Pre-flight checks to ensure critical processes are alive before running tests.
+    for attr_name, (process_name, device_name) in self._DEVICE_PROCESS_MAPPING.items():
+      device = getattr(self, attr_name)
+      self._verify_process_running(device, process_name, device_name)
+
   def _send_command_and_verify_log(self, command: str, expected_log_msg: str):
     """
       Executes a command on DriverUI (device2) and verifies the resulting logcat entry on HAR (device1).
     """
-    # Send command to DriverUI.
+    # Send command to DriverUI and verify no error was returned.
     logging.info(f'{self._LOG_TAG}: Sending command to IVI (device2): {command}')
-    self.device2.adb.execute_shell_command(command)
+    cmd_output = self.device2.adb.execute_shell_command(command)
+    if 'Error' in cmd_output or 'Exception' in cmd_output or 'not found' in cmd_output:
+      self.asserts.fail(f'Command "{command}" failed on IVI with unexpected output: {cmd_output}')
 
     # Poll logcat on HAR for the expected log message.
     logging.info(f'{self._LOG_TAG}: Polling HAR (device1) logcat for: {expected_log_msg}')
@@ -72,10 +93,12 @@ class DisplaySafetyClusterLogVerificationTest(
         poll_interval=0.2,
     )
 
-    self.asserts.assert_true(
-        is_found,
-        f'Expected log "{expected_log_msg}" not found in HAR logcat after sending command to IVI',
-    )
+    if not is_found:
+      recent_logs = self.device1.adb.grep_from_logcat(self._HAR_LOGCAT_GREP_TEXT)
+      self.asserts.fail(
+          f'Expected log "{expected_log_msg}" not found in HAR logcat after sending command "{command}" to IVI. '
+          f'Recent logs for "{self._HAR_LOGCAT_GREP_TEXT}":\n{recent_logs}'
+      )
 
   @parameterized.named_parameters(
       {
@@ -106,15 +129,16 @@ class DisplaySafetyClusterLogVerificationTest(
     logging.info(
         f'{self.test_class_name}: Running test: {self.current_test_info.name}')
 
-    self._send_command_and_verify_log(command, expected_log_msg)
-
-    # Reset state if reset command is provided.
-    if reset_command:
-      logging.info(
-          f'{self.test_class_name}#{self.current_test_info.name}: Resetting'
-          f' state using command {reset_command}'
-      )
-      self.device2.adb.execute_shell_command(reset_command)
+    try:
+      self._send_command_and_verify_log(command, expected_log_msg)
+    finally:
+      # Guarantee state reset if reset command is provided.
+      if reset_command:
+        logging.info(
+            f'{self.test_class_name}#{self.current_test_info.name}: Resetting'
+            f' state using command {reset_command}'
+        )
+        self.device2.adb.execute_shell_command(reset_command)
 
     logging.info(
         f'{self.test_class_name}: Completed test: {self.current_test_info.name}')
