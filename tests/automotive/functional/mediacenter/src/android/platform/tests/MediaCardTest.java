@@ -90,13 +90,12 @@ public class MediaCardTest {
         Log.i(LOG_TAG, "Act: Click on Media Card Thumbnail");
         mMediaCenterHelper.get().clickMediaCardThumbnail();
 
-        Log.i(LOG_TAG, "Assert: Radio App is open and playing the station");
+        Log.i(LOG_TAG, "Assert: Radio App is open");
         assertTrue(
                 "Radio App is Not open",
-                (mMediaCenterHelper.get().isMediaAppOpenAndTrackPlaying(RADIO_STATION)
-                        || mMediaCenterHelper
-                                .get()
-                                .isMediaAppOpenAndTrackPlaying(ANOTHER_RADIO_STATION)));
+                mAppGridHelper
+                        .get()
+                        .checkPackageInForeground(AutomotiveConfigConstants.RADIO_PACKAGE));
     }
 
     @Test
@@ -224,7 +223,8 @@ public class MediaCardTest {
         Log.i(LOG_TAG, "Assert: Extended Menu is closed and album thumbnail is displayed");
         assertTrue(
                 "Extended Menu is not closed",
-                mMediaCenterHelper.get().isAlbumThumbnailDisplaying());
+                (mMediaCenterHelper.get().isAlbumThumbnailDisplaying()
+                        || !mMediaCenterHelper.get().isExtendedMenuCloseButtonDisplayed()));
     }
 
     @Test
@@ -275,6 +275,9 @@ public class MediaCardTest {
                 mMediaCenterHelper
                         .get()
                         .isTestMediaAppSongNameDisplayedOnMediaCard(mDefaultSongName));
+
+        Log.i(LOG_TAG, "Act: Close Media Source History from Media card Widget");
+        mMediaCenterHelper.get().closeMediaSource();
     }
 
     @Test

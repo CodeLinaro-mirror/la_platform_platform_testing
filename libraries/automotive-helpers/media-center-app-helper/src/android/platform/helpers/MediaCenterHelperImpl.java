@@ -1122,6 +1122,19 @@ public class MediaCenterHelperImpl extends AbstractStandardAppHelper implements 
 
     /** {@inheritDoc} */
     @Override
+    public void closeMediaSource() {
+        UiObject2 mediaSourceObject =
+                getSpectatioUiUtil()
+                        .waitForUiObject(
+                                getUiElementFromConfig(
+                                        AutomotiveConfigConstants.MEDIA_SOURCE_BUTTON));
+        getSpectatioUiUtil()
+                .validateUiObject(mediaSourceObject, "Media Source button is not found");
+        getSpectatioUiUtil().clickAndWait(mediaSourceObject);
+    }
+
+    /** {@inheritDoc} */
+    @Override
     public void openNewsAppFromMediaSource() {
         UiObject2 openNewsObject =
                 getSpectatioUiUtil()
@@ -1269,5 +1282,14 @@ public class MediaCenterHelperImpl extends AbstractStandardAppHelper implements 
     @Override
     public void stopMediaApp() {
         executeWorkflow(AutomotiveConfigConstants.KILL_MEDIA_APP);
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public boolean isExtendedMenuCloseButtonDisplayed() {
+        BySelector extendedMenuCloseBtn =
+                getUiElementFromConfig(
+                        AutomotiveConfigConstants.MEDIA_CARD_EXTENDED_MENU_CLOSE_BUTTON);
+        return getSpectatioUiUtil().hasUiElement(extendedMenuCloseBtn);
     }
 }
