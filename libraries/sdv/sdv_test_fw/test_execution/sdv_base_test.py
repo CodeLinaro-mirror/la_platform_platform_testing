@@ -26,6 +26,7 @@ from mobly.controllers.android_device_lib.services import logcat
 from sdv_test_fw import context
 from sdv_test_fw.device import sdv_device
 from sdv_test_fw.device import sdv_info
+from sdv_test_fw.device.dhi import host_manager_factory
 from sdv_test_fw.device.sdv_property import SdvDeviceProperty
 from sdv_test_fw.feature_flags import sdv_feature_flags
 
@@ -179,7 +180,7 @@ class SdvBaseTestClass(base_test.BaseTestClass):
         signal.signal(signal.SIGTERM, self._debug_sigterm_handler)
 
     def setup_class(self):
-        logging.info('Start SDV Base Test Class Setup')
+        logging.info('[TFW] Start test class setup')
 
         self.__suite_name = self.__class__.__name__
         self.__num_of_devices = self.__DEFAULT_NUMBER_OF_DEVICES
@@ -209,17 +210,26 @@ class SdvBaseTestClass(base_test.BaseTestClass):
         logging.info('Reading And Parse Test Arguments')
         self.__test_args = self.__parse_test_args()
 
-        logging.info('End SDV Base Test Class Setup')
+        logging.info('[TFW] End test class setup')
+
+    def teardown_class(self):
+        logging.info('[TFW] Start test class teardown')
+
+        # Clean up Host Manager if it has been instantiated by DHI usage.
+        # Host Manager is common to all devices so we clean it up once when we
+        # are sure it is not required anymore.
+        host_manager_factory.cleanup_host_manager()
+
+        logging.info('[TFW] End test class teardown')
 
     def setup_test(self):
-        logging.info('Start SDV Test Setup')
-        self.clear_all_devices()
-        logging.info('End SDV Test Setup')
+        # No global setup required per test case.
+        pass
 
     def teardown_test(self):
-        logging.info('Start SDV Test Teardown')
+        logging.info('[TFW] Start test case teardown')
         self.clear_all_devices()
-        logging.info('End SDV Test Teardown')
+        logging.info('[TFW] End test case teardown')
 
     def clear_all_devices(self):
         for _, device in self.__device_list.items():
