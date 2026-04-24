@@ -29,7 +29,7 @@ class SdvVhalProxySdvPublisherIviSubscriberTest(
     Test class for VHAL proxy publisher-subscriber communication.
     """
 
-    SDV_TIRE_PRESSURE_CMD = '/vendor/bin/sdv_tire_pressure'
+    SDV_TIRE_PRESSURE_CMD = 'sdv_tire_pressure'
     VHAL_PROXY_LOG_TAG = 'VhalProxy'
     EXPECTED_VHAL_PROXY_LOG_TIRE_PRESSURE = 'prop: 392168201'
     SDV_PARKING_BRAKE_CMD = 'sdv_parking_brake_state'
