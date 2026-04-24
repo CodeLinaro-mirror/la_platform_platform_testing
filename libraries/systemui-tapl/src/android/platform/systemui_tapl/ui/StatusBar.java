@@ -89,6 +89,21 @@ public class StatusBar {
         verifyClockIsVisible();
     }
 
+    /**
+     * Represents the status bar mode. The values correspond to the {@code StatusBarMode} enum in
+     * frameworks/base/packages/SystemUI/src/com/android/systemui/statusbar/data/model/StatusBarMode.kt.
+     */
+    // LINT.IfChange
+    public enum StatusBarMode {
+        LIGHTS_OUT,
+        LIGHTS_OUT_TRANSPARENT,
+        OPAQUE_DARK,
+        OPAQUE_LIGHT,
+        SEMI_TRANSPARENT,
+        TRANSPARENT
+    }
+    // LINT.ThenChange(frameworks/base/packages/SystemUI/src/com/android/systemui/statusbar/data/model/StatusBarMode.kt)
+
     private BySelector statusBarSelector(String resourceId) {
         return sysuiResSelector(resourceId, mDisplayId);
     }
@@ -465,6 +480,35 @@ public class StatusBar {
         ensureThat(
                 "Visible StatusBar icon count should be " + expected,
                 () -> getNotificationIconCount() == expected);
+    }
+
+    /** Returns the current status bar mode. The status bar mode info comes from the dump info. */
+    public StatusBarMode getStatusBarMode() {
+        String cmd =
+                "dumpsys activity service com.android.systemui/.SystemUIService "
+                        + "StatusBarModePerDisplayRepository(displayId="
+                        + mDisplayId
+                        + ")";
+
+        try {
+            String result = getUiDevice().executeShellCommand(cmd);
+            String[] lines = result.split("\n");
+            for (String line : lines) {
+                if (line.contains("statusBarMode:")) {
+                    String modeStr =
+                            line.substring(
+                                            line.indexOf("statusBarMode:")
+                                                    + "statusBarMode:".length())
+                                    .trim();
+                    return StatusBarMode.valueOf(modeStr);
+                }
+            }
+
+            throw new IllegalStateException(
+                    "Could not find statusBarMode in dump output: " + result);
+        } catch (java.io.IOException e) {
+            throw new RuntimeException("Failed to execute dumpsys command", e);
+        }
     }
 
     private UiObject2 waitForStatusBarChildView(String viewId, String errorMessage) {
