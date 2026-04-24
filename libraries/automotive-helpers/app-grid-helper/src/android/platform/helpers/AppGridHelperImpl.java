@@ -77,12 +77,12 @@ public class AppGridHelperImpl extends AbstractStandardAppHelper implements IAut
      */
     @Override
     public void open() {
-        if (!isAppInForeground()) {
-            getSpectatioUiUtil()
-                    .executeShellCommand(
-                            getCommandFromConfig(AutomotiveConfigConstants.OPEN_APP_GRID_COMMAND));
-            getSpectatioUiUtil().wait1Second();
+        if (isAppInForeground()) {
+            return;
         }
+        singleTapAllAppsButton();
+        getSpectatioUiUtil().waitForUiObject(mScrollableElementSelector, 5000);
+        getSpectatioUiUtil().waitForIdle();
     }
 
     /**
