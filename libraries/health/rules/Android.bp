@@ -29,12 +29,14 @@ java_library {
         "collector-device-lib",
         "collector-device-lib-platform",
         "//frameworks/base/packages/SystemUI/aconfig:com_android_systemui_flags_lib",
+        "flickerlib",
         "guava",
+        "launcher-aosp-tapl",
         "memory-helper",
         "notes-role-test-helper",
         "package-helper",
-        "launcher-aosp-tapl",
-        "flickerlib",
+        "platform-test-core-rules",
+        "platform-test-rules-deviceless",
         "statsd-helper",
         "health-testing-utils",
         "uiautomator-helpers",
@@ -48,9 +50,8 @@ java_library {
     ],
 }
 
-// Similar to platform-test-rules above but reduces the number of lib dependencies. When using
-// platform-test-rules, tradefed includes a different version of protobuf compared to the one
-// included by the dependencies above causing failures.
+// Set of rules with reduced dependencies. When using platform-test-rules, tradefed includes
+// a different version of protobuf compared to the one included by the dependencies above causing failures.
 java_library {
     name: "platform-test-rules-deviceless",
     static_libs: [
@@ -60,10 +61,7 @@ java_library {
         "launcher-aosp-tapl",
     ],
     srcs: [
-        "src/android/platform/test/rule/AnnotationUtils.kt",
-        "src/android/platform/test/rule/ExtendedLongPressTimeoutRule.kt",
-        "src/android/platform/test/rule/LimitDevicesRule.kt",
-        "src/android/platform/test/rule/TestAnnotationScanner.kt",
+        "src_deviceless/**/*.kt",
     ],
 }
 
@@ -87,8 +85,8 @@ java_library {
         "uiautomator-helpers",
     ],
     srcs: [
-        "src/android/platform/test/rule/*SettingRule.kt",
-        "src/**/*.java",
+        "src_core/**/*.java",
+        "src_core/**/*.kt",
     ],
 }
 
