@@ -49,8 +49,8 @@ class SdvBaselineHwSuspendResumeTwoVMTest(
         self.sdv_device2 = self.get_device("device2")
 
         # QVM Manager is common for all VMs, so it is only necessary
-        # to connect once.
-        self.connect_to_qvm_manager()
+        # to initialize it once.
+        self.init_qvm_manager()
         self.enable_fake_powerbtn(self.sdv_device1)
         self.enable_fake_powerbtn(self.sdv_device2)
 
@@ -95,7 +95,6 @@ class SdvBaselineHwSuspendResumeTwoVMTest(
             "Not possible to fully clean spawned daemon for powerbtn in QNX."
             " This is a known limitation"
         )
-        self.disconnect_qvm_manager()
         super().teardown_class()
 
     def test_verify_host_connection(self):
