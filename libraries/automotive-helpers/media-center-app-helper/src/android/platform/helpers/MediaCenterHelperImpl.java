@@ -135,7 +135,8 @@ public class MediaCenterHelperImpl extends AbstractStandardAppHelper implements 
      * {@inheritDoc}
      */
     public void open() {
-        openMediaApp();
+        // TODO: Temporarily changed the logic to open "Test Media App" using Appgrid b/503201901
+        openTestMediaApp();
     }
 
     private void openMediaApp() {
@@ -568,7 +569,20 @@ public class MediaCenterHelperImpl extends AbstractStandardAppHelper implements 
     @Override
     public void openTestMediaApp() {
         mAppGridHelper.get().open();
-        mAppGridHelper.get().openApp("Test Media App");
+        getSpectatioUiUtil().waitForIdle();
+        String searchName = getActionFromConfig(AutomotiveConfigConstants.TEST_MEDIA_APP_NAME);
+        BySelector selector =
+                getUiElementFromConfig(AutomotiveConfigConstants.TEST_MEDIA_APP_SELECTOR);
+        try {
+            mAppGridHelper.get().openApp(searchName);
+        } catch (Exception e) {
+            UiObject2 appIcon = getSpectatioUiUtil().findUiObject(selector);
+            if (appIcon != null) {
+                appIcon.click();
+            } else {
+                throw new RuntimeException("Could not find Media App after scrolling.", e);
+            }
+        }
     }
 
     /** {@inheritDoc} */

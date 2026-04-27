@@ -346,6 +346,8 @@ public class AutomotiveConfigConstants {
 
     // Media Center
     public static final String MEDIA_CENTER_PACKAGE = "MEDIA_CENTER_PACKAGE";
+    public static final String TEST_MEDIA_APP_NAME = "TEST_MEDIA_APP_NAME";
+    public static final String TEST_MEDIA_APP_SELECTOR = "TEST_MEDIA_APP_SELECTOR";
     // Media Center Screen
     public static final String PLAY_PAUSE_BUTTON = "PLAY_PAUSE_BUTTON";
     public static final String MEDIA_SONGS_LIST = "MEDIA_SONGS_LIST";
