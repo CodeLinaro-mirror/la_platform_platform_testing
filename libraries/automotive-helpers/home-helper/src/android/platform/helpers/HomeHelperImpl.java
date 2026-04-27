@@ -124,6 +124,7 @@ public class HomeHelperImpl extends AbstractStandardAppHelper implements IAutoHo
     public boolean hasMediaWidget() {
         BySelector mediaWidgetSelector =
                 getUiElementFromConfig(AutomotiveConfigConstants.HOME_BOTTOM_CARD);
+        getSpectatioUiUtil().waitForUiObject(mediaWidgetSelector, WAIT_MS);
         return (getSpectatioUiUtil().hasUiElement(mediaWidgetSelector));
     }
 
