@@ -39,6 +39,12 @@ constructor(
 ) : TestWatcher() {
     private lateinit var previousComponentName: ComponentName
 
+    // Dynamically fetch the current foreground (human) user ID
+    // Useful in HSUM environments
+    private val foregroundUserId: Int by lazy {
+        shell("am get-current-user").trim().toInt()
+    }
+
     override fun starting(description: Description?) {
         previousComponentName = getDefaultLauncher()
 
@@ -49,11 +55,13 @@ constructor(
             }
 
             // -r (reinstall), -t (test), -g (grant permissions), --force-queryable, and --user
-            val result = shell("pm install -r -t -g --force-queryable --user current $path")
+            val result = shell(
+                "pm install -r -t -g --force-queryable --user $foregroundUserId $path")
             assertWithMessage("Launcher install failed: $result").that(result).contains("Success")
 
-            ensureThat(errorProvider = { "Launcher was not installed" }) {
-                shell("pm list packages ${launcherComponent.packageName}").isNotBlank()
+            ensureThat(errorProvider = { "Launcher was not installed for user $foregroundUserId" }) {
+                shell("pm list packages --user $foregroundUserId ${launcherComponent.packageName}")
+                    .isNotBlank()
             }
         }
 
@@ -69,13 +77,15 @@ constructor(
         } finally {
             if (launcherToInstallApkPath != null) {
                 val packageName = launcherComponent.packageName
-                if (shell("pm list packages $packageName").isBlank()) {
-                    Log.d(TAG, "$packageName was not found. Nothing to uninstall.")
+                if (shell("pm list packages --user $foregroundUserId $packageName").isBlank()) {
+                    Log.d(TAG, "$packageName was not found for user $foregroundUserId." +
+                        " Nothing to uninstall.")
                 } else {
                     ensureThat(
-                        errorProvider = { "Launcher install was not able to be uninstalled" }
+                        errorProvider = { "Launcher $packageName was not able to be uninstalled" }
                     ) {
-                        shell("pm uninstall --user current $packageName").contains("Success")
+                        shell("pm uninstall --user $foregroundUserId $packageName")
+                            .contains("Success")
                     }
                 }
             }
@@ -83,17 +93,22 @@ constructor(
     }
 
     private fun getDefaultLauncher(): ComponentName {
-        val defaultLauncherCmdOutput = shell("cmd shortcut get-default-launcher")
+        val defaultLauncherCmdOutput =
+            shell("cmd shortcut get-default-launcher --user $foregroundUserId")
         val matches = LAUNCHER_COMPONENT_REGEX.find(defaultLauncherCmdOutput)!!.groupValues
         return ComponentName(matches[1], matches[2])
     }
 
     private fun setDefaultLauncher(componentName: ComponentName) {
         Log.d(TAG, "Setting default launcher to: $componentName")
-        shell(
-            "cmd package set-home-activity --user ${Process.myUserHandle().identifier} " +
+        val result = shell(
+            "cmd package set-home-activity --user $foregroundUserId " +
                 "${componentName.packageName}/${componentName.className}"
         )
+        if (!result.contains("Success")) {
+            throw RuntimeException("Failed to set default launcher: $result")
+        }
+
         ensureThat { getDefaultLauncher() == componentName }
         uiDevice.pressHome()
         ensureThat { uiDevice.currentPackageName == componentName.packageName }
