@@ -14,6 +14,7 @@
 
 from sdv_test_fw.verification import polling
 from vpm.sdv_vpm import SdvVpm
+import re
 
 # This base class should be started with two VMs.
 # Any test that uses this class must have two VMs and must have the correct orchestration configuration.
@@ -220,6 +221,41 @@ class SdvCuj22Base():
             _check_for_new_log, device_adb, grep_text, initial_timestamp, n_occurrences, timeout=timeout
         )
 
+    def verify_logs_sequence(self, device_adb, grep_text, extract_fn):
+        """Verifies that the sequence of messages in logs is strictly increasing by 1.
+
+        Args:
+            device_adb: The SdvAdb object for the device.
+            grep_text: The text/regex to search for in logcat.
+            extract_fn: A function to extract the sequence number from the log line.
+        """
+        initial_timestamp = device_adb.get_current_device_timestamp()
+        logcat_processor = device_adb.advance_logcat()
+
+        n = 1
+        messages = []
+        while True:
+            msg = logcat_processor.nth_message(
+                n, grep_text, timestamp=initial_timestamp, regex=True
+            )
+            if msg is None:
+                break
+            messages.append(msg)
+            n += 1
+
+        if not messages:
+            raise AssertionError(f"No logs found matching: {grep_text}")
+
+        previous_val = None
+        for msg in messages:
+            val = extract_fn(msg)
+            if previous_val is not None:
+                if val != previous_val + 1:
+                    raise AssertionError(
+                        f"Sequence broken: expected {previous_val + 1}, got {val}. Log: {msg}"
+                    )
+            previous_val = val
+
     def verify_comm_stack_authz_logs(self):
         """Verifies all authorization logs for the communication stack.
 
@@ -239,3 +275,37 @@ class SdvCuj22Base():
         self.verify_logs_rpc_foo_in_client()
         self.verify_increasing_occurrences_of_pub_sub_foo_message()
         self.verify_increasing_occurrences_of_rpc_foo_in_client()
+        self.verify_logs_streaming_rpc_in_client()
+
+    def verify_logs_streaming_rpc_in_client(self):
+        """
+        Verify logs for Streaming RPC
+        """
+        ss_log = 'fooServerStream Response: [0-9][0-9]*'
+        cs_log = 'Request: fooClientStream request: [0-9][0-9]*'
+
+        # Verify Server Streaming on Client Device
+        polling.wait_and_verify_expected_logs(
+            sdv_device = self.adb_device_client,
+            grep_text = ss_log,
+            assert_msg = f'\n[FAILURE]: Service Bundle expected to call Server Streaming RPC: {ss_log}',
+        )
+
+        # Verify Client Streaming on Server Device
+        polling.wait_and_verify_expected_logs(
+            sdv_device = self.adb_device_server,
+            grep_text = cs_log,
+            assert_msg = f'\n[FAILURE]: Service Bundle expected to call Client Streaming RPC: {cs_log}',
+        )
+
+        # Verify sequence
+        self.verify_logs_sequence(
+            self.adb_device_client,
+            ss_log,
+            lambda msg: int(re.search(r'Response: ([0-9]+)', msg).group(1))
+        )
+        self.verify_logs_sequence(
+            self.adb_device_server,
+            cs_log,
+            lambda msg: int(re.search(r'request: ([0-9]+)', msg).group(1))
+        )

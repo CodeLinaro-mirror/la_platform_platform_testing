@@ -102,6 +102,11 @@ class SdvSampleCujCore22Test(sdv_base_test.SdvBaseTestClass, SdvCuj22Base):
         self.verify_increasing_occurrences_of_rpc_foo_in_client()
         self.log_exit()
 
+    def test_streaming_rpc(self):
+        self.log_enter()
+        self.verify_logs_streaming_rpc_in_client()
+        self.log_exit()
+
 
 if __name__ == '__main__':
     # Start Test Execution Using SDV Test Framework ( STF )
