@@ -1,4 +1,5 @@
 # Owners for Display Safety Tests
+include platform/packages/services/display_safety:main:/OWNERS
 fzakrzewski@google.com
 rishus@google.com
 
