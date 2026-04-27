@@ -23,13 +23,12 @@ import android.util.Log;
 import androidx.test.InstrumentationRegistry;
 import androidx.test.uiautomator.UiDevice;
 
-import java.io.IOException;
-import java.lang.Class;
-
 import org.junit.AssumptionViolatedException;
 import org.junit.rules.TestRule;
 import org.junit.runner.Description;
 import org.junit.runners.model.Statement;
+
+import java.io.IOException;
 
 /**
  * Similar to {@link org.junit.rules.TestWatcher}, but does not perform operations quietly, i.e. by
@@ -142,9 +141,8 @@ public class TestWatcher implements TestRule {
 
     private void reportMetrics(String format, long startTime) {
         Bundle results = new Bundle();
-        results.putString(
-                String.format(format, clz.getSimpleName()),
-                String.valueOf(System.currentTimeMillis() - startTime));
-        androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().addResults(results);
+        results.putLong(
+                String.format(format, clz.getSimpleName()), System.currentTimeMillis() - startTime);
+        androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().sendStatus(2, results);
     }
 }
