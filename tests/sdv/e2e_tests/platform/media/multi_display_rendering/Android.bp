@@ -30,7 +30,8 @@ python_test_host {
     defaults: [
         "sdv_test_fw_defaults",
     ],
-    // Required for PythonVirtualenvPreparer dependencies.
-    // TODO(b/449636082): Remove when Pillow dep is replaced by AOSP library.
-    embedded_launcher: false,
+    libs: [
+        "pillow",
+    ],
+    test_config_template: ":sdv_one_device",
 }
