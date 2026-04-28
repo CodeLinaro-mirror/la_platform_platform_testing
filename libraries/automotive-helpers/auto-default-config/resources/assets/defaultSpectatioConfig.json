@@ -63,8 +63,7 @@
     "SETTINGS_SUB_SETTING_SCROLL_DIRECTION": "VERTICAL",
     "MEDIA_APP_SCROLL_ACTION": "USE_GESTURE",
     "MEDIA_APP_SCROLL_DIRECTION": "VERTICAL",
-    "RECENT_APPS_TIMESTAMP_TEXT": "min. ago",
-    "TEST_MEDIA_APP_NAME": "Media App"
+    "RECENT_APPS_TIMESTAMP_TEXT": "min. ago"
   },
   "COMMANDS": {
     "OPEN_DIAL_PAD_COMMAND": "am start -a android.intent.action.DIAL",
@@ -2203,10 +2202,6 @@
       "TYPE": "RESOURCE_ID",
       "VALUE": "activity_blocking_content",
       "PACKAGE": "com.android.systemui"
-    },
-    "TEST_MEDIA_APP_SELECTOR": {
-      "TYPE": "TEXT_CONTAINS",
-      "VALUE": "Media App"
     },
     "TEST_MEDIA_ACCOUNT_TYPE": {
       "TYPE": "TEXT",
