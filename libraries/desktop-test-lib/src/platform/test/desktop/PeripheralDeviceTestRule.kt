@@ -92,7 +92,19 @@ data class DisplayMode(
     val refreshRate: Float = PeripheralDeviceTestRule.DEFAULT_REFRESH_RATE,
 )
 
-/** A display peripheral. */
+/**
+ * A display peripheral.
+ *
+ * Note that foldable devices cannot handle running both of their internal displays in addition to
+ * an external display. This means that if your test requests a display peripheral when the foldable
+ * is in a display state that uses both of its internal displays, the display state will change back
+ * to the default. This could cause `FoldableModePreparer` to crash during tear-down, or make
+ * subsequent tests run in an incorrect fold state, so before requesting a display peripheral you
+ * should check the properties of the device state from `DeviceStateManager` to ensure that only one
+ * display is being used.
+ *
+ * TODO(b/449222961): Update `DeviceState` with a specific property that describes this limitation.
+ */
 open class DisplayPeripheral(override val type: PeripheralType, open val size: DisplaySize) :
     Peripheral
 
