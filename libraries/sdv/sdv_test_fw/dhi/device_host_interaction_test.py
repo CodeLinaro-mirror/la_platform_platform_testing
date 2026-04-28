@@ -77,7 +77,7 @@ class DhiBaseLogicTest(unittest.TestCase):
             return self.fake_status
 
         # Provide empty implementations for required abstract methods
-        def cleanup_tasks(self):
+        def prepare(self):
             pass
 
         def stop(self):
@@ -212,6 +212,22 @@ class HardwareTest(DhiTestCase):
         # Verify the implementation is instantiated correctly by retrieving its info.
         self.assertEqual(self.dhi.implementation_info, 'hardware')
 
+    def test_prepare(self):
+        self.mock_device_info.qvm_guest_name = 'sdv-1'
+        self.mock_host_manager.get_device_enable_powerbtn_cmd.return_value = (
+            'mock_cmd'
+        )
+
+        self.dhi.prepare()
+
+        self.mock_host_manager.prepare_vm.assert_called_once_with('sdv-1')
+        self.mock_host_manager.get_device_enable_powerbtn_cmd.assert_called_once_with(
+            'sdv-1'
+        )
+        self.mock_adb_device.execute_shell_command.assert_called_once_with(
+            'mock_cmd'
+        )
+
 
 class LocalCuttlefishTest(DhiTestCase):
 
@@ -245,6 +261,10 @@ class LocalCuttlefishTest(DhiTestCase):
     def test_implementation(self):
         # Verify the implementation is instantiated correctly by retrieving its info.
         self.assertEqual(self.dhi.implementation_info, 'local CF VM')
+
+    def test_prepare(self):
+        # prepare() is a no-op for local CF. We only verify it is implemented.
+        self.dhi.prepare()
 
     def test_instance_id_retrieval(self):
         # setUp uses instance_number = 1, so _instance_id should be '1'.
@@ -304,6 +324,10 @@ class RemoteCuttlefishTest(DhiTestCase):
     def test_implementation(self):
         # Verify the implementation is instantiated correctly by retrieving its info.
         self.assertEqual(self.dhi.implementation_info, 'remote CF VM')
+
+    def test_prepare(self):
+        # prepare() is a no-op for remote CF. We only verify it is implemented.
+        self.dhi.prepare()
 
     def test_device_id_calculation(self):
         # setUp uses instance_number = 1, so device_id should be 0.

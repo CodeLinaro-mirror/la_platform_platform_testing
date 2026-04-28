@@ -109,6 +109,19 @@ class HostManagerFactoryTest(unittest.TestCase):
             self.assertEqual(mock_qvm.call_count, 1)
             self.assertIs(manager1, manager2)
 
+    def test_get_host_manager_missing_args_raises_error(self):
+        with self.assertRaisesRegex(
+            device_host_interaction.DeviceHostInteractionError,
+            'must be provided on the first call',
+        ):
+            host_manager_factory.get_host_manager()
+
+    def test_get_host_manager_without_args_returns_singleton(self):
+        mock_manager = mock.MagicMock()
+        host_manager_factory._host_manager = mock_manager
+
+        self.assertIs(host_manager_factory.get_host_manager(), mock_manager)
+
     def test_cleanup_host_manager(self):
         mock_manager = mock.MagicMock()
         host_manager_factory._host_manager = mock_manager

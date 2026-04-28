@@ -25,11 +25,14 @@ from sdv_test_fw.host import qvm_manager
 _host_manager = None
 
 
-def get_host_manager(device_info, user_params):
+def get_host_manager(device_info=None, user_params=None):
     """Returns the singleton host manager based on the environment.
 
     This method creates and caches a single host manager instance to be shared
     across all devices in the test run, avoiding multiple redundant connections.
+
+    Arguments are optional for subsequent calls after the host manager has been
+    initialized.
 
     Args:
         device_info: The SdvInfo object containing device architecture details.
@@ -40,12 +43,19 @@ def get_host_manager(device_info, user_params):
         or None if the architecture does not yet support a shared host manager.
 
     Raises:
-        DeviceHostInteractionError: If it is a remote CF execution and
+        DeviceHostInteractionError: If called for the first time without
+        required arguments or if it is a remote CF execution and
         'ho_base_url' is missing from user_params.
     """
     global _host_manager
     if _host_manager is not None:
         return _host_manager
+
+    if device_info is None or user_params is None:
+        raise device_host_interaction.DeviceHostInteractionError(
+            'device_info and user_params must be provided on the first call '
+            'to get_host_manager.'
+        )
 
     if device_info.is_hardware:
         logging.info('[DHI] HW host manager: QvmManager')

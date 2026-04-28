@@ -31,8 +31,8 @@ class LocalCuttlefishDHI(device_host_interaction.DeviceHostInteraction):
     def implementation_info(self):
         return 'local CF VM'
 
-    def cleanup_tasks(self):
-        # No cleanup tasks required
+    def prepare(self):
+        # No one-time setup tasks required
         pass
 
     def status(self) -> device_host_interaction.VMStatus:

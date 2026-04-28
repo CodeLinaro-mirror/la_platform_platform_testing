@@ -22,9 +22,24 @@ class HardwareDHI(device_host_interaction.DeviceHostInteraction):
     def implementation_info(self):
         return 'hardware'
 
-    def cleanup_tasks(self):
-        # TODO(431696012): Collect slog2info logs from hypervisor.
-        pass
+    def prepare(self):
+        """Prepare DHI before test.
+
+        Full support of VM interaction in HW requires both host side and device
+        side preparation. This is required to pre-store the pid of the QVM
+        processes and enable fake powerbtn.
+        """
+        # Host side preparation.
+        self._host_manager.prepare_vm(self._device_info.qvm_guest_name)
+
+        # Device side preparation to support powerbtn action.
+        cmd = self._host_manager.get_device_enable_powerbtn_cmd(
+            self._device_info.qvm_guest_name
+        )
+        self._adb_device.execute_shell_command(cmd)
+        self._log_info_dhi(
+            f'Fake powerbtn enabled in {self._device_info.qvm_guest_name}'
+        )
 
     # Not implemented methods must raise an error to ensure they are not used.
     # Move methods up once supported.

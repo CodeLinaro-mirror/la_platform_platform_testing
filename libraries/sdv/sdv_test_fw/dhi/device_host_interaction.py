@@ -156,8 +156,12 @@ class DeviceHostInteraction(abc.ABC):
         """String with information about the implementation class."""
 
     @abc.abstractmethod
-    def cleanup_tasks(self):
-        """Run tasks required in the host at the end of a test"""
+    def prepare(self):
+        """Run one-time setup requirements for DHI.
+
+        This is expected to be called once in setup_test for those that requires
+        DHI functionality to ensure full support.
+        """
 
     @abc.abstractmethod
     def status(self) -> VMStatus:
