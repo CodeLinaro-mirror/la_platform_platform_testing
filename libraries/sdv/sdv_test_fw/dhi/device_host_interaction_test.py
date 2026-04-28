@@ -16,10 +16,10 @@ import unittest
 from unittest import mock
 
 from mobly.controllers.android_device_lib import adb
-from sdv_test_fw.device.dhi import device_host_interaction
-from sdv_test_fw.device.dhi import hardware_dhi
-from sdv_test_fw.device.dhi import local_cuttlefish_dhi
-from sdv_test_fw.device.dhi import remote_cuttlefish_dhi
+from sdv_test_fw.dhi import device_host_interaction
+from sdv_test_fw.dhi import hardware_dhi
+from sdv_test_fw.dhi import local_cuttlefish_dhi
+from sdv_test_fw.dhi import remote_cuttlefish_dhi
 from sdv_test_fw.host import cvd
 from sdv_test_fw.host import host_orchestrator
 

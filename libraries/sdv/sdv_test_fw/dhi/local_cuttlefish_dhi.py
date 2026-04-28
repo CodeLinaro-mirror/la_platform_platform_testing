@@ -14,7 +14,7 @@
 
 import json
 
-from sdv_test_fw.device.dhi import device_host_interaction
+from sdv_test_fw.dhi import device_host_interaction
 from sdv_test_fw.host import cvd
 from sdv_test_fw.verification import polling
 

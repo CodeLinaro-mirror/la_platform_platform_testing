@@ -26,7 +26,7 @@ from mobly import asserts
 from mobly import signals
 from mobly.controllers.android_device_lib import adb
 import sdv_baseline_hw_suspend_resume_mixin as hw_suspend_resume
-from sdv_test_fw.device.dhi import host_manager_factory
+from sdv_test_fw.dhi import host_manager_factory
 
 
 class SdvBaselineHwSuspendResumeTestVerification:

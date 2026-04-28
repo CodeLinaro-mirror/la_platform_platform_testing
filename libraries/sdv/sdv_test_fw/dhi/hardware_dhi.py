@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from sdv_test_fw.device.dhi import device_host_interaction
+from sdv_test_fw.dhi import device_host_interaction
 
 
 class HardwareDHI(device_host_interaction.DeviceHostInteraction):

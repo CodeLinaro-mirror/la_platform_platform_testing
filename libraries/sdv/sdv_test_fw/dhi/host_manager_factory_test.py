@@ -15,8 +15,8 @@
 import unittest
 from unittest import mock
 
-from sdv_test_fw.device.dhi import device_host_interaction
-from sdv_test_fw.device.dhi import host_manager_factory
+from sdv_test_fw.dhi import device_host_interaction
+from sdv_test_fw.dhi import host_manager_factory
 
 
 class HostManagerFactoryTest(unittest.TestCase):
@@ -28,9 +28,7 @@ class HostManagerFactoryTest(unittest.TestCase):
         # Reset the singleton for isolation
         host_manager_factory._host_manager = None
 
-    @mock.patch(
-        'sdv_test_fw.device.dhi.host_manager_factory.qvm_manager.QvmManager'
-    )
+    @mock.patch('sdv_test_fw.dhi.host_manager_factory.qvm_manager.QvmManager')
     def test_get_host_manager_hardware_returns_qvm(self, mock_qvm_class):
         self.mock_device_info.is_hardware = True
         self.mock_device_info.is_cuttlefish = False
@@ -45,10 +43,8 @@ class HostManagerFactoryTest(unittest.TestCase):
         mock_qvm_class.return_value.connect.assert_called_once()
         self.assertEqual(manager, mock_qvm_class.return_value)
 
-    @mock.patch('sdv_test_fw.device.dhi.host_manager_factory.cvd.CvdProxy')
-    @mock.patch(
-        'sdv_test_fw.device.dhi.host_manager_factory.context.is_local_run'
-    )
+    @mock.patch('sdv_test_fw.dhi.host_manager_factory.cvd.CvdProxy')
+    @mock.patch('sdv_test_fw.dhi.host_manager_factory.context.is_local_run')
     def test_get_host_manager_local_cf_returns_cvd(
         self, mock_is_local, mock_cvd_class
     ):
@@ -64,11 +60,9 @@ class HostManagerFactoryTest(unittest.TestCase):
         self.assertEqual(manager, mock_cvd_class.return_value)
 
     @mock.patch(
-        'sdv_test_fw.device.dhi.host_manager_factory.host_orchestrator.HostOrchestrator'
+        'sdv_test_fw.dhi.host_manager_factory.host_orchestrator.HostOrchestrator'
     )
-    @mock.patch(
-        'sdv_test_fw.device.dhi.host_manager_factory.context.is_local_run'
-    )
+    @mock.patch('sdv_test_fw.dhi.host_manager_factory.context.is_local_run')
     def test_get_host_manager_remote_cf_returns_ho(
         self, mock_is_local, mock_ho_class
     ):
@@ -84,9 +78,7 @@ class HostManagerFactoryTest(unittest.TestCase):
         mock_ho_class.assert_called_once_with('http://ho.api')
         self.assertEqual(manager, mock_ho_class.return_value)
 
-    @mock.patch(
-        'sdv_test_fw.device.dhi.host_manager_factory.context.is_local_run'
-    )
+    @mock.patch('sdv_test_fw.dhi.host_manager_factory.context.is_local_run')
     def test_get_host_manager_remote_cf_no_url_raises_error(
         self, mock_is_local
     ):
@@ -105,7 +97,7 @@ class HostManagerFactoryTest(unittest.TestCase):
         self.mock_device_info.is_hardware = True
         self.mock_device_info.is_cuttlefish = False
         with mock.patch(
-            'sdv_test_fw.device.dhi.host_manager_factory.qvm_manager.QvmManager'
+            'sdv_test_fw.dhi.host_manager_factory.qvm_manager.QvmManager'
         ) as mock_qvm:
             manager1 = host_manager_factory.get_host_manager(
                 self.mock_device_info, self.user_params

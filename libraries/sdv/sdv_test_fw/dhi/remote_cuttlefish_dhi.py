@@ -14,7 +14,7 @@
 
 from sdv_test_fw.device import sdv_adb
 from sdv_test_fw.device import sdv_info
-from sdv_test_fw.device.dhi import device_host_interaction
+from sdv_test_fw.dhi import device_host_interaction
 from sdv_test_fw.host import host_orchestrator
 
 

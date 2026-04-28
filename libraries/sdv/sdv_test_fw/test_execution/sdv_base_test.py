@@ -26,8 +26,8 @@ from mobly.controllers.android_device_lib.services import logcat
 from sdv_test_fw import context
 from sdv_test_fw.device import sdv_device
 from sdv_test_fw.device import sdv_info
-from sdv_test_fw.device.dhi import host_manager_factory
 from sdv_test_fw.device.sdv_property import SdvDeviceProperty
+from sdv_test_fw.dhi import host_manager_factory
 from sdv_test_fw.feature_flags import sdv_feature_flags
 
 

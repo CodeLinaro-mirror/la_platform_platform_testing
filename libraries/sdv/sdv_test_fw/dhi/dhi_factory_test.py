@@ -15,8 +15,8 @@
 import unittest
 from unittest import mock
 
-from sdv_test_fw.device.dhi import device_host_interaction
-from sdv_test_fw.device.dhi import dhi_factory
+from sdv_test_fw.dhi import device_host_interaction
+from sdv_test_fw.dhi import dhi_factory
 
 
 class DhiFactoryTest(unittest.TestCase):
@@ -28,13 +28,13 @@ class DhiFactoryTest(unittest.TestCase):
         self.mock_host_manager = mock.MagicMock()
 
         self.patcher_get_manager = mock.patch(
-            'sdv_test_fw.device.dhi.host_manager_factory.get_host_manager'
+            'sdv_test_fw.dhi.host_manager_factory.get_host_manager'
         )
         self.mock_get_host_mgr = self.patcher_get_manager.start()
         self.mock_get_host_mgr.return_value = self.mock_host_manager
         self.addCleanup(self.patcher_get_manager.stop)
 
-    @mock.patch('sdv_test_fw.device.dhi.hardware_dhi.HardwareDHI')
+    @mock.patch('sdv_test_fw.dhi.hardware_dhi.HardwareDHI')
     def test_create_hardware_dhi_controller(self, mock_hw_dhi_class):
         self.mock_device_info.is_hardware = True
 
@@ -50,10 +50,8 @@ class DhiFactoryTest(unittest.TestCase):
         )
         self.assertEqual(result, mock_hw_dhi_class.return_value)
 
-    @mock.patch(
-        'sdv_test_fw.device.dhi.local_cuttlefish_dhi.LocalCuttlefishDHI'
-    )
-    @mock.patch('sdv_test_fw.device.dhi.dhi_factory.context.is_local_run')
+    @mock.patch('sdv_test_fw.dhi.local_cuttlefish_dhi.LocalCuttlefishDHI')
+    @mock.patch('sdv_test_fw.dhi.dhi_factory.context.is_local_run')
     def test_create_local_cuttlefish_dhi_controller(
         self, mock_is_local, mock_local_cf_class
     ):
@@ -70,10 +68,8 @@ class DhiFactoryTest(unittest.TestCase):
         )
         self.assertEqual(result, mock_local_cf_class.return_value)
 
-    @mock.patch(
-        'sdv_test_fw.device.dhi.remote_cuttlefish_dhi.RemoteCuttlefishDHI'
-    )
-    @mock.patch('sdv_test_fw.device.dhi.dhi_factory.context.is_local_run')
+    @mock.patch('sdv_test_fw.dhi.remote_cuttlefish_dhi.RemoteCuttlefishDHI')
+    @mock.patch('sdv_test_fw.dhi.dhi_factory.context.is_local_run')
     def test_create_remote_cuttlefish_dhi_controller(
         self, mock_is_local, mock_remote_cf_class
     ):

@@ -25,11 +25,11 @@ We consider the following scenarios:
 """
 
 from sdv_test_fw import context
-from sdv_test_fw.device.dhi import device_host_interaction
-from sdv_test_fw.device.dhi import hardware_dhi
-from sdv_test_fw.device.dhi import host_manager_factory
-from sdv_test_fw.device.dhi import local_cuttlefish_dhi
-from sdv_test_fw.device.dhi import remote_cuttlefish_dhi
+from sdv_test_fw.dhi import device_host_interaction
+from sdv_test_fw.dhi import hardware_dhi
+from sdv_test_fw.dhi import host_manager_factory
+from sdv_test_fw.dhi import local_cuttlefish_dhi
+from sdv_test_fw.dhi import remote_cuttlefish_dhi
 
 
 def create_dhi_controller(adb_device, device_info, user_params):
