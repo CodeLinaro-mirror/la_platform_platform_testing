@@ -15,15 +15,17 @@
  */
 package android.platform.systemui_tapl.ui.quicksettings
 
+import android.graphics.Rect
 import android.platform.systemui_tapl.utils.DeviceUtils.sysuiResSelector
 import android.platform.uiautomatorhelpers.DeviceHelpers.assertInvisible
 import android.platform.uiautomatorhelpers.DeviceHelpers.assertVisible
+import android.platform.uiautomatorhelpers.DeviceHelpers.uiDevice
 import androidx.test.uiautomator.By
 import com.android.launcher3.tapl.LauncherInstrumentation
 import java.util.regex.Pattern
 
 /** System UI test automation object representing the panel with power controls aka "power menu". */
-class LargeScreenPowerMenu internal constructor() {
+class LargeScreenPowerMenu internal constructor(private val powerButtonBounds: Rect) {
     init {
         POWER_MENU_SELECTOR.assertVisible()
         POWER_OFF_BUTTON_SELECTOR.assertVisible()
@@ -34,6 +36,12 @@ class LargeScreenPowerMenu internal constructor() {
         LauncherInstrumentation().pressBack()
         POWER_MENU_SELECTOR.assertInvisible()
         POWER_OFF_BUTTON_SELECTOR.assertInvisible { "System power menu is visible" }
+    }
+
+    /** Closes the large screen power menu by clicking the power button again. */
+    fun closeByClickingButtonAgain() {
+        uiDevice.click(powerButtonBounds.centerX(), powerButtonBounds.centerY())
+        POWER_MENU_SELECTOR.assertInvisible()
     }
 
     private companion object {
