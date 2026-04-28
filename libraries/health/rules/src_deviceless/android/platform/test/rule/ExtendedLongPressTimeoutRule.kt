@@ -21,7 +21,6 @@ import android.provider.Settings
 import android.util.Log
 import android.view.ViewConfiguration
 import androidx.test.platform.app.InstrumentationRegistry
-import com.android.launcher3.testing.BuildConfig
 import org.junit.rules.TestRule
 import org.junit.runner.Description
 import org.junit.runners.model.Statement
@@ -35,9 +34,8 @@ import org.junit.runners.model.Statement
  * interpreted as a long press, which leads to flakiness.
  *
  * <p>
- * Since this is not as much of an issue when running tests locally in studio, the long press
- * timeout doesn't need to be overwritten. Additionally, if the test is cancelled manually
- * mid-execution, the clean up will not run leaving the long press timeout overwritten.
+ * Additionally, if the test is cancelled manually mid-execution, the clean up will not run leaving
+ * the long press timeout overwritten.
  */
 class ExtendedLongPressTimeoutRule : TestRule {
 
@@ -46,54 +44,51 @@ class ExtendedLongPressTimeoutRule : TestRule {
     private val temporaryLongPressTimeoutMs = 5000
 
     override fun apply(base: Statement, description: Description): Statement {
-        // No-op when running in studio to prevent accidental overwrite
-        return if (BuildConfig.IS_STUDIO_BUILD) base
-        else
-            object : Statement() {
-                @Throws(Throwable::class)
-                override fun evaluate() {
-                    val contentResolver =
-                        InstrumentationRegistry.getInstrumentation().context.contentResolver
-                    val originalLongPressTimeout =
-                        Settings.Secure.getInt(
-                            contentResolver,
-                            Settings.Secure.LONG_PRESS_TIMEOUT,
-                            ViewConfiguration.getLongPressTimeout(),
-                        )
+        return object : Statement() {
+            @Throws(Throwable::class)
+            override fun evaluate() {
+                val contentResolver =
+                    InstrumentationRegistry.getInstrumentation().context.contentResolver
+                val originalLongPressTimeout =
+                    Settings.Secure.getInt(
+                        contentResolver,
+                        Settings.Secure.LONG_PRESS_TIMEOUT,
+                        ViewConfiguration.getLongPressTimeout(),
+                    )
 
-                    try {
-                        Log.d(
-                            TAG,
-                            "In try-block: Setting long press timeout from " +
-                                "${originalLongPressTimeout}ms to " +
-                                "${temporaryLongPressTimeoutMs}ms",
-                        )
-                        grantWriteSecurePermission()
-                        Settings.Secure.putInt(
-                            contentResolver,
-                            Settings.Secure.LONG_PRESS_TIMEOUT,
-                            temporaryLongPressTimeoutMs,
-                        )
+                try {
+                    Log.d(
+                        TAG,
+                        "In try-block: Setting long press timeout from " +
+                            "${originalLongPressTimeout}ms to " +
+                            "${temporaryLongPressTimeoutMs}ms",
+                    )
+                    grantWriteSecurePermission()
+                    Settings.Secure.putInt(
+                        contentResolver,
+                        Settings.Secure.LONG_PRESS_TIMEOUT,
+                        temporaryLongPressTimeoutMs,
+                    )
 
-                        base.evaluate()
-                    } catch (e: Exception) {
-                        Log.e(TAG, "Error", e)
-                        throw e
-                    } finally {
-                        Log.d(
-                            TAG,
-                            "In finally-block: resetting long press timeout to " +
-                                "${originalLongPressTimeout}ms",
-                        )
-                        grantWriteSecurePermission()
-                        Settings.Secure.putInt(
-                            contentResolver,
-                            Settings.Secure.LONG_PRESS_TIMEOUT,
-                            originalLongPressTimeout,
-                        )
-                    }
+                    base.evaluate()
+                } catch (e: Exception) {
+                    Log.e(TAG, "Error", e)
+                    throw e
+                } finally {
+                    Log.d(
+                        TAG,
+                        "In finally-block: resetting long press timeout to " +
+                            "${originalLongPressTimeout}ms",
+                    )
+                    grantWriteSecurePermission()
+                    Settings.Secure.putInt(
+                        contentResolver,
+                        Settings.Secure.LONG_PRESS_TIMEOUT,
+                        originalLongPressTimeout,
+                    )
                 }
             }
+        }
     }
 
     private fun grantWriteSecurePermission() {
