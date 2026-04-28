@@ -3,3 +3,5 @@ jjaggi@google.com
 roosa@google.com
 hwwang@google.com
 include platform/development:/tools/winscope/OWNERS
+
+per-file appHelpers/src/android/tools/device/apphelpers/BrowserAppHelper.kt = takise@google.com
