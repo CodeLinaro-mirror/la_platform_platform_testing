@@ -22,8 +22,8 @@ package {
 filegroup {
     name: "FlickerLibTest-Utils-src",
     srcs: [
-        "src/**/testutils/*.kt",
         "src/**/testrules/*.kt",
+        "src/**/testutils/*.kt",
     ],
 }
 
@@ -40,8 +40,8 @@ java_test {
     srcs: [":FlickerLibTest-Utils-src"],
     static_libs: [
         "flickerlib-parsers",
-        "truth",
         "mockito-target-extended-minus-junit4",
+        "truth",
     ],
 }
 
@@ -57,20 +57,41 @@ android_test {
     optimize: {
         enabled: false,
     },
+    libs: [
+        "framework-media.stubs.module_lib",
+    ],
     static_libs: [
-        "flickerlib-parsers",
-        "flickerlib-apphelpers",
+        "//frameworks/base/packages/SystemUI/aconfig:com_android_systemui_flags_lib",
         "FlickerLibTest-Utils",
+        "androidx.annotation_annotation",
+        "androidx.appcompat_appcompat",
+        "androidx.core_core",
+        "androidx.fragment_fragment",
+        "androidx.navigation_navigation-fragment",
+        "androidx.navigation_navigation-runtime",
+        "androidx.recyclerview_recyclerview",
+        "androidx.test.monitor-nodeps",
         "androidx.test.runner",
-        "truth",
+        "androidx.test.runner-nodeps",
+        "androidx.test.uiautomator_uiautomator",
+        "androidx.tracing_tracing",
+        "androidx.window_window",
+        "collector-device-lib",
+        "compatibility-device-util-axt",
+        "flickerlib-apphelpers",
+        "flickerlib-parsers",
+        "flickerlib-perfetto",
+        "junit",
+        "mockito",
         "mockito-kotlin2",
         "mockito-target-extended-minus-junit4",
-        "collector-device-lib",
+        "perfetto_config-lite",
+        "platform-test-annotations",
+        "truth",
         "wm-flicker-common-app-helpers",
-        "//frameworks/base/packages/SystemUI/aconfig:com_android_systemui_flags_lib",
     ],
     data: [
-        "trace_config/*",
         ":FlickerTestApp",
+        "trace_config/*",
     ],
 }

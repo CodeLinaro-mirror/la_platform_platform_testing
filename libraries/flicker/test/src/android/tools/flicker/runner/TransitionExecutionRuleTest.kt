@@ -188,7 +188,8 @@ class TransitionExecutionRuleTest {
             commands: List<FlickerTestData.() -> Unit>,
             writer: ResultWriter = newTestResultWriter(),
         ): TransitionExecutionRule {
-            val mockedFlicker = Mockito.mock(AbstractFlickerTestData::class.java)
+            val mockedFlicker =
+                Mockito.mock(AbstractFlickerTestData::class.java, Mockito.CALLS_REAL_METHODS)
             val mockedMonitor = Mockito.mock(TraceMonitor::class.java)
             Mockito.`when`(mockedFlicker.traceMonitors).thenReturn(listOf(mockedMonitor))
             return TransitionExecutionRule(
