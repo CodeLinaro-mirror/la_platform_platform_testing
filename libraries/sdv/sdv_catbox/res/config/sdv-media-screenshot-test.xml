@@ -20,13 +20,5 @@
     <!-- Test: mobly-par-file-name should match the module name -->
     <option name="mobly-host:mobly-par-file-name" value="SdvMediaScreenshotTest" />
 
-    <!-- Extra dependencies required for the test -->
-    <!-- TODO(b/448843336): Use Android build libraries instead -->
-    <!-- TODO(b/449636082): Remove when Pillow import is replaced by AOSP library -->
-    <device name="device1">
-      <target_preparer class="com.android.tradefed.targetprep.PythonVirtualenvPreparer">
-        <option name="dep-module" value="Pillow" />
-      </target_preparer>
-    </device>
   </configuration>
 
