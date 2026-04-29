@@ -97,7 +97,8 @@ class CujCheckerRule(private val enabledFromRuleConstructor: Boolean = false) : 
     private lateinit var capturedTrace: PerfettoTrace
     private val expectedCujsFromIds = mutableSetOf<String>()
     private val expectedCujsFromNames = mutableSetOf<String>()
-    private val isCuttlefishDevice: Boolean = Build.MODEL.contains("Cuttlefish")
+    private val isCuttlefishDevice: Boolean =
+        Build.MODEL.contains("Cuttlefish") || Build.PRODUCT.startsWith("cf_")
 
     private val perfettoTraceRule =
         PerfettoTraceRule(
