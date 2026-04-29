@@ -244,6 +244,10 @@ class SdvAdb:
     def root_device(self):
         return self.__android_device.adb.root()
 
+    # Remount Device
+    def remount_device(self):
+        return self.__android_device.adb.remount()
+
     # Execute Forward Command for port forwarding
     def execute_forward_command(self, host_port, device_port):
         self.log().info(
