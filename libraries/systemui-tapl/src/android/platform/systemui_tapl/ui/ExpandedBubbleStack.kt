@@ -106,6 +106,12 @@ class ExpandedBubbleStack internal constructor() {
 
     /** Closes the stack by clicking outside. */
     fun closeByClickingOutside() {
+        clickOutside()
+        Root.get().verifyNoExpandedBubbleIsVisible()
+    }
+
+    /** Click outside of the expanded bubble stack. */
+    fun clickOutside() {
         val gestureInsets =
             windowMetrics.windowInsets.getInsetsIgnoringVisibility(
                 WindowInsets.Type.mandatorySystemGestures() or WindowInsets.Type.displayCutout()
@@ -113,7 +119,6 @@ class ExpandedBubbleStack internal constructor() {
         val clickX = gestureInsets.left
         val clickY = gestureInsets.top
         uiDevice.click(clickX, clickY)
-        Root.get().verifyNoExpandedBubbleIsVisible()
     }
 
     /** Dismiss Manage education to proceed with expanded bubbles */
