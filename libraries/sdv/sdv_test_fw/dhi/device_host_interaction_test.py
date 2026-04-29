@@ -36,8 +36,8 @@ class VMStatusTest(unittest.TestCase):
             device_host_interaction.VMStatus.STOPPED,
         )
         self.assertEqual(
-            device_host_interaction.VMStatus.from_str('Starting'),
-            device_host_interaction.VMStatus.STARTING,
+            device_host_interaction.VMStatus.from_str('Suspended'),
+            device_host_interaction.VMStatus.SUSPENDED,
         )
 
     def test_from_str_invalid_state_returns_unknown(self):
@@ -94,21 +94,6 @@ class DhiBaseLogicTest(unittest.TestCase):
 
     def setUp(self):
         self.dhi = self.MockDHI()
-
-    def test_running_status(self):
-        self.dhi.fake_status = device_host_interaction.VMStatus.RUNNING
-        self.assertTrue(self.dhi._is_running())
-        self.assertFalse(self.dhi._is_stopped())
-
-    def test_stopped_status(self):
-        self.dhi.fake_status = device_host_interaction.VMStatus.STOPPED
-        self.assertTrue(self.dhi._is_stopped())
-        self.assertFalse(self.dhi._is_running())
-
-    def test_unknown_status(self):
-        self.dhi.fake_status = device_host_interaction.VMStatus.UNKNOWN
-        self.assertFalse(self.dhi._is_running())
-        self.assertFalse(self.dhi._is_stopped())
 
     def test_device_goes_offline_success(self):
         self.dhi._device_goes_offline()
@@ -277,8 +262,16 @@ class LocalCuttlefishTest(DhiTestCase):
 
     def test_status_return_value(self):
         self.mock_cvd_proxy.status.return_value = '[{"status": "Running"}]'
+        self.mock_adb_device.is_shell_reachable.return_value = True
         self.assertEqual(
             self.dhi.status(), device_host_interaction.VMStatus.RUNNING
+        )
+
+    def test_status_returns_suspended_when_running_but_unreachable(self):
+        self.mock_cvd_proxy.status.return_value = '[{"status": "Running"}]'
+        self.mock_adb_device.is_shell_reachable.return_value = False
+        self.assertEqual(
+            self.dhi.status(), device_host_interaction.VMStatus.SUSPENDED
         )
 
     def test_status_return_value_empty(self):

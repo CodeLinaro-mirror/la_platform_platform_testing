@@ -32,12 +32,25 @@ class DeviceHostInteractionError(signals.ControllerError):
 class VMStatus(enum.Enum):
     """Standardized status states for the device host.
 
-    The values are based on the states of a Cuttlefish Virtual Device (cvd),
-    as it serves as the reference implementation for other architectures.
+    There are other states available in cvd (e.g. Starting). However, we only
+    include those that are observable from the DHI lifecycle point of view.
+    DHI waits until an action is fully completed before returning.
+    The state transitions per action are the following:
+
+    - No action: [running]
+    - Stop: [running] -> [stopped]
+    - Start: [stopped] -> [running]
+    - Restart: [running] -> [running]
+    - Powerbtn: [suspended] -> [running]
+
+    Note on SUSPENDED: This state indicates the VM is running but the device
+    is in a paused state (e.g., Suspend-to-RAM). While this status is not
+    reported by 'cvd status', we support it to cover the full lifecycle. The
+    device is not reachable via adb() when suspended.
     """
 
-    STARTING = 'starting'
     RUNNING = 'running'
+    SUSPENDED = 'suspended'
     STOPPED = 'stopped'
     UNKNOWN = 'unknown'
 
@@ -136,22 +149,6 @@ class DeviceHostInteraction(abc.ABC):
 
         if not self._adb_device.is_shell_reachable():
             raise DeviceHostInteractionError('Device is not reachable by ADB')
-
-    def _is_running(self) -> bool:
-        """Checks if the VM is currently in the RUNNING state.
-
-        Returns:
-            True if running, False otherwise.
-        """
-        return self.status() == VMStatus.RUNNING
-
-    def _is_stopped(self) -> bool:
-        """Checks if the VM is currently in the STOPPED state.
-
-        Returns:
-            True if stopped, False otherwise.
-        """
-        return self.status() == VMStatus.STOPPED
 
     @property
     @abc.abstractmethod
