@@ -38,7 +38,6 @@ from typing import List
 from mobly import asserts
 import pexpect
 from sdv_test_fw.dhi import host_manager_factory
-from sdv_test_fw.host import qvm_manager
 from sdv_test_fw.verification import polling
 
 
@@ -66,20 +65,6 @@ class SdvBaselineHwSuspendResumeMixin:
     )
 
     # ==========================================================================
-    # Device Status Verification
-    # ==========================================================================
-
-    def _device_status(self, device):
-        host_manager = self._get_qvm_manager()
-        return host_manager.get_vm_status(device.info.qvm_guest_name)
-
-    def _device_is_suspended(self, device):
-        return self._device_status(device) == qvm_manager.QvmStatus.SUSPENDED
-
-    def _device_is_running(self, device):
-        return self._device_status(device) == qvm_manager.QvmStatus.RUNNING
-
-    # ==========================================================================
     # Power Management
     # ==========================================================================
 
@@ -89,8 +74,8 @@ class SdvBaselineHwSuspendResumeMixin:
 
         # To ensure the verification of suspend resume is reliable, we update
         # the pid of the running VM to verify it does not change after resumed.
-        host_manager = self._get_qvm_manager()
-        host_manager.update_vm_pid(guest_name)
+        qvm_manager = self._get_qvm_manager()
+        qvm_manager.update_vm_pid(guest_name)
 
         pwm_session.send_command_and_wait_for_outputs(
             self.VEPSM_POWER_STATE.format(vpm_action="power-on"),
@@ -118,9 +103,8 @@ class SdvBaselineHwSuspendResumeMixin:
         # action is vital to avoid unexpected behavior and ensure reliability in
         # suspend and resume testing.
         logging.info("Waiting for VM %s to suspend", guest_name)
-        result = polling.wait_for_true(
-            self._device_is_suspended,
-            device,
+        polling.wait_for_true(
+            device.vm.is_suspended,
             timeout=30,
             assert_msg=f"VM {guest_name} did not suspend",
         )
@@ -131,16 +115,7 @@ class SdvBaselineHwSuspendResumeMixin:
         guest_name = device.info.qvm_guest_name
         logging.info("Waking up VM %s from host.", guest_name)
 
-        host_manager = self._get_qvm_manager()
-        host_manager.powerbtn(guest_name)
-
-        logging.info("Waiting for VM %s to wake up.", guest_name)
-        result = polling.wait_for_true(
-            self._device_is_running,
-            device,
-            timeout=30,
-            assert_msg=f"{guest_name} did not resume",
-        )
+        device.vm.powerbtn()
 
         try:
             pwm_session.expect_outputs([
@@ -167,8 +142,9 @@ class SdvBaselineHwSuspendResumeMixin:
             f"Verify VM has not been silently restarted to ensure the"
             f" reliability of test"
         )
-        current_pid = host_manager.get_current_vm_pid(guest_name)
-        stored_pid = host_manager.get_stored_vm_pid(guest_name)
+        qvm_manager = self._get_qvm_manager()
+        current_pid = qvm_manager.get_current_vm_pid(guest_name)
+        stored_pid = qvm_manager.get_stored_vm_pid(guest_name)
         asserts.assert_equal(
             current_pid,
             stored_pid,
