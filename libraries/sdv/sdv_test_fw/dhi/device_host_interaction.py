@@ -155,6 +155,22 @@ class DeviceHostInteraction(abc.ABC):
         if not self._adb_device.is_shell_reachable():
             raise DeviceHostInteractionError('Device is not reachable by ADB')
 
+    def is_running(self) -> bool:
+        """Checks if the VM is currently in the RUNNING state.
+
+        Returns:
+            True if running, False otherwise.
+        """
+        return self.status() == VMStatus.RUNNING
+
+    def is_suspended(self) -> bool:
+        """Checks if the VM is currently in the SUSPENDED state.
+
+        Returns:
+            True if suspended, False otherwise.
+        """
+        return self.status() == VMStatus.SUSPENDED
+
     @property
     @abc.abstractmethod
     def implementation_info(self) -> str:
@@ -229,6 +245,9 @@ class DeviceHostInteraction(abc.ABC):
 
         Awakes a suspended device or does nothing if the device is not
         suspended.
+
+        The internal logic ensures the VM is awake and responsive before
+        returning.
 
         Raises:
             DeviceHostInteractionError: There is any error while triggering

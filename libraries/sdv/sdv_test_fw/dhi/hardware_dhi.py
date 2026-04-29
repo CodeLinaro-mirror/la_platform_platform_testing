@@ -13,10 +13,46 @@
 # limitations under the License.
 
 from sdv_test_fw.dhi import device_host_interaction
+from sdv_test_fw.host import qvm_manager
+from sdv_test_fw.verification import polling
 
 
 class HardwareDHI(device_host_interaction.DeviceHostInteraction):
     """Implements device interaction with Hardware."""
+
+    # Map QNX hypervisor states to standardized DHI states
+    _STATUS_MAP = {
+        qvm_manager.QvmStatus.RUNNING: device_host_interaction.VMStatus.RUNNING,
+        qvm_manager.QvmStatus.SUSPENDED: (
+            device_host_interaction.VMStatus.SUSPENDED
+        ),
+        qvm_manager.QvmStatus.NOT_AVAILABLE: (
+            device_host_interaction.VMStatus.STOPPED
+        ),
+        qvm_manager.QvmStatus.UNKNOWN: device_host_interaction.VMStatus.UNKNOWN,
+    }
+
+    def _device_wakes_up(self):
+        """Waits for the device to wake up.
+
+        Polls the VM status until it is running. Status manager in HW takes
+        into consideration the SUSPENDED state without having to rely on ADB
+        responsiveness. We consider the device has woken up if the VM is
+        running again.
+
+        Raises:
+            DeviceHostInteractionError: If the device fails to wake up within
+            the timeout period.
+        """
+        self.log.info('Waiting for VM to wake up')
+
+        # Ensure VM is not Suspended anymore: [Suspended] -> [Running]
+        polling.wait_for_true_or_raise_exception(
+            self.is_running,
+            exception_msg='Device did not wake up after powerbtn',
+            exception_class=device_host_interaction.DeviceHostInteractionError,
+            timeout=30,
+        )
 
     @property
     def implementation_info(self):
@@ -51,11 +87,44 @@ class HardwareDHI(device_host_interaction.DeviceHostInteraction):
 
         self._prepared = True
 
+    def status(self) -> device_host_interaction.VMStatus:
+        self.log.info('Checking status of VM')
+        try:
+            qvm_status = self._host_manager.get_vm_status(
+                self._device_info.qvm_guest_name
+            )
+
+            status = self._STATUS_MAP.get(
+                qvm_status, device_host_interaction.VMStatus.UNKNOWN
+            )
+
+            self.log.info('VM status: %s', status)
+            return status
+
+        except qvm_manager.QvmManagerError as e:
+            raise device_host_interaction.DeviceHostInteractionError(
+                f'Failed to get status for HW VM: {e}'
+            ) from e
+
+    def powerbtn(self):
+        if not self._prepared:
+            raise device_host_interaction.DeviceHostInteractionError(
+                'powerbtn requires VM preparation. Ensure to call prepare() '
+                'once in setup before using.'
+            )
+        self.log.info('Powerbtn event in VM')
+        try:
+            self._host_manager.powerbtn(self._device_info.qvm_guest_name)
+        except qvm_manager.QvmManagerError as e:
+            raise device_host_interaction.DeviceHostInteractionError(
+                f'Failed to trigger power button on HW VM: {e}'
+            ) from e
+
+        self._device_wakes_up()
+        # TODO(b/512371678): Call also _device_goes_online_and_responds()
+
     # Not implemented methods must raise an error to ensure they are not used.
     # Move methods up once supported.
-    def status(self) -> device_host_interaction.VMStatus:
-        self._not_implemented_error('status')
-
     def stop(self):
         self._not_implemented_error('stop')
 
@@ -64,6 +133,3 @@ class HardwareDHI(device_host_interaction.DeviceHostInteraction):
 
     def restart(self):
         self._not_implemented_error('restart')
-
-    def powerbtn(self):
-        self._not_implemented_error('powerbtn')
