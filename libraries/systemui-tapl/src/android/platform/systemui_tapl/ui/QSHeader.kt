@@ -100,10 +100,7 @@ class QSHeader internal constructor() {
 
     /** Verifies that silent icon is visible. */
     fun verifySilentIconIsVisible() {
-        By.pkg("com.android.systemui")
-            .clazz("android.widget.ImageView")
-            .desc("Ringer silent.")
-            .assertVisible(SHORT_WAIT)
+        By.pkg("com.android.systemui").desc("Ringer silent.").assertVisible(SHORT_WAIT)
     }
 
     private fun String.assertVisible() = sysuiResSelector(this).assertVisible(timeout = SHORT_WAIT)

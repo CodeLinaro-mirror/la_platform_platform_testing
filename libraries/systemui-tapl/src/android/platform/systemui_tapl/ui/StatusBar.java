@@ -243,7 +243,6 @@ public class StatusBar {
     public void verifyAlarmIconIsVisible() {
         DeviceHelpers.waitForObj(
                 By.pkg("com.android.systemui")
-                        .clazz("android.widget.ImageView")
                         .descContains(ALARM_ICON_DESC_PREFIX_STRING),
                 SHORT_WAIT,
                 () -> "Alarm icon should be visible.");
