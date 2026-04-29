@@ -1,0 +1,18 @@
+package {
+    default_applicable_licenses: ["Android-Apache-2.0"],
+}
+
+android_test {
+    name: "uiautomator-accessibility-tests",
+    srcs: ["src/**/*.kt"],
+    team: "trendy_team_framework_accessibility",
+    static_libs: [
+        "androidx.test.ext.junit",
+        "androidx.test.runner",
+        "truth",
+        "uiautomator-accessibility",
+        "microbenchmark-device-lib",
+    ],
+    test_suites: ["general-tests"],
+    manifest: "AndroidManifest.xml",
+}
