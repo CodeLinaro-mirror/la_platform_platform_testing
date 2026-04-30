@@ -23,12 +23,15 @@ import android.platform.test.rule.Orientation.PORTRAIT
 import android.platform.test.rule.RotationUtils.clearOrientationOverride
 import android.platform.test.rule.RotationUtils.setOrientationOverride
 import android.platform.test.util.HealthTestingUtils.waitForValueToSettle
+import android.platform.uiautomatorhelpers.DeviceHelpers.uiDevice
 import android.platform.uiautomatorhelpers.WaitUtils.ensureThat
 import android.util.Log
-import androidx.test.InstrumentationRegistry
+import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.UiDevice
 import com.android.launcher3.tapl.LauncherInstrumentation
+import com.android.launcher3.tapl.LauncherProcessInfo
 import java.time.Duration
+import org.junit.rules.TestWatcher
 import org.junit.runner.Description
 
 /** Locks the orientation in Landscape before starting the test, and goes back to natural after. */
@@ -88,11 +91,10 @@ private val UiDevice.stableOrientation: Orientation
         )
 
 /** Uses launcher rect to decide which rotation to apply to match [expectedOrientation]. */
-sealed class BaseOrientationRule constructor(private val expectedOrientation: Orientation) :
-    TestWatcher() {
+sealed class BaseOrientationRule(private val expectedOrientation: Orientation) : TestWatcher() {
 
     private val launcherInstrumentationAvailable =
-        LauncherInstrumentation.isAvailable(uiDevice.getLauncherPackageName())
+        LauncherProcessInfo.isAvailable(uiDevice.getLauncherPackageName())
 
     override fun starting(description: Description) {
         setOrientationOverride(
@@ -180,7 +182,7 @@ object RotationUtils {
     private fun setEnableLauncherRotation(enable: Boolean) {
         // Launcher is only allowed to enable rotation when the device in test harness mode.
         if (ActivityManager.isRunningInTestHarness()) {
-            launcher.setEnableRotation(enable)
+            launcher.launcherProcessInfo.setEnableRotation(enable)
         }
     }
 

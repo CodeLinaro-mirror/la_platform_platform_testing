@@ -15,7 +15,9 @@
  */
 package android.platform.test.rule
 
+import android.platform.test.rule.TaskbarModeSwitchRule.TaskbarMode
 import com.android.launcher3.tapl.LauncherInstrumentation
+import org.junit.rules.TestWatcher
 import org.junit.runner.Description
 
 /**
@@ -25,22 +27,22 @@ import org.junit.runner.Description
 class TaskbarModeSwitchRule(private val taskbarMode: TaskbarMode) : TestWatcher() {
 
     private val launcher = LauncherInstrumentation()
-    private val wasTransientTaskbar = launcher.isTransientTaskbar
+    private val wasTransientTaskbar = launcher.launcherProcessInfo.isTransientTaskbar
 
     override fun starting(description: Description?) {
-        launcher.enableDebugTracing()
+        launcher.launcherProcessInfo.enableDebugTracing()
         setAndAssertTaskbarMode(isTransient = taskbarMode == TaskbarMode.TRANSIENT)
     }
 
     override fun finished(description: Description?) {
-        launcher.disableDebugTracing()
+        launcher.launcherProcessInfo.disableDebugTracing()
         setAndAssertTaskbarMode(isTransient = wasTransientTaskbar)
     }
 
     private fun setAndAssertTaskbarMode(isTransient: Boolean) {
-        launcher.enableTransientTaskbar(isTransient)
-        launcher.recreateTaskbar()
-        val actualIsTransient = launcher.isTransientTaskbar
+        launcher.launcherProcessInfo.enableTransientTaskbar(isTransient)
+        launcher.launcherProcessInfo.recreateTaskbar()
+        val actualIsTransient = launcher.launcherProcessInfo.isTransientTaskbar
         assert(actualIsTransient == isTransient) {
             "Taskbar mode did not get set properly." +
                 "\n\tExpected isTransient= $isTransient" +
