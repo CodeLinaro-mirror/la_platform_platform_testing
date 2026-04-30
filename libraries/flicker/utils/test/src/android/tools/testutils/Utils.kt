@@ -23,6 +23,7 @@ import android.tools.Timestamps
 import android.tools.io.Reader
 import android.tools.io.ResultArtifactDescriptor
 import android.tools.io.RunStatus
+import android.tools.io.TraceType
 import android.tools.rules.StopAllTracesRule
 import android.tools.testrules.CacheCleanupRule
 import android.tools.testrules.InitializeCrossPlatformRule
@@ -227,7 +228,11 @@ fun createDefaultArtifactBuilder(
     testIdentifier: String,
     status: RunStatus,
     outputDir: File = createTempDirectory().toFile(),
-    files: Map<ResultArtifactDescriptor, File> = emptyMap(),
+    files: Map<ResultArtifactDescriptor, File> =
+        mapOf(
+            ResultArtifactDescriptor(TraceType.WM) to File.createTempFile("test", ""),
+            ResultArtifactDescriptor(TraceType.EVENT_LOG) to File.createTempFile("test", ""),
+        ),
 ) =
     ArtifactBuilder()
         .withName(testIdentifier)

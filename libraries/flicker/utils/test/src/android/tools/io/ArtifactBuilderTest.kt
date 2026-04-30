@@ -86,9 +86,21 @@ class ArtifactBuilderTest {
 
     @Test
     fun buildArtifactAvoidDuplicate() {
-        val builder = createDefaultArtifactBuilder(TEST_SCENARIO_KEY, RunStatus.RUN_FAILED)
-        val artifact1 = builder.build()
-        val artifact2 = builder.build()
+        val outputDir = kotlin.io.path.createTempDirectory().toFile()
+        val builder1 =
+            createDefaultArtifactBuilder(
+                TEST_SCENARIO_KEY,
+                RunStatus.RUN_FAILED,
+                outputDir = outputDir,
+            )
+        val artifact1 = builder1.build()
+        val builder2 =
+            createDefaultArtifactBuilder(
+                TEST_SCENARIO_KEY,
+                RunStatus.RUN_FAILED,
+                outputDir = outputDir,
+            )
+        val artifact2 = builder2.build()
 
         Truth.assertWithMessage("Artifact 1 exists").that(artifact1.file.exists()).isTrue()
         Truth.assertWithMessage("Artifact 2 exists").that(artifact2.file.exists()).isTrue()
@@ -102,9 +114,10 @@ class ArtifactBuilderTest {
 
     @Test
     fun buildTwoArtifactsThatAreDifferentWithSameStatus() {
-        val builder = createDefaultArtifactBuilder(TEST_SCENARIO_KEY, RunStatus.RUN_FAILED)
-        val artifact1 = builder.build()
-        val artifact2 = builder.build()
+        val artifact1 =
+            createDefaultArtifactBuilder(TEST_SCENARIO_KEY, RunStatus.RUN_FAILED).build()
+        val artifact2 =
+            createDefaultArtifactBuilder(TEST_SCENARIO_KEY, RunStatus.RUN_FAILED).build()
 
         Truth.assertWithMessage("Artifacts are equal").that(artifact1).isNotEqualTo(artifact2)
     }
@@ -123,7 +136,9 @@ class ArtifactBuilderTest {
         ArtifactBuilder()
             .withName(TEST_SCENARIO_KEY)
             .withOutputDir(createTempDirectory().toFile())
-            .withFiles(emptyMap())
+            .withFiles(
+                mapOf(ResultArtifactDescriptor(TraceType.WM) to File.createTempFile("test", ""))
+            )
             .build()
     }
 
@@ -132,7 +147,9 @@ class ArtifactBuilderTest {
         ArtifactBuilder()
             .withOutputDir(createTempDirectory().toFile())
             .withStatus(RunStatus.RUN_FAILED)
-            .withFiles(emptyMap())
+            .withFiles(
+                mapOf(ResultArtifactDescriptor(TraceType.WM) to File.createTempFile("test", ""))
+            )
             .build()
     }
 
@@ -141,6 +158,18 @@ class ArtifactBuilderTest {
         ArtifactBuilder()
             .withName(TEST_SCENARIO_KEY)
             .withStatus(RunStatus.RUN_FAILED)
+            .withFiles(
+                mapOf(ResultArtifactDescriptor(TraceType.WM) to File.createTempFile("test", ""))
+            )
+            .build()
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun failArtifactWithoutFiles() {
+        ArtifactBuilder()
+            .withName(TEST_SCENARIO_KEY)
+            .withStatus(RunStatus.RUN_FAILED)
+            .withOutputDir(createTempDirectory().toFile())
             .withFiles(emptyMap())
             .build()
     }

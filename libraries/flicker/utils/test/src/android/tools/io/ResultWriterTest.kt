@@ -56,9 +56,7 @@ class ResultWriterTest {
         outputFileName(RunStatus.RUN_EXECUTED).deleteIfExists()
         val writer = newTestResultWriter()
         val result = writer.write()
-        Truth.assertThat(result.artifacts).hasLength(1)
-        val path = File(result.artifacts.first().absolutePath)
-        Truth.assertWithMessage("File exists").that(path.exists()).isTrue()
+        Truth.assertThat(result.artifacts).hasLength(0)
         Truth.assertWithMessage("Transition start time")
             .that(result.transitionTimeRange.start)
             .isEqualTo(Timestamps.min())
@@ -73,7 +71,10 @@ class ResultWriterTest {
     fun writesUndefinedFile() {
         outputFileName(RunStatus.RUN_EXECUTED).deleteIfExists()
         val writer =
-            ResultWriter().withName(TEST_SCENARIO_KEY).withOutputDir(createTempDirectory().toFile())
+            ResultWriter()
+                .withName(TEST_SCENARIO_KEY)
+                .withOutputDir(createTempDirectory().toFile())
+                .addTraceResult(TraceType.WM, File.createTempFile("test", ""))
         val result = writer.write()
         Truth.assertThat(result.artifacts).hasLength(1)
         val path = File(result.artifacts.first().absolutePath)
@@ -83,7 +84,10 @@ class ResultWriterTest {
     @Test
     fun writesRunCompleteFile() {
         outputFileName(RunStatus.RUN_EXECUTED).deleteIfExists()
-        val writer = newTestResultWriter().setRunComplete()
+        val writer =
+            newTestResultWriter()
+                .addTraceResult(TraceType.WM, File.createTempFile("test", ""))
+                .setRunComplete()
         val result = writer.write()
         Truth.assertThat(result.artifacts).hasLength(1)
         val path = File(result.artifacts.first().absolutePath)
@@ -93,7 +97,10 @@ class ResultWriterTest {
     @Test
     fun writesRunFailureFile() {
         outputFileName(RunStatus.RUN_FAILED).deleteIfExists()
-        val writer = newTestResultWriter().setRunFailed(EXPECTED_FAILURE)
+        val writer =
+            newTestResultWriter()
+                .addTraceResult(TraceType.WM, File.createTempFile("test", ""))
+                .setRunFailed(EXPECTED_FAILURE)
         val result = writer.write()
         Truth.assertThat(result.artifacts).hasLength(1)
         val path = File(result.artifacts.first().absolutePath)
@@ -107,6 +114,7 @@ class ResultWriterTest {
     fun writesTransitionTime() {
         val writer =
             newTestResultWriter()
+                .addTraceResult(TraceType.WM, File.createTempFile("test", ""))
                 .setTransitionStartTime(TestTraces.TIME_5)
                 .setTransitionEndTime(TestTraces.TIME_10)
 
