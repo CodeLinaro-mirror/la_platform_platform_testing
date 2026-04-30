@@ -573,6 +573,36 @@ public class MediaCenterHelperImpl extends AbstractStandardAppHelper implements 
 
     /** {@inheritDoc} */
     @Override
+    public void openUsingAppGrid() {
+        // TODO(b/503201901): Use UI interaction via AppGrid for physical devices.
+        // Note: This logic is incompatible with Cuttlefish (CF) environments.
+        mAppGridHelper.get().open();
+        getSpectatioUiUtil().waitForIdle();
+        String searchName = getActionFromConfig(AutomotiveConfigConstants.TEST_MEDIA_APP_NAME);
+        BySelector selector =
+                getUiElementFromConfig(AutomotiveConfigConstants.TEST_MEDIA_APP_SELECTOR);
+        try {
+            mAppGridHelper.get().openApp(searchName);
+        } catch (RuntimeException e) {
+            Log.w(
+                    LOG_TAG,
+                    String.format(
+                            "Failed to open app with name '%s', trying selector.", searchName));
+            UiObject2 appIcon = getSpectatioUiUtil().findUiObject(selector);
+            if (appIcon != null) {
+                appIcon.click();
+            } else {
+                throw new RuntimeException(
+                        String.format(
+                                "Could not find Media App using name '%s' or selector '%s'.",
+                                searchName, selector),
+                        e);
+            }
+        }
+    }
+
+    /** {@inheritDoc} */
+    @Override
     public void waitUntilTheElementPresent(String elementText) {
         BySelector elementSelector = By.text(elementText);
         getSpectatioUiUtil().waitForUiObject(elementSelector);

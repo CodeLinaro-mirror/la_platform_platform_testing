@@ -435,6 +435,14 @@ public interface IAutoMediaHelper extends IAppHelper, Scrollable {
     /**
      * Setup expectations: on home screen.
      *
+     * <p>This method is used to open the Test Media App via App Grid using partial text matching
+     * to handle UI artifacts (e.g., '❄❄ Te❄t❄ Media A...') on physical devices.
+     */
+    void openUsingAppGrid();
+
+    /**
+     * Setup expectations: on home screen.
+     *
      * <p>This method is used to open Test Media screen.
      */
     void openTestMediaApp();

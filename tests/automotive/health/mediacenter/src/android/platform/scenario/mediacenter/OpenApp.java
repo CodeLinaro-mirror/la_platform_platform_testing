@@ -32,6 +32,6 @@ public class OpenApp {
 
     @Test
     public void testOpen() {
-        sHelper.get().open();
+        sHelper.get().openUsingAppGrid();
     }
 }
