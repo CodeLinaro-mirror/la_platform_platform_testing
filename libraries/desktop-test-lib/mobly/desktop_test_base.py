@@ -28,6 +28,8 @@ from chromiumos.test.lab.api import pasit_host_pb2
 from lib.pasit.passport import passport_host
 from lib.pasit.android import android_pasit_device
 
+from desktop_test_lib.mobly.vkms_controller import VkmsController
+
 # Set up logging for the module
 _LOG = logging.getLogger(__name__)
 
@@ -131,6 +133,9 @@ class DesktopTestBase(base_instrumentation_test.BaseInstrumentationTestClass):
                     'No monitor present in testbed'
                 )
 
+        self.vkms_controller = VkmsController(self.dut)
+        self.vkms_controller.setup_if_needed()
+
     def setup_test(self) -> None:
         """Run before every mobly test."""
         self.overall_result = OverallResult.PASS
@@ -148,6 +153,12 @@ class DesktopTestBase(base_instrumentation_test.BaseInstrumentationTestClass):
         if self.passport_host:
             self.passport_host.reset()
         super().teardown_test()
+
+    def teardown_class(self):
+        """Teardown class."""
+        if hasattr(self, 'vkms_controller'):
+            self.vkms_controller.teardown()
+        super().teardown_class()
 
     def assert_overall_result(self):
         """Verifies the overall test status. Usually used at the end of the mobly test."""

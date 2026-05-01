@@ -41,9 +41,9 @@ data class PhysicalDisplayDevice(val d: DisplayDevice) : DisplayDevice by d
  *   mode, the test will use [HumanDialog] to prompt the user to manually connect or disconnect
  *   physical displays to match the [PeripheralsRequest]. This is useful for testing with actual
  *   physical hardware.
- * - **Automated with VKMS:** This mode is currently not implemented, as `checkVkms()` always
- *   returns `false`. The intention is to use a Virtual Kernel Mode Setting (VKMS) driver to
- *   automate the simulation of physical displays.
+ * - **Automated with VKMS:** This mode expects that VKMS is already initialized on the host
+ *   (e.g., by host-side test setup). The controller checks if VKMS is initialized and uses it
+ *   to simulate physical displays.
  * - **Handling `PeripheralType.PHYSICAL_OR_SIMULATED`:** When a [PeripheralsRequest] includes
  *   peripherals of type `PHYSICAL_OR_SIMULATED`, this controller will attempt to find and match
  *   actual physical displays. If a `PeripheralType.PHYSICAL` is also requested, and no matching
@@ -55,8 +55,11 @@ class PhysicalDeviceController : PeripheralsController {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private var optionsProvider = DesktopTestOptionsProvider.getInstance()
     private val displayMonitor = DisplayMonitor(TAG, optionsProvider.allowDisablingDisplays())
-    private val isAutomatedWithVkms = checkVkms()
+    private val vkmsController = VkmsController()
+    private val isAutomatedWithVkms = vkmsController.isInitialized()
     private var currentDisplaysPeripherals: List<Pair<DisplayPeripheral, Display>>? = null
+
+    private val displayFilter: (Display) -> Boolean = { it.displayId != Display.DEFAULT_DISPLAY }
 
     fun close() = displayMonitor.close()
 
@@ -79,6 +82,7 @@ class PhysicalDeviceController : PeripheralsController {
                 /*isWaitingForCondition=*/ false,
                 displayPeripherals,
                 /*isSimulated=*/ false,
+                displayFilter = displayFilter
             )
 
         if (mustRunTest) {
@@ -192,7 +196,10 @@ class PhysicalDeviceController : PeripheralsController {
 
     private fun sendPeripheralsRequest(displayPeripherals: List<DisplayPeripheral>) {
         if (isAutomatedWithVkms) {
-            // TODO(449940785)
+            vkmsController.disconnectAllPeripherals()
+            displayPeripherals.forEach { peripheral ->
+                vkmsController.connectDisplay(peripheral.size)
+            }
         } else {
             val displaySettings =
                 displayPeripherals.joinToString(separator = ";") {
@@ -213,6 +220,7 @@ class PhysicalDeviceController : PeripheralsController {
                     isWaitingForCondition,
                     peripherals,
                     /*isSimulated=*/ false,
+                    displayFilter = displayFilter
                 ) != null
             if (result) {
                 // If condition is satisfied - unblock the dialog
@@ -220,9 +228,6 @@ class PhysicalDeviceController : PeripheralsController {
             }
             result
         }
-
-    // TODO(449940785)
-    private fun checkVkms() = false
 
     object HumanDialog {
         fun unblock() {
