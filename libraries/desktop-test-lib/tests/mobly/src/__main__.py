@@ -14,6 +14,7 @@
 
 from mobly import suite_runner
 from .peripheral_device_test import PeripheralDeviceTest
+from .display_mode_downgrade_test import DisplayModeDowngradeTest
 
 if __name__ == '__main__':
-  suite_runner.run_suite([PeripheralDeviceTest])
+  suite_runner.run_suite([PeripheralDeviceTest, DisplayModeDowngradeTest])
