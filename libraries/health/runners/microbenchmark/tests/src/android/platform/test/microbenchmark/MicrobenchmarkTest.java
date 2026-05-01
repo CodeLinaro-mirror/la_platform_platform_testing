@@ -1016,7 +1016,7 @@ public final class MicrobenchmarkTest {
     }
 
     @Test
-    public void testTrackRuleCounts() throws InitializationError {
+    public void testTrackRuleCountsAndDurations() throws InitializationError {
         android.app.Instrumentation mockInstrumentation =
                 Mockito.mock(android.app.Instrumentation.class);
         Context mockContext = Mockito.mock(Context.class);
@@ -1043,15 +1043,33 @@ public final class MicrobenchmarkTest {
             long ruleCount = 0;
             long tightRuleCount = 0;
 
+            boolean foundClassRuleDuration = false;
+            boolean foundRuleDuration = false;
+            boolean foundTightRuleDuration = false;
+
             for (Bundle b : capturedBundles) {
                 classRuleCount += b.getLong("class_rule_MyTestWatcher_count", 0);
                 ruleCount += b.getLong("rule_MyTestWatcher_count", 0);
                 tightRuleCount += b.getLong("tight_rule_MyTestWatcher_count", 0);
+
+                if (b.containsKey("cb_health_atClassRule_MyTestWatcher_duration_ms")) {
+                    foundClassRuleDuration = true;
+                }
+                if (b.containsKey("cb_health_atRule_MyTestWatcher_duration_ms")) {
+                    foundRuleDuration = true;
+                }
+                if (b.containsKey("cb_health_atTightRule_MyTestWatcher_duration_ms")) {
+                    foundTightRuleDuration = true;
+                }
             }
 
             assertEquals("Expected class rule count", 1, classRuleCount);
             assertEquals("Expected rule count", 2, ruleCount);
             assertEquals("Expected tight rule count", 2, tightRuleCount);
+
+            assertTrue("Expected class rule duration", foundClassRuleDuration);
+            assertTrue("Expected rule duration", foundRuleDuration);
+            assertTrue("Expected tight rule duration", foundTightRuleDuration);
 
         } finally {
             InstrumentationRegistry.registerInstance(originalInstrumentation, originalArguments);

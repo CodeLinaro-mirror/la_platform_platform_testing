@@ -252,9 +252,14 @@ public class Microbenchmark extends BlockJUnit4ClassRunner {
                         } finally {
                             long duration = SystemClock.uptimeMillis() - startTime;
                             Map<String, Long> metrics = new HashMap<>();
+                            String methodName = describeChild(method).getMethodName();
+                            if (methodName != null) {
+                                methodName = methodName.replace("$", "_");
+                            } else {
+                                methodName = method.getName();
+                            }
                             metrics.put(
-                                    "cb_health_atTest_" + method.getName() + "_duration_ms",
-                                    duration);
+                                    "cb_health_atTest_" + methodName + "_duration_ms", duration);
                             collectTestRuleCounts(test, metrics);
                             reportMetrics(metrics);
                         }
@@ -266,7 +271,8 @@ public class Microbenchmark extends BlockJUnit4ClassRunner {
         List<TestRule> tightMethodRules =
                 getTestClass().getAnnotatedFieldValues(test, TightMethodRule.class, TestRule.class);
         for (TestRule tightMethodRule : tightMethodRules) {
-            start = tightMethodRule.apply(start, describeChild(method));
+            TestRule wrappedRule = new MetricTrackingRule(tightMethodRule, "atTightRule");
+            start = wrappedRule.apply(start, describeChild(method));
         }
         return start;
     }
@@ -401,6 +407,12 @@ public class Microbenchmark extends BlockJUnit4ClassRunner {
         testRules.add(new DynamicRuleChain(DYNAMIC_INNER_TEST_RULES_OPTION, mArguments));
         testRules.addAll(getTestRules(target));
         testRules.add(new DynamicRuleChain(DYNAMIC_OUTER_TEST_RULES_OPTION, mArguments));
+
+        List<TestRule> metricTrackingTestRules = new ArrayList<>();
+        for (TestRule rule : testRules) {
+            metricTrackingTestRules.add(new MetricTrackingRule(rule, "atRule"));
+        }
+
         // Apply legacy MethodRules, if they don't overlap with TestRules.
         for (org.junit.rules.MethodRule each : rules(target)) {
             if (!testRules.contains(each)) {
@@ -408,7 +420,7 @@ public class Microbenchmark extends BlockJUnit4ClassRunner {
             }
         }
         // Apply modern, method-level TestRules in outer statements.
-        result = new RunRules(result, testRules, describeChild(method));
+        result = new RunRules(result, metricTrackingTestRules, describeChild(method));
         return result;
     }
 
@@ -439,7 +451,13 @@ public class Microbenchmark extends BlockJUnit4ClassRunner {
         classRules.add(new DynamicRuleChain(DYNAMIC_INNER_CLASS_RULES_OPTION, mArguments));
         classRules.addAll(super.classRules());
         classRules.add(new DynamicRuleChain(DYNAMIC_OUTER_CLASS_RULES_OPTION, mArguments));
-        return classRules;
+
+        List<TestRule> metricTrackingClassRules = new ArrayList<>();
+        for (TestRule rule : classRules) {
+            metricTrackingClassRules.add(new MetricTrackingRule(rule, "atClassRule"));
+        }
+
+        return metricTrackingClassRules;
     }
 
     /**
