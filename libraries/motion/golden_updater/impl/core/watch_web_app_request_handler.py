@@ -105,7 +105,7 @@ class WatchWebAppRequestHandler(http.server.BaseHTTPRequestHandler):
         if parsed.path == "/service/goldens/refresh":
             self.service_refresh_goldens(message["clear"])
         elif parsed.path == '/service/presubmit/tests':
-            self.service_presubmit_artifact_list(message["invocation_id"])
+            self.service_presubmit_artifact_list(message["invocation_id"], message.get("page_token"))
         elif parsed.path == '/service/presubmit/artifact':
             self.service_fetch_artifacts(message["resource_id"])
         elif parsed.path == "/service/config/mode":
@@ -171,10 +171,8 @@ class WatchWebAppRequestHandler(http.server.BaseHTTPRequestHandler):
     def fetch_gerrit_artifacts(self, linkPairs):
         golden_list = WatchWebAppRequestHandler.service.fetch_gerrit_artifacts(linkPairs)
 
-        # Sort by goldenName first (ascending), then by testTime (descending)
-        # to ensure newest runs are on top with consistent alphabetical order within.
+        # Sort golden list by goldenName if available, else by its keys
         golden_list.sort(key=lambda x: x.get("goldenName") or str(x))
-        golden_list.sort(key=lambda x: x.get("testTime") or "", reverse=True)
 
         testEntity = TestEntity(goldens_list=golden_list)
         WatchWebAppRequestHandler.test_entity_cache[GoldenWatcherTypes.GERRIT.value] = testEntity
@@ -189,10 +187,8 @@ class WatchWebAppRequestHandler(http.server.BaseHTTPRequestHandler):
         for golden in WatchWebAppRequestHandler.test_entity.golden_watcher.cached_goldens.values():
             goldens_list.append(self.create_golden_data(golden))
 
-        # Sort by goldenName first (ascending), then by testTime (descending)
-        # to ensure newest runs are on top with consistent alphabetical order within.
+        # Sort the goldens list by goldenName to ensure consistent UI order
         goldens_list.sort(key=lambda x: x.get("goldenName") or "")
-        goldens_list.sort(key=lambda x: x.get("testTime") or "", reverse=True)
 
         # Update the goldens list
         WatchWebAppRequestHandler.test_entity.goldens_list = goldens_list
@@ -234,11 +230,24 @@ class WatchWebAppRequestHandler(http.server.BaseHTTPRequestHandler):
 
         return golden_data
 
-    def service_presubmit_artifact_list(self, invocation_id):
+    def service_presubmit_artifact_list(self, invocation_id, page_token=None):
         try:
-            golden_watcher, presubmit_fetch_client, test_artifact_list = (
-                WatchWebAppRequestHandler.service.service_presubmit_artifact_list(invocation_id)
+            print(f"UI requested presubmit artifacts for invocation: {invocation_id} (token={page_token})")
+
+            # Reuse existing client if it's the same invocation
+            existing_entity = WatchWebAppRequestHandler.test_entity
+            if page_token and existing_entity and existing_entity.download_client:
+                if hasattr(existing_entity.download_client, '_invocation_id') and \
+                   existing_entity.download_client._invocation_id == invocation_id:
+                    print("Reusing existing download client for incremental fetch.")
+                    incremental_data = existing_entity.download_client.list_presubmit_test_artifacts(page_token=page_token)
+                    self.serve_presubmit_data(incremental_data)
+                    return
+
+            golden_watcher, presubmit_fetch_client, incremental_data = (
+                WatchWebAppRequestHandler.service.service_presubmit_artifact_list(invocation_id, page_token=page_token)
             )
+
             WatchWebAppRequestHandler.test_entity = TestEntity(
                 golden_watcher=golden_watcher,
                 download_client=presubmit_fetch_client
@@ -246,28 +255,44 @@ class WatchWebAppRequestHandler(http.server.BaseHTTPRequestHandler):
             WatchWebAppRequestHandler.test_entity_cache[
                 GoldenWatcherTypes.PRESUBMIT.value] = WatchWebAppRequestHandler.test_entity
 
-            self.serve_presubmit_data(test_artifact_list)
+            self.serve_presubmit_data(incremental_data)
         except requests.exceptions.RequestException as exception:
+            print(f"RequestException in presubmit_artifact_list: {exception}")
             if exception.response.status_code == 500:
                 self.send_error_with_message(503, str(exception))
             else:
                 self.send_error_with_message(exception.response.status_code, str(exception))
         except Exception as exception:
+            print(f"Exception in presubmit_artifact_list: {exception}")
             self.send_error_with_message(500, str(exception))
 
-    def serve_presubmit_data(self, test_list):
+    def serve_presubmit_data(self, incremental_data):
+        test_list = incremental_data.get("tests", [])
+        next_page_token = incremental_data.get("nextPageToken")
+
         presubmit_data = []
         for test in test_list:
             presubmit_data_json = {}
-            presubmit_data_json["testname"] = test
+            presubmit_data_json["testname"] = test.get("testname")
+            presubmit_data_json["status"] = test.get("status", "UNKNOWN")
             presubmit_data.append(presubmit_data_json)
 
-        # Sort presubmit data by testname
-        presubmit_data.sort(key=lambda x: x.get("testname") or "")
+        # Append to existing list if we have one
+        if WatchWebAppRequestHandler.test_entity:
+            if not hasattr(WatchWebAppRequestHandler.test_entity, 'goldens_list') or not WatchWebAppRequestHandler.test_entity.goldens_list:
+                WatchWebAppRequestHandler.test_entity.goldens_list = []
 
-        # Update the goldens list
-        WatchWebAppRequestHandler.test_entity.goldens_list = presubmit_data
-        self.send_json(presubmit_data)
+            # For incremental UI, we might want to return only NEW ones
+            # But the backend state should keep the full list.
+            WatchWebAppRequestHandler.test_entity.goldens_list.extend(presubmit_data)
+
+        response_data = {
+            "tests": presubmit_data,
+            "nextPageToken": next_page_token
+        }
+
+        print(f"Serving {len(presubmit_data)} tests (has next token: {next_page_token is not None})")
+        self.send_json(response_data)
 
     def service_fetch_artifacts(self, test_name):
         try:
@@ -279,11 +304,13 @@ class WatchWebAppRequestHandler(http.server.BaseHTTPRequestHandler):
             else:
                 self.send_error_with_message(404, error)
         except requests.exceptions.RequestException as exception:
+            print(f"RequestException in fetch_artifacts: {exception}")
             if exception.response.status_code == 500:
                 self.send_error_with_message(503, str(exception))
             else:
                 self.send_error_with_message(exception.response.status_code, str(exception))
         except Exception as exception:
+            print(f"Exception in fetch_artifacts: {exception}")
             self.send_error_with_message(500, str(exception))
 
     def get_available_modes(self):

@@ -14,6 +14,7 @@
 #
 
 import unittest
+import os
 from unittest.mock import patch, MagicMock
 from impl.golden_watchers.presubmit_golden_watcher import PresubmitGoldenWatcher
 
@@ -38,10 +39,16 @@ class PresubmitGoldenWatcherTest(unittest.TestCase):
         mock_makedirs.assert_called_with(self.temp_dir, exist_ok=True)
 
     @patch("impl.golden_watchers.presubmit_golden_watcher.PresubmitGoldenWatcher._PresubmitGoldenWatcher__copy_file")
-    @patch("glob.iglob")
-    def test_refresh_golden_files_success(self, mock_iglob, mock_copy):
-        filenames = ["test.actual_123.json"]
-        test_name = "MyTest"
+    @patch("os.path.exists")
+    def test_refresh_golden_files_success(self, mock_exists, mock_copy):
+        mock_exists.return_value = True
+        artifacts = [
+            {
+                "artifactId": "output.motion.json",
+                "testId": "MyTest#testMethod"
+            }
+        ]
+        result_id = "res1"
 
         # Mock CachedGolden
         mock_golden = MagicMock()
@@ -49,36 +56,46 @@ class PresubmitGoldenWatcherTest(unittest.TestCase):
         mock_cached_service = MagicMock(return_value=mock_golden)
         self.watcher.cached_golden_service = mock_cached_service
 
-        self.watcher.refresh_golden_files(filenames, test_name)
+        self.watcher.refresh_golden_files(artifacts, result_id)
 
-        expected_filename = f"{self.download_dir}/test.actual_123.json"
+        expected_filename = os.path.join(self.download_dir, result_id, "output.motion.json")
         mock_copy.assert_called_with(
             expected_filename,
-            f"{self.temp_dir}/MyTest_123.actual.json",
+            os.path.join(self.temp_dir, "output.motion.json"),
             False
         )
         self.assertIn(expected_filename, self.watcher.cached_goldens)
-        self.assertEqual(mock_golden.golden_name, test_name)
+        self.assertEqual(mock_golden.golden_name, "MyTest#testMethod")
 
     @patch("impl.golden_watchers.presubmit_golden_watcher.PresubmitGoldenWatcher._PresubmitGoldenWatcher__copy_file")
-    @patch("glob.iglob")
-    def test_refresh_golden_files_with_video(self, mock_iglob, mock_copy):
-        filenames = ["test.actual_123.json"]
-        test_name = "MyTest"
-        video_file = f"{self.download_dir}/test.actual_123.mp4"
-        mock_iglob.side_effect = [[video_file], []]
+    @patch("os.path.exists")
+    def test_refresh_golden_files_with_video(self, mock_exists, mock_copy):
+        mock_exists.return_value = True
+        artifacts = [
+            {
+                "artifactId": "output.motion.json",
+                "testId": "MyTest#testMethod"
+            },
+            {
+                "artifactId": "output.motion.mp4",
+                "testId": "MyTest#testMethod"
+            }
+        ]
+        result_id = "res1"
 
         # Mock CachedGolden with video
         mock_golden = MagicMock()
-        mock_golden.video_location = "videos/test.mp4"
+        mock_golden.video_location = "output.motion.mp4"
         mock_cached_service = MagicMock(return_value=mock_golden)
         self.watcher.cached_golden_service = mock_cached_service
 
-        self.watcher.refresh_golden_files(filenames, test_name)
+        self.watcher.refresh_golden_files(artifacts, result_id)
 
-        expected_json = f"{self.download_dir}/test.actual_123.json"
-        mock_copy.assert_any_call(expected_json, f"{self.temp_dir}/MyTest_123.actual.json", False)
-        mock_copy.assert_any_call(video_file, f"{self.temp_dir}/videos/test.mp4", False)
+        expected_json = os.path.join(self.download_dir, result_id, "output.motion.json")
+        expected_video = os.path.join(self.download_dir, result_id, "output.motion.mp4")
+
+        mock_copy.assert_any_call(expected_json, os.path.join(self.temp_dir, "output.motion.json"), False)
+        mock_copy.assert_any_call(expected_video, os.path.join(self.temp_dir, "output.motion.mp4"), False)
 
 if __name__ == "__main__":
     unittest.main()

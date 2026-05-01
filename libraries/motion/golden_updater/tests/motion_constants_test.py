@@ -14,19 +14,11 @@
 #
 
 import unittest
-from impl.models.motion_constants import create_presubmit_artifacts_list_url, create_get_download_url_for_presubmit_artifact
+from impl.models.motion_constants import GOLDEN_ACCESS_TOKEN_LOCATION
 
 class MotionConstantsTest(unittest.TestCase):
+    def test_golden_access_token_location(self):
+        self.assertIsNotNone(GOLDEN_ACCESS_TOKEN_LOCATION)
 
-    def test_create_presubmit_artifacts_list_url(self):
-        url = create_presubmit_artifacts_list_url("I123", 100)
-        self.assertIn("invocationId=I123", url)
-        self.assertIn("maxResults=100", url)
-        self.assertIn("androidbuildinternal.googleapis.com", url)
-
-    def test_create_get_download_url_for_presubmit_artifact(self):
-        url = create_get_download_url_for_presubmit_artifact("res/id", "I123")
-        self.assertIn("invocationId=I123", url)
-        # Check if resource_id is quoted
-        self.assertIn("res%2Fid", url)
-        self.assertIn("androidbuildinternal.googleapis.com", url)
+if __name__ == "__main__":
+    unittest.main()
