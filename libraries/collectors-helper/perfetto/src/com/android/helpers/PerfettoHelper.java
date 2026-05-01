@@ -65,10 +65,10 @@ public class PerfettoHelper {
     private static final String COPY_CMD = "cp %s %s";
     // Command to set the read permission for all users on the given file.
     private static final String CHMOD_READ_CMD = "chmod a+r %s";
-    // Max wait count for checking if perfetto is stopped successfully (60 secs total)
-    private static final int PERFETTO_KILL_WAIT_COUNT = 120;
-    // Check if perfetto is stopped every 500 msecs.
-    private static final long PERFETTO_KILL_WAIT_TIME = 500;
+    // Max wait count for checking if perfetto is stopped successfully
+    private static final int PERFETTO_KILL_WAIT_COUNT = 12;
+    // Check if perfetto is stopped every 5 secs.
+    private static final long PERFETTO_KILL_WAIT_TIME = 5000;
     private static final String PERFETTO_PID_FILE_PREFIX = "perfetto_pid_";
 
     private static Set<Integer> sPerfettoProcessIds = new HashSet<>();
