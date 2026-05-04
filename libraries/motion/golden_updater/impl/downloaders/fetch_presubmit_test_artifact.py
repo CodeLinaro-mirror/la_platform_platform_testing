@@ -13,292 +13,219 @@
 # limitations under the License.
 #
 
-import subprocess
-import re
-import requests
-import json
 import os
-from urllib.parse import urlparse
 import threading
 import shutil
-from impl.models.motion_constants import create_presubmit_artifacts_list_url
-from impl.models.motion_constants import create_get_download_url_for_presubmit_artifact
-from impl.models.motion_constants import ANDROID_BUILD_SCOPE
+import requests
+import re
+import json
+from concurrent.futures import ThreadPoolExecutor
+from impl.utils.resultdb_client import ResultDBClient
 
 class FetchPresubmitTestArtifacts:
 
     def __init__(self, invocation_id, artifacts_download_dir):
         self._invocation_id = invocation_id
-        self._tests_with_artifacts_downloaded = set()
-        self.__refresh_user_token()
+        self._results_with_artifacts_downloaded = set()
         self._artifacts_download_dir = artifacts_download_dir
         self.__create_download_directory()
-        self._artifacts_dict = {}
+        self._resultdb_client = ResultDBClient()
+        self._artifacts_dict = {} # result_id -> list of Artifact objects
+        self._result_id_to_test_id = {} # result_id -> test_id
+        self._test_name_to_result_id = {}
+        self._test_statuses = {} # display_name -> status
 
-    def __get_oauth_token(self, email, scope, subprocess_run = subprocess.run):
-        """
-        Retrieves an OAuth2 token for the specified user and scope using stubby.
-
-        Args:
-            email: The email address of the user (e.g., "username@google.com").
-            scope: The desired OAuth2 scope
-            (e.g., "https://www.googleapis.com/auth/androidbuild.internal").
-
-        Returns:
-            The OAuth2 token string, or None if an error occurred.
-        """
-
-        command = [
-            "stubby",
-            "call",
-            "blade:sso",
-            "CorpLogin.Exchange",
-            "--proto2",
-            (f'target {{ name: "{email}" }} target_credential'
-                f'{{ type: OAUTH2_TOKEN oauth2_attributes {{ scope: "{scope}" }} }}')
-        ]
-
-        try:
-            result = subprocess_run(command, capture_output=True,
-                                    text=True, check=True)
-            output = result.stdout
-
-            # Extracting the token using a regular expression
-            match = re.search(r'oauth2_token: "(.*)"', output)
-            if match:
-                return match.group(1)
-            else:
-                raise ValueError(f"Error: Could not extract token from output:\n{output}")
-        except subprocess.CalledProcessError as exception:
-            print(f"Please ensure GCERT is done! Error running stubby command: {exception}. \
-                  Output: {exception.stderr}")
-            raise exception
-        except Exception as exception:
-            print(f"An unexpected error occurred: {exception}")
-            raise exception
-
-    def __fetch_artifacts_list(self, max_results=100, api_client = requests):
-        """
-        Fetches test artifacts for a given invocation ID
-            using the AnTS API.
-
-        Args:
-            max_results: Maximum number of results requested in the response.
-                If max_results >= total number of results available,
-                                        it returns all the results.
-                If max_results < total number of results available,
-                    it returns {max_results} number of results in first page
-                    and then allows pagination.
-
-        Returns:
-            A list of test artifact names (str) containing '.actual'
-                or [] if no such names found.
-            Raises exception if error occurred.
-        """
-
-        api = create_presubmit_artifacts_list_url(self._invocation_id, max_results)
-        nextPageToken = ""
-        url=api
-        test_artifacts = []
-
-        retried = False
-        while nextPageToken is not None:
-            headers = {
-                'Authorization': f'Bearer {self._token}',
-                'Accept': 'application/json',
-            }
-            try:
-                response = api_client.get(url, headers=headers, allow_redirects=True)
-                response.raise_for_status()
-                data = response.json()
-                if data and data.get('test_artifacts'):
-                    [test_artifacts.append(artifact.get("name"))
-                        for artifact in data.get('test_artifacts')
-                            if ".actual" in artifact.get("name")]
-                    nextPageToken = data.get('nextPageToken')
-                    url=f"{api}&pageToken={nextPageToken}"
-                else:
-                    print(f"No test artifacts found for invocation {self._invocation_id}")
-                    nextPageToken = None
-            except requests.exceptions.RequestException as exception:
-                print(f"An error occurred during the fetch artifact request: {exception}")
-                if exception.response.status_code == 401 and not retried:
-                    self.__refresh_user_token()
-                    retried = True
-                    continue
-                raise exception
-            except json.JSONDecodeError as exception:
-                print(f"Error decoding JSON response during the fetch artifact "
-                      f"request: {exception}")
-                print(f"Response content of the fetch artifact request: "
-                      f"{response.content}")
-                raise exception
-            except Exception as exception:
-                print(f"An unexpected error occurred during the fetch artifact "
-                      f"request: {exception}")
-                raise exception
-        return test_artifacts
-
-    def __get_signed_download_url(self, resource_id, api_client = requests):
-        """
-        Constructs the HTTPS download URL for the test artifact.
-
-        Args:
-            resource_id: The name/id of the artifact to download.
-
-        Returns:
-            The HTTPS download URL, or None if the path is invalid.
-        """
-
-        url = create_get_download_url_for_presubmit_artifact(resource_id,
-                                                             self._invocation_id)
-        attempts = 1
-        while attempts <= 2 :
-            headers = {
-                'Authorization': f'Bearer {self._token}',
-                'Accept': 'application/json',
-            }
-            try:
-                response = api_client.get(url, headers=headers, allow_redirects=False)
-                response.raise_for_status()
-                data = response.json()
-                if data and data.get('signedUrl'):
-                    return data['signedUrl']
-                else:
-                    print(f"No signedUrl found for resource: {resource_id} "
-                          f"invocation:{self._invocation_id}")
-                    return None
-            except requests.exceptions.RequestException as exception:
-                print(f"An error occurred during the signed url request: {exception}")
-                if exception.response.status_code == 401 and attempts <= 1:
-                    self.__refresh_user_token()
-                    attempts += 1
-                    continue
-                raise exception
-            except json.JSONDecodeError as exception:
-                print(f"Error decoding JSON response of the signed url: {exception}")
-                print(f"Response content the signed url: {response.content}")
-                raise exception
-            except Exception as exception:
-                print(f"An unexpected error occurred during the signed url "
-                      f"request: {exception}")
-                raise exception
-
-
-    def __download_artifact(self, url_string, artifact_name, api_client=requests):
-        """
-        Downloads an artifact using a signed URL.
-
-        Args:
-            url_string: The URL of the artifact to download.
-            artifact_name: The name of the artifact to save.
-        """
-        if not url_string:
-            raise ValueError("URL is empty")
-
-        if not os.access(self._artifacts_download_dir, os.W_OK):
-            raise OSError("Download directory is not writable")
-
-        try:
-            file_path = os.path.join(self._artifacts_download_dir, artifact_name)
-            os.makedirs(os.path.dirname(file_path), exist_ok=True)
-            response = api_client.get(url_string, stream=True)
-            response.raise_for_status()
-            block_size = 1024
-
-            with open(file_path, 'wb') as file:
-                for chunk in response.iter_content(block_size):
-                    file.write(chunk)
-            print(f"Download complete: {file_path}.")
-        except requests.exceptions.RequestException as exception:
-            print(f"Error downloading artifact: {exception}")
-            raise exception
-        except OSError as exception:
-            print(f"Error creating the output directory: {exception}")
-            raise exception
-        except Exception as exception:
-            print(f"An unexpected error occurred: {exception}")
-            raise exception
-
+        # Performance optimizations
+        self._http_session = requests.Session()
+        self._lock = threading.Lock()
 
     def __create_download_directory(self):
-        """ Creates the directory to download the artifacts. If already exists,
-                it deletes and recreates it.
-
-        Returns:
-            True if the directory was created or already exists,
-                raises exception otherwise.
-        """
         try:
             if os.path.exists(self._artifacts_download_dir):
                 shutil.rmtree(self._artifacts_download_dir)
             os.makedirs(self._artifacts_download_dir)
-            return True
         except OSError as exception:
             print(f"Error creating/deleting directory "
                   f"{self._artifacts_download_dir}: {exception}")
             raise exception
 
-    def __refresh_user_token(self):
-        '''Fetches and sets new token for the user for the given scope.
+    def list_presubmit_test_artifacts(self, page_token=None, page_size=10):
+        '''Fetches test artifacts and statuses using ResultDB incrementally and in parallel.'''
 
-        Raises exception if token cannot be obtained.
-        '''
-        user = os.environ.get("USER")
-        user_email = f"{user}@google.com"
-        print(f"Running for user: {user_email}")
-        self._token = self.__get_oauth_token(user_email, ANDROID_BUILD_SCOPE)
-        if not self._token:
-            raise Exception("API token cannot be obtained")
+        # Prioritize .motion.json but keep .actual format for backward compatibility
+        regex = r'.*\.(motion\.json|actual_?[0-9]*\.(json|mp4|zip))(\.gz)?'
 
-    def list_presubmit_test_artifacts(self):
-        '''Fetches test artifacts list whose name contains '.actual'
-            and creates a mapping between test names and list of test artifacts.
+        try:
+            with self._resultdb_client as client:
+                print(f"[ResultDB] Querying artifacts (page_token={page_token})...")
+                res = client.query_artifacts(self._invocation_id, regex, page_size=page_size, page_token=page_token, auto_paginate=False)
+                artifacts = res.get("artifacts", [])
+                next_page_token = res.get("nextPageToken")
 
-        Returns:
-            A list of test names for whose artifacts have '.actual' in their names.
+                new_artifacts = []
+                for a in artifacts:
+                    artifact_id_path = a.get("artifactId", "")
+                    # Extract identifying part of the filename
+                    rid = os.path.basename(artifact_id_path).split(".actual")[0].split(".motion")[0]
 
-        '''
-        if len(self._artifacts_dict) > 0:
-            #returns if value is fetched previously.
-            return list(self._artifacts_dict.keys())
+                    with self._lock:
+                        if rid not in self._artifacts_dict:
+                            self._artifacts_dict[rid] = []
+                            new_artifacts.append(a)
+                        self._artifacts_dict[rid].append(a)
 
-        artifacts = self.__fetch_artifacts_list()
+                # Fetch statuses in parallel
+                results_data = []
+                with ThreadPoolExecutor(max_workers=8) as executor:
+                    futures = {executor.submit(self._process_new_artifact, client, a): a for a in new_artifacts}
+                    for future in futures:
+                        try:
+                            result = future.result()
+                            if result:
+                                results_data.append(result)
+                        except Exception as e:
+                            print(f"Error in parallel status fetch: {e}")
 
-        if not artifacts:
-            print("No Artifacts found for this invocation ID.")
-            return []
+                # Sort results_data by testname for a consistent UI
+                results_data.sort(key=lambda x: x["testname"])
 
-        for artifact in artifacts:
-            test_name = artifact[0:artifact.find(".actual")].replace("/","_")
-            if not test_name in self._artifacts_dict:
-                self._artifacts_dict[test_name] = []
-            self._artifacts_dict[test_name].append(artifact)
-        return list(self._artifacts_dict.keys())
+                return {
+                    "tests": results_data,
+                    "nextPageToken": next_page_token
+                }
+
+        except Exception as e:
+            print(f"Error in incremental fetch: {e}")
+            return {"tests": [], "nextPageToken": None}
+
+    def _process_new_artifact(self, client, artifact):
+        """Processes a single new artifact: gets status and initializes state."""
+        artifact_id_path = artifact.get("artifactId", "")
+        base_name = os.path.basename(artifact_id_path)
+        rid = base_name.split(".actual")[0].split(".motion")[0]
+
+        # Fetch status (might download metadata)
+        status = self._fetch_status_for_artifact(client, artifact)
+
+        display_name = rid
+        if display_name.startswith("sandbox-"):
+            display_name = display_name[8:]
+
+        # Handle duplicate display names
+        original_display_name = display_name
+        count = 1
+        with self._lock:
+            while display_name in self._test_name_to_result_id:
+                display_name = f"{original_display_name} (Retry {count})"
+                count += 1
+
+            self._test_name_to_result_id[display_name] = rid
+            self._test_statuses[display_name] = status
+
+        return {"testname": display_name, "status": status}
+
+    def _fetch_status_for_artifact(self, client, artifact):
+        """Tries to find the status for a specific artifact by querying ResultDB."""
+        artifact_id_path = artifact.get("artifactId", "")
+        base_name = os.path.basename(artifact_id_path)
+        rid = base_name.split(".actual")[0].split(".motion")[0]
+
+        search_term = rid
+        if search_term.startswith("sandbox-"):
+            search_term = search_term[8:]
+
+        # Metadata-driven lookup for JSON files
+        if ".json" in artifact_id_path:
+            try:
+                fetch_url = artifact.get("fetchUrl")
+                if fetch_url:
+                    # Session pooling + timeout
+                    response = self._http_session.get(fetch_url, stream=True, timeout=10)
+                    response.raise_for_status()
+
+                    content = response.content
+                    if artifact_id_path.endswith(".gz"):
+                        import gzip
+                        content = gzip.decompress(content)
+
+                    data = json.loads(content)
+                    metadata = data.get("//metadata", {})
+                    real_class = metadata.get("testClassName")
+                    real_method = metadata.get("testMethodName")
+
+                    if real_class and real_method:
+                        pattern = f"{re.escape(real_class)}.*{re.escape(real_method)}"
+                        res = client.query_test_results(self._invocation_id, test_id_regexp=f".*{pattern}.*", page_size=1, auto_paginate=False)
+                        test_results = res.get("testResults", [])
+                        if test_results:
+                            return test_results[0].get("status", "UNKNOWN")
+            except Exception as e:
+                # Log but continue to fallback
+                pass
+
+        # Fallback to split-based matching
+        parts = search_term.split("_")
+        potential_terms = [search_term]
+        if len(parts) > 1:
+            for i in range(1, len(parts)):
+                class_part = "_".join(parts[:i])
+                method_part = "_".join(parts[i:])
+                potential_terms.append(f"{re.escape(class_part)}.*{re.escape(method_part)}")
+            for i in range(1, min(4, len(parts))):
+                potential_terms.append(re.escape("_".join(parts[-i:])))
+
+        for term in potential_terms:
+            try:
+                res = client.query_test_results(self._invocation_id, test_id_regexp=f".*{term}.*", page_size=1, auto_paginate=False)
+                test_results = res.get("testResults", [])
+                if test_results:
+                    return test_results[0].get("status", "UNKNOWN")
+            except Exception:
+                pass
+
+        return "UNKNOWN"
+
+    def get_test_statuses(self):
+        return self._test_statuses
+
+    def get_result_id_from_test_name(self, test_name):
+        return self._test_name_to_result_id.get(test_name)
 
     def download_presubmit_test_artifact_for_test_name(self, test_name):
-        ''' Downloads and save artifacts for given test name.
-
-        Args:
-            test_name: test name of the test for which artifacts need to be downloaded.
-
-        Throws:
-            ValueError if signed download url is not received.
-        '''
-        if test_name in self._tests_with_artifacts_downloaded:
+        result_id = self.get_result_id_from_test_name(test_name)
+        if not result_id:
             return []
+        return self.download_presubmit_test_artifact_for_result_id(result_id)
 
-        for resource_id in self._artifacts_dict.get(test_name):
-            url_to_download = self.__get_signed_download_url(resource_id)
+    def download_presubmit_test_artifact_for_result_id(self, result_id):
+        if result_id in self._results_with_artifacts_downloaded:
+            return self._artifacts_dict.get(result_id, [])
 
-            if not url_to_download:
-                raise ValueError("Error: Invalid signed download url!")
-            else:
-                download_thread = threading.Thread(target=self.__download_artifact,
-                    args=(url_to_download, resource_id))
-                download_thread.start()
-                download_thread.join()
+        artifacts = self._artifacts_dict.get(result_id, [])
+        threads = []
+        for artifact in artifacts:
+            url = artifact.get("fetchUrl")
+            artifact_name = artifact.get("artifactId")
+            save_path = os.path.join(result_id, artifact_name)
 
-        self._tests_with_artifacts_downloaded.add(test_name)
-        return self._artifacts_dict[test_name]
+            t = threading.Thread(target=self.__download_artifact, args=(url, save_path))
+            t.start()
+            threads.append(t)
 
+        for t in threads:
+            t.join()
+
+        self._results_with_artifacts_downloaded.add(result_id)
+        return artifacts
+
+    def __download_artifact(self, url, save_path, api_client=requests):
+        file_path = os.path.join(self._artifacts_download_dir, save_path)
+        os.makedirs(os.path.dirname(file_path), exist_ok=True)
+        try:
+            response = api_client.get(url, stream=True)
+            response.raise_for_status()
+            with open(file_path, 'wb') as f:
+                for chunk in response.iter_content(chunk_size=8192):
+                    f.write(chunk)
+        except Exception as e:
+            print(f"Failed to download {url} to {file_path}: {e}")

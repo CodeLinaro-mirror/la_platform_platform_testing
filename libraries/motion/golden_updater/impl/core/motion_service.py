@@ -109,26 +109,37 @@ class MotionService:
         golden_list = gerrit_downloader.downloadMultipleJsons(linkPairs)
         return golden_list
 
-    def service_presubmit_artifact_list(self, invocation_id):
+    def service_presubmit_artifact_list(self, invocation_id, page_token=None):
         golden_watcher = GoldenWatcherFactory.create_watcher(
             GoldenWatcherTypes.PRESUBMIT, self.context
         )
+        # Check if we have a cached client for this invocation to preserve internal mappings
+        # Actually, for now, we'll re-create but we might need a better session management if tokens are needed.
+        # But ResultDBClient is stateless (except token).
         presubmit_fetch_client = FetchPresubmitTestArtifacts(
             invocation_id, golden_watcher.artifacts_download_dir
         )
-        test_artifact_list = presubmit_fetch_client.list_presubmit_test_artifacts()
-        return golden_watcher, presubmit_fetch_client, test_artifact_list
+        print(f"Fetching incremental artifacts for invocation: {invocation_id} (token={page_token})")
+        incremental_data = presubmit_fetch_client.list_presubmit_test_artifacts(page_token=page_token)
+        return golden_watcher, presubmit_fetch_client, incremental_data
 
     def service_fetch_artifacts(self, test_entity, test_name):
+        print(f"UI requested artifacts for test: {test_name}")
         artifacts = test_entity.download_client.download_presubmit_test_artifact_for_test_name(test_name)
-        if artifacts:
-            test_entity.golden_watcher.refresh_golden_files(artifacts, test_name)
+        result_id = test_entity.download_client.get_result_id_from_test_name(test_name)
+        print(f"Mapped to result_id: {result_id}, found {len(artifacts)} downloaded artifact paths.")
+
+        if artifacts and result_id:
+            test_entity.golden_watcher.refresh_golden_files(artifacts, result_id)
 
         for golden in test_entity.golden_watcher.cached_goldens.values():
-            if golden.golden_name == test_name:
-                return golden, None
+             if result_id and result_id in os.path.basename(golden.local_file):
+                 print(f"Successfully matched and cached golden: {golden.local_file}")
+                 return golden, None
 
-        return None, "Golden not found for test name: " + test_name
+        error_msg = f"Golden not found for test name: {test_name} (mapped result_id: {result_id})"
+        print(error_msg)
+        return None, error_msg
 
     def refresh_goldens(self, test_entity, clear):
         if not test_entity.golden_watcher:

@@ -23,50 +23,69 @@ class FetchPresubmitTestArtifactsTest(unittest.TestCase):
         self.invocation_id = "I123"
         self.download_dir = "/tmp/artifacts"
 
-        # Patch __refresh_user_token and __create_download_directory during init
-        with patch.object(FetchPresubmitTestArtifacts, "_FetchPresubmitTestArtifacts__refresh_user_token"), \
+        # Patch ResultDBClient and __create_download_directory during init
+        with patch("impl.downloaders.fetch_presubmit_test_artifact.ResultDBClient"), \
              patch.object(FetchPresubmitTestArtifacts, "_FetchPresubmitTestArtifacts__create_download_directory"):
             self.fetcher = FetchPresubmitTestArtifacts(self.invocation_id, self.download_dir)
-            self.fetcher._token = "fake_token"
 
-    @patch("subprocess.run")
-    def test_get_oauth_token_success(self, mock_run):
-        mock_run.return_value.stdout = 'oauth2_token: "token123"'
-        token = self.fetcher._FetchPresubmitTestArtifacts__get_oauth_token("user@google.com", "scope", subprocess_run=mock_run)
-        self.assertEqual(token, "token123")
+    def test_list_presubmit_test_artifacts_success(self):
+        mock_client = MagicMock()
+        self.fetcher._resultdb_client = mock_client
+        mock_client.__enter__.return_value = mock_client
 
-    def test_fetch_artifacts_list_success(self):
-        mock_api = MagicMock()
-        mock_response = MagicMock()
-        mock_response.json.return_value = {
-            "test_artifacts": [
-                {"name": "test1.actual.json"},
-                {"name": "test2.other"}
-            ],
-            "nextPageToken": None
+        artifact = {
+            "resultId": "res1",
+            "testId": "com.test.MyTest#testMethod",
+            "artifactId": "output.motion.json",
+            "fetchUrl": "http://url1"
         }
-        mock_api.get.return_value = mock_response
 
-        artifacts = self.fetcher._FetchPresubmitTestArtifacts__fetch_artifacts_list(api_client=mock_api)
-        self.assertEqual(artifacts, ["test1.actual.json"])
+        mock_client.query_artifacts.return_value = {
+            "artifacts": [artifact],
+            "nextPageToken": "token2"
+        }
+        mock_client.query_test_results.return_value = {
+            "testResults": [
+                {
+                    "resultId": "res1",
+                    "testId": "com.test.MyTest#testMethod",
+                    "status": "PASS"
+                }
+            ]
+        }
 
-    def test_get_signed_download_url_success(self):
-        mock_api = MagicMock()
+        # Mock _fetch_status_for_artifact to avoid actual network calls in unit test
+        with patch.object(self.fetcher, "_fetch_status_for_artifact") as mock_fetch_status:
+            mock_fetch_status.return_value = "PASS"
+            res = self.fetcher.list_presubmit_test_artifacts()
+
+            self.assertEqual(res["nextPageToken"], "token2")
+            self.assertEqual(res["tests"][0]["status"], "PASS")
+            mock_fetch_status.assert_called_with(mock_client, artifact)
+
+    def test_get_test_statuses(self):
+        self.fetcher._test_statuses = {"MyTest#testMethod": "PASS"}
+        statuses = self.fetcher.get_test_statuses()
+        self.assertEqual(statuses, {"MyTest#testMethod": "PASS"})
+
+    @patch("impl.downloaders.fetch_presubmit_test_artifact.requests")
+    def test_download_artifact(self, mock_requests):
         mock_response = MagicMock()
-        mock_response.json.return_value = {"signedUrl": "http://signed.url"}
-        mock_api.get.return_value = mock_response
+        mock_response.iter_content.return_value = [b"data"]
+        mock_requests.get.return_value = mock_response
 
-        url = self.fetcher._FetchPresubmitTestArtifacts__get_signed_download_url("res_id", api_client=mock_api)
-        self.assertEqual(url, "http://signed.url")
+        self.fetcher._artifacts_dict = {
+            "res1": [
+                {"artifactId": "file.json", "fetchUrl": "http://url"}
+            ]
+        }
 
-    def test_list_presubmit_test_artifacts(self):
-        with patch.object(self.fetcher, "_FetchPresubmitTestArtifacts__fetch_artifacts_list") as mock_fetch:
-            mock_fetch.return_value = ["path/to/test1.actual.json", "path/to/test2.actual.json"]
-
-            test_names = self.fetcher.list_presubmit_test_artifacts()
-            # "path/to/test1.actual" becomes "path_to_test1"
-            self.assertIn("path_to_test1", test_names)
-            self.assertIn("path_to_test2", test_names)
+        # Directly test __download_artifact to avoid threading complexity in unit test if possible,
+        # or just test the public method which uses it.
+        with patch("os.makedirs"), patch("builtins.open", unittest.mock.mock_open()):
+            artifacts = self.fetcher.download_presubmit_test_artifact_for_result_id("res1")
+            self.assertEqual(len(artifacts), 1)
+            self.assertIn("res1", self.fetcher._results_with_artifacts_downloaded)
 
 if __name__ == "__main__":
     unittest.main()
