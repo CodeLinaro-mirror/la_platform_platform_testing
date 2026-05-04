@@ -18,6 +18,7 @@ from mobly import asserts
 import logging
 import time
 from sdv_test_fw.test_execution import sdv_base_test, sdv_test_runner
+from sdv_test_fw.verification import polling
 
 
 class SdvSampleSQLiteTest(sdv_base_test.SdvBaseTestClass):
@@ -50,22 +51,30 @@ class SdvSampleSQLiteTest(sdv_base_test.SdvBaseTestClass):
     logging.info('Start rust sample -- create and write entries into a database')
     self.sdv_device.execute_shell_command_in_subprocess("rust_sqlite_sample", self.START_SAMPLE_COMMAND.format(service_bundle=self.RUST_SERVICE_BUNDLE))
     logging.info('checking logcat if database entries were written')
-    logcat_result = self.sdv_device.grep_from_logcat(self.LOGCAT_GREP_TEXT_RUST)
-    asserts.assert_in(
-          self.LOGCAT_EXPECTED_TEXT_FOR_RUST_SAMPLE,
-          logcat_result,
-          f'The content was not found in the log',
-          )
+
+    def get_rust_logs():
+        res = self.sdv_device.grep_from_logcat(self.LOGCAT_GREP_TEXT_RUST)
+        return res if self.LOGCAT_EXPECTED_TEXT_FOR_RUST_SAMPLE in res else None
+
+    logcat_result = polling.wait_and_return_result(get_rust_logs)
+    asserts.assert_true(
+        logcat_result is not None,
+        'The content was not found in the log',
+    )
 
     logging.info('Start cpp sample -- open and read a database')
     self.sdv_device.execute_shell_command_in_subprocess("cpp_sqlite_sample", self.START_SAMPLE_COMMAND.format(service_bundle=self.CPP_SERVICE_BUNDLE))
     logging.info('checking logcat if database entries were read and are as expected')
-    logcat_result = self.sdv_device.grep_from_logcat(self.CPP_SERVICE_BUNDLE)
-    asserts.assert_in(
-          self.LOGCAT_EXPECTED_TEXT_FOR_CPP_SAMPLE,
-          logcat_result,
-          f'The content was not found in the log',
-          )
+
+    def get_cpp_logs():
+        res = self.sdv_device.grep_from_logcat(self.CPP_SERVICE_BUNDLE)
+        return res if self.LOGCAT_EXPECTED_TEXT_FOR_CPP_SAMPLE in res else None
+
+    logcat_result = polling.wait_and_return_result(get_cpp_logs)
+    asserts.assert_true(
+        logcat_result is not None,
+        'The content was not found in the log',
+    )
 
 if __name__ == '__main__':
   # Start Test Execution Using SDV Test Framework
