@@ -32,7 +32,8 @@ class SdvIviSampleApexUpdateTest(sdv_base_test.SdvBaseTestClass, UpdateManagerBa
 
   APEX_HOST_DIR = 'out/host/**'
 
-  RUN_IVI_SERVICE_CMD = '/apex/com.android.sdv.sample.ivi.service/bin/ivi_service_bundle_apex_update'
+  RUN_IVI_SERVICE_CMD = 'start ivi_service_bundle_apex_update'
+  STOP_IVI_SERVICE_CMD = 'stop ivi_service_bundle_apex_update'
   SERVICE_PROCESS_NAME = 'ivi_service_bundle_apex_update'
 
   RPC_SERVER_LOG_KEYWORD = 'Provider serving pressure value 992'
@@ -67,7 +68,7 @@ class SdvIviSampleApexUpdateTest(sdv_base_test.SdvBaseTestClass, UpdateManagerBa
         self.ivi_device.execute_shell_command(f'pm uninstall --versionCode 2 {self.IVI_APEX_NAME}')
         # APEX uninstall will only take effect after reboot
         self.ivi_device.reboot_device_and_verify_logcat()
-      self.ivi_device.terminate_subprocess(self.IVI_SERVICE_TAG)
+      self.ivi_device.execute_shell_command(self.STOP_IVI_SERVICE_CMD, raise_exception=False)
       super().teardown_test()
 
   def check_process_running(self):
