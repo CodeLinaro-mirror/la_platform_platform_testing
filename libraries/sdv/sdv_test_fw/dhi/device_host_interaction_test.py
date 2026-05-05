@@ -228,6 +228,8 @@ class HardwareTest(DhiTestCase):
             'mock_cmd'
         )
 
+        self.assertTrue(self.dhi._prepared)
+
 
 class LocalCuttlefishTest(DhiTestCase):
 
@@ -263,8 +265,8 @@ class LocalCuttlefishTest(DhiTestCase):
         self.assertEqual(self.dhi.implementation_info, 'local CF VM')
 
     def test_prepare(self):
-        # prepare() is a no-op for local CF. We only verify it is implemented.
         self.dhi.prepare()
+        self.assertTrue(self.dhi._prepared)
 
     def test_instance_id_retrieval(self):
         # setUp uses instance_number = 1, so _instance_id should be '1'.
@@ -326,8 +328,8 @@ class RemoteCuttlefishTest(DhiTestCase):
         self.assertEqual(self.dhi.implementation_info, 'remote CF VM')
 
     def test_prepare(self):
-        # prepare() is a no-op for remote CF. We only verify it is implemented.
         self.dhi.prepare()
+        self.assertTrue(self.dhi._prepared)
 
     def test_device_id_calculation(self):
         # setUp uses instance_number = 1, so device_id should be 0.

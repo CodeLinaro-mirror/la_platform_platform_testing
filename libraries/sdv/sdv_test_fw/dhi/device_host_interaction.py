@@ -76,6 +76,9 @@ class DeviceHostInteraction(abc.ABC):
         self._adb_device = adb_device
         self._device_info = device_info
         self._host_manager = host_manager
+        # Flag to track if the prepare() method has been called to raise error
+        # in the DHI actions that require previous setup.
+        self._prepared = False
 
     def _not_implemented_error(self, name: str):
         """Raises NotImplementedError with information about the method.
@@ -159,8 +162,14 @@ class DeviceHostInteraction(abc.ABC):
     def prepare(self):
         """Run one-time setup requirements for DHI.
 
-        This is expected to be called once in setup_test for those that requires
-        DHI functionality to ensure full support.
+        This is expected to be called once in setup_class for those that
+        requires DHI functionality to ensure full support.
+
+        Important: Must set self._prepared flag to True once completed.
+
+        Raises:
+            DeviceHostInteractionError: There is any error during the process
+            that prevents from preparing the VM.
         """
 
     @abc.abstractmethod

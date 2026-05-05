@@ -33,7 +33,7 @@ class LocalCuttlefishDHI(device_host_interaction.DeviceHostInteraction):
 
     def prepare(self):
         # No one-time setup tasks required
-        pass
+        self._prepared = True
 
     def status(self) -> device_host_interaction.VMStatus:
         self._log_info_dhi('Checking status of VM')

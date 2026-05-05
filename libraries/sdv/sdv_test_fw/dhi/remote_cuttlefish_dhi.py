@@ -64,7 +64,7 @@ class RemoteCuttlefishDHI(device_host_interaction.DeviceHostInteraction):
 
     def prepare(self):
         # No one-time setup tasks required
-        pass
+        self._prepared = True
 
     def stop(self):
         # TODO(b/505240108): Start/Stop do not work in multiVM scenarios.
