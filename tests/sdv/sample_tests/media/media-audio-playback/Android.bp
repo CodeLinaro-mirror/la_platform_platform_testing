@@ -26,7 +26,6 @@ python_test_host {
     ],
     data: [
         ":sdv_test_fw_device_configs",
-        "mixer.conf",
         "victory.wav",
         "Road_Trip.48000.wav",
     ],

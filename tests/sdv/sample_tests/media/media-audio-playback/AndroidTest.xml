@@ -18,22 +18,11 @@
   -->
   <option name="test-suite-tag" value="sdv-catbox" />
 
-  <!-- Extra dependencies required for the test -->
-  <!-- TODO(b/448843336): Use Android build libraries instead -->
-  <!-- TODO(b/449630628): Remove when numpy import is replaced by AOSP library -->
-  <target_preparer class="com.android.tradefed.targetprep.PythonVirtualenvPreparer">
-    <option name="dep-module" value="numpy" />
-  </target_preparer>
-
   <!-- ADB Root -->
   <target_preparer class="com.android.tradefed.targetprep.RootTargetPreparer" />
 
   <target_preparer class="com.android.tradefed.targetprep.PushFilePreparer">
         <option name="cleanup" value="true" />
-        <option name="push-file"
-                key="mixer.conf"
-                value="/data/local/tmp/mixer.conf"
-        />
         <option name="push-file"
                 key="victory.wav"
                 value="/data/local/tmp/victory.wav"

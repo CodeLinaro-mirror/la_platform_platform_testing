@@ -16,7 +16,7 @@ import math
 import struct
 from typing import List, Tuple
 import wave
-import numpy as np
+
 
 
 def read_wav(file_path: str) -> Tuple[List[int], int]:
@@ -196,8 +196,8 @@ def wav_files_roughly_same_wave(file1, file2, tolerance=0.1):
     frames1 = wav1.readframes(wav1.getnframes())
     frames2 = wav2.readframes(wav2.getnframes())
 
-    data1 = np.frombuffer(frames1, dtype=np.int16)
-    data2 = np.frombuffer(frames2, dtype=np.int16)
+    data1 = list(struct.unpack('<' + ('h' * wav1.getnframes() * wav1.getnchannels()), frames1))
+    data2 = list(struct.unpack('<' + ('h' * wav2.getnframes() * wav2.getnchannels()), frames2))
 
     data1 = trim_silence(data1, tolerance)
     data2 = trim_silence(data2, tolerance)
@@ -205,16 +205,16 @@ def wav_files_roughly_same_wave(file1, file2, tolerance=0.1):
     len1 = len(data1)
     len2 = len(data2)
 
-    if abs(len1 - len2) > int(max(len1,len2)*tolerance):
+    if abs(len1 - len2) > int(max(len1, len2) * tolerance):
       return False
 
-    data1 = data1[:min(len1,len2)]
-    data2 = data2[:min(len1,len2)]
+    data1 = data1[:min(len1, len2)]
+    data2 = data2[:min(len1, len2)]
 
-    difference = data1.astype(np.int64) - data2.astype(np.int64)
+    difference = [int(a) - int(b) for a, b in zip(data1, data2)]
 
-    max_diff = np.max(np.abs(difference))
-    max_val = max(np.max(np.abs(data1)), np.max(np.abs(data2)))
+    max_diff = max(abs(d) for d in difference) if difference else 0
+    max_val = max(max(abs(a) for a in data1), max(abs(b) for b in data2)) if data1 or data2 else 0
 
     if max_val == 0:
       return max_diff == 0
