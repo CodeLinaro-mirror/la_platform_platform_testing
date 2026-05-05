@@ -15,9 +15,8 @@
 """SDV Device Class"""
 
 from sdv_test_fw.device import sdv_info
-from sdv_test_fw.device.dhi import dhi_factory
 from sdv_test_fw.device.sdv_adb import SdvAdb
-
+from sdv_test_fw.dhi import dhi_factory
 
 class SdvDevice:
 

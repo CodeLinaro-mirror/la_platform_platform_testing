@@ -20,6 +20,7 @@ from typing import List
 from mobly import signals
 from sdv_test_fw.device import sdv_info
 from sdv_test_fw.session import qnx_session
+from sdv_test_fw.session import ssh_session
 
 
 class QvmStatus(str, enum.Enum):
@@ -123,16 +124,15 @@ class QvmManager:
         f"|| echo '{QvmStatus.NOT_AVAILABLE.value}'"
     )
 
-    def __init__(self, device_info: sdv_info.SdvInfo, is_local_run: bool):
+    def __init__(self, hypervisor_ip: str, is_local_run: bool):
         """Initializes QvmManager.
 
         Args:
-          device_info: The SdvInfo object containing device architecture
-            details.
+          hypervisor_ip: IP to QNX hypervisor.
           is_local_run: A boolean indicating if the test is running locally,
             which affects the SSH port used.
         """
-        self._qnx_host = qnx_session.QnxSession(device_info.ip, is_local_run)
+        self._qnx_host = qnx_session.QnxSession(hypervisor_ip, is_local_run)
 
         # Register supported QVMs. Each VM must be prepared via prepare_vm()
         # before interaction.
@@ -247,9 +247,10 @@ class QvmManager:
         Raises:
             QvmManagerError: If the connection fails.
         """
+        # TODO(509815411): Use QnxSession once consolidated.
         try:
             self._qnx_host.connect()
-        except qnx_session.SshSessionError as e:
+        except ssh_session.SshSessionError as e:
             raise QvmManagerError("Failed to connect to QNX host.") from e
 
     def disconnect(self):

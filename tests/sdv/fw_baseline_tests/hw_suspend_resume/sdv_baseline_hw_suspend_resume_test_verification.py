@@ -26,35 +26,25 @@ from mobly import asserts
 from mobly import signals
 from mobly.controllers.android_device_lib import adb
 import sdv_baseline_hw_suspend_resume_mixin as hw_suspend_resume
-from sdv_test_fw.host import qvm_manager
+from sdv_test_fw.dhi import host_manager_factory
 
 
 class SdvBaselineHwSuspendResumeTestVerification:
     VERIFY_CONNECTION_TEXT = "Connection works"
 
-    def connect_to_qvm_manager(self):
-        """Connects to the QVM manager.
+    def init_qvm_manager(self):
+        """Initializes QVM manager.
 
-        Initializes the QvmManager using the device info from device1 and
-        establishes a connection to the hypervisor.
+        Gets the QvmManager using the device info from device1.
         """
         # QVM Manager is common for all VMs. We use device1 as it always
         # exists independently of the number of VMs the test requires.
-        self.qvm_manager = qvm_manager.QvmManager(
-            device_info=self.sdv_device1.info, is_local_run=self.is_local_run()
+        # The framework ensures using QvmManager for HW and establishes
+        # the connection and disconnection.
+        self.qvm_manager = host_manager_factory.get_host_manager(
+            device_info=self.sdv_device1.info,
+            user_params=self.user_params,
         )
-        self.qvm_manager.connect()
-
-    def disconnect_qvm_manager(self):
-        """Disconnects from the QVM manager.
-
-        Safely closes the connection to the hypervisor if the QvmManager
-        was successfully initialized.
-        """
-        # If the test failed during setup because it is not possible to reach
-        # the device, qvm_manager is not initialized and does not exist.
-        if hasattr(self, "qvm_manager"):
-            self.qvm_manager.disconnect()
 
     def log_vm_info(self, device) -> str | None:
         """Log VM status and QVM pid for debugging.

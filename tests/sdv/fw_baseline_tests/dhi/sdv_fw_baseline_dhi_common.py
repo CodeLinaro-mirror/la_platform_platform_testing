@@ -19,7 +19,7 @@ import logging
 from mobly import asserts
 from sdv_test_fw.device import sdv_device
 from sdv_test_fw.device import sdv_property
-from sdv_test_fw.device.dhi import device_host_interaction
+from sdv_test_fw.dhi import device_host_interaction
 
 
 class SdvFwBaselineDHICommon:
