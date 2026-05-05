@@ -42,7 +42,7 @@ class GoldenPathManagerTest {
         val subject =
             GoldenPathManager(
                 InstrumentationRegistry.getInstrumentation().context,
-                pathConfig = PathConfig(PathElementNoContext("something", true) { "mydevice" })
+                pathConfig = PathConfig(PathElementNoContext("something", true) { "mydevice" }),
             )
         val pathSegments =
             subject.goldenIdentifierResolver(testName = "test1", extension = "png").split("/")
@@ -65,6 +65,7 @@ class GoldenPathManagerTest {
     }
 
     private fun pathNoContextExtractor1() = "nocontext1"
+
     private fun pathNoContextExtractor2() = "nocontext2"
 
     @Test
@@ -74,7 +75,7 @@ class GoldenPathManagerTest {
                 PathElementNoContext("nocontext1", true, ::pathNoContextExtractor1),
                 PathElementNoContext("nocontext2", true, ::pathNoContextExtractor2),
                 PathElementWithContext("context1", true, ::pathContextExtractor),
-                PathElementWithContext("context2", true, ::pathContextExtractor)
+                PathElementWithContext("context2", true, ::pathContextExtractor),
             )
         val context = InstrumentationRegistry.getInstrumentation().getContext()
         val pcResolvedRelativePath = pc.resolveRelativePath(context)
@@ -92,7 +93,7 @@ class GoldenPathManagerTest {
         val pc1 =
             getEmulatedDevicePathConfig(
                 DeviceEmulationSpec(
-                    DisplaySpec("phone", width = 100, height = 200, densityDpi = 180),
+                    DisplaySpec("phone", naturalWidth = 100, naturalHeight = 200, densityDpi = 180),
                     isDarkTheme = false,
                     isLandscape = false,
                 )
@@ -102,7 +103,12 @@ class GoldenPathManagerTest {
         val pc2 =
             getEmulatedDevicePathConfig(
                 DeviceEmulationSpec(
-                    DisplaySpec("tablet", width = 100, height = 200, densityDpi = 180),
+                    DisplaySpec(
+                        "tablet",
+                        naturalWidth = 100,
+                        naturalHeight = 200,
+                        densityDpi = 180,
+                    ),
                     isDarkTheme = true,
                     isLandscape = true,
                 )

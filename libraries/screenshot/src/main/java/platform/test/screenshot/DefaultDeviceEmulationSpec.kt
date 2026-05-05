@@ -47,38 +47,71 @@ private val externalDisplaysMinimalSpec: List<DeviceEmulationSpec> =
     )
 
 object Displays {
-    val Phone = DisplaySpec("phone", width = 1440, height = 3120, densityDpi = 560)
+    val Phone = DisplaySpec("phone", naturalWidth = 1440, naturalHeight = 3120, densityDpi = 560)
 
-    val Tablet = DisplaySpec("tablet", width = 2560, height = 1600, densityDpi = 320)
+    val Tablet = DisplaySpec("tablet", naturalWidth = 2560, naturalHeight = 1600, densityDpi = 320)
 
-    val FoldableOuter = DisplaySpec("foldable_outer", width = 1080, height = 2092, densityDpi = 420)
+    val FoldableOuter =
+        DisplaySpec("foldable_outer", naturalWidth = 1080, naturalHeight = 2092, densityDpi = 420)
 
-    val FoldableInner = DisplaySpec("foldable_inner", width = 2208, height = 1840, densityDpi = 420)
+    val FoldableInner =
+        DisplaySpec("foldable_inner", naturalWidth = 2208, naturalHeight = 1840, densityDpi = 420)
 
     val TallerFoldableOuter =
-        DisplaySpec("taller_foldable_outer", width = 1080, height = 2424, densityDpi = 395)
+        DisplaySpec(
+            "taller_foldable_outer",
+            naturalWidth = 1080,
+            naturalHeight = 2424,
+            densityDpi = 395,
+        )
 
     val TallerFoldableInner =
-        DisplaySpec("taller_foldable_inner", width = 2076, height = 2152, densityDpi = 360)
+        DisplaySpec(
+            "taller_foldable_inner",
+            naturalWidth = 2076,
+            naturalHeight = 2152,
+            densityDpi = 360,
+        )
 
-    val External480p = DisplaySpec("external480p", width = 720, height = 480, densityDpi = 142)
+    val External480p =
+        DisplaySpec("external480p", naturalWidth = 720, naturalHeight = 480, densityDpi = 142)
 
-    val External720p = DisplaySpec("external720p", width = 1280, height = 720, densityDpi = 213)
+    val External720p =
+        DisplaySpec("external720p", naturalWidth = 1280, naturalHeight = 720, densityDpi = 213)
 
-    val External1080p = DisplaySpec("external1080p", width = 1920, height = 1080, densityDpi = 320)
+    val External1080p =
+        DisplaySpec("external1080p", naturalWidth = 1920, naturalHeight = 1080, densityDpi = 320)
 
     val External1080p88dpi =
-        DisplaySpec("external1080p88dpi", width = 1920, height = 1080, densityDpi = 88)
+        DisplaySpec(
+            "external1080p88dpi",
+            naturalWidth = 1920,
+            naturalHeight = 1080,
+            densityDpi = 88,
+        )
 
     val External1080p111dpi =
-        DisplaySpec("external1080p111dpi", width = 1920, height = 1080, densityDpi = 111)
+        DisplaySpec(
+            "external1080p111dpi",
+            naturalWidth = 1920,
+            naturalHeight = 1080,
+            densityDpi = 111,
+        )
 
     val External1080p120dpi =
-        DisplaySpec("external1080p120dpi", width = 1920, height = 1080, densityDpi = 120)
+        DisplaySpec(
+            "external1080p120dpi",
+            naturalWidth = 1920,
+            naturalHeight = 1080,
+            densityDpi = 120,
+        )
 
-    val External4k = DisplaySpec("external4k", width = 3840, height = 2160, densityDpi = 320)
+    val External4k =
+        DisplaySpec("external4k", naturalWidth = 3840, naturalHeight = 2160, densityDpi = 320)
 
-    val Desktop = DisplaySpec("desktop", width = 1920, height = 1080, densityDpi = 320)
+    val Desktop =
+        DisplaySpec("desktop", naturalWidth = 1920, naturalHeight = 1080, densityDpi = 320)
 
-    val Desktop160dpi = DisplaySpec("desktop160dpi", width = 1920, height = 1080, densityDpi = 160)
+    val Desktop160dpi =
+        DisplaySpec("desktop160dpi", naturalWidth = 1920, naturalHeight = 1080, densityDpi = 160)
 }
