@@ -22,26 +22,26 @@ import static android.platform.helpers.LockscreenUtils.LockscreenType.PASSWORD;
 import static android.platform.helpers.LockscreenUtils.LockscreenType.PATTERN;
 import static android.platform.helpers.LockscreenUtils.LockscreenType.PIN;
 import static android.platform.helpers.LockscreenUtils.LockscreenType.SWIPE;
-import static android.platform.test.util.HealthTestingUtils.waitForCondition;
 import static android.platform.uiautomatorhelpers.DeviceHelpers.getContext;
 import static android.platform.uiautomatorhelpers.DeviceHelpers.getUiDevice;
-import static android.platform.uiautomatorhelpers.DeviceHelpers.isScreenOnSettled;
-import static android.platform.uiautomatorhelpers.WaitUtils.ensureThat;
+import static android.platform.uiautomatorhelpers.WaitUtils.waitForValueToSettle;
 
 import static com.google.common.truth.Truth.assertThat;
 
 import android.app.KeyguardManager;
 import android.content.ContentResolver;
 import android.hardware.display.AmbientDisplayConfiguration;
+import android.hardware.display.DisplayManager;
 import android.os.RemoteException;
-import android.os.SystemClock;
 import android.os.Trace;
 import android.platform.helpers.LockscreenUtils;
 import android.provider.Settings;
+import android.view.Display;
 
 import org.junit.Assume;
 
 import java.io.IOException;
+import java.time.Duration;
 
 /** Controller for manipulating lockscreen states. */
 public class LockscreenController {
@@ -53,6 +53,9 @@ public class LockscreenController {
             "am broadcast -a com.android.systemui.latency.ACTION_FACE_WAKE --user 0";
     private static final String FINGERPRINT_WAKE_FAKE_COMMAND =
             "am broadcast -a com.android.systemui.latency.ACTION_FINGERPRINT_WAKE --user 0";
+
+    private final DisplayManager mDisplayManager =
+            getContext().getSystemService(DisplayManager.class);
 
     /** Returns an instance of LockscreenController. */
     public static LockscreenController get() {
@@ -135,22 +138,20 @@ public class LockscreenController {
 
     /** Turns screen off by going to sleep. */
     public void turnScreenOff() {
+        Trace.beginSection("LockscreenController#turnScreenOff");
         try {
             getUiDevice().sleep();
-            sleepToAllowScreenStateToSettle();
-
-            if (getUiDevice().isScreenOn()) {
-                SystemClock.sleep(SLEEP_INTERVAL_MS * 4);
-                waitForCondition(() -> "Screen didn't turn off", () -> !getUiDevice().isScreenOn());
+            if (isScreenOn()) {
+                waitForValueToSettle(
+                        "Screen didn't turn off",
+                        Duration.ofMillis(SLEEP_INTERVAL_MS),
+                        () -> !isScreenOn());
             }
         } catch (RemoteException e) {
             throw new RuntimeException(e);
+        } finally {
+            Trace.endSection();
         }
-    }
-
-    // TODO(b/461476171): Remove the need for this short pause.
-    private static void sleepToAllowScreenStateToSettle() {
-        SystemClock.sleep(SLEEP_INTERVAL_MS / 5);
     }
 
     /** Turns screen on by waking up from sleep. */
@@ -159,17 +160,31 @@ public class LockscreenController {
         try {
             try {
                 getUiDevice().wakeUp();
-                sleepToAllowScreenStateToSettle();
-
-                if (!getUiDevice().isScreenOn()) {
-                    SystemClock.sleep(SLEEP_INTERVAL_MS * 4);
-                    ensureThat("Screen is on", () -> isScreenOnSettled(getUiDevice()));
+                if (!isScreenOn()) {
+                    waitForValueToSettle(
+                            "Screen is not on",
+                            Duration.ofMillis(SLEEP_INTERVAL_MS),
+                            () -> isScreenOn());
                 }
             } catch (RemoteException e) {
                 throw new RuntimeException(e);
             }
         } finally {
             Trace.endSection();
+        }
+    }
+
+    private boolean isScreenOn() {
+        Display defaultDisplay = mDisplayManager.getDisplay(Display.DEFAULT_DISPLAY);
+        int state = defaultDisplay.getCommittedState();
+        if (state == Display.STATE_UNKNOWN) {
+            try {
+                return getUiDevice().isScreenOn();
+            } catch (RemoteException e) {
+                throw new RuntimeException(e);
+            }
+        } else {
+            return state == Display.STATE_ON || state == Display.STATE_ON_SUSPEND;
         }
     }
 
