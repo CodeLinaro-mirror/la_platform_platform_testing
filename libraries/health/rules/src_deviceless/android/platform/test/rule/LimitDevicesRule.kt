@@ -49,6 +49,17 @@ annotation class DeniedDevices(vararg val denied: DeviceProduct)
 @Inherited
 annotation class ScreenshotTestDevices(vararg val allowed: DeviceProduct = [CF_PHONE, CF_TABLET])
 
+/** Limits the test on desktop devices by default. */
+@Retention(RUNTIME) @Target(FUNCTION, CLASS) @Inherited annotation class AllowedDesktopDevices
+
+/**
+ * Extension property to provide a fixed list of desktop devices for [AllowedDesktopDevices]. Kotlin
+ * annotation classes cannot have properties in their body. This allows us to use it in
+ * [Description.allowedDevices] uniformly while keeping the list fixed and not overridable.
+ */
+val AllowedDesktopDevices.allowed: Array<DeviceProduct>
+    get() = arrayOf(CF_DESKTOP, BRYA, DeviceProduct.MOONSTONE, DeviceProduct.SAPPHIRE)
+
 /** Does not run the test in deviceless envs */
 @Retention(RUNTIME) @Target(FUNCTION, CLASS) @Inherited annotation class SkipOnDeviceless
 
@@ -143,6 +154,7 @@ class LimitDevicesRule(
         listOf(
                 getMostSpecificAnnotation<AllowedDevices>()?.allowed,
                 getMostSpecificAnnotation<ScreenshotTestDevices>()?.allowed,
+                getMostSpecificAnnotation<AllowedDesktopDevices>()?.allowed,
             )
             .collectProducts()
 
@@ -168,6 +180,7 @@ class LimitDevicesRule(
                 getMostSpecificAnnotation<ScreenshotTestDevices>(),
                 getMostSpecificAnnotation<FlakyDevices>(),
                 getMostSpecificAnnotation<SkipOnDesktop>(),
+                getMostSpecificAnnotation<AllowedDesktopDevices>(),
             )
             .toSet()
 
@@ -195,25 +208,28 @@ class LimitDevicesRule(
         fun readParamsFromInstrumentation(thisDevice: String = Build.PRODUCT) =
             LimitDevicesRule(thisDevice, isRunningFlakyTests())
 
-        private val DESKTOP_DEVICE_PRODUCTS = setOf(CF_DESKTOP.product, BRYA.product)
+        private val DESKTOP_DEVICE_PRODUCTS =
+            setOf(
+                DeviceProduct.CF_DESKTOP.product,
+                DeviceProduct.BRYA.product,
+                DeviceProduct.MOONSTONE.product,
+                DeviceProduct.SAPPHIRE.product,
+            )
+
+        /**
+         * Checks if the current device is a known desktop product.
+         *
+         * **Warning:** This relies on a hardcoded, non-exhaustive list of `Build.PRODUCT` strings.
+         * It may incorrectly return `false` for unlisted or newer desktop devices.
+         */
+        @JvmStatic
+        fun isDesktop(): Boolean {
+            return Build.PRODUCT in DESKTOP_DEVICE_PRODUCTS
+        }
+
         private const val RUNNING_FLAKY_TESTS_KEY = "running-flaky-tests"
         private const val TAG = "LimitDevicesRule"
     }
-}
-
-/**
- * Checks if the current device is a known desktop product.
- *
- * **Warning:** This relies on a hardcoded, non-exhaustive list of `Build.PRODUCT`
- * strings. It may incorrectly return `false` for unlisted or newer desktop devices.
- */
-fun isDesktop(): Boolean {
-    val desktopDeviceProducts = setOf(
-        DeviceProduct.CF_DESKTOP.product,
-        DeviceProduct.BRYA.product
-    )
-
-    return Build.PRODUCT in desktopDeviceProducts
 }
 
 enum class DeviceProduct(val product: String) {
@@ -230,6 +246,8 @@ enum class DeviceProduct(val product: String) {
     COMET("comet"),
     CHEETAH("cheetah"),
     BRYA("brya"),
+    MOONSTONE("moonstone"),
+    SAPPHIRE("sapphire"),
 }
 
 private fun makeAssumptionViolatedStatement(errorMessage: String): Statement =
