@@ -18,6 +18,8 @@ package android.platform.systemui_tapl.ui.quicksettings
 
 import android.graphics.Point
 import android.platform.uiautomatorhelpers.DeviceHelpers.assertVisible
+import android.platform.uiautomatorhelpers.DeviceHelpers.doubleTapAt
+import android.platform.uiautomatorhelpers.DeviceHelpers.uiDevice
 import android.platform.uiautomatorhelpers.DeviceHelpers.waitForObj
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
@@ -53,6 +55,17 @@ class QSEditShadeComponent(val component: Component) {
         with(waitForObj(selector)) {
             return visibleCenter
         }
+    }
+
+    /** Double clicks on the component. */
+    fun doubleClick() {
+        val target = getClickTarget()
+        uiDevice.doubleTapAt(target.x, target.y)
+    }
+
+    /** Clicks on the component. */
+    fun click() {
+        waitForObj(selector).apply { click(getClickTarget()) }
     }
 
     private companion object {
