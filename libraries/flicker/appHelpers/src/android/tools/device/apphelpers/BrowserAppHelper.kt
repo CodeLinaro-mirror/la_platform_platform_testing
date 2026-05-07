@@ -90,6 +90,11 @@ constructor(
 
     /** Clicks add to home screen button in menu and clicks add when the dialog appear. */
     fun clickAddToHomeScreenInMenu() {
+        // Wait for the menu to fully open by checking for a menu item that always exists
+        // (e.g. New window). We should not wait on the scrollable itself as the whole menu might
+        // fit without scrolling in a large screen scenario.
+        findObject(By.res(packageName, NEW_WINDOW_ID))
+
         val scrollable =
             androidx.test.uiautomator.UiScrollable(
                 androidx.test.uiautomator.UiSelector().scrollable(true)
@@ -266,6 +271,7 @@ constructor(
 
         const val SHARE_BUTTON_DESC = "Share"
         const val EBAY_INTENT = "m.ebay.com"
+        const val GOOGLE_INTENT = "google.com"
         private const val NOTIFICATION_PERMISSION_TEXT = "Chrome notifications make things easier"
         private const val AD_PRIVACY_TITLE_TEXT = "Turn on an ad privacy feature"
         private const val OTHER_AD_PRIVACY_TITLE_TEXT = "Other ad privacy features now available"
