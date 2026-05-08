@@ -97,6 +97,23 @@ class HostOrchestrator:
         """
         self._perform_action(device_index, cvd_common.CvdAction.STOP)
 
+    def restart(self, device_index: int):
+        """Restarts a running CVD.
+
+        Args:
+            device_index: The zero-based index of the device in the host's
+              device list.
+
+        Raises:
+            HostOrchestratorError: If the device_index is out of bounds,
+            the API request fails, or the operation times out.
+        """
+        # Restart action takes at least 50 seconds to perform in some targets.
+        # We need to increase the timeout to avoid triggering error.
+        self._perform_action(
+            device_index, cvd_common.CvdAction.RESTART, timeout=90
+        )
+
     # ==========================================================================
     # Internal Logic
     # ==========================================================================
