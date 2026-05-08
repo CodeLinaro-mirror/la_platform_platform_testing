@@ -35,24 +35,18 @@ class SdvFWBaselineDHIOneVMTest(
 
         self.sdv_device = self.get_device("device1")
 
-    def test_verify_remote_instantiation(self):
+    def test_verify_remote_cf_instantiation(self):
         asserts.skip_if(
-            self.is_local_run(),
-            "This test is relevant only for remote execution.",
+            not self.is_cf_remote(self.sdv_device),
+            "This test is relevant only for remote CF execution.",
         )
-
-        self.verify_remote_instantiation(self.sdv_device)
+        self.verify_remote_cf_instantiation(self.sdv_device)
 
     def test_verify_local_cf_instantiation(self):
         asserts.skip_if(
-            not self.is_local_run(),
-            "This test is relevant only for local execution.",
-        )
-        asserts.skip_if(
-            self.sdv_device.info.is_hardware,
+            not self.is_cf_local(self.sdv_device),
             "This test is relevant only for local CF execution.",
         )
-
         self.verify_local_cf_instantiation(self.sdv_device)
 
     def test_stop_start_vm(self):
@@ -61,11 +55,6 @@ class SdvFWBaselineDHIOneVMTest(
 
     def test_restart_vm(self):
         """Test that we can restart a VM."""
-        # TODO(b/505241414): Remove skip once supported.
-        asserts.skip_if(
-            not self.is_local_run(),
-            "Restart is not supported in HO API yet.",
-        )
         self.verify_restart_vm(self.sdv_device)
 
     def test_powerbtn_vm(self):
