@@ -15,12 +15,10 @@
 import dataclasses
 import enum
 import logging
-from typing import List
 
 from mobly import signals
 from sdv_test_fw.device import sdv_info
 from sdv_test_fw.session import qnx_session
-from sdv_test_fw.session import ssh_session
 
 
 class QvmStatus(str, enum.Enum):
@@ -247,10 +245,9 @@ class QvmManager:
         Raises:
             QvmManagerError: If the connection fails.
         """
-        # TODO(509815411): Use QnxSession once consolidated.
         try:
             self._qnx_host.connect()
-        except ssh_session.SshSessionError as e:
+        except qnx_session.QnxSessionError as e:
             raise QvmManagerError("Failed to connect to QNX host.") from e
 
     def disconnect(self):

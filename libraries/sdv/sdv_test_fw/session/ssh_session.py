@@ -42,6 +42,8 @@ class SshSessionError(signals.ControllerError):
 class SshSession:
     """Manages an SSH session to a remote host for executing commands."""
 
+    error_class = SshSessionError
+
     def __init__(self, ip: str, port: int, username: str, password: str):
         """Initializes the SSH session manager.
 
@@ -100,7 +102,7 @@ class SshSession:
                 password=self._password,
             )
         except pxssh.ExceptionPxssh as e:
-            raise SshSessionError(f"pxssh failed on login: {e}") from e
+            raise self.error_class(f"pxssh failed on login: {e}") from e
 
     def disconnect(self):
         """Terminates the SSH connection."""
@@ -141,7 +143,7 @@ class SshSession:
             times out.
         """
         if not self._session:
-            raise SshSessionError(
+            raise self.error_class(
                 "SSH session is not connected. Call connect() first."
             )
 
@@ -150,7 +152,7 @@ class SshSession:
             self._session.sendline(command)
             self._session.prompt(timeout=timeout)
         except pexpect.TIMEOUT as e:
-            raise SshSessionError(
+            raise self.error_class(
                 f"Command '{command}' timed out after {timeout} seconds."
             ) from e
 
