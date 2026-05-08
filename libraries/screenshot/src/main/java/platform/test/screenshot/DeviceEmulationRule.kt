@@ -81,7 +81,8 @@ class DeviceEmulationRule(private val spec: DeviceEmulationSpec) : TestRule {
         val display = spec.display
         val density = display.densityDpi
         val fontScale = spec.fontScale
-        val (width, height) = getEmulatedDisplaySize()
+        val width = spec.orientedWidth
+        val height = spec.orientedHeight
 
         if (isRoblectric) {
             // For Robolectric tests use RuntimeEnvironment.setQualifiers until wm is shadowed
@@ -153,17 +154,6 @@ class DeviceEmulationRule(private val spec: DeviceEmulationSpec) : TestRule {
         }
     }
 
-    /** Get the emulated display size for [spec]. */
-    private fun getEmulatedDisplaySize(): Pair<Int, Int> {
-        val display = spec.display
-        val isPortraitNaturalPosition = display.width < display.height
-        return if (spec.isLandscape == isPortraitNaturalPosition) {
-            display.height to display.width
-        } else {
-            display.width to display.height
-        }
-    }
-
     private fun setDisplayDensity(density: Int) {
         val wm =
             WindowManagerGlobal.getWindowManagerService()
@@ -197,7 +187,12 @@ class DeviceEmulationRule(private val spec: DeviceEmulationSpec) : TestRule {
 }
 
 /** The specification of a device display to be used in a screenshot test. */
-data class DisplaySpec(val name: String, val width: Int, val height: Int, val densityDpi: Int)
+data class DisplaySpec(
+    val name: String,
+    val naturalWidth: Int,
+    val naturalHeight: Int,
+    val densityDpi: Int,
+)
 
 /** The specification of a device emulation. */
 data class DeviceEmulationSpec
@@ -211,6 +206,28 @@ constructor(
 ) {
     val localeQualifier: String?
         get() = locale?.run { "b+${toLanguageTag().replace("-", "+").substringBefore("+u+nu")}" }
+
+    /** The width of the emulated device in pixels, taking orientation into account. */
+    val orientedWidth: Int
+        get() {
+            val isPortraitNaturalPosition = display.naturalWidth < display.naturalHeight
+            return if (isLandscape == isPortraitNaturalPosition) {
+                display.naturalHeight
+            } else {
+                display.naturalWidth
+            }
+        }
+
+    /** The height of the emulated device in pixels, taking orientation into account. */
+    val orientedHeight: Int
+        get() {
+            val isPortraitNaturalPosition = display.naturalWidth < display.naturalHeight
+            return if (isLandscape == isPortraitNaturalPosition) {
+                display.naturalWidth
+            } else {
+                display.naturalHeight
+            }
+        }
 
     companion object {
         /**

@@ -117,6 +117,8 @@ class ViewToolkitTest {
         @JvmField @ClassRule val cleanupRule = ResetDeviceEmulationRule()
 
         private val emulationSpec =
-            DeviceEmulationSpec(DisplaySpec("phone", width = 320, height = 690, densityDpi = 160))
+            DeviceEmulationSpec(
+                DisplaySpec("phone", naturalWidth = 320, naturalHeight = 690, densityDpi = 160)
+            )
     }
 }

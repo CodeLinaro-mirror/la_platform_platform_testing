@@ -46,7 +46,9 @@ class ComposeFeatureCapturesTest {
 
     // set dp/pixel ratio to 1:2
     private val emulationSpec =
-        DeviceEmulationSpec(DisplaySpec("phone", width = 400, height = 800, densityDpi = 320))
+        DeviceEmulationSpec(
+            DisplaySpec("phone", naturalWidth = 400, naturalHeight = 800, densityDpi = 320)
+        )
     @get:Rule(order = 0) val deviceEmulationRule = DeviceEmulationRule(emulationSpec)
 
     @get:Rule(order = 1) val composeRule = createComposeRule()
