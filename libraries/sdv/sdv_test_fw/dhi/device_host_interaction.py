@@ -66,6 +66,14 @@ class VMStatus(enum.Enum):
             return cls.UNKNOWN
 
 
+class DhiLoggerAdapter(logging.LoggerAdapter):
+    """Adds [DHI|instance_name] prefix to all log messages."""
+
+    def process(self, msg, kwargs):
+        instance_name = self.extra.get('instance_name')
+        return f'[DHI|{instance_name}] {msg}', kwargs
+
+
 class DeviceHostInteraction(abc.ABC):
     """Device Host Interaction Interface
 
@@ -93,6 +101,11 @@ class DeviceHostInteraction(abc.ABC):
         # in the DHI actions that require previous setup.
         self._prepared = False
 
+        self.log = DhiLoggerAdapter(
+            logging.getLogger(__name__),
+            {'instance_name': device_info.instance_name},
+        )
+
     def _not_implemented_error(self, name: str):
         """Raises NotImplementedError with information about the method.
 
@@ -109,14 +122,6 @@ class DeviceHostInteraction(abc.ABC):
             ' environment'
         )
 
-    def _log_info_dhi(self, log: str):
-        """Logs an informational message with the device instance name.
-
-        Args:
-            log: The message to be logged.
-        """
-        logging.info(f'[DHI|{self._device_info.instance_name}] {log}')
-
     def _device_goes_offline(self):
         """Waits for the device to go offline.
 
@@ -124,7 +129,7 @@ class DeviceHostInteraction(abc.ABC):
             DeviceHostInteractionError: If the device fails to go offline or an
             exception occurs.
         """
-        self._log_info_dhi('Waiting for VM to be offline.')
+        self.log.info('Waiting for VM to be offline.')
         try:
             self._adb_device.wait_for_device_offline()
         except Exception as e:
@@ -139,7 +144,7 @@ class DeviceHostInteraction(abc.ABC):
             DeviceHostInteractionError: If the device fails to go online, times
             out, or is unreachable by ADB.
         """
-        self._log_info_dhi('Waiting for VM to be online.')
+        self.log.info('Waiting for VM to be online.')
         try:
             self._adb_device.wait_for_device_online()
         except adb.AdbTimeoutError as e:

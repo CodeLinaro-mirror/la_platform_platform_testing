@@ -40,19 +40,19 @@ class LocalCuttlefishDHI(device_host_interaction.DeviceHostInteraction):
             DeviceHostInteractionError: If there is an error retrieving the
             status of the VM.
         """
-        self._log_info_dhi('Getting status of VM from cvd')
+        self.log.info('Checking status of VM')
         try:
             status_output = self._host_manager.status(self._instance_id)
             status_json = json.loads(status_output)
 
             if not status_json:
-                self._log_info_dhi('VM status: VMStatus.UNKNOWN')
+                self.log.info('VM status: VMStatus.UNKNOWN')
                 return device_host_interaction.VMStatus.UNKNOWN
 
             status = device_host_interaction.VMStatus.from_str(
                 status_json[0].get('status')
             )
-            self._log_info_dhi(f'VM status: {status}')
+            self.log.info('VM status: %s', status)
             return status
         except cvd.CvdError as e:
             raise device_host_interaction.DeviceHostInteractionError(
@@ -79,7 +79,7 @@ class LocalCuttlefishDHI(device_host_interaction.DeviceHostInteraction):
         return cvd_status
 
     def stop(self):
-        self._log_info_dhi('Stopping VM')
+        self.log.info('Stopping VM')
         try:
             self._host_manager.stop(self._instance_id)
         except cvd.CvdError as e:
@@ -97,7 +97,7 @@ class LocalCuttlefishDHI(device_host_interaction.DeviceHostInteraction):
         self._device_goes_offline()
 
     def start(self):
-        self._log_info_dhi('Starting VM')
+        self.log.info('Starting VM')
         # Explicitly passing the config is necessary because `cvd start`
         # defaults to 'sdv_core_instance1', which breaks multi-target/multi-VM
         # testing. The device instance must match the one the VM was originally
@@ -126,7 +126,7 @@ class LocalCuttlefishDHI(device_host_interaction.DeviceHostInteraction):
         self._device_goes_online_and_responds()
 
     def restart(self):
-        self._log_info_dhi('Restarting VM')
+        self.log.info('Restarting VM')
         # The status does not internally change when the VM is restarted.
         # We need to verify the device is online and responsive to ensure
         # restarting has been completed.
@@ -145,7 +145,7 @@ class LocalCuttlefishDHI(device_host_interaction.DeviceHostInteraction):
         self._device_goes_online_and_responds()
 
     def powerbtn(self):
-        self._log_info_dhi('Powerbtn event in VM')
+        self.log.info('Powerbtn event in VM')
         # We need to wait until the device is responsive to wake up if it was
         # sleeping.
         try:

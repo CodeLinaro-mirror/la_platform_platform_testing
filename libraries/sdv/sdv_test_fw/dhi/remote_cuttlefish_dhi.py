@@ -73,7 +73,7 @@ class RemoteCuttlefishDHI(device_host_interaction.DeviceHostInteraction):
                 'Stopping a VM is not supported in multiVM scenarios.'
             )
 
-        self._log_info_dhi('Stopping VM')
+        self.log.info('Stopping VM')
         try:
             self._host_manager.stop(self._device_id)
         except host_orchestrator.HostOrchestratorError as e:
@@ -92,7 +92,7 @@ class RemoteCuttlefishDHI(device_host_interaction.DeviceHostInteraction):
                 'Starting a VM is not supported in multiVM scenarios.'
             )
 
-        self._log_info_dhi('Starting VM')
+        self.log.info('Starting VM')
         try:
             self._host_manager.start(self._device_id)
         except host_orchestrator.HostOrchestratorError as e:
@@ -111,7 +111,7 @@ class RemoteCuttlefishDHI(device_host_interaction.DeviceHostInteraction):
                 'Restarting a VM is not supported in multiVM scenarios.'
             )
 
-        self._log_info_dhi('Restarting VM')
+        self.log.info('Restarting VM')
         try:
             self._host_manager.restart(self._device_id)
         except host_orchestrator.HostOrchestratorError as e:
@@ -124,7 +124,7 @@ class RemoteCuttlefishDHI(device_host_interaction.DeviceHostInteraction):
         self._device_goes_online_and_responds()
 
     def powerbtn(self):
-        self._log_info_dhi('Powerbtn event in VM')
+        self.log.info('Powerbtn event in VM')
         try:
             self._host_manager.powerbtn(self._device_id)
         except host_orchestrator.HostOrchestratorError as e:
