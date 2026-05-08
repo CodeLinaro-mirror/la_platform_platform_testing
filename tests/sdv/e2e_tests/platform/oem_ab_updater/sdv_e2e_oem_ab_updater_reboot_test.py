@@ -51,6 +51,7 @@ class SdvE2EOemAbUpdaterRebootTest(sdv_base_test.SdvBaseTestClass):
 
   def setup_test(self):
     self.sdv_device.root_device()
+    self.sdv_device.wait_for_device_online()
 
   def get_current_state(self):
     return self.sdv_device.execute_shell_command(self.GET_CURRENT_STATE).split(
@@ -79,7 +80,7 @@ class SdvE2EOemAbUpdaterRebootTest(sdv_base_test.SdvBaseTestClass):
     asserts.assert_equal(self.PREPARE, self.get_current_state())
 
     self.sdv_device.execute_shell_command(self.ACTIVATE_UPDATE_CLIENT)
-    self.sdv_device.reboot_device()
+    self.sdv_device.reboot_device_and_verify_logcat()
     asserts.assert_equal(self.ACTIVE_POST_REBOOT, self.get_current_state())
 
     self.sdv_device.execute_shell_command(self.COMMIT_UPDATE_CLIENT)
@@ -88,19 +89,19 @@ class SdvE2EOemAbUpdaterRebootTest(sdv_base_test.SdvBaseTestClass):
   def test_prepare_update_commit_and_reboot(self):
     asserts.assert_equal(self.READY, self.get_current_state())
 
-    self.sdv_device.reboot_device()
+    self.sdv_device.reboot_device_and_verify_logcat()
     asserts.assert_equal(self.READY, self.get_current_state())
 
     self.sdv_device.execute_shell_command(self.PREPARE_UPDATE_CLIENT)
     asserts.assert_equal(self.PREPARE, self.get_current_state())
 
-    self.sdv_device.reboot_device()
+    self.sdv_device.reboot_device_and_verify_logcat()
     asserts.assert_equal(self.PREPARE, self.get_current_state())
 
     self.sdv_device.execute_shell_command(self.ACTIVATE_UPDATE_CLIENT)
     asserts.assert_equal(self.ACTIVE_PRE_REBOOT, self.get_current_state())
 
-    self.sdv_device.reboot_device()
+    self.sdv_device.reboot_device_and_verify_logcat()
     asserts.assert_equal(self.ACTIVE_POST_REBOOT, self.get_current_state())
 
     self.sdv_device.execute_shell_command(self.COMMIT_UPDATE_CLIENT)
@@ -115,13 +116,13 @@ class SdvE2EOemAbUpdaterRebootTest(sdv_base_test.SdvBaseTestClass):
     self.sdv_device.execute_shell_command(self.ACTIVATE_UPDATE_CLIENT)
     asserts.assert_equal(self.ACTIVE_PRE_REBOOT, self.get_current_state())
 
-    self.sdv_device.reboot_device()
+    self.sdv_device.reboot_device_and_verify_logcat()
     asserts.assert_equal(self.ACTIVE_POST_REBOOT, self.get_current_state())
 
     self.sdv_device.execute_shell_command(self.ROLLBACK_UPDATE_CLIENT)
     asserts.assert_equal(self.ROLLBACK_REBOOT, self.get_current_state())
 
-    self.sdv_device.reboot_device()
+    self.sdv_device.reboot_device_and_verify_logcat()
     asserts.assert_equal(self.READY, self.get_current_state())
 
   def test_ready_reset_system_properties(self):
@@ -129,7 +130,7 @@ class SdvE2EOemAbUpdaterRebootTest(sdv_base_test.SdvBaseTestClass):
     prev_active_slot = self.get_active_slot()
 
     self.fake_data_partition_wipe()
-    self.sdv_device.reboot_device()
+    self.sdv_device.reboot_device_and_verify_logcat()
 
     active_slot = self.get_active_slot()
     # Ensure that the same active slot is maintained after rebooting.
@@ -146,7 +147,7 @@ class SdvE2EOemAbUpdaterRebootTest(sdv_base_test.SdvBaseTestClass):
 
     prev_active_slot = self.get_active_slot()
     self.fake_data_partition_wipe()
-    self.sdv_device.reboot_device()
+    self.sdv_device.reboot_device_and_verify_logcat()
 
     active_slot = self.get_active_slot()
     asserts.assert_equal(prev_active_slot, active_slot)
@@ -157,7 +158,7 @@ class SdvE2EOemAbUpdaterRebootTest(sdv_base_test.SdvBaseTestClass):
     self.sdv_device.execute_shell_command(self.ACTIVATE_UPDATE_CLIENT)
     asserts.assert_equal(self.ACTIVE_PRE_REBOOT, self.get_current_state())
 
-    self.sdv_device.reboot_device()
+    self.sdv_device.reboot_device_and_verify_logcat()
     asserts.assert_equal(self.ACTIVE_POST_REBOOT, self.get_current_state())
 
     self.sdv_device.execute_shell_command(self.COMMIT_UPDATE_CLIENT)
@@ -174,14 +175,14 @@ class SdvE2EOemAbUpdaterRebootTest(sdv_base_test.SdvBaseTestClass):
     prev_active_slot = self.get_active_slot()
 
     self.fake_data_partition_wipe()
-    self.sdv_device.reboot_device()
+    self.sdv_device.reboot_device_and_verify_logcat()
     # Ensure that the active slot has been flipped and the update state has changed to ActivePostReboot.
     asserts.assert_equal(self.ACTIVE_POST_REBOOT, self.get_current_state())
     asserts.assert_equal(prev_active_slot, self.get_current_slot())
 
     prev_active_slot = self.get_active_slot()
     self.fake_data_partition_wipe()
-    self.sdv_device.reboot_device()
+    self.sdv_device.reboot_device_and_verify_logcat()
 
     active_slot = self.get_active_slot()
     asserts.assert_equal(prev_active_slot, active_slot)
@@ -192,7 +193,7 @@ class SdvE2EOemAbUpdaterRebootTest(sdv_base_test.SdvBaseTestClass):
     asserts.assert_equal(self.READY, self.get_current_state())
 
     self.fake_data_partition_wipe()
-    self.sdv_device.reboot_device()
+    self.sdv_device.reboot_device_and_verify_logcat()
 
     active_slot = self.get_active_slot()
     asserts.assert_equal(prev_active_slot, active_slot)
@@ -209,7 +210,7 @@ class SdvE2EOemAbUpdaterRebootTest(sdv_base_test.SdvBaseTestClass):
     self.sdv_device.execute_shell_command(self.ACTIVATE_UPDATE_CLIENT)
     asserts.assert_equal(self.ACTIVE_PRE_REBOOT, self.get_current_state())
 
-    self.sdv_device.reboot_device()
+    self.sdv_device.reboot_device_and_verify_logcat()
     asserts.assert_equal(self.ACTIVE_POST_REBOOT, self.get_current_state())
 
     self.sdv_device.execute_shell_command(self.ROLLBACK_UPDATE_CLIENT)
@@ -217,7 +218,7 @@ class SdvE2EOemAbUpdaterRebootTest(sdv_base_test.SdvBaseTestClass):
 
     prev_active_slot = self.get_active_slot()
     self.fake_data_partition_wipe()
-    self.sdv_device.reboot_device()
+    self.sdv_device.reboot_device_and_verify_logcat()
 
     active_slot = self.get_active_slot()
     asserts.assert_equal(prev_active_slot, active_slot)
