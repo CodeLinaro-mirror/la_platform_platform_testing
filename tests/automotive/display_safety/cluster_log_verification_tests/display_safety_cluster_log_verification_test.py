@@ -30,6 +30,10 @@ class DisplaySafetyClusterLogVerificationTest(
   """
 
   _HAR_LOGCAT_GREP_TEXT: str = 'harry-app'
+  _DUI_LOGCAT_GREP_TEXT: str = 'com.android.car.driverui'
+  _DUI_READY_LOG_MSG: str = 'DriverUI MainActivity Ready!'
+  _HAR_READY_LOG_MSG: str = 'HAR Ready'
+  _READINESS_TIMEOUT_SECS: int = 300
 
   _DEVICE_PROCESS_MAPPING: dict[str, tuple[str, str]] = {
       'device2': ('com.android.car.driverui', 'IVI (device2)'),
@@ -40,9 +44,9 @@ class DisplaySafetyClusterLogVerificationTest(
     self.default_log_level = 'D'
     super().setup_class()
 
-    # Wait to ensure Comms have enough time to connect between VMs
-    logging.info(f'{self._LOG_TAG}: Waiting 5 seconds for Comms to connect.')
-    time.sleep(5)
+    # Wait for readiness instead of hard sleep
+    logging.info(f'{self._LOG_TAG}: Waiting for Comms readiness.')
+    self._wait_for_readiness()
 
     # Set base state: light mode, default theme (8), and toggle variant (50)
     logging.info(f'{self._LOG_TAG}: Setting base state on IVI (device2).')
@@ -52,6 +56,28 @@ class DisplaySafetyClusterLogVerificationTest(
 
     # Wait for the commands to take effect and be processed
     time.sleep(2)
+
+  def _wait_for_readiness(self):
+    """Polls both DUI and HAR for readiness logs."""
+    logging.info(f'{self._LOG_TAG}: Polling HAR (device1) for readiness.')
+    har_ready = self.device1.adb.poll_logcat_with_grep_text_and_check_for_expected_result(
+        self._HAR_LOGCAT_GREP_TEXT,
+        self._HAR_READY_LOG_MSG,
+        timeout=self._READINESS_TIMEOUT_SECS,
+        poll_interval=1,
+    )
+    if not har_ready:
+      self.asserts.abort_class('HAR failed to signal readiness.')
+
+    logging.info(f'{self._LOG_TAG}: Polling IVI (device2) for readiness.')
+    dui_ready = self.device2.adb.poll_logcat_with_grep_text_and_check_for_expected_result(
+        self._DUI_LOGCAT_GREP_TEXT,
+        self._DUI_READY_LOG_MSG,
+        timeout=self._READINESS_TIMEOUT_SECS,
+        poll_interval=1,
+    )
+    if not dui_ready:
+      self.asserts.abort_class('DriverUI failed to signal readiness.')
 
   def _verify_process_running(self, device, process_name: str, device_name: str):
     """Verifies that a process is active and running on the given device."""
