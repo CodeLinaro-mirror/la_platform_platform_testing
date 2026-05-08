@@ -543,6 +543,13 @@ public interface IAutoMediaHelper extends IAppHelper, Scrollable {
     void openMediaSource();
 
     /**
+     * Setup expectations: on home screen.
+     *
+     * <p>This method is used to close Media Source on Media Card Widget.
+     */
+    void closeMediaSource();
+
+    /**
      * Setup expectations: on Media card
      *
      * <p>This method is used to open News from Media Source/ History folder on Media Card Widget.
@@ -635,4 +642,12 @@ public interface IAutoMediaHelper extends IAppHelper, Scrollable {
 
     /** This method stops opened Media app. */
     void stopMediaApp();
+
+    /**
+     * Setup expectations: on Media card
+     *
+     * <p>This method is used to verify the extended menu close button is displayed on Media Card
+     * Widget.
+     */
+    boolean isExtendedMenuCloseButtonDisplayed();
 }
