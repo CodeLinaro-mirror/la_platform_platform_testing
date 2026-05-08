@@ -29,11 +29,11 @@ class DisplaySafetyClusterLogVerificationTest(
     Verifies that commands sent from DriverUI (IVI) are correctly received and processed by HAR.
   """
 
-  _HAR_LOGCAT_GREP_TEXT: str = 'harry-app'
-  _DUI_LOGCAT_GREP_TEXT: str = 'com.android.car.driverui'
+  _HAR_LOGCAT_GREP_TEXT: str = 'har'
+  _DUI_LOGCAT_GREP_TEXT: str = 'MainActivity'
   _DUI_READY_LOG_MSG: str = 'DriverUI MainActivity Ready!'
   _HAR_READY_LOG_MSG: str = 'HAR Ready'
-  _READINESS_TIMEOUT_SECS: int = 300
+  _READINESS_TIMEOUT_SECS: int = 60
 
   _DEVICE_PROCESS_MAPPING: dict[str, tuple[str, str]] = {
       'device2': ('com.android.car.driverui', 'IVI (device2)'),
@@ -44,6 +44,10 @@ class DisplaySafetyClusterLogVerificationTest(
     self.default_log_level = 'D'
     super().setup_class()
 
+    # Kill and restart processes to ensure fresh readiness logs
+    logging.info(f'{self._LOG_TAG}: Restarting HAR and DriverUI to get fresh logs.')
+    self._restart_services()
+
     # Wait for readiness instead of hard sleep
     logging.info(f'{self._LOG_TAG}: Waiting for Comms readiness.')
     self._wait_for_readiness()
@@ -51,15 +55,34 @@ class DisplaySafetyClusterLogVerificationTest(
     # Set base state: light mode, default theme (8), and toggle variant (50)
     logging.info(f'{self._LOG_TAG}: Setting base state on IVI (device2).')
     self.device2.adb.execute_shell_command('cmd uimode night no')
+    # Key event 8 sets the default theme
     self.device2.adb.execute_shell_command('cmd car_service inject-key -d 1 8')
-    self.device2.adb.execute_shell_command('cmd car_service inject-key -d 1 50')
+    self.device2.adb.execute_shell_command('am broadcast -a com.android.car.driverui.SET_VARIANT --es variant Modern', raise_exception=False)
 
     # Wait for the commands to take effect and be processed
     time.sleep(2)
 
+  def _restart_services(self):
+    """Reboots HAR and restarts DriverUI process."""
+    # Kill DriverUI to ensure a clean start
+    logging.info(f'{self._LOG_TAG}: Killing DriverUI process.')
+    self.device2.adb.execute_shell_command('am force-stop com.android.car.driverui', raise_exception=False)
+
+    # Reboot HAR device
+    logging.info(f'{self._LOG_TAG}: Rebooting HAR device (device1).')
+    self.device1.adb.reboot()
+
+    # Wait a bit after boot for services to settle
+    time.sleep(5)
+
+    # Start DriverUI
+    logging.info(f'{self._LOG_TAG}: Starting DriverUI process.')
+    self.device2.adb.execute_shell_command('am start -n com.android.car.driverui/.MainActivity', raise_exception=False)
+
   def _wait_for_readiness(self):
     """Polls both DUI and HAR for readiness logs."""
-    logging.info(f'{self._LOG_TAG}: Polling HAR (device1) for readiness.')
+    # HAR (device1)
+    logging.info(f'{self._LOG_TAG}: Polling HAR (device1) for readiness log.')
     har_ready = self.device1.adb.poll_logcat_with_grep_text_and_check_for_expected_result(
         self._HAR_LOGCAT_GREP_TEXT,
         self._HAR_READY_LOG_MSG,
@@ -67,9 +90,10 @@ class DisplaySafetyClusterLogVerificationTest(
         poll_interval=1,
     )
     if not har_ready:
-      self.asserts.abort_class('HAR failed to signal readiness.')
+      self.asserts.abort_class('HAR failed to signal readiness log.')
 
-    logging.info(f'{self._LOG_TAG}: Polling IVI (device2) for readiness.')
+    # DriverUI (device2)
+    logging.info(f'{self._LOG_TAG}: Polling IVI (device2) for readiness log.')
     dui_ready = self.device2.adb.poll_logcat_with_grep_text_and_check_for_expected_result(
         self._DUI_LOGCAT_GREP_TEXT,
         self._DUI_READY_LOG_MSG,
@@ -77,7 +101,7 @@ class DisplaySafetyClusterLogVerificationTest(
         poll_interval=1,
     )
     if not dui_ready:
-      self.asserts.abort_class('DriverUI failed to signal readiness.')
+      self.asserts.abort_class('DriverUI failed to signal readiness log.')
 
   def _verify_process_running(self, device, process_name: str, device_name: str):
     """Verifies that a process is active and running on the given device."""
