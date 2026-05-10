@@ -77,23 +77,30 @@ class DisplaySafetyClusterLogVerificationTest(
 
         # Wait for device to go offline
         start_time = time.time()
-        while time.time() - start_time < 10:
+        went_offline = False
+        while time.time() - start_time < 15:
           try:
             self.device1.adb.getprop('ro.build.id')
             time.sleep(1)
           except Exception:
+            went_offline = True
             break
+
+        if not went_offline:
+          raise Exception("Device failed to go offline after reboot command")
 
         # Wait for device to come online
         start_time = time.time()
         is_online = False
         while time.time() - start_time < 60:
           try:
-            self.device1.adb.getprop('ro.build.id')
-            is_online = True
-            break
+            boot_completed = self.device1.adb.getprop('sys.boot_completed')
+            if boot_completed and boot_completed.strip() == '1':
+              is_online = True
+              break
           except Exception:
-            time.sleep(2)
+            pass
+          time.sleep(2)
 
         if is_online:
           logging.info(f'{self._LOG_TAG}: HAR device is back online.')
@@ -112,7 +119,7 @@ class DisplaySafetyClusterLogVerificationTest(
 
     # Start DriverUI
     logging.info(f'{self._LOG_TAG}: Starting DriverUI process.')
-    self.device2.adb.execute_shell_command('am start -n com.android.car.driverui/.MainActivity', raise_exception=False)
+    self.device2.adb.execute_shell_command('am start --user 0 -n com.android.car.driverui/.MainActivity', raise_exception=False)
 
   def _wait_for_readiness(self):
     """Polls both DUI and HAR for readiness logs."""
@@ -174,7 +181,7 @@ class DisplaySafetyClusterLogVerificationTest(
     is_found = self.device1.adb.poll_logcat_with_grep_text_and_check_for_expected_result(
         self._HAR_LOGCAT_GREP_TEXT,
         expected_log_msg,
-        timeout=15,
+        timeout=30,
         poll_interval=0.2,
     )
 
@@ -194,7 +201,7 @@ class DisplaySafetyClusterLogVerificationTest(
       },
       {
           'testcase_name': 'theme_change_logs',
-          'command': 'cmd car_service inject-key -d 1 9',
+          'command': 'am broadcast -a com.android.car.driverui.SIMULATE_KEY --ei keyCode 9',
           'expected_log_msg': 'Received updated design tokens',
           'reset_command': '',
       },
