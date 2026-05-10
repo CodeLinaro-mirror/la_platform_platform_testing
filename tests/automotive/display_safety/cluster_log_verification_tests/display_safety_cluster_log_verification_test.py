@@ -68,9 +68,44 @@ class DisplaySafetyClusterLogVerificationTest(
     logging.info(f'{self._LOG_TAG}: Killing DriverUI process.')
     self.device2.adb.execute_shell_command('am force-stop com.android.car.driverui', raise_exception=False)
 
-    # Reboot HAR device
-    logging.info(f'{self._LOG_TAG}: Rebooting HAR device (device1).')
-    self.device1.adb.reboot()
+    # Reboot HAR device with retry logic
+    max_attempts = 3
+    for attempt in range(1, max_attempts + 1):
+      logging.info(f'{self._LOG_TAG}: Rebooting HAR device (attempt {attempt}/{max_attempts}).')
+      try:
+        self.device1.adb.execute_shell_command('reboot', raise_exception=False)
+
+        # Wait for device to go offline
+        start_time = time.time()
+        while time.time() - start_time < 10:
+          try:
+            self.device1.adb.getprop('ro.build.id')
+            time.sleep(1)
+          except Exception:
+            break
+
+        # Wait for device to come online
+        start_time = time.time()
+        is_online = False
+        while time.time() - start_time < 60:
+          try:
+            self.device1.adb.getprop('ro.build.id')
+            is_online = True
+            break
+          except Exception:
+            time.sleep(2)
+
+        if is_online:
+          logging.info(f'{self._LOG_TAG}: HAR device is back online.')
+          break
+        else:
+          logging.warning(f'{self._LOG_TAG}: HAR device failed to come online after 60s on attempt {attempt}.')
+          if attempt == max_attempts:
+            raise Exception("HAR device failed to come online after max attempts")
+      except Exception as e:
+        logging.warning(f'{self._LOG_TAG}: Error during reboot attempt {attempt}: {e}')
+        if attempt == max_attempts:
+          raise e
 
     # Wait a bit after boot for services to settle
     time.sleep(5)
@@ -153,7 +188,7 @@ class DisplaySafetyClusterLogVerificationTest(
   @parameterized.named_parameters(
       {
           'testcase_name': 'variant_switch_logs',
-          'command': 'cmd car_service inject-key -d 1 50',
+          'command': 'am broadcast -a com.android.car.driverui.SET_VARIANT --es variant Retro',
           'expected_log_msg': 'Received variant switch',
           'reset_command': '',
       },
