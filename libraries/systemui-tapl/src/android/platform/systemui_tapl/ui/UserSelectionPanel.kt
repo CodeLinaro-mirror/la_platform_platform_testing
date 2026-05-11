@@ -17,6 +17,7 @@
 package android.platform.systemui_tapl.ui
 
 import android.graphics.Rect
+import android.view.Display.DEFAULT_DISPLAY
 import android.platform.systemui_tapl.controller.SysUiFlagController
 import android.platform.systemui_tapl.controller.SysUiFlagController.SystemUIFlag
 import android.platform.systemui_tapl.utils.DeviceUtils.SHORT_WAIT
@@ -39,7 +40,7 @@ import java.util.regex.Pattern.compile
  * - full screen: http://go/hsv/5243841595572224
  * - dialog: http://go/hsv/5008296081620992
  */
-class UserSelectionPanel internal constructor() {
+class UserSelectionPanel internal constructor(val displayId: Int = DEFAULT_DISPLAY) {
 
     private val fullscreen: Boolean = SystemUIFlag.FULL_SCREEN_USER_SWITCHER.isEnabled
 
@@ -60,8 +61,8 @@ class UserSelectionPanel internal constructor() {
         get() {
             if (fullscreen) {
                 return uiDevice
-                    .waitForObj(sysuiResSelector(FULLSCREEN_USER_CONTAINER_ID))
-                    .waitForObj(sysuiResSelector("flow"))
+                    .waitForObj(sysuiResSelector(FULLSCREEN_USER_CONTAINER_ID, displayId))
+                    .waitForObj(sysuiResSelector("flow", displayId))
                     .visibleBounds
             }
             throw NotImplementedError("userContainerRect isn't supported on the current device.")
@@ -78,7 +79,7 @@ class UserSelectionPanel internal constructor() {
             clickButtonFromAddMenu(MANAGE_USERS_BUTTON_LABEL)
         } else {
             // http://go/hsv/5905004487507968?node=28
-            val userSettingsButton = androidResSelector("button3").text("Manage users")
+            val userSettingsButton = By.displayId(displayId).res("android", "button3").text("Manage users")
             TaplUiDevice.waitForObject(userSettingsButton, "User settings button").click()
         }
         return MultipleUsersSettings()
@@ -127,7 +128,7 @@ class UserSelectionPanel internal constructor() {
     private fun clickButtonFromAddMenu(label: String) {
         fun clickButtonWithText(label: String) {
             // TODO(b/260815442): The clickable attribute of these items in the menu list is false.
-            waitForObj(By.text(label)).click()
+            waitForObj(By.text(label).displayId(displayId)).click()
         }
         clickButtonWithText("Add")
         clickButtonWithText(label)
@@ -136,7 +137,7 @@ class UserSelectionPanel internal constructor() {
     /** Selects the user with [userName]. */
     private fun selectUser(userName: String) {
         val userItemSelector: BySelector =
-            if (fullscreen) By.clazz("android.view.ViewGroup") else sysuiResSelector("user_item")
+            if (fullscreen) By.displayId(displayId).clazz("android.view.ViewGroup") else sysuiResSelector("user_item", displayId)
 
         waitForObj(userItemSelector.hasDescendant(userSelector().text(userName))).click()
     }
@@ -149,23 +150,23 @@ class UserSelectionPanel internal constructor() {
 
     private fun userSwitcherSelector(): BySelector =
         if (fullscreen) {
-            sysuiResSelector("user_switcher_root")
+            sysuiResSelector("user_switcher_root", displayId)
         } else {
-            androidResSelector("alertTitle").text("Select user")
+            By.displayId(displayId).res("android", "alertTitle").text("Select user")
         }
 
     private fun closeSelector(): BySelector =
         if (fullscreen) {
             // http://go/hsv/5243841595572224?node=9
-            sysuiResSelector(FULLSCREEN_CANCEL_ID)
+            sysuiResSelector(FULLSCREEN_CANCEL_ID, displayId)
         } else {
             // http://go/hsv/5905004487507968?node=29
-            androidResSelector("button1").text(compile("Close|Done"))
+            By.displayId(displayId).res("android", "button1").text(compile("Close|Done"))
         }
 
     // http://go/hsv/5008296081620992?node=10#
     private fun userSelector(): BySelector =
-        sysuiResSelector(if (fullscreen) "user_switcher_text" else "user_name")
+        sysuiResSelector(if (fullscreen) "user_switcher_text" else "user_name", displayId)
 
     companion object {
         private const val GUEST_NAME = "Guest"
