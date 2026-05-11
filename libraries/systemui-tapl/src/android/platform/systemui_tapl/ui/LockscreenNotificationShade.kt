@@ -20,8 +20,8 @@ import android.platform.systemui_tapl.ui.quicksettings.QuickQuickSettings
 import android.view.Display.DEFAULT_DISPLAY
 
 /** Shade visible from the lockscreen. Its construction is expected to fail if not visible. */
-class LockscreenNotificationShade internal constructor(val displayId: Int = DEFAULT_DISPLAY) :
-    NotificationStack(fromLockscreen = true) {
+class LockscreenNotificationShade internal constructor(displayId: Int = DEFAULT_DISPLAY) :
+    NotificationStack(fromLockscreen = true, displayId = displayId) {
     /**
      * Returns a SystemUI test object representing the Quick Quick Settings element in the
      * Notification Shade.
