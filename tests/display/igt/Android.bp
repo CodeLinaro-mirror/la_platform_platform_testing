@@ -172,6 +172,17 @@ cc_test {
 }
 
 cc_test {
+    name: "IgtKmsExplicitFenceTestCases",
+    defaults: ["platform_igt_gpu_tools_default"],
+    srcs: [
+        "src/kms_explicit_fence.cpp",
+    ],
+    data_bins: [
+        "//external/igt-gpu-tools:kms_explicit_fence",
+    ],
+}
+
+cc_test {
     name: "IgtKmsHdrTestCases",
     defaults: ["platform_igt_gpu_tools_default"],
     srcs: [
