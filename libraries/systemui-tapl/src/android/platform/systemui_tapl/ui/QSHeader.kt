@@ -23,6 +23,7 @@ import android.platform.uiautomatorhelpers.DeviceHelpers.assertVisible
 import android.platform.uiautomatorhelpers.DeviceHelpers.uiDevice
 import android.platform.uiautomatorhelpers.DeviceHelpers.waitForFirstObj
 import android.platform.uiautomatorhelpers.DeviceHelpers.waitForObj
+import android.view.Display.DEFAULT_DISPLAY
 import androidx.test.uiautomator.By
 import com.android.settingslib.flags.Flags.newStatusBarIcons
 import com.android.systemui.Flags.statusBarRootModernization
@@ -38,11 +39,11 @@ import java.util.regex.Pattern
  * - in QS state
  * - Large screen device https://hsv.googleplex.com/4864533182021632?node=16
  */
-class QSHeader internal constructor() {
+class QSHeader internal constructor(val displayId: Int = DEFAULT_DISPLAY) {
     private val uiObject =
         waitForFirstObj(
-                sysuiResSelector("shade_header_root"),
-                sysuiResSelector("split_shade_status_bar"),
+                sysuiResSelector("shade_header_root", displayId),
+                sysuiResSelector("split_shade_status_bar", displayId),
                 timeout = LONG_WAIT,
             )
             .first
@@ -50,7 +51,7 @@ class QSHeader internal constructor() {
     /** Returns the value of the battery level on QS header. Experimental. */
     fun getBatteryLevel(): String {
         return uiDevice
-            .waitForObj(sysuiResSelector(StatusBar.BATTERY_LEVEL_TEXT_ID)) {
+            .waitForObj(sysuiResSelector(StatusBar.BATTERY_LEVEL_TEXT_ID, displayId)) {
                 "Battery percentage not found on QS header."
             }
             .text
@@ -60,14 +61,17 @@ class QSHeader internal constructor() {
     fun verifyTimeVisible() {
         // Matches 12h or 24h time format
         val timePattern = Pattern.compile("^(?:[01]?\\d|2[0-3]):[0-5]\\d")
-        By.pkg("com.android.systemui").text(timePattern).assertVisible(SHORT_WAIT)
+        By.displayId(displayId)
+            .pkg("com.android.systemui")
+            .text(timePattern)
+            .assertVisible(SHORT_WAIT)
     }
 
     /** Verifies the date is visible. Throws otherwise. Experimental. */
     fun verifyDateVisible() {
         val date = Date(System.currentTimeMillis())
         val dateText = SimpleDateFormat("EEE, MMM d", Locale.ENGLISH).format(date)
-        By.pkg("com.android.systemui").text(dateText).assertVisible(SHORT_WAIT)
+        By.displayId(displayId).pkg("com.android.systemui").text(dateText).assertVisible(SHORT_WAIT)
     }
 
     /** Verifies status icons are visible. Throws otherwise. Experimental. */
@@ -92,7 +96,8 @@ class QSHeader internal constructor() {
 
     /** Verifies that DND icon is visible. Experimental. */
     fun verifyDndIconIsVisible() {
-        By.pkg("com.android.systemui")
+        By.displayId(displayId)
+            .pkg("com.android.systemui")
             .clazz("android.widget.ImageView")
             .descContains(StatusBar.DND_ICON_DESC)
             .assertVisible(SHORT_WAIT)
@@ -100,8 +105,12 @@ class QSHeader internal constructor() {
 
     /** Verifies that silent icon is visible. */
     fun verifySilentIconIsVisible() {
-        By.pkg("com.android.systemui").desc("Ringer silent.").assertVisible(SHORT_WAIT)
+        By.displayId(displayId)
+            .pkg("com.android.systemui")
+            .desc("Ringer silent.")
+            .assertVisible(SHORT_WAIT)
     }
 
-    private fun String.assertVisible() = sysuiResSelector(this).assertVisible(timeout = SHORT_WAIT)
+    private fun String.assertVisible() =
+        sysuiResSelector(this, displayId).assertVisible(timeout = SHORT_WAIT)
 }
