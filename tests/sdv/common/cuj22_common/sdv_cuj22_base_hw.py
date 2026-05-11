@@ -19,8 +19,6 @@ SETPROP_PERSIST_ORCH_BAR_CLIENT = 'setprop persist.sdv.orchestrator_config_path 
 
 
 class SdvCuj22BaseHW(SdvCuj22Base):
-    SERVER_DEVICE_QNX_ID = 1
-    CLIENT_DEVICE_QNX_ID = 2
 
     def setup_cuj22_devices_hw(self):
         self.sdv_device_server = self.get_device('device1')
