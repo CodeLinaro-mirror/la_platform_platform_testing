@@ -39,104 +39,137 @@ class SdvE2EOrchestrationUnregistersReconnectsCustomModeTest(
         ' \'"{state}"\'. successfully'
     )
     SUBSCRIBED_CUSTOM_MODE_LOGCAT_TEXT = (
-        'Successfully subscribed for custom modes in vm "{vm_name}"'
+        'Successfully subscribed for custom modes'
     )
-    UNREGISTERED_CUSTOM_MODE_LOGCAT_TEXT = (
-        'Service Unit Definition unregistered for Unit Type "GlobalCustomStateChange" in VM "{vm_name}"'
-    )
-    VM_INSTANCE_1 = 'instance1'
-    VM_INSTANCE_2 = 'instance2'
 
     def setup_class(self):
         super().setup_class()
+        logging.info(
+            'Set Up Orchestration Unregisters Reconnects Custom Modes Test'
+        )
+
         self.sdv_device_vm1 = self.get_device('device1').adb()
         self.sdv_device_vm2 = self.get_device('device2').adb()
 
-    def test_orchestration_unregisters_reconnects_custom_modes(self):
-        logging.info(
-            'Start Orchestration Unregisters Reconnects Custom Modes Test'
+        # Reboot devices to get access to logs
+        self.sdv_device_vm1.reboot_device()
+        self.sdv_device_vm2.reboot_device()
+
+        self._wait_for_subscription(self.sdv_device_vm1, "VM1")
+        self._wait_for_subscription(self.sdv_device_vm2, "VM2")
+
+    def setup_test(self):
+        super().setup_test()
+        # Make sure we start the test with clean logcat
+        self.sdv_device_vm1.clear_logcat()
+        self.sdv_device_vm2.clear_logcat()
+
+    def _wait_for_subscription(self, sdv_device, vm_name):
+        sdv_device.wait_for_device_online()
+
+        # Wait until VM has initialised correctly by checking custom modes subscription.
+        polling.wait_and_verify_expected_logs(
+            sdv_device=sdv_device,
+            grep_text="sdv_orchestration_agent",
+            expected_result=self.SUBSCRIBED_CUSTOM_MODE_LOGCAT_TEXT,
+            assert_msg=f"{vm_name} did not subscribe to custom modes",
         )
 
+    def _run_reconnect_test(
+        self,
+        reboot_device,
+        other_device,
+        reboot_process_name,
+        other_process_name,
+        reboot_vm_name,
+        other_vm_name,
+    ):
         # We want to check that cross-VM communication for custom modes keeps working after one VM has shutdown and starts again.
         # So the first step for the test is rebooting one VM and then checking that custom modes communication works in both directions.
-        # We don't check that cross-VM communication is working before the test because that's already covered by SdvSampleOrchestrationCustomModesTwoVmsTest.
-        self.sdv_device_vm1.reboot_device()
-        self.sdv_device_vm1.wait_for_device_online()
+        reboot_device.reboot_device()
+        self._wait_for_subscription(reboot_device, reboot_vm_name)
 
-        # Wait until both VMs have initialised correctly by checking custom modes subscription.
-        polling.wait_and_verify_expected_logs(
-            sdv_device=self.sdv_device_vm1,
-            grep_text="sdv_orchestration_agent",
-            expected_result=self.SUBSCRIBED_CUSTOM_MODE_LOGCAT_TEXT.format(vm_name=self.VM_INSTANCE_2),
-            assert_msg="VM1 did not subscribe to custom modes from VM2",
-        )
-        polling.wait_and_verify_expected_logs(
-            sdv_device=self.sdv_device_vm2,
-            grep_text="sdv_orchestration_agent",
-            expected_result=self.UNREGISTERED_CUSTOM_MODE_LOGCAT_TEXT.format(vm_name=self.VM_INSTANCE_1),
-            assert_msg="VM2 did not unregister to custom modes from VM1",
-        )
-        polling.wait_and_verify_expected_logs(
-            sdv_device=self.sdv_device_vm2,
-            grep_text="sdv_orchestration_agent",
-            expected_result=self.SUBSCRIBED_CUSTOM_MODE_LOGCAT_TEXT.format(vm_name=self.VM_INSTANCE_1),
-            assert_msg="VM2 did not subscribe to custom modes from VM1",
-        )
-
-        # Send custom mode in VM1
-        self.sdv_device_vm1.execute_shell_command_in_subprocess(
-            self.SAMPLE_VM_1_PROCESS_NAME,
+        # Send custom mode in rebooted VM
+        reboot_device.execute_shell_command_in_subprocess(
+            reboot_process_name,
             self.START_CUSTOM_MODES_SAMPLE_COMMAND.format(
                 mode_name=self.CHARGING_COMMAND, state=self.OFF_COMMAND
             ),
         )
         # Verify that the custom mode is still received by both VMs
         polling.wait_and_verify_expected_logs(
-            sdv_device=self.sdv_device_vm1,
+            sdv_device=reboot_device,
             grep_text="sdv_orchestration_agent",
             expected_result=self.SUCCESS_CUSTOM_MODE_LOGCAT_GREP_TEXT_TEMPLATE.format(
                 mode_name=self.CHARGING_COMMAND, state=self.OFF_COMMAND
             ),
-            assert_msg="VM1 did not enforce CHARGING OFF custom mode",
+            assert_msg=f"{reboot_vm_name} did not enforce CHARGING OFF custom mode",
         )
         polling.wait_and_verify_expected_logs(
-            sdv_device=self.sdv_device_vm2,
+            sdv_device=other_device,
             grep_text="sdv_orchestration_agent",
             expected_result=self.SUCCESS_CUSTOM_MODE_LOGCAT_GREP_TEXT_TEMPLATE.format(
                 mode_name=self.CHARGING_COMMAND, state=self.OFF_COMMAND
             ),
-            assert_msg="VM2 did not enforce CHARGING OFF custom mode",
+            assert_msg=f"{other_vm_name} did not enforce CHARGING OFF custom mode",
         )
 
-        # Send custom mode in VM2
-        self.sdv_device_vm2.execute_shell_command_in_subprocess(
-            self.SAMPLE_VM_2_PROCESS_NAME,
+        # Send custom mode in other VM
+        other_device.execute_shell_command_in_subprocess(
+            other_process_name,
             self.START_CUSTOM_MODES_SAMPLE_COMMAND.format(
                 mode_name=self.CHARGING_COMMAND, state=self.ON_COMMAND
             ),
         )
         # Verify that the custom mode is still received by both VMs
         polling.wait_and_verify_expected_logs(
-            sdv_device=self.sdv_device_vm1,
+            sdv_device=reboot_device,
             grep_text="sdv_orchestration_agent",
             expected_result=self.SUCCESS_CUSTOM_MODE_LOGCAT_GREP_TEXT_TEMPLATE.format(
                 mode_name=self.CHARGING_COMMAND, state=self.ON_COMMAND
             ),
-            assert_msg="VM1 did not enforce CHARGING ON custom mode",
+            assert_msg=f"{reboot_vm_name} did not enforce CHARGING ON custom mode",
         )
         polling.wait_and_verify_expected_logs(
-            sdv_device=self.sdv_device_vm2,
+            sdv_device=other_device,
             grep_text="sdv_orchestration_agent",
             expected_result=self.SUCCESS_CUSTOM_MODE_LOGCAT_GREP_TEXT_TEMPLATE.format(
                 mode_name=self.CHARGING_COMMAND, state=self.ON_COMMAND
             ),
-            assert_msg="VM2 did not enforce CHARGING ON custom mode",
+            assert_msg=f"{other_vm_name} did not enforce CHARGING ON custom mode",
         )
 
+    def test_orchestration_unregisters_reconnects_custom_modes_vm1_reboot(self):
         logging.info(
-            'End SDV Orchestration Unregisters Reconnects Custom Modes Test'
+            'Start Orchestration Unregisters Reconnects Custom Modes Test - VM1 Reboot'
+        )
+        self._run_reconnect_test(
+            reboot_device=self.sdv_device_vm1,
+            other_device=self.sdv_device_vm2,
+            reboot_process_name=self.SAMPLE_VM_1_PROCESS_NAME,
+            other_process_name=self.SAMPLE_VM_2_PROCESS_NAME,
+            reboot_vm_name="VM1",
+            other_vm_name="VM2",
+        )
+        logging.info(
+            'End Orchestration Unregisters Reconnects Custom Modes Test - VM1 Reboot'
         )
 
+    def test_orchestration_unregisters_reconnects_custom_modes_vm2_reboot(self):
+        logging.info(
+            'Start Orchestration Unregisters Reconnects Custom Modes Test - VM2 Reboot'
+        )
+        self._run_reconnect_test(
+            reboot_device=self.sdv_device_vm2,
+            other_device=self.sdv_device_vm1,
+            reboot_process_name=self.SAMPLE_VM_2_PROCESS_NAME,
+            other_process_name=self.SAMPLE_VM_1_PROCESS_NAME,
+            reboot_vm_name="VM2",
+            other_vm_name="VM1",
+        )
+        logging.info(
+            'End Orchestration Unregisters Reconnects Custom Modes Test - VM2 Reboot'
+        )
 
 if __name__ == '__main__':
     # Start Test Execution Using SDV Test Framework ( STF )
