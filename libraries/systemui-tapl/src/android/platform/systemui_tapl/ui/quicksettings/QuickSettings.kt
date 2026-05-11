@@ -47,6 +47,12 @@ class QuickSettings internal constructor(val displayId: Int = DEFAULT_DISPLAY) {
     private val qsContainer = sysuiResSelector("quick_settings_panel", displayId)
     private val footerSelector = sysuiResSelector("qs_footer_actions", displayId)
 
+    private val quickSettingsScrollViewSelector: BySelector
+        get() = sysuiResSelector("expanded_qs_scroll_view", displayId)
+
+    private val quickSettingFooterSelector: BySelector
+        get() = sysuiResSelector("qs_footer_actions", displayId)
+
     init {
         qsContainer.assertVisible { "Quick settings didn't open" }
         if (!ShadeUtils.isDualShadeConfig(Root.get(displayId).displayContext)) {
@@ -58,19 +64,19 @@ class QuickSettings internal constructor(val displayId: Int = DEFAULT_DISPLAY) {
 
     /** Presses Edit button to open edit mode. */
     fun openEditMode(): QSEditMode {
-        waitForObj(sysuiResSelector(EDIT_MODE_BTN_RES_ID)).click()
+        waitForObj(sysuiResSelector(EDIT_MODE_BTN_RES_ID, displayId)).click()
         return QSEditMode(displayId)
     }
 
     /** Presses Power button to open the power panel. */
     fun openPowerPanel(): PowerPanel {
-        waitForObj(sysuiResSelector(POWER_BTN_RES_ID)).click()
+        waitForObj(sysuiResSelector(POWER_BTN_RES_ID, displayId)).click()
         return PowerPanel()
     }
 
     /** Presses Power button to open the power menu. */
     fun openLargeScreenPowerMenu(): LargeScreenPowerMenu {
-        val powerButton = waitForObj(sysuiResSelector(POWER_BTN_RES_ID))
+        val powerButton = waitForObj(sysuiResSelector(POWER_BTN_RES_ID, displayId))
         val bounds = powerButton.visibleBounds
         powerButton.click()
         return LargeScreenPowerMenu(bounds)
@@ -85,7 +91,7 @@ class QuickSettings internal constructor(val displayId: Int = DEFAULT_DISPLAY) {
     /** Opens the user selection panel by clicking User Switch button. */
     fun openUserSelection(): UserSelectionPanel {
         // Click on the multi user switch icon. http://go/hsv/5465641194618880?node=84
-        waitForObj(sysuiResSelector(MULTI_USER_SWITCH_RES_ID)).click()
+        waitForObj(sysuiResSelector(MULTI_USER_SWITCH_RES_ID, displayId)).click()
         return UserSelectionPanel()
     }
 
@@ -111,8 +117,8 @@ class QuickSettings internal constructor(val displayId: Int = DEFAULT_DISPLAY) {
      */
     val universalMediaObject: UniversalMediaObject
         get() {
-            val footerTop = waitForObj(QUICK_SETTING_FOOTER_SELECTOR).visibleBounds.top
-            waitForObj(QUICK_SETTINGS_SCROLLVIEW_SELECTOR).scrollUntilFound(
+            val footerTop = waitForObj(quickSettingFooterSelector).visibleBounds.top
+            waitForObj(quickSettingsScrollViewSelector).scrollUntilFound(
                 UniversalMediaObject.mediaCarouselScroller(displayId),
                 direction = Direction.DOWN,
             ) {
@@ -162,12 +168,11 @@ class QuickSettings internal constructor(val displayId: Int = DEFAULT_DISPLAY) {
             UiSelector().className(PAGER_CLASS_NAME).resourceId(PAGER_RES_ID)
         private const val PAGER_UI_OBJECT_RES_ID = "qs_pager"
 
-        fun textFeedbackSelector(tileName: String): BySelector {
-            return DeviceUtils.sysuiResSelector("text_feedback")
-                .hasDescendant(By.textContains(tileName))
+        fun textFeedbackSelector(tileName: String, displayId: Int = DEFAULT_DISPLAY): BySelector {
+            return DeviceUtils.sysuiResSelector("text_feedback", displayId)
+                .hasDescendant(By.textContains(tileName).displayId(displayId))
         }
 
-        private val QUICK_SETTINGS_SCROLLVIEW_SELECTOR = sysuiResSelector("expanded_qs_scroll_view")
-        private val QUICK_SETTING_FOOTER_SELECTOR = sysuiResSelector("qs_footer_actions")
+
     }
 }
