@@ -15,6 +15,9 @@
  */
 package android.platform.test.rule;
 
+import static android.platform.test.rule.Dex2oatPressureRule.SPEED_FILTER;
+import static android.platform.test.rule.Dex2oatPressureRule.VERIFY_FILTER;
+
 import static com.google.common.truth.Truth.assertThat;
 import static com.google.common.truth.Truth.assertWithMessage;
 import static org.mockito.Mockito.any;
@@ -101,7 +104,7 @@ public class Dex2oatPressureRuleTest {
         stubInstalledPackages(Arrays.asList(packageName));
         fakeWhetherDex2oatIsRunningCheck(0);
         rule.apply(createTestStatement(10L), TEST_DESCRIPTION).evaluate();
-        verify(rule, times(1)).runCompileCommand(packageName, Dex2oatPressureRule.SPEED_FILTER);
+        verify(rule, times(1)).runCompileCommand(packageName, SPEED_FILTER);
     }
 
     @Test
@@ -340,7 +343,7 @@ public class Dex2oatPressureRuleTest {
         // Run the real compilation method on the package under test (which is guaranteed to always
         // exist on the device), which does not interfere with the currently running test.
         String packageName = InstrumentationRegistry.getContext().getPackageName();
-        realRule.runCompileCommand(packageName, Dex2oatPressureRule.SPEED_FILTER);
+        realRule.runCompileCommand(packageName, SPEED_FILTER);
 
         // Dump the logcat since before the compile command, and check if there are logs about
         // compiling the test package.
@@ -352,6 +355,8 @@ public class Dex2oatPressureRuleTest {
         proc.waitFor();
 
         List<String> logcat = Files.readAllLines(logcatFile.toPath());
+        // Verify if dex2oat is triggered for either 'speed' or 'verify', since dex2oat could
+        // downgrade to 'verify' if the app is debuggable
         assertWithMessage(
                         String.format(
                                 "Expected a logcat line that mentioned dex2oat, the package to "
@@ -363,8 +368,8 @@ public class Dex2oatPressureRuleTest {
                                         line ->
                                                 line.contains("dex2oat")
                                                         && line.contains(packageName)
-                                                        && line.contains(
-                                                                Dex2oatPressureRule.SPEED_FILTER))
+                                                        && (line.contains(SPEED_FILTER)
+                                                                || line.contains(VERIFY_FILTER)))
                                 .collect(toList()))
                 .contains(true);
     }

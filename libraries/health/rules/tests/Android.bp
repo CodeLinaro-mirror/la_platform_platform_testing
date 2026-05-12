@@ -24,11 +24,16 @@ android_test {
     defaults: ["tradefed_errorprone_defaults"],
 
     sdk_version: "test_current",
+    jni_libs: [
+        "libdexmakerjvmtiagent",
+        "libstaticjvmtiagent",
+    ],
     static_libs: [
+        "mockito-target-extended-minus-junit4",
+        "mockito-kotlin-nodeps",
         "platform-test-rules",
         "truth",
         "guava",
-        "mockito-target",
     ],
     srcs: [
         "src/**/*.java",
