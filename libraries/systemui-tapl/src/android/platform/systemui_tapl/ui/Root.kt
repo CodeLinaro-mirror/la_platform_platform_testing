@@ -761,12 +761,15 @@ class Root private constructor(val displayId: Int = DEFAULT_DISPLAY) {
      *   timeout.
      */
     fun waitForShadeToOpen() {
-        // Note that this duplicates the tracing done by assertVisible, but with a better name.
         traceSection("waitForShadeToOpen") {
-            qsHeaderSelector.assertVisible(
-                timeout = NOTIFICATION_SHADE_OPEN_TIMEOUT,
-                errorProvider = { "Shade didn't open on display $displayId" },
-            )
+            if (Flags.sceneContainer()) {
+                waitForNotificationStackScroller()
+            } else {
+                qsHeaderSelector.assertVisible(
+                    timeout = NOTIFICATION_SHADE_OPEN_TIMEOUT,
+                    errorProvider = { "Shade didn't open on display $displayId" },
+                )
+            }
         }
     }
 

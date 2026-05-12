@@ -235,7 +235,7 @@ internal constructor(
     /** Closes the shade with keyboard shortcut (Meta + N). */
     fun closeWithKeyboardShortcut() {
         uiDevice.pressKeyCode(KeyEvent.KEYCODE_N, KeyEvent.META_META_ON)
-        waitForShadeToClose()
+        waitForShadeToClose(displayId)
     }
 
     private val quickSettingsContainer: UiObject2
