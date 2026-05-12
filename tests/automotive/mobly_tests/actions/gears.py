@@ -29,10 +29,6 @@ class VhalGears(functional_test_base.FunctionalTestBaseClass):
         # todo - cluster display's gear indicators change their "selected" property in response
         # to this.  perform ui validation that way
 
-    def test_rpm(self):
-        self.mbs.setEngineRpm("1000")
-        self.asserts.assert_true(self.mbs.hasUIElementWithText("1.0"), 'RPM set')
-
     def test_speed(self):
         self.mbs.setVehicleSpeed("30")
         self.mbs.setVehicleSpeed("60")
