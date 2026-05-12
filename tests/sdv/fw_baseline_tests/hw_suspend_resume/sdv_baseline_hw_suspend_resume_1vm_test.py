@@ -47,10 +47,8 @@ class SdvBaselineHwSuspendResumeOneVMTest(
         super().setup_class()
         self.sdv_device1 = self.get_device("device1")
 
-        # QVM Manager is common for all VMs, so it is only necessary
-        # to initialize it once.
-        self.init_qvm_manager()
-        self.enable_fake_powerbtn(self.sdv_device1)
+        # Prepare VM for Device Host Interaction functionality.
+        self.sdv_device1.vm.prepare()
 
     def setup_test(self):
         logging.info("Setting up before test case.")

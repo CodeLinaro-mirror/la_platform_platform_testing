@@ -27,16 +27,20 @@ class LocalCuttlefishDHI(device_host_interaction.DeviceHostInteraction):
         """Target instance identifier for CvdProxy."""
         return str(self._device_info.instance_number)
 
-    @property
-    def implementation_info(self):
-        return 'local CF VM'
+    def _cvd_status(self) -> device_host_interaction.VMStatus:
+        """Retrieves the current status of the VM from cvd.
 
-    def cleanup_tasks(self):
-        # No cleanup tasks required
-        pass
+        Queries the host manager for the status of the specific instance and
+        parses the JSON response to determine the VM status.
 
-    def status(self) -> device_host_interaction.VMStatus:
-        self._log_info_dhi('Checking status of VM')
+        Returns:
+            The current VMStatus of the local CF VM.
+
+        Raises:
+            DeviceHostInteractionError: If there is an error retrieving the
+            status of the VM.
+        """
+        self._log_info_dhi('Getting status of VM from cvd')
         try:
             status_output = self._host_manager.status(self._instance_id)
             status_json = json.loads(status_output)
@@ -55,9 +59,26 @@ class LocalCuttlefishDHI(device_host_interaction.DeviceHostInteraction):
                 f'Failed to get status for local CF VM: {e}'
             ) from e
 
+    @property
+    def implementation_info(self):
+        return 'local CF VM'
+
+    def prepare(self):
+        # No one-time setup tasks required
+        self._prepared = True
+
+    def status(self) -> device_host_interaction.VMStatus:
+        cvd_status = self._cvd_status()
+
+        # If the VM is running, we check if ADB is reachable. If it is not,
+        # we consider the VM suspended.
+        if cvd_status == device_host_interaction.VMStatus.RUNNING:
+            if not self._adb_device.is_shell_reachable():
+                return device_host_interaction.VMStatus.SUSPENDED
+
+        return cvd_status
+
     def stop(self):
-        # Expected beginning and end status:
-        #   [Running] -> Stopped
         self._log_info_dhi('Stopping VM')
         try:
             self._host_manager.stop(self._instance_id)
@@ -67,7 +88,9 @@ class LocalCuttlefishDHI(device_host_interaction.DeviceHostInteraction):
             ) from e
 
         polling.wait_for_true_or_raise_exception(
-            lambda: self._is_stopped(),
+            lambda: (
+                self._cvd_status() == device_host_interaction.VMStatus.STOPPED
+            ),
             exception_msg='VM not stopped after stop',
             exception_class=device_host_interaction.DeviceHostInteractionError,
         )
@@ -75,9 +98,6 @@ class LocalCuttlefishDHI(device_host_interaction.DeviceHostInteraction):
 
     def start(self):
         self._log_info_dhi('Starting VM')
-        # Expected beginning and end status:
-        #   [Stopped] -> Running
-
         # Explicitly passing the config is necessary because `cvd start`
         # defaults to 'sdv_core_instance1', which breaks multi-target/multi-VM
         # testing. The device instance must match the one the VM was originally
@@ -97,7 +117,9 @@ class LocalCuttlefishDHI(device_host_interaction.DeviceHostInteraction):
             ) from e
 
         polling.wait_for_true_or_raise_exception(
-            lambda: self._is_running(),
+            lambda: (
+                self._cvd_status() == device_host_interaction.VMStatus.RUNNING
+            ),
             exception_msg='VM not running after started',
             exception_class=device_host_interaction.DeviceHostInteractionError,
         )
@@ -105,10 +127,9 @@ class LocalCuttlefishDHI(device_host_interaction.DeviceHostInteraction):
 
     def restart(self):
         self._log_info_dhi('Restarting VM')
-        # The status does not internally change even if the VM is restarted.
+        # The status does not internally change when the VM is restarted.
         # We need to verify the device is online and responsive to ensure
         # restarting has been completed.
-        # Expected status: [Running]
         try:
             self._host_manager.restart(self._instance_id)
         except cvd.CvdError as e:
@@ -125,7 +146,6 @@ class LocalCuttlefishDHI(device_host_interaction.DeviceHostInteraction):
 
     def powerbtn(self):
         self._log_info_dhi('Powerbtn event in VM')
-        # Expected status: [Running]
         # We need to wait until the device is responsive to wake up if it was
         # sleeping.
         try:

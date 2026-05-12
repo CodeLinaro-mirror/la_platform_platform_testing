@@ -26,25 +26,10 @@ from mobly import asserts
 from mobly import signals
 from mobly.controllers.android_device_lib import adb
 import sdv_baseline_hw_suspend_resume_mixin as hw_suspend_resume
-from sdv_test_fw.dhi import host_manager_factory
 
 
 class SdvBaselineHwSuspendResumeTestVerification:
     VERIFY_CONNECTION_TEXT = "Connection works"
-
-    def init_qvm_manager(self):
-        """Initializes QVM manager.
-
-        Gets the QvmManager using the device info from device1.
-        """
-        # QVM Manager is common for all VMs. We use device1 as it always
-        # exists independently of the number of VMs the test requires.
-        # The framework ensures using QvmManager for HW and establishes
-        # the connection and disconnection.
-        self.qvm_manager = host_manager_factory.get_host_manager(
-            device_info=self.sdv_device1.info,
-            user_params=self.user_params,
-        )
 
     def log_vm_info(self, device) -> str | None:
         """Log VM status and QVM pid for debugging.
@@ -60,7 +45,8 @@ class SdvBaselineHwSuspendResumeTestVerification:
         status = self._device_status(device)
         logging.info("VM %s status: %s", guest_name, status)
 
-        qvm_pid = self.qvm_manager.get_current_vm_pid(guest_name)
+        qvm_manager = self._get_qvm_manager()
+        qvm_pid = qvm_manager.get_current_vm_pid(guest_name)
         logging.info("VM %s qvm process pid: %s", guest_name, qvm_pid)
 
         return qvm_pid
@@ -116,7 +102,8 @@ class SdvBaselineHwSuspendResumeTestVerification:
         # _send_to_qnx is not supposed to be accessed from tests as QvmManager
         # handles all interactions to manage the VMs. We call it to verify
         # overall behavior.
-        output_last_line = self.qvm_manager._send_to_qnx(
+        qvm_manager = self._get_qvm_manager()
+        output_last_line = qvm_manager._send_to_qnx(
             command=f"echo {self.VERIFY_CONNECTION_TEXT}",
             output_last_line_only=True,
         )
@@ -136,9 +123,10 @@ class SdvBaselineHwSuspendResumeTestVerification:
         # _get_vm and _is_fake_powerbtn_daemon_running are not supposed to be
         # accessed from tests as QvmManager handles all interactions to manage
         # the VMs. We call it to verify overall behavior.
-        qvm = self.qvm_manager._get_vm(device.info.qvm_guest_name)
+        qvm_manager = self._get_qvm_manager()
+        qvm = qvm_manager._get_vm(device.info.qvm_guest_name)
         asserts.assert_true(
-            self.qvm_manager._is_fake_powerbtn_daemon_running(qvm),
+            qvm_manager._is_fake_powerbtn_daemon_running(qvm),
             f"Daemon to wake up {device.info.qvm_guest_name} is not running",
         )
 

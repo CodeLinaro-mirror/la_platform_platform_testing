@@ -32,12 +32,25 @@ class DeviceHostInteractionError(signals.ControllerError):
 class VMStatus(enum.Enum):
     """Standardized status states for the device host.
 
-    The values are based on the states of a Cuttlefish Virtual Device (cvd),
-    as it serves as the reference implementation for other architectures.
+    There are other states available in cvd (e.g. Starting). However, we only
+    include those that are observable from the DHI lifecycle point of view.
+    DHI waits until an action is fully completed before returning.
+    The state transitions per action are the following:
+
+    - No action: [running]
+    - Stop: [running] -> [stopped]
+    - Start: [stopped] -> [running]
+    - Restart: [running] -> [running]
+    - Powerbtn: [suspended] -> [running]
+
+    Note on SUSPENDED: This state indicates the VM is running but the device
+    is in a paused state (e.g., Suspend-to-RAM). While this status is not
+    reported by 'cvd status', we support it to cover the full lifecycle. The
+    device is not reachable via adb() when suspended.
     """
 
-    STARTING = 'starting'
     RUNNING = 'running'
+    SUSPENDED = 'suspended'
     STOPPED = 'stopped'
     UNKNOWN = 'unknown'
 
@@ -76,6 +89,9 @@ class DeviceHostInteraction(abc.ABC):
         self._adb_device = adb_device
         self._device_info = device_info
         self._host_manager = host_manager
+        # Flag to track if the prepare() method has been called to raise error
+        # in the DHI actions that require previous setup.
+        self._prepared = False
 
     def _not_implemented_error(self, name: str):
         """Raises NotImplementedError with information about the method.
@@ -134,30 +150,24 @@ class DeviceHostInteraction(abc.ABC):
         if not self._adb_device.is_shell_reachable():
             raise DeviceHostInteractionError('Device is not reachable by ADB')
 
-    def _is_running(self) -> bool:
-        """Checks if the VM is currently in the RUNNING state.
-
-        Returns:
-            True if running, False otherwise.
-        """
-        return self.status() == VMStatus.RUNNING
-
-    def _is_stopped(self) -> bool:
-        """Checks if the VM is currently in the STOPPED state.
-
-        Returns:
-            True if stopped, False otherwise.
-        """
-        return self.status() == VMStatus.STOPPED
-
     @property
     @abc.abstractmethod
     def implementation_info(self) -> str:
         """String with information about the implementation class."""
 
     @abc.abstractmethod
-    def cleanup_tasks(self):
-        """Run tasks required in the host at the end of a test"""
+    def prepare(self):
+        """Run one-time setup requirements for DHI.
+
+        This is expected to be called once in setup_class for those that
+        requires DHI functionality to ensure full support.
+
+        Important: Must set self._prepared flag to True once completed.
+
+        Raises:
+            DeviceHostInteractionError: There is any error during the process
+            that prevents from preparing the VM.
+        """
 
     @abc.abstractmethod
     def status(self) -> VMStatus:

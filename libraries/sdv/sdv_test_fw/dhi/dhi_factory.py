@@ -58,18 +58,18 @@ def create_dhi_controller(adb_device, device_info, user_params):
     )
 
     if device_info.is_hardware:
-        adb_device.log().info('Hardware DHI controller')
+        adb_device.log().info('[DHI] Hardware DHI controller')
         return hardware_dhi.HardwareDHI(adb_device, device_info, host_manager)
 
     if device_info.is_cuttlefish:
         # CF VMs are managed differently locally and in CI/CD.
         if context.is_local_run(user_params):
-            adb_device.log().info('Local Cuttlefish DHI controller')
+            adb_device.log().info('[DHI] Local Cuttlefish DHI controller')
             return local_cuttlefish_dhi.LocalCuttlefishDHI(
                 adb_device, device_info, host_manager
             )
 
-        adb_device.log().info('Remote Cuttlefish DHI controller')
+        adb_device.log().info('[DHI] Remote Cuttlefish DHI controller')
         return remote_cuttlefish_dhi.RemoteCuttlefishDHI(
             adb_device,
             device_info,

@@ -37,11 +37,23 @@ from typing import List
 
 from mobly import asserts
 import pexpect
+from sdv_test_fw.dhi import host_manager_factory
 from sdv_test_fw.host import qvm_manager
 from sdv_test_fw.verification import polling
 
 
 class SdvBaselineHwSuspendResumeMixin:
+    # ==========================================================================
+    # Helpers
+    # ==========================================================================
+
+    def _get_qvm_manager(self):
+        # Requires DHI preparation in setup_class, which takes care of
+        # initializing the host manager, common to all VMs. The framework
+        # ensures using QvmManager for HW and handles the connection and
+        # disconnection. Therefore, we only need to retrieve it to access
+        # qvm_manager functionality.
+        return host_manager_factory.get_host_manager()
 
     # ==========================================================================
     # VPM Commands
@@ -54,27 +66,12 @@ class SdvBaselineHwSuspendResumeMixin:
     )
 
     # ==========================================================================
-    # Power Button Emulation Setup
-    # ==========================================================================
-
-    def enable_fake_powerbtn(self, device):
-        guest_name = device.info.qvm_guest_name
-        logging.info("Enable fake powerbtn for %s", guest_name)
-
-        # Host side preparation
-        self.qvm_manager.prepare_vm(guest_name)
-
-        # Device side preparation
-        cmd = self.qvm_manager.get_device_enable_powerbtn_cmd(guest_name)
-        device.adb().execute_shell_command(cmd)
-        logging.info("Fake powerbtn enabled in %s", guest_name)
-
-    # ==========================================================================
     # Device Status Verification
     # ==========================================================================
 
     def _device_status(self, device):
-        return self.qvm_manager.get_vm_status(device.info.qvm_guest_name)
+        host_manager = self._get_qvm_manager()
+        return host_manager.get_vm_status(device.info.qvm_guest_name)
 
     def _device_is_suspended(self, device):
         return self._device_status(device) == qvm_manager.QvmStatus.SUSPENDED
@@ -92,7 +89,8 @@ class SdvBaselineHwSuspendResumeMixin:
 
         # To ensure the verification of suspend resume is reliable, we update
         # the pid of the running VM to verify it does not change after resumed.
-        self.qvm_manager.update_vm_pid(guest_name)
+        host_manager = self._get_qvm_manager()
+        host_manager.update_vm_pid(guest_name)
 
         pwm_session.send_command_and_wait_for_outputs(
             self.VEPSM_POWER_STATE.format(vpm_action="power-on"),
@@ -133,7 +131,8 @@ class SdvBaselineHwSuspendResumeMixin:
         guest_name = device.info.qvm_guest_name
         logging.info("Waking up VM %s from host.", guest_name)
 
-        self.qvm_manager.powerbtn(guest_name)
+        host_manager = self._get_qvm_manager()
+        host_manager.powerbtn(guest_name)
 
         logging.info("Waiting for VM %s to wake up.", guest_name)
         result = polling.wait_for_true(
@@ -168,8 +167,8 @@ class SdvBaselineHwSuspendResumeMixin:
             f"Verify VM has not been silently restarted to ensure the"
             f" reliability of test"
         )
-        current_pid = self.qvm_manager.get_current_vm_pid(guest_name)
-        stored_pid = self.qvm_manager.get_stored_vm_pid(guest_name)
+        current_pid = host_manager.get_current_vm_pid(guest_name)
+        stored_pid = host_manager.get_stored_vm_pid(guest_name)
         asserts.assert_equal(
             current_pid,
             stored_pid,

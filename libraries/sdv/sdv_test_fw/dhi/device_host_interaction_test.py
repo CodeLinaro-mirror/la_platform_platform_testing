@@ -36,8 +36,8 @@ class VMStatusTest(unittest.TestCase):
             device_host_interaction.VMStatus.STOPPED,
         )
         self.assertEqual(
-            device_host_interaction.VMStatus.from_str('Starting'),
-            device_host_interaction.VMStatus.STARTING,
+            device_host_interaction.VMStatus.from_str('Suspended'),
+            device_host_interaction.VMStatus.SUSPENDED,
         )
 
     def test_from_str_invalid_state_returns_unknown(self):
@@ -77,7 +77,7 @@ class DhiBaseLogicTest(unittest.TestCase):
             return self.fake_status
 
         # Provide empty implementations for required abstract methods
-        def cleanup_tasks(self):
+        def prepare(self):
             pass
 
         def stop(self):
@@ -94,21 +94,6 @@ class DhiBaseLogicTest(unittest.TestCase):
 
     def setUp(self):
         self.dhi = self.MockDHI()
-
-    def test_running_status(self):
-        self.dhi.fake_status = device_host_interaction.VMStatus.RUNNING
-        self.assertTrue(self.dhi._is_running())
-        self.assertFalse(self.dhi._is_stopped())
-
-    def test_stopped_status(self):
-        self.dhi.fake_status = device_host_interaction.VMStatus.STOPPED
-        self.assertTrue(self.dhi._is_stopped())
-        self.assertFalse(self.dhi._is_running())
-
-    def test_unknown_status(self):
-        self.dhi.fake_status = device_host_interaction.VMStatus.UNKNOWN
-        self.assertFalse(self.dhi._is_running())
-        self.assertFalse(self.dhi._is_stopped())
 
     def test_device_goes_offline_success(self):
         self.dhi._device_goes_offline()
@@ -212,6 +197,24 @@ class HardwareTest(DhiTestCase):
         # Verify the implementation is instantiated correctly by retrieving its info.
         self.assertEqual(self.dhi.implementation_info, 'hardware')
 
+    def test_prepare(self):
+        self.mock_device_info.qvm_guest_name = 'sdv-1'
+        self.mock_host_manager.get_device_enable_powerbtn_cmd.return_value = (
+            'mock_cmd'
+        )
+
+        self.dhi.prepare()
+
+        self.mock_host_manager.prepare_vm.assert_called_once_with('sdv-1')
+        self.mock_host_manager.get_device_enable_powerbtn_cmd.assert_called_once_with(
+            'sdv-1'
+        )
+        self.mock_adb_device.execute_shell_command.assert_called_once_with(
+            'mock_cmd'
+        )
+
+        self.assertTrue(self.dhi._prepared)
+
 
 class LocalCuttlefishTest(DhiTestCase):
 
@@ -246,6 +249,10 @@ class LocalCuttlefishTest(DhiTestCase):
         # Verify the implementation is instantiated correctly by retrieving its info.
         self.assertEqual(self.dhi.implementation_info, 'local CF VM')
 
+    def test_prepare(self):
+        self.dhi.prepare()
+        self.assertTrue(self.dhi._prepared)
+
     def test_instance_id_retrieval(self):
         # setUp uses instance_number = 1, so _instance_id should be '1'.
         self.assertEqual(self.dhi._instance_id, '1')
@@ -255,8 +262,16 @@ class LocalCuttlefishTest(DhiTestCase):
 
     def test_status_return_value(self):
         self.mock_cvd_proxy.status.return_value = '[{"status": "Running"}]'
+        self.mock_adb_device.is_shell_reachable.return_value = True
         self.assertEqual(
             self.dhi.status(), device_host_interaction.VMStatus.RUNNING
+        )
+
+    def test_status_returns_suspended_when_running_but_unreachable(self):
+        self.mock_cvd_proxy.status.return_value = '[{"status": "Running"}]'
+        self.mock_adb_device.is_shell_reachable.return_value = False
+        self.assertEqual(
+            self.dhi.status(), device_host_interaction.VMStatus.SUSPENDED
         )
 
     def test_status_return_value_empty(self):
@@ -304,6 +319,10 @@ class RemoteCuttlefishTest(DhiTestCase):
     def test_implementation(self):
         # Verify the implementation is instantiated correctly by retrieving its info.
         self.assertEqual(self.dhi.implementation_info, 'remote CF VM')
+
+    def test_prepare(self):
+        self.dhi.prepare()
+        self.assertTrue(self.dhi._prepared)
 
     def test_device_id_calculation(self):
         # setUp uses instance_number = 1, so device_id should be 0.
