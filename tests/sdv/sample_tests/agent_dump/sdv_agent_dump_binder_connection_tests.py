@@ -30,16 +30,16 @@ class SdvAgentDumpBinderTests(sdv_base_test.SdvBaseTestClass):
     def test_lib_sdv_dump_standalone_with_sample(self):
         logging.info("Starting test_lib_sdv_dump_standalone_with_sample")
 
-        command = "com.sdv.google.sample.testing.sdv_dump"
-        subprocess_name = "sdv_dump_test_binary_process"
+        command = "com.sdv.google.sample.testing.sdv_debug"
+        subprocess_name = "sdv_debug_test_binary_process"
         self.sdv_device.execute_shell_command_in_subprocess(
             subprocess_name, command)
 
         report = self.sdv_device.dumpsys(
-            "com.google.sdv.ISdvAgent/sdvdump_e2e_test")
+            "com.google.sdv.ISdvAgent/libsdv_debug_e2e_test")
 
-        expected_1 = "Binder used for libsdv_dump e2e testing"
-        expected_2 = "My state: true"
+        expected_1 = "Binder used for libsdv_debug e2e testing"
+        expected_2 = "Current sum: 0"
 
         asserts.assert_in(
             expected_1, report,
