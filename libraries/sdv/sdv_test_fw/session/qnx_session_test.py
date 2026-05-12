@@ -16,7 +16,6 @@ import unittest
 from unittest import mock
 
 from sdv_test_fw.session import qnx_session
-from sdv_test_fw.session import ssh_session
 
 
 class QnxSessionTest(unittest.TestCase):
@@ -55,24 +54,6 @@ class QnxSessionTest(unittest.TestCase):
         ]
         self.assertEqual(
             session._filter_process_info_rows(raw_output), expected
-        )
-
-    @mock.patch("sdv_test_fw.session.ssh_session.SshSession.send_command")
-    def test_send_command_raises_qnx_session_error(
-        self, mock_base_send_command
-    ):
-        session = qnx_session.QnxSession(self.ip)
-        mock_base_send_command.side_effect = ssh_session.SshSessionError(
-            "Base error"
-        )
-
-        with self.assertRaisesRegex(
-            qnx_session.QnxSessionError, "Command failed in QNX: Base error"
-        ):
-            session.send_command("dummy_command")
-
-        mock_base_send_command.assert_called_once_with(
-            "dummy_command", 5, False
         )
 
     @mock.patch.object(qnx_session.QnxSession, "send_command")

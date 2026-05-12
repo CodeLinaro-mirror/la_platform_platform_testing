@@ -18,7 +18,6 @@ from unittest import mock
 from sdv_test_fw.device import sdv_info
 from sdv_test_fw.host import qvm_manager
 from sdv_test_fw.session import qnx_session
-from sdv_test_fw.session import ssh_session
 
 
 class QvmStatusTest(unittest.TestCase):
@@ -254,7 +253,7 @@ class QvmManagerTest(unittest.TestCase):
     ):
         """Verifies connect() raises QvmManagerError on SSH failure."""
         mock_qnx_session = mock_qnx_session_class.return_value
-        mock_qnx_session.connect.side_effect = ssh_session.SshSessionError(
+        mock_qnx_session.connect.side_effect = qnx_session.QnxSessionError(
             "Connection failed"
         )
         manager = qvm_manager.QvmManager(self.hypervisor_ip, is_local_run=False)

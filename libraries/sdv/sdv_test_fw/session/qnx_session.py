@@ -31,6 +31,8 @@ class QnxSession(ssh_session.SshSession):
     process lookups.
     """
 
+    error_class = QnxSessionError
+
     LOCAL_PORT = 12222
     LAB_PORT = 22
     SSH_USERNAME = "root"
@@ -92,35 +94,6 @@ class QnxSession(ssh_session.SshSession):
 
         logging.debug("Processes info %s", processes_info)
         return processes_info
-
-    def send_command(
-        self,
-        command: str,
-        timeout: int = 5,
-        output_last_line_only: bool = False,
-    ) -> list[str] | str:
-        """Sends a command to the host and returns the output.
-
-        Overrides the base SshSession method to catch any underlying
-        SshSessionError and re-raise it as QnxSessionError.
-
-        Args:
-            command: The command string to execute.
-            timeout: The timeout in seconds to wait for the command to finish.
-            output_last_line_only: If True, returns only the last line of the
-              output.
-
-        Returns:
-            A list of output lines, or a single string containing the last line
-            if output_last_line_only is True.
-
-        Raises:
-            QnxSessionError: If there is any error running the command in QNX.
-        """
-        try:
-            return super().send_command(command, timeout, output_last_line_only)
-        except ssh_session.SshSessionError as e:
-            raise QnxSessionError(f"Command failed in QNX: {e}") from e
 
     def get_processes_info_by_name(self, process_name: str) -> list[str]:
         """Retrieves process information filtering by the executable name.
