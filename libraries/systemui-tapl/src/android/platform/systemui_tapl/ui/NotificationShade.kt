@@ -96,22 +96,22 @@ internal constructor(
 
     fun verifyIsEmpty() {
         assertWithMessage("Notification shade is not empty")
-            .waitUntilVisible(sysuiResSelector(UI_EMPTY_SHADE_VIEW_ID))
+            .waitUntilVisible(sysuiResSelector(UI_EMPTY_SHADE_VIEW_ID, displayId))
     }
 
     fun verifyIsNotEmpty() {
         assertWithMessage("Notification shade is empty")
-            .waitUntilGone(sysuiResSelector(UI_EMPTY_SHADE_VIEW_ID))
+            .waitUntilGone(sysuiResSelector(UI_EMPTY_SHADE_VIEW_ID, displayId))
     }
 
     fun verifyIsShowingFooter() {
         assertWithMessage("Notification footer is invisible")
-            .waitUntilVisible(sysuiResSelector(UI_SETTINGS_BUTTON_ID))
+            .waitUntilVisible(sysuiResSelector(UI_SETTINGS_BUTTON_ID, displayId))
     }
 
     fun verifyIsNotShowingFooter() {
         assertWithMessage("Notification footer is visible")
-            .waitUntilGone(sysuiResSelector(UI_SETTINGS_BUTTON_ID))
+            .waitUntilGone(sysuiResSelector(UI_SETTINGS_BUTTON_ID, displayId))
     }
 
     /** Click Manage button to open notification settings page. */
@@ -139,16 +139,16 @@ internal constructor(
     fun clearAllNotifications() {
         scrollToBottom()
         val device = uiDevice
-        sysuiResSelector(UI_EMPTY_SHADE_VIEW_ID).assertInvisible {
+        sysuiResSelector(UI_EMPTY_SHADE_VIEW_ID, displayId).assertInvisible {
             "Shade is empty; cannot clear all"
         }
         TaplUiDevice.waitForObject(
-                sysuiResSelector(UI_CLEAR_ALL_BUTTON_ID),
+                sysuiResSelector(UI_CLEAR_ALL_BUTTON_ID, displayId),
                 objectName = "Clear All button",
             )
             .click()
         waitForShadeToClose(displayId)
-        Root.get().goHomeViaKeycode()
+        Root.get(displayId).goHomeViaKeycode()
     }
 
     /**
@@ -287,9 +287,9 @@ internal constructor(
      */
     val type: NotificationShadeType
         get() {
-            val stackBounds = notificationsStack!!.visibleBounds
+            val stackBounds = getNotificationsStack(displayId)!!.visibleBounds
             val stackWidth = stackBounds.width()
-            val displayWidth = uiDevice.displayWidth
+            val displayWidth = uiDevice.getDisplayWidth(displayId)
             return if (stackWidth <= displayWidth / 2) NotificationShadeType.SPLIT
             else NotificationShadeType.NORMAL
         }
@@ -364,21 +364,36 @@ internal constructor(
         const val SHELF_BG_ID = "backgroundNormal"
         const val UI_SCROLLABLE_ELEMENT_ID = "notification_stack_scroller"
         const val HEADER_EXPAND_BUTTON = "expand_button"
+        @JvmStatic
+        fun getNotificationsStack(displayId: Int = DEFAULT_DISPLAY): UiObject2? =
+            uiDevice.wait(
+                Until.findObject(sysuiResSelector(UI_NOTIFICATION_LIST_ID, displayId)),
+                SHORT_TRANSITION_WAIT,
+            )
+
         val notificationsStack: UiObject2?
-            get() =
-                uiDevice.wait(
-                    Until.findObject(sysuiResSelector(UI_NOTIFICATION_LIST_ID)),
-                    SHORT_TRANSITION_WAIT,
-                )
+            get() = getNotificationsStack(DEFAULT_DISPLAY)
+
+        @JvmStatic
+        fun isShowingBottomOfShade(displayId: Int = DEFAULT_DISPLAY): Boolean =
+            isShowingEmptyShade(displayId) || isShowingFooter(displayId)
 
         val isShowingBottomOfShade: Boolean
-            get() = isShowingEmptyShade || isShowingFooter
+            get() = isShowingBottomOfShade(DEFAULT_DISPLAY)
+
+        @JvmStatic
+        fun isShowingEmptyShade(displayId: Int = DEFAULT_DISPLAY): Boolean =
+            uiDevice.hasObject(sysuiResSelector(UI_EMPTY_SHADE_VIEW_ID, displayId))
 
         private val isShowingEmptyShade: Boolean
-            get() = uiDevice.hasObject(sysuiResSelector(UI_EMPTY_SHADE_VIEW_ID))
+            get() = isShowingEmptyShade(DEFAULT_DISPLAY)
+
+        @JvmStatic
+        fun isShowingFooter(displayId: Int = DEFAULT_DISPLAY): Boolean =
+            uiDevice.hasObject(sysuiResSelector(UI_SETTINGS_BUTTON_ID, displayId))
 
         private val isShowingFooter: Boolean
-            get() = uiDevice.hasObject(sysuiResSelector(UI_SETTINGS_BUTTON_ID))
+            get() = isShowingFooter(DEFAULT_DISPLAY)
 
         @JvmStatic
         @JvmOverloads
