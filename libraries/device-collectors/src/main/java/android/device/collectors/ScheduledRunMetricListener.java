@@ -16,8 +16,9 @@
 package android.device.collectors;
 
 import android.os.Bundle;
-import androidx.annotation.VisibleForTesting;
 import android.util.Log;
+
+import androidx.annotation.VisibleForTesting;
 
 import org.junit.runner.Description;
 import org.junit.runner.Result;
@@ -49,7 +50,13 @@ public abstract class ScheduledRunMetricListener extends BaseMetricListener {
     public final void onTestRunStart(final DataRecord runData, final Description description) {
         Log.d(getTag(), "Starting");
         onStart(runData, description);
-        // TODO: could this be done with Handlers ?
+        try {
+            collect(runData, description);
+        } catch (InterruptedException e) {
+            Log.e(getTag(), "Interrupted exception thrown from initial task:", e);
+            Thread.currentThread().interrupt();
+            return;
+        }
         mTimer = new Timer();
         TimerTask timerTask =
                 new TimerTask() {
@@ -65,7 +72,8 @@ public abstract class ScheduledRunMetricListener extends BaseMetricListener {
                     }
                 };
 
-        mTimer.scheduleAtFixedRate(timerTask, 0, getIntervalFromArgs());
+        long interval = getIntervalFromArgs();
+        mTimer.scheduleAtFixedRate(timerTask, interval, interval);
     }
 
     @Override
