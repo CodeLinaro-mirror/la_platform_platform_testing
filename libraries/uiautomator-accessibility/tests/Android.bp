@@ -9,6 +9,7 @@ android_test {
     static_libs: [
         "androidx.test.ext.junit",
         "androidx.test.runner",
+        "androidx.test.rules",
         "truth",
         "uiautomator-accessibility",
         "microbenchmark-device-lib",
