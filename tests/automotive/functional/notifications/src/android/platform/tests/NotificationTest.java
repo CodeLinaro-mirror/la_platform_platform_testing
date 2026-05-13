@@ -80,9 +80,7 @@ public class NotificationTest {
         Log.i(LOG_TAG, "Assert: Notification is cleared");
         assertFalse(
                 "Notifications were not cleared.",
-                mNotificationHelper
-                        .get()
-                        .isNotificationDisplayedInCenterWithTitle(NOTIFICATION_TITLE));
+                mNotificationHelper.get().checkNotificationExists(NOTIFICATION_TITLE));
     }
 
     @Test
@@ -110,9 +108,7 @@ public class NotificationTest {
         Log.i(LOG_TAG, "Act: Posted notification from removed Notification menu");
         assertFalse(
                 "Notifications were not cleared.",
-                mNotificationHelper
-                        .get()
-                        .isNotificationDisplayedInCenterWithTitle(NOTIFICATION_TITLE));
+                mNotificationHelper.get().checkNotificationExists(NOTIFICATION_TITLE));
     }
 
     @Test
