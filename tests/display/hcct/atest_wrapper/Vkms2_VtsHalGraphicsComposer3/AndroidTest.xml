@@ -16,6 +16,7 @@
 <configuration description="Config for Vkms with 2 Connectors running VtsHalGraphicsComposer3_TargetTest">
     <option name="test-suite-tag" value="hcct"/>
     <target_preparer class="com.android.tradefed.targetprep.RootTargetPreparer"/>
+    <target_preparer class="com.android.tradefed.targetprep.StopServicesSetup"/>
 
     <target_preparer class="com.android.compatibility.common.tradefed.targetprep.FilePusher">
         <option name="append-bitness" value="false"/>
@@ -23,12 +24,10 @@
     </target_preparer>
 
     <target_preparer class="com.android.tradefed.targetprep.RunCommandTargetPreparer">
-        <option name="run-command" value="stop"/>
         <option name="run-command" value="stop vendor.hwcomposer-3"/>
         <option name="run-command" value="vkms_controller setup 2"/>
         <option name="teardown-command" value="vkms_controller reset"/>
         <option name="teardown-command" value="start vendor.hwcomposer-3"/>
-        <option name="teardown-command" value="start"/>
     </target_preparer>
 
     <test class="com.android.tradefed.testtype.GTest" >
