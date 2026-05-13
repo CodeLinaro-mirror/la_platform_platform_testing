@@ -18,6 +18,7 @@ package android.platform.systemui_tapl.ui
 
 import android.platform.systemui_tapl.ui.NotificationShadeType.NORMAL
 import android.platform.systemui_tapl.ui.NotificationShadeType.SPLIT
+import android.view.Display.DEFAULT_DISPLAY
 import android.platform.systemui_tapl.utils.DeviceUtils.sysuiResSelector
 import android.platform.uiautomatorhelpers.DeviceHelpers.assertVisible
 import android.platform.uiautomatorhelpers.DeviceHelpers.uiDevice
@@ -32,18 +33,18 @@ import com.google.common.truth.Truth.assertWithMessage
  * same as a media player. It contains a scrollable view called the Carousel, which can contain
  * multiple media players.
  */
-class UniversalMediaObject internal constructor() {
+class UniversalMediaObject internal constructor(val displayId: Int = DEFAULT_DISPLAY) {
 
     init {
-        MEDIA_CAROUSEL_SCROLLER.assertVisible { "Media carousel not visible" }
+        mediaCarouselScroller(displayId).assertVisible { "Media carousel not visible" }
     }
 
     /** Verifies that the media player is covering the entire space. */
     fun assertCoversEntireSpace() {
         val mediaPlayerWidth = mediaCarouselUiObject.visibleBounds.width()
-        val deviceWidth = uiDevice.displayWidth
+        val deviceWidth = uiDevice.getDisplayWidth(displayId)
 
-        when (NotificationShade().type) {
+        when (NotificationShade(displayId).type) {
             NORMAL ->
                 assertWithMessage("Media player in normal shade is not covering the entire space")
                     .that(mediaPlayerWidth)
@@ -57,9 +58,10 @@ class UniversalMediaObject internal constructor() {
     }
 
     private val mediaCarouselUiObject: UiObject2
-        get() = uiDevice.waitForObj(MEDIA_CAROUSEL_SCROLLER)
+        get() = uiDevice.waitForObj(mediaCarouselScroller(displayId))
 
     companion object {
-        val MEDIA_CAROUSEL_SCROLLER: BySelector = sysuiResSelector("media_carousel_scroller")
+        fun mediaCarouselScroller(displayId: Int = DEFAULT_DISPLAY): BySelector =
+            sysuiResSelector("media_carousel_scroller", displayId)
     }
 }

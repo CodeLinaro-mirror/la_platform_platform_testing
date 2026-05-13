@@ -113,7 +113,7 @@ class QuickSettings internal constructor(val displayId: Int = DEFAULT_DISPLAY) {
         get() {
             val footerTop = waitForObj(QUICK_SETTING_FOOTER_SELECTOR).visibleBounds.top
             waitForObj(QUICK_SETTINGS_SCROLLVIEW_SELECTOR).scrollUntilFound(
-                UniversalMediaObject.MEDIA_CAROUSEL_SCROLLER,
+                UniversalMediaObject.mediaCarouselScroller(displayId),
                 direction = Direction.DOWN,
             ) {
                 val umoBottom = it.visibleBounds.bottom
