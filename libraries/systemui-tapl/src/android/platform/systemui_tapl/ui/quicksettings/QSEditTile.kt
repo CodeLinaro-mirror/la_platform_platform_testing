@@ -24,6 +24,7 @@ import android.platform.uiautomatorhelpers.DeviceHelpers.assertVisible
 import android.platform.uiautomatorhelpers.DeviceHelpers.doubleTapAt
 import android.platform.uiautomatorhelpers.DeviceHelpers.uiDevice
 import android.platform.uiautomatorhelpers.DeviceHelpers.waitForObj
+import android.platform.uiautomatorhelpers.WaitUtils
 import android.view.animation.DecelerateInterpolator
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
@@ -122,9 +123,11 @@ class QSEditTile(val tile: QSEditTileSpec, val format: Format, val selected: Boo
      * We're avoiding clicking on the center in case the upper right badge overlaps
      */
     fun getClickTarget(): Point {
-        with(waitForObj(selector)) {
-            val quarterRight = visibleBounds.left + visibleBounds.width() * .25f
-            return Point(quarterRight.toInt(), visibleCenter.y)
+        return WaitUtils.retryIfStale("Get click target for $selector", 3) {
+            with(waitForObj(selector)) {
+                val quarterRight = visibleBounds.left + visibleBounds.width() * .25f
+                Point(quarterRight.toInt(), visibleCenter.y)
+            }
         }
     }
 
