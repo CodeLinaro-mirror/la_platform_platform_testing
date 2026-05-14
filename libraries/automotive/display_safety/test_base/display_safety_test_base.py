@@ -39,6 +39,11 @@ class DisplaySafetyBaseTestClass(test_base.SpectatioHostBaseTestClass):
 
   _LOG_TAG = 'DisplaySafetyBaseTestClass'
 
+  class DeviceType(enum.Enum):
+    SDV_MEDIA = 'sdv_media'
+    SDV_IVI = 'sdv_ivi'
+    UNKNOWN = 'unknown'
+
   _DEFAULT_HOST_PORT = '7002'
   _DEFAULT_DEVICE_PORT = '7002'
   _DEFAULT_WAIT_TIME_SECS = 10
@@ -47,10 +52,9 @@ class DisplaySafetyBaseTestClass(test_base.SpectatioHostBaseTestClass):
       '.HarSdvFakeVehicleDataPublisherServiceBundle/instance-1'
   )
 
-  _FLAVOR_TO_SCREENSHOT_STRATEGY: Dict[str, str] = {
-      '_har_': screenshot_util.DisplaySafetyScreenshotUtil.DisplaySafetyScreenshotStrategy.HAR_DISPLAY_SCREENSHOT_USING_ADB.value,
-      '_ivi_': screenshot_util.DisplaySafetyScreenshotUtil.ScreenshotStrategy.DISPLAY_SCREENSHOT_USING_ADB.value,
-      '_auto_': screenshot_util.DisplaySafetyScreenshotUtil.ScreenshotStrategy.DISPLAY_SCREENSHOT_USING_ADB.value,
+  _DEVICE_TYPE_TO_SCREENSHOT_STRATEGY: Dict[DeviceType, str] = {
+      DeviceType.SDV_MEDIA: screenshot_util.DisplaySafetyScreenshotUtil.DisplaySafetyScreenshotStrategy.HAR_DISPLAY_SCREENSHOT_USING_ADB.value,
+      DeviceType.SDV_IVI: screenshot_util.DisplaySafetyScreenshotUtil.ScreenshotStrategy.DISPLAY_SCREENSHOT_USING_ADB.value,
   }
 
   _EXECUTION_MODE_TO_SCREENSHOT_STRATEGY: Dict[
@@ -96,6 +100,17 @@ class DisplaySafetyBaseTestClass(test_base.SpectatioHostBaseTestClass):
     ho_base_url = self.user_params['ho_base_url']
     return host_orchestrator_util.HostOrchestratorUtil(ho_base_url)
 
+  def _determine_device_type(self) -> DeviceType:
+    fingerprint = self.device1.adb.getprop('ro.build.fingerprint') or ''
+    logging.info(f'{self._LOG_TAG}: Device fingerprint: {fingerprint}')
+    if '_media' in fingerprint or '_har' in fingerprint:
+      return self.DeviceType.SDV_MEDIA
+    elif '_auto' in fingerprint or '_ivi' in fingerprint:
+      return self.DeviceType.SDV_IVI
+    else:
+      logging.warning(f'{self._LOG_TAG}: Unrecognized fingerprint target, defaulting to UNKNOWN')
+      return self.DeviceType.UNKNOWN
+
   def setup_class(self) -> None:
     super().setup_class()
 
@@ -114,19 +129,29 @@ class DisplaySafetyBaseTestClass(test_base.SpectatioHostBaseTestClass):
     # Dependencies like `self.device1` are now available on demand.
     self.device1.adb.root()
 
-    # Stop fake vehicle data service
-    logging.info(f'{self._LOG_TAG}: Stop fake vehicle data service.')
-    self.device1.adb.execute_shell_command(
-        f'sdv_service_bundle stop {self._FAKE_VEHICLE_DATA_SERVICE}'
-    )
+    self.device_type = self._determine_device_type()
 
-    # Reset UI to default state
-    logging.info(f'{self._LOG_TAG}: Resetting UI to default state.')
     self.is_grpc_available = True
-    try:
-      self.reset_display_safety_ui_to_default_state()
-    except Exception as e:
-      logging.warning(f'{self._LOG_TAG}: Failed to reset UI. Tests will be skipped. Error: {e}')
+    if self.device_type == self.DeviceType.SDV_MEDIA:
+      # Stop fake vehicle data service if available
+      logging.info(f'{self._LOG_TAG}: Stop fake vehicle data service.')
+      try:
+        self.device1.adb.execute_shell_command(
+            f'sdv_service_bundle stop {self._FAKE_VEHICLE_DATA_SERVICE}'
+        )
+      except Exception as e:
+        logging.warning(f'{self._LOG_TAG}: Failed to stop fake vehicle data service: {e}')
+
+      if self.is_grpc_available:
+        # Reset UI to default state
+        logging.info(f'{self._LOG_TAG}: Resetting UI to default state.')
+        try:
+          self.reset_display_safety_ui_to_default_state()
+        except Exception as e:
+          logging.warning(f'{self._LOG_TAG}: Failed to reset UI. Tests will be skipped. Error: {e}')
+          self.is_grpc_available = False
+    else:
+      logging.info(f'{self._LOG_TAG}: Target is {self.device_type.value}. Skipping service stop and UI reset.')
       self.is_grpc_available = False
 
     # Clear logcat buffer
@@ -134,7 +159,7 @@ class DisplaySafetyBaseTestClass(test_base.SpectatioHostBaseTestClass):
     self.device1.adb.clear_logcat()
 
   def setup_test(self):
-    if not getattr(self, "is_grpc_available", True):
+    if self.device_type == self.DeviceType.SDV_MEDIA and not getattr(self, "is_grpc_available", True):
       from mobly import signals
       raise signals.TestSkip("Fake vehicle data service is not available on this device.")
     if hasattr(super(), "setup_test"):
@@ -174,24 +199,20 @@ class DisplaySafetyBaseTestClass(test_base.SpectatioHostBaseTestClass):
 
   def take_device_screenshot(self, screenshot_path: str):
     """
-      Takes a screenshot, auto-detecting the correct method by device flavor.
+      Takes a screenshot, auto-detecting the correct method by device type.
     """
-    flavor = self.device1.adb.getprop('ro.build.flavor')
-    for (
-        flavor_key,
-        screenshot_strategy,
-    ) in self._FLAVOR_TO_SCREENSHOT_STRATEGY.items():
-      if flavor_key in flavor:
-        # Access the 'screenshot' service dynamically.
-        self.screenshot.take_screenshot(
-            screenshot_strategy,
-            device=self.device1,
-            screenshot_path=screenshot_path,
-        )
-        return
-    raise error_handler.SpectatioFrameworkError(
-        f'Unsupported device flavor "{flavor}". Cannot take screenshot.'
-    )
+    screenshot_strategy = self._DEVICE_TYPE_TO_SCREENSHOT_STRATEGY.get(self.device_type)
+    if screenshot_strategy:
+      # Access the 'screenshot' service dynamically.
+      self.screenshot.take_screenshot(
+          screenshot_strategy,
+          device=self.device1,
+          screenshot_path=screenshot_path,
+      )
+    else:
+      raise error_handler.SpectatioFrameworkError(
+          f'Unsupported device type "{self.device_type}". Cannot take screenshot.'
+      )
 
   def take_cluster_screenshot(self, screenshot_path: str) -> None:
     """
@@ -328,11 +349,12 @@ class DisplaySafetyBaseTestClass(test_base.SpectatioHostBaseTestClass):
     logging.info(f'{self._LOG_TAG}: UI reset complete.')
 
   def teardown_class(self):
-    logging.info(f'{self._LOG_TAG}: Restarting fake vehicle data service.')
-    try:
-      self.device1.adb.execute_shell_command(
-          f'sdv_service_bundle start {self._FAKE_VEHICLE_DATA_SERVICE}'
-      )
-    except Exception as e:
-      logging.warning(f'{self._LOG_TAG}: Failed to restart fake vehicle data service: {e}')
+    if self.device_type == self.DeviceType.SDV_MEDIA:
+      logging.info(f'{self._LOG_TAG}: Restarting fake vehicle data service.')
+      try:
+        self.device1.adb.execute_shell_command(
+            f'sdv_service_bundle start {self._FAKE_VEHICLE_DATA_SERVICE}'
+        )
+      except Exception as e:
+        logging.warning(f'{self._LOG_TAG}: Failed to restart fake vehicle data service: {e}')
     super().teardown_class()
