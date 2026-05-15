@@ -39,7 +39,9 @@ public class MicroPhoneRecentAppsTest {
     private static final String LOG_TAG = MicroPhoneRecentAppsTest.class.getSimpleName();
 
     private static final String APP = "Google Assistant";
-    private static final String APP_TXT = "Google Assistant is using the mic";
+
+    private static final String APP_NAME_IN_SETTINGS = "Assistant";
+    private static final String APP_TXT = "Assistant is using the mic";
 
     public MicroPhoneRecentAppsTest() throws Exception {
         mAppGridHelper = new HelperAccessor<>(IAutoAppGridHelper.class);
@@ -67,7 +69,7 @@ public class MicroPhoneRecentAppsTest {
         Log.i(LOG_TAG, "Assert: Recent App time stamp is displayed in microphone settings page");
         assertTrue(
                 "Recent App time stamp is not displayed in microphone settings page",
-                mPrivacySettingsHelper.get().isRecentAppDisplayedWithStamp(APP));
+                mPrivacySettingsHelper.get().isRecentAppDisplayedWithStamp(APP_NAME_IN_SETTINGS));
     }
 
     @Test
@@ -81,7 +83,7 @@ public class MicroPhoneRecentAppsTest {
         Log.i(LOG_TAG, "Assert: Recent App time stamp is displayed in view all page");
         assertTrue(
                 "Recent App time stamp is not displayed in view all page",
-                mPrivacySettingsHelper.get().isRecentAppDisplayedWithStamp(APP));
+                mPrivacySettingsHelper.get().isRecentAppDisplayedWithStamp(APP_NAME_IN_SETTINGS));
     }
 
     @Test
