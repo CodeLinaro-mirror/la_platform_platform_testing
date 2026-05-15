@@ -15,6 +15,7 @@
  */
 package android.device.collectors;
 
+import android.device.collectors.annotations.OptionClass;
 import com.android.helpers.UiActionLatencyHelper;
 
 /**
@@ -23,6 +24,7 @@ import com.android.helpers.UiActionLatencyHelper;
  * <p>Do NOT throw exception anywhere in this class. We don't want to halt the test when metrics
  * collection fails.
  */
+@OptionClass(alias = "ui-action-latency-collector")
 public class UiActionLatencyListener extends BaseCollectionListener<StringBuilder> {
     public UiActionLatencyListener() {
         createHelperInstance(new UiActionLatencyHelper());
