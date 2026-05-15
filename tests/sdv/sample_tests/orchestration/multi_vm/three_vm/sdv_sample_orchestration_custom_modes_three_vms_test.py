@@ -37,6 +37,9 @@ class SdvSampleOrchestrationCustomModesThreeVmsTest(
         'Finished enforcing mode \'Custom\\("{mode_name}"\\)\' with state'
         ' \'"{state}"\'. successfully'
     )
+    SUBSCRIBED_CUSTOM_MODE_LOGCAT_TEXT = (
+        'Successfully subscribed for custom modes'
+    )
 
     def setup_class(self):
         super().setup_class()
@@ -44,7 +47,32 @@ class SdvSampleOrchestrationCustomModesThreeVmsTest(
         self.sdv_device_vm2 = self.get_device('device2').adb()
         self.sdv_device_vm3 = self.get_device('device3').adb()
 
-    def verify_vms_received_charging(self, charging_value):
+    def setup_test(self):
+        logging.info(
+            'Set Up Orchestration Custom Modes Three VMs Test'
+        )
+
+        # Parallelize reboots to save time
+        self.sdv_device_vm1.reboot_device()
+        self.sdv_device_vm2.reboot_device()
+        self.sdv_device_vm3.reboot_device()
+        # Wait for all devices to be set up
+        self._setup_device(self.sdv_device_vm1, "VM1")
+        self._setup_device(self.sdv_device_vm2, "VM2")
+        self._setup_device(self.sdv_device_vm3, "VM3")
+
+    def _setup_device(self, sdv_device, vm_name):
+        sdv_device.wait_for_device_online()
+
+        # Wait until VM has initialised correctly by checking custom modes subscription.
+        polling.wait_and_verify_expected_logs(
+            sdv_device=sdv_device,
+            grep_text="sdv_orchestration_agent",
+            expected_result=self.SUBSCRIBED_CUSTOM_MODE_LOGCAT_TEXT,
+            assert_msg=f"{vm_name} did not subscribe to custom modes",
+        )
+
+    def _verify_vms_received_charging(self, charging_value):
         polling.wait_and_verify_expected_logs(
             sdv_device=self.sdv_device_vm1,
             grep_text="sdv_orchestration_agent",
@@ -86,7 +114,7 @@ class SdvSampleOrchestrationCustomModesThreeVmsTest(
             ),
         )
         # Verify CHARGING ON mode was received by the three VMs
-        self.verify_vms_received_charging(self.ON_COMMAND)
+        self._verify_vms_received_charging(self.ON_COMMAND)
 
         # VM2 sends CHARGING OFF and it needs to be received by all 3 vms
         logging.info(
@@ -101,12 +129,12 @@ class SdvSampleOrchestrationCustomModesThreeVmsTest(
             ),
         )
         # Verify CHARGING OFF mode was received by the three VMs
-        self.verify_vms_received_charging(self.OFF_COMMAND)
+        self._verify_vms_received_charging(self.OFF_COMMAND)
 
         # VM3 sends CHARGING IDLE and it needs to be received by all 3 vms
         logging.info(
             'Sending custom mode CHARGING IDLE from device:'
-            f' {self.sdv_device_vm2.get_device_serial()}'
+            f' {self.sdv_device_vm3.get_device_serial()}'
         )
         # Since the command is blocking, execute it as subprocess
         self.sdv_device_vm3.execute_shell_command_in_subprocess(
@@ -116,7 +144,7 @@ class SdvSampleOrchestrationCustomModesThreeVmsTest(
             ),
         )
         # Verify CHARGING IDLE mode was received by the three VMs
-        self.verify_vms_received_charging(self.IDLE_COMMAND)
+        self._verify_vms_received_charging(self.IDLE_COMMAND)
 
         logging.info('End SDV Orchestration Custom Modes Three VMs Test')
 
