@@ -58,7 +58,7 @@ public class ToggleDisplayPowerTest extends BaseHostJUnit4Test {
         mDevice = getDevice();
 
         // Setup VKMS if running on Cuttlefish
-        if (mDevice.getProperty("ro.product.name").contains("cf_")) {
+        if (isCuttlefish()) {
             List<CfVkmsTester.VkmsConnectorSetup> connectorConfigs =
                     List.of(
                             CfVkmsTester.VkmsConnectorSetup.builder()
@@ -207,12 +207,21 @@ public class ToggleDisplayPowerTest extends BaseHostJUnit4Test {
         return ids.get(0);
     }
 
+    private boolean isCuttlefish() throws DeviceNotAvailableException {
+        String productName = mDevice.getProperty("ro.product.name");
+        return productName != null && productName.contains("cf_");
+    }
+
+    private String getModetestCommand() throws DeviceNotAvailableException {
+        return isCuttlefish() ? "modetest -M vkms" : "modetest";
+    }
+
     private static class ConnectorInfo {
         int mEncoderId;
     }
 
     private ConnectorInfo getConnectedConnector() throws DeviceNotAvailableException {
-        String output = mDevice.executeShellCommand("modetest -c");
+        String output = mDevice.executeShellCommand(getModetestCommand() + " -c");
         // Format: id encoder status ...
         // Example: 709 708 connected ...
         Pattern p = Pattern.compile("^\\s*(\\d+)\\s+(\\d+)\\s+(connected|disconnected)\\s+.*");
@@ -235,7 +244,7 @@ public class ToggleDisplayPowerTest extends BaseHostJUnit4Test {
     }
 
     private EncoderInfo getEncoder(int encoderId) throws DeviceNotAvailableException {
-        String output = mDevice.executeShellCommand("modetest -e");
+        String output = mDevice.executeShellCommand(getModetestCommand() + " -e");
         // Format: id crtc type ...
         // Example: 708 199 TMDS ...
         Pattern p = Pattern.compile("^\\s*(\\d+)\\s+(\\d+).*");
