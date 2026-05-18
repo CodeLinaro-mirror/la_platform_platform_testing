@@ -44,7 +44,7 @@ class GoldenFileWatcher(GoldenWatcher):
         host_now = int(datetime.datetime.now().timestamp())
         offset = host_now - device_now
 
-        command = f"find /data/user/0/ -type f -name *.actual.json -printf '%T@ %p\\n'"
+        command = f"find /data/user/0/ -type f \\( -name \"*.motion.actual.json\" -o -name \"*.actual.json\" \\) -printf '%T@ %p\\n'"
         updated_goldens_raw = self.run_adb_command(["shell", command]).splitlines()
         print(f"Updating goldens - found {len(updated_goldens_raw)} files")
 

@@ -16,6 +16,7 @@
 import hashlib
 import datetime
 import json
+import os
 
 class CachedGolden:
 
@@ -41,7 +42,28 @@ class CachedGolden:
             raise ValueError(f"No metadata found in {self.local_file}")
 
         self.result = metadata["result"]
-        self.golden_repo_path = metadata["goldenRepoPath"]
+
+        # target_repo_path is what the library INTENDS to use (the upgrade target)
+        self.target_repo_path = metadata["goldenRepoPath"]
+        # golden_repo_path is what we will use for the "Expected" view (the current state)
+        self.golden_repo_path = self.target_repo_path
+
+        build_top = os.environ.get("ANDROID_BUILD_TOP")
+        if build_top:
+            full_target_path = os.path.join(build_top, self.target_repo_path)
+            if not os.path.exists(full_target_path):
+                # If metadata points to .motion.json but only .json exists, use .json for "Expected"
+                if self.target_repo_path.endswith(".motion.json"):
+                    legacy = self.target_repo_path.removesuffix(".motion.json") + ".json"
+                    if os.path.exists(os.path.join(build_top, legacy)):
+                        self.golden_repo_path = legacy
+            # If target is .json but .motion.json exists, upgrade to .motion.json
+            elif (self.target_repo_path.endswith(".json") and
+                  not self.target_repo_path.endswith(".motion.json")):
+                motion_variant = self.target_repo_path.removesuffix(".json") + ".motion.json"
+                if os.path.exists(os.path.join(build_top, motion_variant)):
+                    self.target_repo_path = motion_variant
+
         self.golden_identifier = metadata["goldenIdentifier"]
         self.test_class_name = metadata["testClassName"]
         self.test_method_name = metadata["testMethodName"]

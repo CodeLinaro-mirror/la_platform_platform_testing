@@ -68,16 +68,22 @@ class PresubmitGoldenWatcher(GoldenWatcher):
                 continue
 
             # Extract a friendly name from artifact_id or test_id if available
-            # In ResultDB, artifact_id is often just "output.motion.json"
+            # In ResultDB, artifact_id is often just "output.motion.actual.json"
             # We can use the base name of the test_id or artifact_id
-            golden_name = os.path.basename(artifact_id).split(".actual")[0]
+            base_name = os.path.basename(artifact_id)
+            if ".motion.actual" in base_name:
+                golden_name = base_name.rsplit(".motion.actual", 1)[0]
+            elif ".actual" in base_name:
+                golden_name = base_name.rsplit(".actual", 1)[0]
+            else:
+                golden_name = base_name.rsplit(".motion.json", 1)[0]
 
             # Use just the basename to avoid the "File name too long" [Errno 36] error.
             # ResultDB already appends a unique ID to the basename (e.g. .actual_123.json)
             base_artifact_name = os.path.basename(artifact_id)
             local_file = os.path.join(self.temp_dir, base_artifact_name)
             if local_file.endswith(".gz"):
-                local_file = local_file[:-3]
+                local_file = local_file.removesuffix(".gz")
 
             is_compressed = filename.endswith(".gz")
             self.__copy_file(filename, local_file, is_compressed)

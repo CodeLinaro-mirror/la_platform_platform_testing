@@ -69,6 +69,34 @@ class PresubmitGoldenWatcherTest(unittest.TestCase):
 
     @patch("impl.golden_watchers.presubmit_golden_watcher.PresubmitGoldenWatcher._PresubmitGoldenWatcher__copy_file")
     @patch("os.path.exists")
+    def test_refresh_golden_files_new_convention(self, mock_exists, mock_copy):
+        mock_exists.return_value = True
+        artifacts = [
+            {
+                "artifactId": "test.motion.actual.json",
+                "testId": "MyTest#testMethod"
+            }
+        ]
+        result_id = "res1"
+
+        # Mock CachedGolden
+        mock_golden = MagicMock()
+        mock_golden.video_location = None
+        mock_cached_service = MagicMock(return_value=mock_golden)
+        self.watcher.cached_golden_service = mock_cached_service
+
+        self.watcher.refresh_golden_files(artifacts, result_id)
+
+        expected_filename = os.path.join(self.download_dir, result_id, "test.motion.actual.json")
+        mock_copy.assert_called_with(
+            expected_filename,
+            os.path.join(self.temp_dir, "test.motion.actual.json"),
+            False
+        )
+        self.assertIn(expected_filename, self.watcher.cached_goldens)
+
+    @patch("impl.golden_watchers.presubmit_golden_watcher.PresubmitGoldenWatcher._PresubmitGoldenWatcher__copy_file")
+    @patch("os.path.exists")
     def test_refresh_golden_files_with_video(self, mock_exists, mock_copy):
         mock_exists.return_value = True
         artifacts = [
@@ -97,5 +125,31 @@ class PresubmitGoldenWatcherTest(unittest.TestCase):
         mock_copy.assert_any_call(expected_json, os.path.join(self.temp_dir, "output.motion.json"), False)
         mock_copy.assert_any_call(expected_video, os.path.join(self.temp_dir, "output.motion.mp4"), False)
 
+
+    @patch("impl.golden_watchers.presubmit_golden_watcher.PresubmitGoldenWatcher._PresubmitGoldenWatcher__copy_file")
+    @patch("os.path.exists")
+    def test_refresh_golden_files_robust_rid_extraction(self, mock_exists, mock_copy):
+        mock_exists.return_value = True
+        # Scenario: Filename contains ".actual" in the middle of a package/class name
+        artifacts = [
+            {
+                "artifactId": "com.pkg.actual.Test.actual_123.json",
+                "testId": "com.pkg.actual.Test#testMethod"
+            }
+        ]
+        result_id = "res1"
+
+        # Mock CachedGolden
+        mock_golden = MagicMock()
+        mock_golden.video_location = None
+        mock_cached_service = MagicMock(return_value=mock_golden)
+        self.watcher.cached_golden_service = mock_cached_service
+
+        # This isn't directly testable via a public property but confirms it doesn't crash
+        # and handles the extraction correctly in its local scope.
+        self.watcher.refresh_golden_files(artifacts, result_id)
+
+        expected_filename = os.path.join(self.download_dir, result_id, "com.pkg.actual.Test.actual_123.json")
+        self.assertIn(expected_filename, self.watcher.cached_goldens)
 if __name__ == "__main__":
     unittest.main()

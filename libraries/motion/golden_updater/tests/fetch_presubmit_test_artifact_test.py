@@ -63,6 +63,29 @@ class FetchPresubmitTestArtifactsTest(unittest.TestCase):
             self.assertEqual(res["tests"][0]["status"], "PASS")
             mock_fetch_status.assert_called_with(mock_client, artifact)
 
+    def test_list_presubmit_test_artifacts_new_convention(self):
+        mock_client = MagicMock()
+        self.fetcher._resultdb_client = mock_client
+        mock_client.__enter__.return_value = mock_client
+
+        artifact = {
+            "resultId": "res1",
+            "testId": "com.test.MyTest#testMethod",
+            "artifactId": "some/path/test.motion.actual_123.json",
+            "fetchUrl": "http://url1"
+        }
+
+        mock_client.query_artifacts.return_value = {
+            "artifacts": [artifact],
+            "nextPageToken": None
+        }
+
+        with patch.object(self.fetcher, "_fetch_status_for_artifact") as mock_fetch_status:
+            mock_fetch_status.return_value = "PASS"
+            self.fetcher.list_presubmit_test_artifacts()
+            # Verify the rid (resource id) was correctly extracted by checking the internal dict
+            self.assertIn("test", self.fetcher._artifacts_dict)
+
     def test_get_test_statuses(self):
         self.fetcher._test_statuses = {"MyTest#testMethod": "PASS"}
         statuses = self.fetcher.get_test_statuses()
@@ -87,5 +110,39 @@ class FetchPresubmitTestArtifactsTest(unittest.TestCase):
             self.assertEqual(len(artifacts), 1)
             self.assertIn("res1", self.fetcher._results_with_artifacts_downloaded)
 
+
+    def test_list_presubmit_test_artifacts_robust_rid_extraction(self):
+        mock_client = MagicMock()
+        self.fetcher._resultdb_client = mock_client
+        mock_client.__enter__.return_value = mock_client
+
+        # Case 1: .actual in package name
+        artifact_actual_in_pkg = {
+            "artifactId": "com.pkg.actual.Test.actual_123.json",
+            "fetchUrl": "http://url1"
+        }
+        # Case 2: .motion.actual in package name
+        artifact_motion_actual_in_pkg = {
+            "artifactId": "com.pkg.motion.actual.Test.motion.actual_456.json",
+            "fetchUrl": "http://url2"
+        }
+        # Case 3: legacy .motion.json
+        artifact_legacy = {
+            "artifactId": "com.pkg.Test.motion.json",
+            "fetchUrl": "http://url3"
+        }
+
+        mock_client.query_artifacts.return_value = {
+            "artifacts": [artifact_actual_in_pkg, artifact_motion_actual_in_pkg, artifact_legacy],
+            "nextPageToken": None
+        }
+
+        with patch.object(self.fetcher, "_fetch_status_for_artifact") as mock_fetch_status:
+            mock_fetch_status.return_value = "PASS"
+            self.fetcher.list_presubmit_test_artifacts()
+
+            self.assertIn("com.pkg.actual.Test", self.fetcher._artifacts_dict)
+            self.assertIn("com.pkg.motion.actual.Test", self.fetcher._artifacts_dict)
+            self.assertIn("com.pkg.Test", self.fetcher._artifacts_dict)
 if __name__ == "__main__":
     unittest.main()

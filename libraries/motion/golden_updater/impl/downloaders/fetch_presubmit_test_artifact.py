@@ -52,8 +52,8 @@ class FetchPresubmitTestArtifacts:
     def list_presubmit_test_artifacts(self, page_token=None, page_size=10):
         '''Fetches test artifacts and statuses using ResultDB incrementally and in parallel.'''
 
-        # Prioritize .motion.json but keep .actual format for backward compatibility
-        regex = r'.*\.(motion\.json|actual_?[0-9]*\.(json|mp4|zip))(\.gz)?'
+        # Prioritize .motion.actual.json but keep .actual format for backward compatibility
+        regex = r'.*\.((motion\.)?actual_?[0-9]*\.(json|mp4|zip)|motion\.json)(\.gz)?'
 
         try:
             with self._resultdb_client as client:
@@ -66,7 +66,13 @@ class FetchPresubmitTestArtifacts:
                 for a in artifacts:
                     artifact_id_path = a.get("artifactId", "")
                     # Extract identifying part of the filename
-                    rid = os.path.basename(artifact_id_path).split(".actual")[0].split(".motion")[0]
+                    base_name = os.path.basename(artifact_id_path)
+                    if ".motion.actual" in base_name:
+                        rid = base_name.rsplit(".motion.actual", 1)[0]
+                    elif ".actual" in base_name:
+                        rid = base_name.rsplit(".actual", 1)[0]
+                    else:
+                        rid = base_name.rsplit(".motion.json", 1)[0]
 
                     with self._lock:
                         if rid not in self._artifacts_dict:
@@ -102,7 +108,12 @@ class FetchPresubmitTestArtifacts:
         """Processes a single new artifact: gets status and initializes state."""
         artifact_id_path = artifact.get("artifactId", "")
         base_name = os.path.basename(artifact_id_path)
-        rid = base_name.split(".actual")[0].split(".motion")[0]
+        if ".motion.actual" in base_name:
+            rid = base_name.rsplit(".motion.actual", 1)[0]
+        elif ".actual" in base_name:
+            rid = base_name.rsplit(".actual", 1)[0]
+        else:
+            rid = base_name.rsplit(".motion.json", 1)[0]
 
         # Fetch status (might download metadata)
         status = self._fetch_status_for_artifact(client, artifact)
@@ -128,7 +139,12 @@ class FetchPresubmitTestArtifacts:
         """Tries to find the status for a specific artifact by querying ResultDB."""
         artifact_id_path = artifact.get("artifactId", "")
         base_name = os.path.basename(artifact_id_path)
-        rid = base_name.split(".actual")[0].split(".motion")[0]
+        if ".motion.actual" in base_name:
+            rid = base_name.rsplit(".motion.actual", 1)[0]
+        elif ".actual" in base_name:
+            rid = base_name.rsplit(".actual", 1)[0]
+        else:
+            rid = base_name.rsplit(".motion.json", 1)[0]
 
         search_term = rid
         if search_term.startswith("sandbox-"):

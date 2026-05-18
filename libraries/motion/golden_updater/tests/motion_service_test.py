@@ -64,6 +64,7 @@ class MotionServiceTest(unittest.TestCase):
         mock_golden = MagicMock()
         mock_golden.id = "g1"
         mock_golden.golden_repo_path = "repo/path.json"
+        mock_golden.target_repo_path = "repo/path.json"
         mock_golden.local_file = "/tmp/local.json"
 
         results, passed, failed = self.service.update_goldens({"g1"}, [mock_golden])
@@ -71,6 +72,30 @@ class MotionServiceTest(unittest.TestCase):
         self.assertEqual(passed, 1)
         self.assertEqual(results[0]["status"], "PASSED_UPDATE")
         mock_copy.assert_called_with("/tmp/local.json", "/path/to/top/repo/path.json")
+
+    @patch("shutil.copyfile")
+    @patch("os.path.exists")
+    @patch("os.remove")
+    @patch("pathlib.Path.mkdir")
+    def test_update_goldens_migration_cleanup(self, mock_mkdir, mock_remove, mock_exists, mock_copy):
+        # Scenario: Updating to .motion.json and cleaning up .json
+        mock_exists.return_value = True
+
+        mock_golden = MagicMock()
+        mock_golden.id = "g1"
+        mock_golden.golden_repo_path = "assets/test.json"
+        mock_golden.target_repo_path = "assets/test.motion.json"
+        mock_golden.local_file = "/tmp/local.json"
+
+        results, passed, failed = self.service.update_goldens({"g1"}, [mock_golden])
+
+        self.assertEqual(passed, 1)
+        # Verify new file was copied
+        mock_copy.assert_called_with("/tmp/local.json", "/path/to/top/assets/test.motion.json")
+        # Verify legacy file was removed
+        mock_remove.assert_called_with("/path/to/top/assets/test.json")
+        # Verify the golden object was updated to point to the new path
+        self.assertEqual(mock_golden.golden_repo_path, "assets/test.motion.json")
 
     @patch("impl.core.motion_service.GoldenWatcherFactory.create_watcher")
     @patch("impl.core.motion_service.FetchPresubmitTestArtifacts")
