@@ -64,7 +64,8 @@ public class IncidentReportListener extends BaseMetricListener {
 
     @Override
     public void onTestEnd(DataRecord testData, Description description) {
-        // TODO(b/119120269): Collect per-test incidents for granular debugging.
+        // Per-test incident collection was dismissed due to size and utility. See b/119120269 for
+        // context.
     }
 
     @Override
