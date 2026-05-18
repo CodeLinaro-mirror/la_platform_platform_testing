@@ -714,7 +714,7 @@
     },
     "HVAC_FACET_BUTTON": {
       "TYPE": "RESOURCE_ID",
-      "VALUE": "hvac",
+      "VALUE": "driver_hvac",
       "PACKAGE": "com.android.systemui"
     },
     "HVAC_PANEL": {
