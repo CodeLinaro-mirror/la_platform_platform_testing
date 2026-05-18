@@ -62,12 +62,28 @@ class MotionTestRuleTest {
     }
 
     @Test
+    fun readGoldenTimeSeries_withOnlyMotionJsonExtension_isFound() {
+        // only_new_format.motion.json exists, but only_new_format.json does not.
+        val timeSeries = subject.readGoldenTimeSeries("only_new_format", emptyMap())
+        assertThat(timeSeries.frameIds.map { it.label }).containsExactly("only_new")
+    }
+
+    @Test
+    fun readGoldenTimeSeries_prefersMotionJson() {
+        // precedence_test.motion.json and precedence_test.json both exist in assets.
+        // The .motion.json version has 1 frame ID: "new_format"
+        // The .json version has 1 frame ID: "legacy_format"
+        val timeSeries = subject.readGoldenTimeSeries("precedence_test", emptyMap())
+        assertThat(timeSeries.frameIds.map { it.label }).containsExactly("new_format")
+    }
+
+    @Test
     fun readGoldenTimeSeries_withUnavailableGolden_throwsGoldenNotFoundException() {
         val exception =
             assertThrows(GoldenNotFoundException::class.java) {
                 subject.readGoldenTimeSeries("no_golden", emptyMap())
             }
-        assertThat(exception.missingGoldenFile).endsWith("no_golden.json")
+        assertThat(exception.missingGoldenFile).endsWith("no_golden.motion.json")
     }
 
     @Test
@@ -84,7 +100,8 @@ class MotionTestRuleTest {
             emptyRecordedMotion,
             TimeSeriesVerificationResult.PASSED,
         )
-        val expectedFile = goldenExportDirectory.resolve("FooClass/updated_golden.actual.json")
+        val expectedFile =
+            goldenExportDirectory.resolve("FooClass/updated_golden.motion.actual.json")
         assertThat(expectedFile.exists()).isTrue()
     }
 
@@ -95,7 +112,8 @@ class MotionTestRuleTest {
             emptyRecordedMotion,
             TimeSeriesVerificationResult.PASSED,
         )
-        val expectedFile = goldenExportDirectory.resolve("FooClass/updated_golden.actual.json")
+        val expectedFile =
+            goldenExportDirectory.resolve("FooClass/updated_golden.motion.actual.json")
 
         val fileContentsWithoutMetadata =
             JSONObject(expectedFile.readText()).apply { remove("//metadata") }
@@ -116,7 +134,8 @@ class MotionTestRuleTest {
             emptyRecordedMotion,
             TimeSeriesVerificationResult.MISSING_REFERENCE,
         )
-        val expectedFile = goldenExportDirectory.resolve("FooClass/updated_golden.actual.json")
+        val expectedFile =
+            goldenExportDirectory.resolve("FooClass/updated_golden.motion.actual.json")
         val fileContents = JSONObject(expectedFile.readText())
         val metadataJson = fileContents.get("//metadata") as JSONObject
 
@@ -131,7 +150,7 @@ class MotionTestRuleTest {
         assertThat(metadataJson)
             .isEqualTo(
                 JSONObject().apply {
-                    put("goldenRepoPath", "assets/updated_golden.json")
+                    put("goldenRepoPath", "assets/updated_golden.motion.json")
                     put("goldenIdentifier", "updated_golden")
                     put("testClassName", "FooClass")
                     put("testMethodName", "bar_test")
@@ -177,7 +196,8 @@ class MotionTestRuleTest {
             else File(goldenPathManager.deviceLocalPath).resolve(expectedVideoLocation)
         assertThat(expectedVideoFile.exists()).isTrue()
 
-        val expectedFile = goldenExportDirectory.resolve("FooClass/updated_golden.actual.json")
+        val expectedFile =
+            goldenExportDirectory.resolve("FooClass/updated_golden.motion.actual.json")
         val fileContents = JSONObject(expectedFile.readText())
         val metadataJson = fileContents.get("//metadata") as JSONObject
 
@@ -191,7 +211,7 @@ class MotionTestRuleTest {
         assertThat(metadataJson)
             .isEqualTo(
                 JSONObject().apply {
-                    put("goldenRepoPath", "assets/updated_golden.json")
+                    put("goldenRepoPath", "assets/updated_golden.motion.json")
                     put("goldenIdentifier", "updated_golden")
                     put("testClassName", "FooClass")
                     put("testMethodName", "bar_test")
@@ -215,6 +235,34 @@ class MotionTestRuleTest {
                 TimeSeriesVerificationResult.PASSED,
             )
         }
+    }
+
+    @Test
+    fun writeGeneratedTimeSeries_withComplexIdentifier_namesVideoCorrectly() {
+        val w = 100
+        val h = 200
+        val recordedMotion =
+            RecordedMotion(
+                "FooClass",
+                "bar_test",
+                TimeSeries(listOf(TimestampFrameId(0)), listOf()),
+                listOf(mockScreenshot(Color.RED, w, h)),
+            )
+        // Identifier contains "motion" and "actual"
+        val complexIdentifier = "my_motion_actual_test"
+        subject.writeGeneratedTimeSeries(
+            complexIdentifier,
+            recordedMotion,
+            TimeSeriesVerificationResult.PASSED,
+        )
+
+        val expectedVideoLocation =
+            if (MotionTestRule.isRobolectricRuntime())
+                "FooClass/my_motion_actual_test.actual.screenshots.zip"
+            else "FooClass/my_motion_actual_test.actual.mp4"
+
+        val expectedVideoFile = goldenExportDirectory.resolve(expectedVideoLocation)
+        assertThat(expectedVideoFile.exists()).isTrue()
     }
 
     private fun mockScreenshot(
