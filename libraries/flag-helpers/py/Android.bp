@@ -1,0 +1,106 @@
+/*
+ * Copyright (C) 2026 The Android Open Source Project
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package {
+    default_team: "trendy_team_tooltopia",
+    default_applicable_licenses: ["Android-Apache-2.0"],
+}
+
+python_library_host {
+    name: "aflags-feature-flag",
+    pkg_path: "android/platform/test/flag",
+    srcs: [
+        "aflags_feature_flag.py",
+    ],
+}
+
+python_library_host {
+    name: "flag-py-test-lib",
+    srcs: [
+        "__init__.py",
+        "flag_annotation_util.py",
+        "flag_value_provider.py",
+        "RequiresFlagsDisabled.py",
+        "RequiresFlagsEnabled.py",
+    ],
+    pkg_path: "android/platform/test/flag",
+    libs: [
+        "aflags-feature-flag",
+        "libaconfig_python_proto",
+    ],
+}
+
+python_test_host {
+    name: "aflags-feature-flag-test",
+    main: "aflags_feature_flag_test.py",
+    srcs: [
+        "aflags_feature_flag_test.py",
+    ],
+    libs: [
+        "aflags-feature-flag",
+    ],
+}
+
+aconfig_declarations_group {
+    name: "cts-flags-tests-group",
+    java_aconfig_libraries: [
+        "cts_flags_tests_java",
+    ],
+}
+
+python_library_host {
+    name: "cts-flags-tests-py-lib",
+    device_common_data: [
+        ":cts-flags-tests-group{.combined_proto}",
+    ],
+}
+
+python_test_host {
+    name: "python-flag-annotation-test",
+    main: "python_flag_annotation_test.py",
+    srcs: [
+        "python_flag_annotation_test.py",
+    ],
+    libs: [
+        "cts-flags-tests-py-lib",
+        "flag-py-test-lib",
+        "mobly",
+    ],
+    test_options: {
+        unit_test: false,
+        runner: "mobly",
+    },
+}
+
+python_library_host {
+    name: "cts-ro-flags-tests-py-lib",
+    data: [
+        "testdata/cts-ro-flags-tests.textproto",
+        "testdata/invalid.pb",
+    ],
+}
+
+python_test_host {
+    name: "python-flag-annotation-unittest",
+    main: "python_flag_annotation_unittest.py",
+    srcs: [
+        "python_flag_annotation_unittest.py",
+    ],
+    libs: [
+        "cts-ro-flags-tests-py-lib",
+        "flag-py-test-lib",
+    ],
+}

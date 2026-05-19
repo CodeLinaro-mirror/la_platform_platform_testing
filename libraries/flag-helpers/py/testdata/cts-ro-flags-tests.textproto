@@ -1,0 +1,18 @@
+parsed_flag {
+  package: "android.cts.flags.tests"
+  name: "readonly_disabled_flag"
+  namespace: "cts"
+  description: "testing flag that is always disabled"
+  bug: "<none>"
+  state: DISABLED
+  permission: READ_ONLY
+}
+parsed_flag {
+  package: "android.cts.flags.tests"
+  name: "readonly_enabled_flag"
+  namespace: "cts"
+  description: "testing flag that is always enabled"
+  bug: "<none>"
+  state: ENABLED
+  permission: READ_ONLY
+}
