@@ -140,17 +140,26 @@ class QSEditTile(val tile: QSEditTileSpec, val format: Format, val selected: Boo
     }
 
     private fun asSelectedTile(selector: () -> BySelector): BySelector {
-        return selector().hasDescendant(By.descContains(RESIZING_CONTENT_DESCRIPTION))
+        return selector().hasDescendant(By.descContains(resizingContentDescription))
     }
 
     private fun asAvailableTile(): BySelector {
         return sysuiResSelector(AVAILABLE_TILE_TAG).hasDescendant(By.textContains(tile.desc))
     }
 
+    private val resizingContentDescription: String
+        get() =
+            when (format) {
+                Format.SMALL -> SMALL_TILE_RESIZING_CONTENT_DESCRIPTION
+                Format.LARGE -> LARGE_TILE_RESIZING_CONTENT_DESCRIPTION
+                Format.AVAILABLE -> ""
+            }
+
     private companion object {
         const val LARGE_TILE_TAG = "qs_tile_large"
         const val SMALL_TILE_TAG = "qs_tile_small"
         const val AVAILABLE_TILE_TAG = "AvailableTileTestTag"
-        const val RESIZING_CONTENT_DESCRIPTION = "toggle the tile's size"
+        const val SMALL_TILE_RESIZING_CONTENT_DESCRIPTION = "increase the tile's size"
+        const val LARGE_TILE_RESIZING_CONTENT_DESCRIPTION = "decrease the tile's size"
     }
 }
