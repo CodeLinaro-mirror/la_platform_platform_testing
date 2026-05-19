@@ -309,12 +309,13 @@ class RemoteCuttlefishTest(DhiTestCase):
         self.implemented_methods = [
             {'name': 'stop', 'host_method': self.mock_ho.stop},
             {'name': 'start', 'host_method': self.mock_ho.start},
+            {'name': 'restart', 'host_method': self.mock_ho.restart},
             {'name': 'powerbtn', 'host_method': self.mock_ho.powerbtn},
         ]
 
     def test_not_implemented_methods_raise_error(self):
         # Verify that calling methods that are not implemented raises an error.
-        self.assert_not_implemented_methods(['status', 'restart'])
+        self.assert_not_implemented_methods(['status'])
 
     def test_implementation(self):
         # Verify the implementation is instantiated correctly by retrieving its info.
@@ -336,6 +337,19 @@ class RemoteCuttlefishTest(DhiTestCase):
             self.implemented_methods,
             host_orchestrator.HostOrchestratorError('test error'),
         )
+
+    def test_restart_raises_error_on_multivm_request(self):
+        multivm_dhi = remote_cuttlefish_dhi.RemoteCuttlefishDHI(
+            self.mock_adb_device,
+            self.mock_device_info,
+            self.mock_ho,
+            is_multivm_request=True,
+        )
+        with self.assertRaisesRegex(
+            device_host_interaction.DeviceHostInteractionError,
+            'Restarting a VM is not supported in multiVM scenarios.',
+        ):
+            multivm_dhi.restart()
 
     def test_start_raises_error_on_multivm_request(self):
         multivm_dhi = remote_cuttlefish_dhi.RemoteCuttlefishDHI(

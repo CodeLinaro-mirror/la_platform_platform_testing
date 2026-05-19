@@ -104,6 +104,25 @@ class RemoteCuttlefishDHI(device_host_interaction.DeviceHostInteraction):
         # returning, so we simply need to verify the device is back online.
         self._device_goes_online_and_responds()
 
+    def restart(self):
+        # TODO(b/510634395): Restart do not work in multiVM scenarios.
+        if self._is_multivm_request:
+            raise device_host_interaction.DeviceHostInteractionError(
+                'Restarting a VM is not supported in multiVM scenarios.'
+            )
+
+        self._log_info_dhi('Restarting VM')
+        try:
+            self._host_manager.restart(self._device_id)
+        except host_orchestrator.HostOrchestratorError as e:
+            raise device_host_interaction.DeviceHostInteractionError(
+                f'Failed to restart remote CF VM: {e}'
+            ) from e
+
+        # Host Orchestrator internally ensures the action completes before
+        # returning, so we simply need to verify the device is still online.
+        self._device_goes_online_and_responds()
+
     def powerbtn(self):
         self._log_info_dhi('Powerbtn event in VM')
         try:
@@ -122,7 +141,3 @@ class RemoteCuttlefishDHI(device_host_interaction.DeviceHostInteraction):
     def status(self) -> device_host_interaction.VMStatus:
         # TODO(b/505242819): Not supported in Host Orchestrator.
         self._not_implemented_error('status')
-
-    def restart(self):
-        # TODO(b/505241414): Not supported in Host Orchestrator.
-        self._not_implemented_error('restart')

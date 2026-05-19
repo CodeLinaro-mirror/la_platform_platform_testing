@@ -191,6 +191,16 @@ class HostOrchestratorInterfaceTest(BaseHostOrchestratorTest):
         )
         self.mock_api_client.execute.assert_any_call(expected_request)
 
+    def test_restart(self):
+        self._setup_successful_action_sequence()
+
+        self.ho.restart(0)
+
+        expected_request = ho_requests.cvd_action(
+            "g1", "cvd-1", cvd_common.CvdAction.RESTART, payload=None
+        )
+        self.mock_api_client.execute.assert_any_call(expected_request)
+
 
 if __name__ == "__main__":
     unittest.main()

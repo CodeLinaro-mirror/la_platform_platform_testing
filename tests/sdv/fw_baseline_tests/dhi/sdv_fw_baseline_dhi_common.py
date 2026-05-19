@@ -25,6 +25,18 @@ from sdv_test_fw.dhi import device_host_interaction
 class SdvFwBaselineDHICommon:
     """Common device-level assertions and logic for DHI tests."""
 
+    def is_cf_local(self, device: sdv_device.SdvDevice) -> bool:
+        """Returns True if the test execution is local Cuttlefish."""
+        return self.is_local_run() and not device.info.is_hardware
+
+    def is_cf_remote(self, device: sdv_device.SdvDevice) -> bool:
+        """Returns True if the test execution is remote Cuttlefish."""
+        return not self.is_local_run() and not device.info.is_hardware
+
+    def is_hw(self, device: sdv_device.SdvDevice) -> bool:
+        """Returns True if the test execution is hardware."""
+        return device.info.is_hardware
+
     def _verify_instance_name_after_booting(self, device: sdv_device.SdvDevice):
         """Verifies that the instance name after booting matches the original one."""
         instance_name = device.adb().prop.get(
@@ -36,7 +48,7 @@ class SdvFwBaselineDHICommon:
             msg="Instance name changed after booting.",
         )
 
-    def verify_remote_instantiation(self, device: sdv_device.SdvDevice):
+    def verify_remote_cf_instantiation(self, device: sdv_device.SdvDevice):
         asserts.assert_equal(device.vm.implementation_info, "remote CF VM")
 
     def verify_local_cf_instantiation(self, device: sdv_device.SdvDevice):

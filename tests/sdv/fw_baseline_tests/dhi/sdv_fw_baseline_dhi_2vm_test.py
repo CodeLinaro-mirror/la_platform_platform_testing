@@ -66,23 +66,19 @@ class SdvFWBaselineDHITwoVMTest(
         )
 
     @parameterized.named_parameters(*_DHI_TEST_PARAMS)
-    def test_verify_remote_instantiation(self, device_tag):
-        asserts.skip_if(
-            self.is_local_run(),
-            "This test is relevant only for remote execution.",
-        )
+    def test_verify_remote_cf_instantiation(self, device_tag):
         device = self.get_device(device_tag)
-        self.verify_remote_instantiation(device)
+        asserts.skip_if(
+            not self.is_cf_remote(device),
+            "This test is relevant only for remote CF execution.",
+        )
+        self.verify_remote_cf_instantiation(device)
 
     @parameterized.named_parameters(*_DHI_TEST_PARAMS)
     def test_verify_local_cf_instantiation(self, device_tag):
-        asserts.skip_if(
-            not self.is_local_run(),
-            "This test is relevant only for local execution.",
-        )
         device = self.get_device(device_tag)
         asserts.skip_if(
-            device.info.is_hardware,
+            not self.is_cf_local(device),
             "This test is relevant only for local CF execution.",
         )
         self.verify_local_cf_instantiation(device)
@@ -90,12 +86,12 @@ class SdvFWBaselineDHITwoVMTest(
     @parameterized.named_parameters(*_DHI_TEST_PARAMS)
     def test_restart_vm(self, device_tag):
         """Test that we can restart a VM."""
+        device = self.get_device(device_tag)
         # TODO(b/505241414): Remove skip once supported.
         asserts.skip_if(
-            not self.is_local_run(),
-            "Restart is not supported in HO.",
+            self.is_cf_remote(device),
+            "Restart is not supported for multiVM in HO.",
         )
-        device = self.get_device(device_tag)
         self.verify_restart_vm(device)
 
     @parameterized.named_parameters(*_DHI_TEST_PARAMS)
@@ -121,12 +117,12 @@ class SdvFWBaselineDHITwoVMTest(
 
         Verify only the affected device is offline after stopping.
         """
+        device = self.get_device(device_tag)
         # TODO(b/505240108): Remove skip once supported.
         asserts.skip_if(
-            not self.is_local_run(),
+            self.is_cf_remote(device),
             "Stop/Start is not supported for multiVM in HO.",
         )
-        device = self.get_device(device_tag)
 
         self.verify_stop_vm(device)
 
