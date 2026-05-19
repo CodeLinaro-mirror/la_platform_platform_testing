@@ -249,6 +249,7 @@ open class PerfettoTraceMonitor(
             logFrequency: WindowManagerConfig.LogFrequency =
                 WindowManagerConfig.LogFrequency.LOG_FREQUENCY_FRAME,
             dataSourceName: String = WINDOWMANAGER_DATA_SOURCE,
+            logMode: WindowManagerConfig.LogMode = WindowManagerConfig.LogMode.LOG_MODE_FULL_STATE,
         ): Builder = apply {
             val config =
                 DataSourceConfig.newBuilder()
@@ -257,6 +258,7 @@ open class PerfettoTraceMonitor(
                         WindowManagerConfig.newBuilder()
                             .setLogLevel(WindowManagerConfig.LogLevel.LOG_LEVEL_VERBOSE)
                             .setLogFrequency(logFrequency)
+                            .setLogMode(logMode)
                             .build()
                     )
                     .build()
