@@ -153,6 +153,8 @@ class DisplayMonitor(caller: String, val allowDisablingDisplays: Boolean = false
      *   an already established state.
      * @param peripherals The list of [DisplayPeripheral]s to match against the available displays.
      * @param isSimulated Whether we need to match simulated peripherals or physical.
+     * @param displayFilter Optional filter to exclude certain displays from matching.
+     * @param displayMatcher Optional matcher to define custom matching logic between peripherals and displays.
      * @return A list of [Pair]s where each [DisplayPeripheral] is matched to a [Display], or `null`
      *   if a complete match cannot be made or the topology is invalid.
      */
@@ -160,10 +162,15 @@ class DisplayMonitor(caller: String, val allowDisablingDisplays: Boolean = false
         isWaitingForCondition: Boolean,
         peripherals: List<DisplayPeripheral>,
         isSimulated: Boolean,
+        displayFilter: (Display) -> Boolean = { true },
+        displayMatcher: (DisplayPeripheral, Display) -> Boolean =
+            { p, d -> d.supportedModes.any(matchDisplayMode(p)) }
     ): List<Pair<DisplayPeripheral, Display>>? {
         val allEnabledDisplays = getEnabledDisplays()
-        val enabledDisplays = allEnabledDisplays.filter { matchName(it.name, isSimulated) }
-        val connectedDisplays = getConnectedDisplays().filter { matchName(it.name, isSimulated) }
+        val enabledDisplays = allEnabledDisplays
+            .filter { matchName(it.name, isSimulated) && displayFilter(it) }
+        val connectedDisplays = getConnectedDisplays()
+            .filter { matchName(it.name, isSimulated) && displayFilter(it) }
         val enabledDisplaysIds = enabledDisplays.map { it.displayId }
         val connectedDisplaysIds = connectedDisplays.map { it.displayId }
         if (enabledDisplaysIds.intersect(connectedDisplaysIds).size != enabledDisplaysIds.size) {
@@ -174,7 +181,7 @@ class DisplayMonitor(caller: String, val allowDisablingDisplays: Boolean = false
             )
             return null
         }
-        val matched = matchDisplaysToExpectations(connectedDisplays, peripherals)
+        val matched = matchDisplaysToExpectations(connectedDisplays, peripherals, displayMatcher)
         val matchedDisplays = matched.map { it.second }
         if (matched.size != peripherals.size) {
             logW(
@@ -302,11 +309,12 @@ class DisplayMonitor(caller: String, val allowDisablingDisplays: Boolean = false
     private fun matchDisplaysToExpectations(
         displays: List<Display>,
         peripherals: List<DisplayPeripheral>,
+        displayMatcher: (DisplayPeripheral, Display) -> Boolean
     ): List<Pair<DisplayPeripheral, Display>> {
         val unmatchedDisplays = displays.toMutableList()
         return peripherals
             .map { p ->
-                Pair(p, displays.filter { d -> d.supportedModes.any(matchDisplayMode(p)) })
+                Pair(p, displays.filter { d -> displayMatcher(p, d) })
             }
             .sortedBy { it.second.size }
             .mapNotNull { p ->
@@ -400,7 +408,7 @@ class DisplayMonitor(caller: String, val allowDisablingDisplays: Boolean = false
         if (DEBUG) Log.d(tag, msg)
     }
 
-    private fun matchDisplayMode(p: DisplayPeripheral): (Display.Mode) -> Boolean = { mode ->
+    fun matchDisplayMode(p: DisplayPeripheral): (Display.Mode) -> Boolean = { mode ->
         approxEqual(mode.physicalWidth, p.size.width) &&
             approxEqual(mode.physicalHeight, p.size.height)
     }
