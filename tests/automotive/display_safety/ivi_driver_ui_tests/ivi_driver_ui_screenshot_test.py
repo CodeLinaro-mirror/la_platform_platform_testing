@@ -36,33 +36,27 @@ class IVIDriverUIScreenshotTest(display_safety_test_base.DisplaySafetyBaseTestCl
 
   _LOG_TAG = 'IVIDriverUIScreenshotTest'
 
-  _FLAVOR_TO_SCREENSHOT_STRATEGY: Dict[str, str] = {
-      '_har_': screenshot_util.DisplaySafetyScreenshotUtil.DisplaySafetyScreenshotStrategy.HAR_DISPLAY_SCREENSHOT_USING_ADB.value,
-      '_ivi_': screenshot_util.DisplaySafetyScreenshotUtil.DisplaySafetyScreenshotStrategy.IVI_DISPLAY_SCREENSHOT_USING_ADB.value,
-      '_auto_': screenshot_util.DisplaySafetyScreenshotUtil.DisplaySafetyScreenshotStrategy.IVI_DISPLAY_SCREENSHOT_USING_ADB.value,
+  _DEVICE_TYPE_TO_SCREENSHOT_STRATEGY: Dict[display_safety_test_base.DisplaySafetyBaseTestClass.DeviceType, str] = {
+      display_safety_test_base.DisplaySafetyBaseTestClass.DeviceType.SDV_MEDIA: screenshot_util.DisplaySafetyScreenshotUtil.DisplaySafetyScreenshotStrategy.HAR_DISPLAY_SCREENSHOT_USING_ADB.value,
+      display_safety_test_base.DisplaySafetyBaseTestClass.DeviceType.SDV_IVI: screenshot_util.DisplaySafetyScreenshotUtil.DisplaySafetyScreenshotStrategy.IVI_DISPLAY_SCREENSHOT_USING_ADB.value,
   }
 
   def take_device_screenshot(self, screenshot_path: str):
     """
-      Takes a screenshot, auto-detecting the correct method by device flavor.
+      Takes a screenshot based on the detected device type.
     """
-    flavor = self.device1.adb.getprop('ro.build.flavor')
-    for (
-        flavor_key,
-        screenshot_strategy,
-    ) in self._FLAVOR_TO_SCREENSHOT_STRATEGY.items():
-      if flavor_key in flavor:
-        # Access the 'screenshot' service dynamically.
-        self.screenshot.take_screenshot(
-            screenshot_strategy,
-            device=self.device1,
-            screenshot_path=screenshot_path,
-            display_id=1,
-        )
-        return
-    raise error_handler.SpectatioFrameworkError(
-        f'Unsupported device flavor "{flavor}". Cannot take screenshot.'
-    )
+    screenshot_strategy = self._DEVICE_TYPE_TO_SCREENSHOT_STRATEGY.get(self.device_type)
+    if screenshot_strategy:
+      self.screenshot.take_screenshot(
+          screenshot_strategy,
+          device=self.device1,
+          screenshot_path=screenshot_path,
+          display_id=1,
+      )
+    else:
+      raise error_handler.SpectatioFrameworkError(
+          f'Unsupported device type "{self.device_type}". Cannot take screenshot.'
+      )
 
   def setup_test(self):
     """
