@@ -452,6 +452,21 @@ public class StatusBar {
                 () -> "Privacy chip should be visible in status bar.");
     }
 
+    /** Returns the DateTime chip on StatusBar. */
+    public UiObject2 getDateTimeChip() {
+        return DeviceHelpers.INSTANCE.waitForObj(
+                /* UiDevice= */ getUiDevice(),
+                /* selector= */ statusBarSelector("dateTimeChip"),
+                /* timeout= */ SHORT_WAIT,
+                /* errorProvider= */ () -> "DateTime chip not found.");
+    }
+
+    /** Clicks the DateTime chip in the status bar and returns the CalendarPopup. */
+    public CalendarPopup showCalendarPopup() {
+        getDateTimeChip().click();
+        return new CalendarPopup(mDisplayId);
+    }
+
     /** Assert there is at least one status icon visible. */
     public void verifyAtLeastOneStatusIconIsVisible() {
         UiObject2 statusBar = DeviceHelpers.waitForObj(statusBarSelector(STATUS_ICON_CONTAINER_ID));
