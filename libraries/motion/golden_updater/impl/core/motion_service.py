@@ -84,12 +84,20 @@ class MotionService:
 
             result_item = {"id": golden.id}
             try:
-                dst = path.join(self.context.android_build_top,
-                                golden.golden_repo_path)
+                target_repo_path = getattr(golden, 'target_repo_path', golden.golden_repo_path)
+                dst = path.join(self.context.android_build_top, target_repo_path)
+
                 if not path.exists(path.dirname(dst)):
                     pathlib.Path(path.dirname(dst)).mkdir(parents=True, exist_ok=True)
 
                 shutil.copyfile(golden.local_file, dst)
+
+                # Migration: if we updated to a new path, remove the old one
+                if target_repo_path != golden.golden_repo_path:
+                    old_dst = path.join(self.context.android_build_top, golden.golden_repo_path)
+                    if path.exists(old_dst):
+                        os.remove(old_dst)
+                    golden.golden_repo_path = target_repo_path
 
                 golden.updated = True
                 result_item["status"] = "PASSED_UPDATE"

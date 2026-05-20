@@ -56,6 +56,28 @@ class GoldenFileWatcherTest(unittest.TestCase):
         mock_pull_image.assert_called_with("/sdcard/test", "test.mp4")
         self.assertIn("/path/to/test.actual.json", watcher.cached_goldens)
 
+    @patch("impl.golden_watchers.golden_file_watcher.GoldenFileWatcher.adb_pull")
+    @patch("impl.golden_watchers.golden_file_watcher.GoldenFileWatcher.adb_pull_image")
+    @patch("impl.golden_watchers.golden_file_watcher.GoldenFileWatcher.run_adb_command")
+    @patch("datetime.datetime")
+    def test_refresh_golden_files_new_convention(self, mock_datetime, mock_run, mock_pull_image, mock_pull):
+        mock_run.side_effect = ["1000", "100.0 /path/to/test.motion.actual.json"]
+        mock_datetime.now().timestamp.return_value = 2000
+        mock_pull.return_value = "/tmp/local_test.json"
+
+        # Mock CachedGolden
+        mock_golden = MagicMock()
+        mock_golden.video_location = None
+        mock_cached_service = MagicMock(return_value=mock_golden)
+
+        with patch("impl.golden_watchers.golden_file_watcher.GoldenFileWatcher.refresh_golden_files"):
+            watcher = GoldenFileWatcher(self.temp_dir, self.mock_adb, mock_cached_service)
+
+        watcher.refresh_golden_files()
+
+        mock_pull.assert_called_with("/path/to/test.motion.actual.json")
+        self.assertIn("/path/to/test.motion.actual.json", watcher.cached_goldens)
+
     @patch("impl.golden_watchers.golden_file_watcher.GoldenFileWatcher.run_adb_command")
     @patch("hashlib.md5")
     def test_adb_pull(self, mock_md5, mock_run):

@@ -43,13 +43,15 @@ class AtestGoldenWatcher(GoldenWatcher):
 
     def refresh_golden_files(self):
 
+        # Support both new (.motion.actual.json) and legacy (.actual.json) formats
+        # Tradefed appends hashes like .motion.actual_123.json or .actual_123.json
         pattern_type = (
-            r".*/(?P<name>.*)\.actual((\.(?P<ext1>[a-zA-Z0-9]+)_(?P<hash1>\d+)\.txt)|(_(?P<hash2>\d+)\.(?P<ext2>[a-zA-Z0-9]+)))(?P<compressed>\.gz)?"
+            r".*/(?:(?P<name_m>.*)\.motion\.actual|(?P<name_a>.*)\.actual)(?:(?:(\.(?P<ext1>[a-zA-Z0-9]+)_(?P<hash1>\d+)\.txt)|(_(?P<hash2>\d+)\.(?P<ext2>[a-zA-Z0-9]+))))(?P<compressed>\.gz)?|.*/(?P<name_legacy>.*)\.motion\.json(?P<compressed_l>\.gz)?"
         )
 
         # Output from on-device runs
         for filename in glob.iglob(
-            f"{self.atest_latest_dir}//**/*.actual*json*", recursive=True
+            f"{self.atest_latest_dir}//**/*.json*", recursive=True
         ):
 
             match = re.search(pattern_type, filename)
@@ -57,18 +59,21 @@ class AtestGoldenWatcher(GoldenWatcher):
             if not match:
                 continue
 
-            golden_name = match.group("name")
+            golden_name = match.group("name_m") or match.group("name_a") or match.group("name_legacy")
             ext = match.group("ext1") or match.group("ext2")
-            hash = match.group("hash1") or match.group("hash2")
-            is_compressed = match.group("compressed") == ".gz"
+            hash = match.group("hash1") or match.group("hash2") or "legacy"
+            is_compressed = (match.group("compressed") or match.group("compressed_l")) == ".gz"
 
             file_time = datetime.datetime.fromtimestamp(os.path.getmtime(filename)).isoformat()
 
-            local_file = os.path.join(self.temp_dir, f"{golden_name}_{hash}.actual.json")
+            # Maintain the structure for the local file in the temp dir
+            local_suffix = "motion.actual.json" if ".motion." in os.path.basename(filename) else "actual.json"
+            local_file = os.path.join(self.temp_dir, f"{golden_name}_{hash}.{local_suffix}")
             self.copy_file(filename, local_file, is_compressed)
             golden = self.cached_golden_service(filename, local_file, test_time=file_time)
 
             if golden.video_location:
+                # Video files are always .actual.mp4 (no .motion prefix)
                 mp4Pattern = f"{self.atest_latest_dir}/**/{golden_name}.actual*.mp4*"
                 zipPattern = f"{self.atest_latest_dir}/**/{golden_name}.actual*.zip*"
 
