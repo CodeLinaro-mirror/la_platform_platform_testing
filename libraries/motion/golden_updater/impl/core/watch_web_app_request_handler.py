@@ -403,8 +403,9 @@ class WatchWebAppRequestHandler(http.server.BaseHTTPRequestHandler):
             print("Client disconnected before JSON response could be sent.")
 
     def add_standard_headers(self):
-        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Origin", "https://motion.teams.x20web.corp.google.com")
         self.send_header("Access-Control-Allow-Methods", "POST, PUT, GET, OPTIONS")
+        self.send_header("Access-Control-Allow-Private-Network", "true")
         self.send_header(
             "Access-Control-Allow-Headers",
             GOLDEN_ACCESS_TOKEN_HEADER
