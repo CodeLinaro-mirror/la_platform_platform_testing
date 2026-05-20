@@ -16,11 +16,6 @@
 
 package android.platform.test.scenario.generic;
 
-import static com.android.launcher3.testing.shared.TestProtocol.REQUEST_IS_ALL_APPS_SURFACE_ENABLED;
-import static com.android.launcher3.testing.shared.TestProtocol.TEST_INFO_RESPONSE_FIELD;
-
-import static org.junit.Assume.assumeFalse;
-
 import android.os.SystemClock;
 import android.platform.test.microbenchmark.Microbenchmark.NoMetricBefore;
 import android.platform.test.option.IntegerOption;
@@ -30,6 +25,7 @@ import android.platform.test.rule.UnlockScreenRule;
 import android.platform.test.scenario.annotation.Scenario;
 
 import com.android.launcher3.tapl.AppIcon;
+import com.android.launcher3.tapl.HomeAllApps;
 import com.android.launcher3.tapl.LauncherInstrumentation;
 
 import org.junit.AfterClass;
@@ -80,20 +76,10 @@ public class CloseAppsToHome {
     @BeforeClass
     public static void setup() throws IOException {
         sLauncher = new LauncherInstrumentation();
-        boolean isAllAppsSurfaceEnabled =
-                sLauncher
-                        .getTestInfo(REQUEST_IS_ALL_APPS_SURFACE_ENABLED)
-                        .getBoolean(TEST_INFO_RESPONSE_FIELD);
-        // TODO(b/461929334): Support the separate All Apps Surface topology.
-        assumeFalse(isAllAppsSurfaceEnabled);
-
         sCellX = sCellXOption.get();
         sCellY = sCellYOption.get();
-        sLauncher
-                .goHome()
-                .switchToAllApps()
-                .getAppIcon(sNameOption.get())
-                .dragToWorkspace(sCellX, sCellY);
+        final HomeAllApps allApps = sLauncher.goHome().switchToAllApps();
+        allApps.getAppIcon(sNameOption.get()).dragToWorkspace(sCellX, sCellY);
         sAppIcon = sLauncher.getWorkspace().getWorkspaceAppIcon(sNameOption.get());
     }
 
