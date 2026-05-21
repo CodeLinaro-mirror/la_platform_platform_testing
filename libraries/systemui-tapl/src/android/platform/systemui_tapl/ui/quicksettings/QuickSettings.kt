@@ -134,6 +134,29 @@ class QuickSettings internal constructor(val displayId: Int = DEFAULT_DISPLAY) {
         qsContainer.assertInvisible()
     }
 
+    /** Closes the panel by clicking outside its bounds. */
+    fun closeByClickingOutside() {
+        val bounds = waitForObj(qsContainer).visibleBounds
+        val displayWidth = uiDevice.displayWidth
+        val leftSpace = bounds.left
+        val rightSpace = displayWidth - bounds.right
+
+        check(leftSpace > 0 || rightSpace > 0) {
+            "Cannot close by clicking outside: no space on sides of the panel. Panel bounds: $bounds, Display width: $displayWidth"
+        }
+
+        // Click in the middle of the larger empty space on the sides of the panel.
+        val clickX =
+            if (leftSpace > rightSpace) {
+                leftSpace / 2
+            } else {
+                bounds.right + (rightSpace / 2)
+            }
+        val clickY = bounds.centerY()
+        uiDevice.click(clickX, clickY)
+        qsContainer.assertInvisible()
+    }
+
     private fun swipeUp() {
         val displayWidth = uiDevice.getDisplayWidth(displayId)
         val displayHeight = uiDevice.getDisplayHeight(displayId)
