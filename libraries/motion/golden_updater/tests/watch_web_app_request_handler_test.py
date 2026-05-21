@@ -103,5 +103,17 @@ class WatchWebAppRequestHandlerTest(unittest.TestCase):
         self.mock_service.refresh_goldens.assert_called()
         handler.send_response.assert_any_call(200)
 
+
+    def test_security_headers_present(self):
+        handler = self.create_handler("OPTIONS", "/")
+        handler.do_OPTIONS()
+
+        # Verify the specific security headers we added
+        handler.send_header.assert_any_call(
+            "Access-Control-Allow-Origin", "https://motion.teams.x20web.corp.google.com"
+        )
+        handler.send_header.assert_any_call(
+            "Access-Control-Allow-Private-Network", "true"
+        )
 if __name__ == "__main__":
     unittest.main()
