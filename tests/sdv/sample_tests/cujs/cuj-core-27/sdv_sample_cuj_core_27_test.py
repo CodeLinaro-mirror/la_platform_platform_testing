@@ -20,11 +20,10 @@ Test is based on CORE-CUJ catalog and samples, specifically the README of CUJ-Co
 Verifies:
  * SDV orchestration on 3 VMs start-up (2 Qux, 1 Foo).
  * Cross-vm MultiPub Pub/Sub: Two Qux instances publishing, one Foo instance subscribing.
- * ACLs enforcement for cross-VM communication.
+ * Permissions enforcement for cross-VM communication.
 """
 
 import logging
-import time
 
 from absl.testing import parameterized
 from sdv_test_fw.test_execution import sdv_base_test, sdv_test_runner
@@ -37,7 +36,7 @@ class SdvSampleCujCore27Test(sdv_base_test.SdvBaseTestClass, parameterized.TestC
     SAMPLES_LOGCAT_ARGS_LIFECYCLE_MANAGER = '*:F lifecycle_manager:*'
     SAMPLES_LOGCAT_ARGS_FOO = '*:F com_android_sdv_sample_foo_ServiceBundleFoo_instance:*'
     SAMPLES_LOGCAT_ARGS_QUX = '*:F com_android_sdv_sample_qux_ServiceBundleQux_instance:*'
-    SAMPLES_LOGCAT_ARGS_ACLS = '*:F SdvServiceManagerServer:*' # Assuming ACL logs are here as per CUJ22
+    SAMPLES_LOGCAT_ARGS_PERMISSIONS = '*:F SdvServiceManagerServer:*'
 
     SET_VERBOSE_PROPERTY_COMMAND = 'setprop persist.log.tag V'
     SET_ORCH_PROPERTY_COMMAND = 'setprop persist.sdv.orchestrator_config_path {path}'
@@ -48,10 +47,10 @@ class SdvSampleCujCore27Test(sdv_base_test.SdvBaseTestClass, parameterized.TestC
     LIFECYCLE_STARTED_QUX = 'Service bundle.*com.android.sdv.sample.qux.*ServiceBundleQux.*is started'
     SENT_MESSAGE = 'Sent.*QuxMessage.*42'
     RECEIVED_MESSAGE = 'Received.*QuxMessage.*42'
-    # ACL messages from README-Core-27
-    AUTHZ_QUX_PUB_VM1 = 'QuxMessage allows access to instance1'
-    AUTHZ_QUX_PUB_VM2 = 'QuxMessage allows access to instance2'
-    AUTHZ_FOO_SUB = 'ServiceBundleQux/instance#com-android-sdv-sample-qux-qux-message-unique allows access to instance3'
+    # Permissions logs
+    AUTHZ_QUX_PUB_VM1 = "instance1:com.android.sdv.sample.qux.ServiceBundleQux/instance declares permission to access com.android.sdv.sample.qux.QuxMessage"
+    AUTHZ_QUX_PUB_VM2 = "instance2:com.android.sdv.sample.qux.ServiceBundleQux/instance declares permission to access com.android.sdv.sample.qux.QuxMessage"
+    AUTHZ_FOO_SUB = "instance3:com.android.sdv.sample.foo.ServiceBundleFoo/instance declares permission to access instance1:com.android.sdv.sample.qux.ServiceBundleQux/instance#com-android-sdv-sample-qux-qux-message-unique"
 
 
     # Test Parameters - error messages
@@ -221,16 +220,16 @@ class SdvSampleCujCore27Test(sdv_base_test.SdvBaseTestClass, parameterized.TestC
         self.log_exit()
 
     ################################################
-    ##                 Test ACLs.                 ##
+    ##             Test Permissions.              ##
     ################################################
-    def test_acls(self):
-        """Tests ACL enforcement logs for pub/sub."""
+    def test_permissions(self):
+        """Tests permissions enforcement logs for pub/sub."""
         self.log_enter()
         # Check Qux publish allowed on VM1
         self.assert_logcat(
             sdv_device = self.adb_devices['qux_vm1'],
             grep_text = self.AUTHZ_QUX_PUB_VM1,
-            logcat_args = self.SAMPLES_LOGCAT_ARGS_ACLS,
+            logcat_args = self.SAMPLES_LOGCAT_ARGS_PERMISSIONS,
             assert_msg = self.ERROR_MESSAGE_AUTHZ_PUBLISHER_GREP.format(
                 bundle_name='Qux', vm_instance='instance1'),
         )
@@ -238,7 +237,7 @@ class SdvSampleCujCore27Test(sdv_base_test.SdvBaseTestClass, parameterized.TestC
         self.assert_logcat(
             sdv_device = self.adb_devices['qux_vm2'],
             grep_text = self.AUTHZ_QUX_PUB_VM2,
-            logcat_args = self.SAMPLES_LOGCAT_ARGS_ACLS,
+            logcat_args = self.SAMPLES_LOGCAT_ARGS_PERMISSIONS,
             assert_msg = self.ERROR_MESSAGE_AUTHZ_PUBLISHER_GREP.format(
                 bundle_name='Qux', vm_instance='instance2'),
         )
@@ -246,7 +245,7 @@ class SdvSampleCujCore27Test(sdv_base_test.SdvBaseTestClass, parameterized.TestC
         self.assert_logcat(
             sdv_device = self.adb_devices['foo_vm3'],
             grep_text = self.AUTHZ_FOO_SUB,
-            logcat_args = self.SAMPLES_LOGCAT_ARGS_ACLS,
+            logcat_args = self.SAMPLES_LOGCAT_ARGS_PERMISSIONS,
             assert_msg = self.ERROR_MESSAGE_AUTHZ_SUBSCRIBER_GREP.format(
                 bundle_name='Foo', vm_instance='instance3'),
         )
