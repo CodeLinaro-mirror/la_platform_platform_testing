@@ -111,6 +111,7 @@ public class AutomotiveConfigConstants {
     // Home App Constants
     public static final String HOME_PACKAGE = "HOME_PACKAGE";
     public static final String HOME_BOTTOM_CARD = "HOME_BOTTOM_CARD";
+    public static final String CONTROL_CENTER_DISPLAY = "CONTROL_CENTER_DISPLAY";
     public static final String HOME_TOP_CARD = "HOME_TOP_CARD";
     public static final String HOME_MAP_CARD = "HOME_MAP_CARD";
     public static final String HOME_ASSISTANT_CARD = "HOME_ASSISTANT_CARD";
