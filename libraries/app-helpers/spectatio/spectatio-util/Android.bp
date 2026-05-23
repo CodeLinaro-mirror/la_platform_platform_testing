@@ -15,18 +15,55 @@
 //
 
 package {
+    default_team: "trendy_team_auto_engprod",
     default_applicable_licenses: ["Android-Apache-2.0"],
+}
+
+SPECTATIO_UTIL_LIB_HOST_SRCS = [
+    "src/android/platform/spectatio/configs/SetTextConfig.java",
+    "src/android/platform/spectatio/configs/SwipeConfig.java",
+    "src/android/platform/spectatio/configs/ValidationConfig.java",
+    "src/android/platform/spectatio/configs/validators/ValidateMapEntries.java",
+    "src/android/platform/spectatio/configs/validators/ValidateSpectatioConfigForUnknownProperties.java",
+    "src/android/platform/spectatio/constants/JsonConfigConstants.java",
+]
+
+java_library {
+    name: "spectatio-util-lib-host-subset",
+    host_supported: true,
+    srcs: SPECTATIO_UTIL_LIB_HOST_SRCS,
+    static_libs: [
+        "gson",
+        "guava",
+    ],
+    sdk_version: "test_current",
+    min_sdk_version: "33",
 }
 
 java_library {
     name: "spectatio-util-lib",
+    srcs: ["src/**/*.java"],
+    exclude_srcs: SPECTATIO_UTIL_LIB_HOST_SRCS,
     static_libs: [
         "androidx.test.monitor",
         "androidx.test.uiautomator_uiautomator",
         "gson",
         "guava",
+        "spectatio-util-lib-host-subset",
     ],
-    srcs: ["src/**/*.java"],
+    sdk_version: "test_current",
+    min_sdk_version: "33",
+}
+
+java_test {
+    name: "spectatio-util-lib-host-subset-test",
+    host_supported: true,
+    srcs: ["tests/src/**/*.java"],
+    static_libs: [
+        "junit",
+        "spectatio-util-lib-host-subset",
+        "truth",
+    ],
     sdk_version: "test_current",
     min_sdk_version: "33",
 }
