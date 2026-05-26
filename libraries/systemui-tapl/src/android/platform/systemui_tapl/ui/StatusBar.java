@@ -255,6 +255,42 @@ public class StatusBar {
                 .getVisibleBounds();
     }
 
+    /** Returns the visible bounds of the status bar. */
+    private Rect getVisibleBounds() {
+        return DeviceHelpers.INSTANCE
+                .waitForObj(
+                        /* UiDevice= */ getUiDevice(),
+                        /* selector= */ statusBarSelector("status_bar"),
+                        /* timeout= */ SHORT_WAIT,
+                        /* errorProvider= */ () -> "Status bar not found.")
+                .getVisibleBounds();
+    }
+
+    /**
+     * Verifies that the status bar is dark opaque.
+     *
+     * @param message message to prepend to the assertion failure reason.
+     */
+    public void verifyIsDarkOpaque(String message) {
+        ensureThat(
+                message + ": Status bar mode should become OPAQUE_DARK",
+                () -> getStatusBarMode() == StatusBarMode.OPAQUE_DARK);
+
+        ensureThat(
+                message + ": Status bar center should be black",
+                () -> {
+                    Rect bounds = getVisibleBounds();
+                    android.graphics.Bitmap bitmap = getUiDevice().takeScreenshot();
+                    if (bitmap == null) {
+                        android.util.Log.e("StatusBar", "Failed to get the bitmap");
+                        return false;
+                    }
+
+                    return bitmap.getPixel(bounds.centerX(), bounds.centerY())
+                            == android.graphics.Color.BLACK;
+                });
+    }
+
     /** Assert that alarm icon is visible. */
     public void verifyAlarmIconIsVisible() {
         DeviceHelpers.waitForObj(
