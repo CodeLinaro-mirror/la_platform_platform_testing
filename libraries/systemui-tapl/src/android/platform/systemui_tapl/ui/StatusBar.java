@@ -32,6 +32,7 @@ import static com.google.common.truth.Truth.assertWithMessage;
 import static org.junit.Assume.assumeFalse;
 
 import android.annotation.Nullable;
+import android.app.Flags;
 import android.graphics.Rect;
 import android.platform.systemui_tapl.controller.NotificationController;
 import android.platform.uiautomatorhelpers.DeviceHelpers;
@@ -419,22 +420,40 @@ public class StatusBar {
             return;
         }
 
-        BySelector chipTextSelector = statusBarSelector(STATUS_BAR_CHIP_CONTENT_ID);
-        if (!text.isEmpty()) {
-            UiObject2 chipText =
-                    DeviceHelpers.INSTANCE.waitForObj(
-                            /* UiDevice= */ getUiDevice(),
-                            /* selector= */ chipTextSelector,
-                            /* timeout= */ LONG_WAIT,
-                            /* errorProvider= */ () -> "Chip text not found.");
-            assertWithMessage("Status bar chip text should be " + text)
-                    .that(chipText.getText())
-                    .isEqualTo(text);
+        if (Flags.statusBarHeadline()) {
+            BySelector chipTextSelector =
+                    By.text(text).hasAncestor(statusBarSelector(notificationKey));
+            if (!text.isEmpty()) {
+                DeviceHelpers.INSTANCE.assertVisible(
+                        /* selector= */ chipTextSelector,
+                        /* timeout= */ LONG_WAIT,
+                        /* errorProvider= */ () -> "Chip text not found.");
+            } else {
+                DeviceHelpers.INSTANCE.assertVisibility(
+                        /* selector= */ chipTextSelector,
+                        /* visible= */ false,
+                        /* timeout= */ LONG_WAIT,
+                        /* errorProvider= */ () ->
+                                "StatusBar chip is showing text when it shouldn't be");
+            }
         } else {
-            DeviceHelpers.INSTANCE.assertInvisible(
-                    chipTextSelector,
-                    LONG_WAIT,
-                    () -> "StatusBar chip is showing text when it shouldn't be");
+            BySelector chipTextSelector = statusBarSelector(STATUS_BAR_CHIP_CONTENT_ID);
+            if (!text.isEmpty()) {
+                UiObject2 chipText =
+                        DeviceHelpers.INSTANCE.waitForObj(
+                                /* UiDevice= */ getUiDevice(),
+                                /* selector= */ chipTextSelector,
+                                /* timeout= */ LONG_WAIT,
+                                /* errorProvider= */ () -> "Chip text not found.");
+                assertWithMessage("Status bar chip text should be " + text)
+                        .that(chipText.getText())
+                        .isEqualTo(text);
+            } else {
+                DeviceHelpers.INSTANCE.assertInvisible(
+                        chipTextSelector,
+                        LONG_WAIT,
+                        () -> "StatusBar chip is showing text when it shouldn't be");
+            }
         }
     }
 
