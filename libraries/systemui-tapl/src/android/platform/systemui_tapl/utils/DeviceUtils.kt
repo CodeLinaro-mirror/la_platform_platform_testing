@@ -78,9 +78,11 @@ object DeviceUtils {
     fun launcherDescSelector(contentDescription: Pattern): BySelector =
         By.pkg(LAUNCHER_PACKAGE).desc(contentDescription)
 
-    /** Returns a [BySelector] of a resource in android package. */
+    /** Returns a [BySelector] of a resource in android package on a given display id. */
     @JvmStatic
-    fun androidResSelector(resourceId: String): BySelector = By.res(ANDROID_PACKAGE, resourceId)
+    @JvmOverloads
+    fun androidResSelector(resourceId: String, displayId: Int = DEFAULT_DISPLAY): BySelector =
+        By.displayId(displayId).res(ANDROID_PACKAGE, resourceId)
 
     @JvmStatic
     fun chooserResSelector(resourceId: String): BySelector = By.res(CHOOSER_PACKAGE, resourceId)
