@@ -22,7 +22,6 @@ import android.graphics.PointF
 import android.graphics.Rect
 import android.platform.helpers.ui.UiAutomatorUtils.getUiDevice
 import android.platform.systemui_tapl.controller.NotificationIdentity
-import android.platform.systemui_tapl.ui.NotificationStack.Companion.NOTIFICATION_ROW_SELECTOR
 import android.platform.systemui_tapl.ui.NotificationStack.Companion.getNotificationCountByIdentityText
 import android.platform.systemui_tapl.ui.NotificationStack.Companion.notificationByTextSelector
 import android.platform.systemui_tapl.utils.DeviceUtils.LONG_WAIT
@@ -42,6 +41,7 @@ import android.platform.uiautomatorhelpers.DeviceHelpers.waitForObj
 import android.platform.uiautomatorhelpers.FLING_GESTURE_INTERPOLATOR
 import android.platform.uiautomatorhelpers.WaitUtils.ensureThat
 import android.platform.uiautomatorhelpers.WaitUtils.retryIfStale
+import android.view.Display.DEFAULT_DISPLAY
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
@@ -65,9 +65,61 @@ internal constructor(
     private val isBigText: Boolean? = null,
     private val pkg: String? = null,
     selectorWhenExpanded: BySelector? = null,
+    val displayId: Int = DEFAULT_DISPLAY,
 ) : Sized(notification.visibleBounds) {
 
-    private val selectorWhenExpanded: BySelector = selectorWhenExpanded ?: COLLAPSE_SELECTOR
+    private val collapseSelector = By.descContains("Collapse").displayId(displayId)
+    private val dismissButtonSelector = sysuiResSelector("dismiss_button", displayId)
+    private val titleSelector = androidResSelector("title", displayId)
+    private val messageSelector = androidResSelector("group_message_container", displayId)
+    private val gutsSelector = sysuiResSelector("notification_guts", displayId).maxDepth(1)
+    private val gutsSettingsSelector = sysuiResSelector("info", displayId)
+    private val gutsCloseSelector = sysuiResSelector("done", displayId)
+    private val bubbleButtonSelector = By.displayId(displayId).res("android", "bubble_button")
+    private val snoozeButtonSelector = androidResSelector("snooze_button", displayId)
+    private val undoButtonSelector = By.displayId(displayId).text("Undo")
+    private val actionButtonSelector = androidResSelector("action0", displayId)
+    private val bigTextSelector = androidResSelector("big_text", displayId)
+    private val replyButtonSelector = androidResSelector("action0", displayId).descContains("Reply")
+    private val remoteInputTextSelector = sysuiResSelector("remote_input_text", displayId)
+    private val remoteInputSendSelector = sysuiResSelector("remote_input_send", displayId)
+    private val replyHistoryContainer =
+        androidResSelector("notification_material_reply_container", displayId)
+
+    private fun getReplyHistorySelector(index: Int) =
+        androidResSelector("notification_material_reply_text_$index", displayId)
+
+    private val expandableNotificationRows: List<UiObject2>
+        get() {
+            return uiDevice.wait(
+                Until.findObjects(
+                    sysuiResSelector(NotificationShade.EXPANDABLE_NOTIFICATION_ROW, displayId)
+                ),
+                SHORT_TRANSITION_WAIT.toMillis(),
+            ) ?: emptyList()
+        }
+
+    private val metricViews
+        get() =
+            listOf(
+                MetricViewId(
+                    label = androidResSelector("metric_label_0", displayId),
+                    value = androidResSelector("metric_value_0", displayId),
+                    chronometer = androidResSelector("metric_chronometer_0", displayId),
+                ),
+                MetricViewId(
+                    label = androidResSelector("metric_label_1", displayId),
+                    value = androidResSelector("metric_value_1", displayId),
+                    chronometer = androidResSelector("metric_chronometer_1", displayId),
+                ),
+                MetricViewId(
+                    label = androidResSelector("metric_label_2", displayId),
+                    value = androidResSelector("metric_value_2", displayId),
+                    chronometer = androidResSelector("metric_chronometer_2", displayId),
+                ),
+            )
+
+    private val selectorWhenExpanded: BySelector = selectorWhenExpanded ?: collapseSelector
 
     /**
      * Verifies that the notification is in collapsed or expanded state.
@@ -131,7 +183,7 @@ internal constructor(
             mouseHover()
 
             val dismissButton =
-                wait(Until.findObject(DISMISS_BUTTON_SELECTOR), SHORT_TRANSITION_WAIT.toMillis())
+                wait(Until.findObject(dismissButtonSelector), SHORT_TRANSITION_WAIT.toMillis())
                     ?: throw AssertionError(
                         "Dismiss button was not found in the notification after waiting."
                     )
@@ -141,7 +193,7 @@ internal constructor(
     }
 
     fun waitUntilGone() {
-        notification.assertVisibility(TITLE_SELECTOR, false)
+        notification.assertVisibility(titleSelector, false)
     }
 
     /**
@@ -156,7 +208,7 @@ internal constructor(
      */
     fun verifyIsHunState() {
         notification.assertVisibility(
-            selector = androidResSelector(EXPAND_BUTTON_ID).desc("Expand"),
+            selector = androidResSelector(EXPAND_BUTTON_ID, displayId).desc("Expand"),
             visible = true,
             errorProvider = {
                 "HUN state assertion error: The notification is found, but not " +
@@ -164,7 +216,7 @@ internal constructor(
             },
         )
         notification.assertVisibility(
-            selector = ACTION_BUTTON_SELECTOR,
+            selector = actionButtonSelector,
             visible = true,
             errorProvider = {
                 "HUN state assertion error: The notification is found, but not " +
@@ -183,7 +235,7 @@ internal constructor(
      */
     fun verifyIsPromotedOngoingState() {
         notification.assertVisibility(
-            selector = androidResSelector(EXPAND_BUTTON_ID),
+            selector = androidResSelector(EXPAND_BUTTON_ID, displayId),
             visible = false,
             errorProvider = {
                 "Promoted ongoing state assertion error: The notification is found, " +
@@ -255,15 +307,16 @@ internal constructor(
         assertWithMessage("Not a heads-up notification").that(isHeadsUpNotification).isTrue()
         // drag straight downward by 1/4 of the screen size
         val center = notification.visibleCenter
-        uiDevice.betterSwipe(
+        betterSwipe(
             startX = center.x,
             startY = center.y,
             endX = center.x,
-            endY = center.y + uiDevice.displayHeight / 2,
+            endY = center.y + uiDevice.getDisplayHeight(displayId) / 2,
             interpolator = FLING_GESTURE_INTERPOLATOR,
+            displayId = displayId,
         )
 
-        val shade = NotificationShade()
+        val shade = NotificationShade(displayId)
         // swipe to show full list. Throws if we aren't in the shade
         shade.scrollToBottom()
         shade.verifyIsShowingFooter()
@@ -308,21 +361,22 @@ internal constructor(
                 notification.assertVisibility(By.text(NOTIFICATION_CONTENT_TEXT), true)
             }
         }
-        notification.assertVisibility(TITLE_SELECTOR, true)
-        notification.assertVisibility(androidResSelector(APP_ICON_ID), true)
-        notification.assertVisibility(androidResSelector(EXPAND_BUTTON_ID), true)
+        notification.assertVisibility(titleSelector, true)
+        notification.assertVisibility(androidResSelector(APP_ICON_ID, displayId), true)
+        notification.assertVisibility(androidResSelector(EXPAND_BUTTON_ID, displayId), true)
     }
 
     private fun expandNotification(dragging: Boolean) {
         val height: Int = notification.visibleBounds.height()
         if (dragging) {
             val center = notification.visibleCenter
-            uiDevice.betterSwipe(
+            betterSwipe(
                 startX = center.x,
                 startY = center.y,
                 endX = center.x,
                 endY = center.y + 280,
                 interpolator = FLING_GESTURE_INTERPOLATOR,
+                displayId = displayId,
             )
         } else {
             tapExpandButton()
@@ -334,7 +388,7 @@ internal constructor(
     }
 
     fun tapExpandButton() {
-        val chevron = notification.waitForObj(androidResSelector(EXPAND_BUTTON_ID))
+        val chevron = notification.waitForObj(androidResSelector(EXPAND_BUTTON_ID, displayId))
         Gestures.click(chevron, "Chevron")
     }
 
@@ -345,16 +399,17 @@ internal constructor(
 
         // drag group notification to bottom to expand group
         val center = notification.visibleCenter
-        uiDevice.betterSwipe(
+        betterSwipe(
             startX = center.x,
             startY = center.y,
-            endX = uiDevice.displayWidth / 2,
-            endY = uiDevice.displayHeight,
+            endX = uiDevice.getDisplayWidth(displayId) / 2,
+            endY = uiDevice.getDisplayHeight(displayId),
             interpolator = FLING_GESTURE_INTERPOLATOR,
+            displayId = displayId,
         )
 
         // swipe to show full list
-        NotificationShade().scrollToBottom()
+        NotificationShade(displayId).scrollToBottom()
 
         // make sure the group notification expanded
         ensureThat("Notification count increases") {
@@ -366,7 +421,7 @@ internal constructor(
 
     /** Returns number of messages in the notification. */
     val messageCount: Int
-        get() = notification.waitForObj(MESSAGE_SELECTOR).children.size
+        get() = notification.waitForObj(messageSelector).children.size
 
     /** Long press on notification to show its hidden menu (a.k.a. guts) */
     fun showGuts(): NotificationGuts {
@@ -374,13 +429,13 @@ internal constructor(
             notification,
             "Notification",
             whileHoldingFn = {
-                val guts = notification.waitForObj(GUTS_SELECTOR)
+                val guts = notification.waitForObj(gutsSelector)
                 guts.assertVisibility(By.text(APP_NAME), true)
                 guts.assertVisibility(By.text(NOTIFICATION_CHANNEL_NAME), true)
 
                 // Confirmation/Settings buttons
-                guts.assertVisibility(GUTS_SETTINGS_SELECTOR, true)
-                guts.assertVisibility(GUTS_CLOSE_SELECTOR, true)
+                guts.assertVisibility(gutsSettingsSelector, true)
+                guts.assertVisibility(gutsCloseSelector, true)
             },
         )
         return NotificationGuts(notification)
@@ -413,7 +468,7 @@ internal constructor(
     /** Clicks "show bubble" button to show a bubble. */
     fun showBubble() {
         // Create bubble from the notification
-        TaplUiDevice.waitForObject(BUBBLE_BUTTON_SELECTOR, "Show bubble button").click()
+        TaplUiDevice.waitForObject(bubbleButtonSelector, "Show bubble button").click()
 
         // Verify that a bubble is visible
         Root.get().bubble
@@ -422,7 +477,7 @@ internal constructor(
     /** Clicks the "show bubble" button to show a bubble bar bubble. */
     fun showBubbleBarBubble() {
         // Create bubble from the notification
-        TaplUiDevice.waitForObject(BUBBLE_BUTTON_SELECTOR, "Show bubble button").click()
+        TaplUiDevice.waitForObject(bubbleButtonSelector, "Show bubble button").click()
 
         // Verify that a bubble is visible
         Root.get().bubbleBar
@@ -431,12 +486,13 @@ internal constructor(
     /** suppress the heads-up notification by swipe up. */
     fun suppressHunsForPackageWithSwipeUp(): Notification = also {
         val center = notification.visibleCenter
-        uiDevice.betterSwipe(
+        betterSwipe(
             startX = center.x,
             startY = center.y,
-            endX = uiDevice.displayWidth / 2,
+            endX = uiDevice.getDisplayWidth(displayId) / 2,
             endY = 0,
             interpolator = FLING_GESTURE_INTERPOLATOR,
+            displayId = displayId,
         )
     }
 
@@ -444,11 +500,11 @@ internal constructor(
     fun snooze(): Notification = also {
         ensureThat { notification.isLongClickable }
 
-        val snoozeButton = notification.waitForObj(SNOOZE_BUTTON_SELECTOR)
+        val snoozeButton = notification.waitForObj(snoozeButtonSelector)
 
         Gestures.click(snoozeButton, "Snooze button")
 
-        notification.assertVisibility(UNDO_BUTTON_SELECTOR, true)
+        notification.assertVisibility(undoButtonSelector, true)
 
         ensureThat { !notification.isLongClickable }
     }
@@ -457,11 +513,11 @@ internal constructor(
     fun unsnooze(): Notification = also {
         ensureThat { !notification.isLongClickable }
 
-        val undoButton = notification.waitForObj(UNDO_BUTTON_SELECTOR)
+        val undoButton = notification.waitForObj(undoButtonSelector)
 
         Gestures.click(undoButton, "Undo Snooze button")
 
-        notification.assertVisibility(SNOOZE_BUTTON_SELECTOR, true)
+        notification.assertVisibility(snoozeButtonSelector, true)
 
         ensureThat { notification.isLongClickable }
     }
@@ -481,14 +537,14 @@ internal constructor(
 
     fun verifyTitleEquals(expected: String) {
         waitForObj(
-            By.copy(TITLE_SELECTOR).text(expected),
+            By.copy(titleSelector).text(expected),
             errorProvider = { "Couldn't find title with text \"$expected\"" },
         )
     }
 
     fun verifyBigTextEquals(expected: String) {
         waitForObj(
-            By.copy(BIG_TEXT_SELECTOR).text(expected),
+            By.copy(bigTextSelector).text(expected),
             errorProvider = { "Couldn't find big text with text \"$expected\"" },
         )
     }
@@ -498,7 +554,7 @@ internal constructor(
     }
 
     fun clickSendButton() {
-        notification.waitForObj(REMOTE_INPUT_SEND_SELECTOR, SHORT_WAIT).click()
+        notification.waitForObj(remoteInputSendSelector, SHORT_WAIT).click()
     }
 
     /**
@@ -511,39 +567,39 @@ internal constructor(
         // Skip finding reply button if the reply area is showing. This is typically for unlock
         // reply cases.
         // TODO(b/427434352): Clean up the workaround code in this method.
-        var sendSelector = notification.waitForNullableObj(REMOTE_INPUT_SEND_SELECTOR, SHORT_WAIT)
+        var sendSelector = notification.waitForNullableObj(remoteInputSendSelector, SHORT_WAIT)
         if (sendSelector == null) {
             // This sometimes has issues where it can't find the reply button due to a
             // StaleObjectException (b/303171388), although the button is there. So we attempt each
             // interaction three times, separately.
             retryIfStale(description = "find reply button", times = 3) {
-                notification.waitForObj(REPLY_BUTTON_SELECTOR, SHORT_WAIT).click()
+                notification.waitForObj(replyButtonSelector, SHORT_WAIT).click()
             }
         }
 
         var remoteInputSelector: UiObject2? = null
         retryIfStale(description = "add reply text \"$text\"", times = 3) {
-            remoteInputSelector = notification.waitForObj(REMOTE_INPUT_TEXT_SELECTOR, LONG_WAIT)
+            remoteInputSelector = notification.waitForObj(remoteInputTextSelector, LONG_WAIT)
         }
         if (remoteInputSelector == null) {
             // If the screen is too small, it might be hidden by IME.
             // Dismiss the IME and try again.
             getUiDevice().pressBack()
             retryIfStale(description = "add reply text \"$text\"", times = 3) {
-                remoteInputSelector = notification.waitForObj(REMOTE_INPUT_TEXT_SELECTOR, LONG_WAIT)
+                remoteInputSelector = notification.waitForObj(remoteInputTextSelector, LONG_WAIT)
             }
         }
         remoteInputSelector?.text = text
 
         retryIfStale(description = "find send selector input", times = 3) {
-            sendSelector = notification.waitForObj(REMOTE_INPUT_SEND_SELECTOR, SHORT_WAIT)
+            sendSelector = notification.waitForObj(remoteInputSendSelector, SHORT_WAIT)
         }
         if (sendSelector == null) {
             // If the screen is too small, it might be hidden by IME.
             // Dismiss the IME and try again.
             getUiDevice().pressBack()
             retryIfStale(description = "find send selector input", times = 3) {
-                sendSelector = notification.waitForObj(REMOTE_INPUT_SEND_SELECTOR, SHORT_WAIT)
+                sendSelector = notification.waitForObj(remoteInputSendSelector, SHORT_WAIT)
             }
         }
         sendSelector?.click()
@@ -557,7 +613,7 @@ internal constructor(
 
     private fun replyHistoryContains(reply: String): Boolean {
         // Fail if we cannot find the container
-        val container = notification.waitForObj(REPLY_HISTORY_CONTAINER, LONG_WAIT)
+        val container = notification.waitForObj(replyHistoryContainer, LONG_WAIT)
         return (1..3).any { i ->
             val replyObject =
                 container.waitForNullableObj(getReplyHistorySelector(i), SHORT_WAIT)
@@ -582,30 +638,7 @@ internal constructor(
         private val SHORT_TRANSITION_WAIT = Duration.ofMillis(1500)
         private val TIMEOUT_MS = LONG_WAIT.toMillis()
 
-        private val DISMISS_BUTTON_SELECTOR = sysuiResSelector("dismiss_button")
-        private val TITLE_SELECTOR = androidResSelector("title")
-        private val MESSAGE_SELECTOR = androidResSelector("group_message_container")
-        private val COLLAPSE_SELECTOR = By.descContains("Collapse")
-        private val GUTS_SELECTOR = sysuiResSelector("notification_guts").maxDepth(1)
         private const val NOTIFICATION_CHANNEL_NAME = "Test Channel DEFAULT_IMPORTANCE"
-        private val GUTS_SETTINGS_SELECTOR = sysuiResSelector("info")
-        private val GUTS_CLOSE_SELECTOR = sysuiResSelector("done")
-        private val BUBBLE_BUTTON_SELECTOR = By.res("android:id/bubble_button")
-        private val SNOOZE_BUTTON_SELECTOR = androidResSelector("snooze_button")
-        private val UNDO_BUTTON_SELECTOR = By.text("Undo")
-        private val ACTION_BUTTON_SELECTOR = androidResSelector("action0")
-        private val BIG_TEXT_SELECTOR = androidResSelector("big_text")
-
-        // RemoteInput selectors
-        private val REPLY_BUTTON_SELECTOR = androidResSelector("action0").descContains("Reply")
-        private val REMOTE_INPUT_TEXT_SELECTOR = sysuiResSelector("remote_input_text")
-        private val REMOTE_INPUT_SEND_SELECTOR = sysuiResSelector("remote_input_send")
-        private val REPLY_HISTORY_CONTAINER =
-            androidResSelector("notification_material_reply_container")
-
-        private fun getReplyHistorySelector(index: Int) =
-            androidResSelector("notification_material_reply_text_$index")
-
         const val MAX_FIND_BOTTOM_ATTEMPTS = 15
 
         const val NOTIFICATION_TITLE_TEXT = "TEST NOTIFICATION"
@@ -622,33 +655,6 @@ internal constructor(
         private const val EXPAND_BUTTON_ID = "expand_button"
         private const val APP_ICON_ID = "icon"
         private const val NOTIFICATION_CONTENT_TEXT = "Test notification content"
-
-        private val expandableNotificationRows: List<UiObject2>
-            get() {
-                return uiDevice.wait(
-                    Until.findObjects(NOTIFICATION_ROW_SELECTOR),
-                    SHORT_TRANSITION_WAIT.toMillis(),
-                ) ?: emptyList()
-            }
-
-        private val metricViews =
-            listOf(
-                MetricViewId(
-                    label = androidResSelector("metric_label_0"),
-                    value = androidResSelector("metric_value_0"),
-                    chronometer = androidResSelector("metric_chronometer_0"),
-                ),
-                MetricViewId(
-                    label = androidResSelector("metric_label_1"),
-                    value = androidResSelector("metric_value_1"),
-                    chronometer = androidResSelector("metric_chronometer_1"),
-                ),
-                MetricViewId(
-                    label = androidResSelector("metric_label_2"),
-                    value = androidResSelector("metric_value_2"),
-                    chronometer = androidResSelector("metric_chronometer_2"),
-                ),
-            )
 
         data class MetricViewId(
             val label: BySelector,
