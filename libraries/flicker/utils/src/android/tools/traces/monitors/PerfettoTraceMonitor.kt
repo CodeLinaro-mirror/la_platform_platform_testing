@@ -300,9 +300,6 @@ open class PerfettoTraceMonitor(
                     .addBuffers(
                         TraceConfig.BufferConfig.newBuilder()
                             .setSizeKb(TRACE_BUFFER_SIZE_KB)
-                            .setExperimentalMode(
-                                TraceConfig.BufferConfig.ExperimentalMode.TRACE_BUFFER_V2
-                            )
                             .build()
                     )
                     .setPriorityBoost(
