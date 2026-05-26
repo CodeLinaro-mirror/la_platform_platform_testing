@@ -34,6 +34,7 @@ class SdvFWBaselineDHIOneVMTest(
         super().setup_class()
 
         self.sdv_device = self.get_device("device1")
+        self.sdv_device.vm.prepare()
 
     def test_verify_remote_cf_instantiation(self):
         asserts.skip_if(
@@ -49,12 +50,29 @@ class SdvFWBaselineDHIOneVMTest(
         )
         self.verify_local_cf_instantiation(self.sdv_device)
 
+    def test_verify_hw_instantiation(self):
+        asserts.skip_if(
+            not self.is_hw(self.sdv_device),
+            "This test is relevant only for HW execution.",
+        )
+        self.verify_hw_instantiation(self.sdv_device)
+
     def test_stop_start_vm(self):
         """Test that we can start and stop a VM."""
+        # TODO(b/505325179): Remove skip once supported on HW.
+        asserts.skip_if(
+            self.is_hw(self.sdv_device),
+            "Stop/Start is not supported on HW.",
+        )
         self.verify_stop_start_vm(self.sdv_device)
 
     def test_restart_vm(self):
         """Test that we can restart a VM."""
+        # TODO(b/505325179): Remove skip once supported on HW.
+        asserts.skip_if(
+            self.is_hw(self.sdv_device),
+            "Restart is not supported on HW.",
+        )
         self.verify_restart_vm(self.sdv_device)
 
     def test_powerbtn_vm(self):
