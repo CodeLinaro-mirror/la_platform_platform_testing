@@ -51,6 +51,7 @@ class SdvE2EOemAbUpdaterTest(sdv_base_test.SdvBaseTestClass):
 
   def setup_test(self):
     self.sdv_device.root_device()
+    self.sdv_device.wait_for_device_online()
 
   def teardown_test(self):
     # Clean up test files
@@ -82,7 +83,7 @@ class SdvE2EOemAbUpdaterTest(sdv_base_test.SdvBaseTestClass):
         f' {OEM_AB_UPDATES_PAYLOAD_FILE_PATH}'
     )
     self.sdv_device.execute_shell_command(self.ACTIVATE_UPDATE_CLIENT)
-    self.sdv_device.reboot_device()
+    self.sdv_device.reboot_device_and_verify_logcat()
     self.sdv_device.execute_shell_command(self.COMMIT_UPDATE_CLIENT)
     payload_output = self.sdv_device.execute_shell_command(
         f'{self.READ_UPDATE_PAYLOAD} {OEM_AB_PAYLOAD_FILE_PATH}'
@@ -98,7 +99,7 @@ class SdvE2EOemAbUpdaterTest(sdv_base_test.SdvBaseTestClass):
         f' {OEM_AB_UPDATES_PAYLOAD_FILE_PATH}'
     )
     self.sdv_device.execute_shell_command(self.ACTIVATE_UPDATE_CLIENT)
-    self.sdv_device.reboot_device()
+    self.sdv_device.reboot_device_and_verify_logcat()
 
     # Ensure that the /oem_ab_updates path has been unmounted after a successful activation.
     self.assert_partitions_read_only()
@@ -126,11 +127,11 @@ class SdvE2EOemAbUpdaterTest(sdv_base_test.SdvBaseTestClass):
         f' {OEM_AB_UPDATES_PAYLOAD_FILE_PATH}'
     )
     self.sdv_device.execute_shell_command(self.ACTIVATE_UPDATE_CLIENT)
-    self.sdv_device.reboot_device()
+    self.sdv_device.reboot_device_and_verify_logcat()
     self.sdv_device.execute_shell_command(self.ROLLBACK_UPDATE_CLIENT)
     # Ensure that after a rollback the /oem_ab_updates and /oem path is not writable while awaiting a reboot.
     self.assert_partitions_read_only()
-    self.sdv_device.reboot_device()
+    self.sdv_device.reboot_device_and_verify_logcat()
 
     payload_output = self.sdv_device.execute_shell_command(
         f'{self.READ_UPDATE_PAYLOAD} {OEM_AB_PAYLOAD_FILE_PATH}'
@@ -168,7 +169,7 @@ class SdvE2EOemAbUpdaterTest(sdv_base_test.SdvBaseTestClass):
     asserts.assert_in(payload_data, payload_output)
 
     # Ensure that the correct data is present on the /oem_ab_updates after a reboot.
-    self.sdv_device.reboot_device()
+    self.sdv_device.reboot_device_and_verify_logcat()
 
     payload_output = self.sdv_device.execute_shell_command(
         f'{self.READ_UPDATE_PAYLOAD} {OEM_AB_UPDATES_PAYLOAD_FILE_PATH}'
