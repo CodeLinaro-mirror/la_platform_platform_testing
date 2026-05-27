@@ -96,12 +96,12 @@ internal constructor(
 
     fun verifyIsEmpty() {
         assertWithMessage("Notification shade is not empty")
-            .waitUntilVisible(sysuiResSelector(UI_EMPTY_SHADE_VIEW_ID, displayId))
+            .waitUntilVisible(sysuiResSelector(UI_EMPTY_SHADE_CONTENT_ID, displayId))
     }
 
     fun verifyIsNotEmpty() {
         assertWithMessage("Notification shade is empty")
-            .waitUntilGone(sysuiResSelector(UI_EMPTY_SHADE_VIEW_ID, displayId))
+            .waitUntilGone(sysuiResSelector(UI_EMPTY_SHADE_CONTENT_ID, displayId))
     }
 
     fun verifyIsShowingFooter() {
@@ -139,7 +139,7 @@ internal constructor(
     fun clearAllNotifications() {
         scrollToBottom()
         val device = uiDevice
-        sysuiResSelector(UI_EMPTY_SHADE_VIEW_ID, displayId).assertInvisible {
+        sysuiResSelector(UI_EMPTY_SHADE_CONTENT_ID, displayId).assertInvisible {
             "Shade is empty; cannot clear all"
         }
         TaplUiDevice.waitForObject(
@@ -349,7 +349,7 @@ internal constructor(
 
     companion object {
         private const val WAIT_TIME = 10_000L
-        private const val UI_EMPTY_SHADE_VIEW_ID = "empty_shade_view"
+        private const val UI_EMPTY_SHADE_CONTENT_ID = "empty_shade_content"
         private const val UI_SETTINGS_BUTTON_ID = "settings_button"
         private const val UI_QS_CONTAINER_ID = "quick_settings_container"
         private const val UI_RESPONSE_TIMEOUT_MSECS: Long = 3000
@@ -383,7 +383,7 @@ internal constructor(
 
         @JvmStatic
         fun isShowingEmptyShade(displayId: Int = DEFAULT_DISPLAY): Boolean =
-            uiDevice.hasObject(sysuiResSelector(UI_EMPTY_SHADE_VIEW_ID, displayId))
+            uiDevice.hasObject(sysuiResSelector(UI_EMPTY_SHADE_CONTENT_ID, displayId))
 
         private val isShowingEmptyShade: Boolean
             get() = isShowingEmptyShade(DEFAULT_DISPLAY)
