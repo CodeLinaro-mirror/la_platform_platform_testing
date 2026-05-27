@@ -19,6 +19,7 @@ import static android.content.Context.BATTERY_SERVICE;
 import static android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY;
 import static android.os.BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER;
 
+import android.device.collectors.BaseMetricListener;
 import android.device.collectors.BaseMetricListener.IterationMetadata;
 import android.os.BatteryManager;
 import android.os.Bundle;
@@ -159,6 +160,7 @@ public class Microbenchmark extends BlockJUnit4ClassRunner {
     private final String mIterationSep;
     private final Bundle mArguments;
     private final boolean mRenameIterations;
+    private final boolean mAdditionalArtifactIteration;
     private final int mMinBatteryLevel;
     private final int mMaxBatteryDrain;
     private final int mCounterDecrementTimeoutMs;
@@ -183,6 +185,9 @@ public class Microbenchmark extends BlockJUnit4ClassRunner {
         mArguments = arguments;
         // Parse out additional options.
         mRenameIterations = Boolean.parseBoolean(arguments.getString(RENAME_ITERATION_OPTION));
+        String enabledStr =
+                arguments.getString(BaseMetricListener.ADDITIONAL_ARTIFACT_ITERATION_OPTION);
+        mAdditionalArtifactIteration = enabledStr != null && Boolean.parseBoolean(enabledStr);
         mIterationSep =
                 arguments.containsKey(ITERATION_SEP_OPTION)
                         ? arguments.getString(ITERATION_SEP_OPTION)
@@ -319,7 +324,21 @@ public class Microbenchmark extends BlockJUnit4ClassRunner {
      */
     @Override
     protected List<FrameworkMethod> getChildren() {
-       return new Iterate<FrameworkMethod>().apply(mArguments, super.getChildren());
+        return new Iterate<FrameworkMethod>()
+                .apply(getArgumentsWithAdditionalIteration(), super.getChildren());
+    }
+
+    private Bundle getArgumentsWithAdditionalIteration() {
+        Bundle iteratedArgs = new Bundle(mArguments);
+        // If additional artifact iteration is enabled, we want to run one extra
+        // iteration. We increment the "iterations" argument by 1 so that the Iterate
+        // helper duplicates the methods correctly. We only do this if "iterations"
+        // is explicitly set to avoid setting a default if it wasn't provided.
+        if (mAdditionalArtifactIteration && mArguments.containsKey("iterations")) {
+            int iterations = Integer.parseInt(mArguments.getString("iterations"));
+            iteratedArgs.putString("iterations", String.valueOf(iterations + 1));
+        }
+        return iteratedArgs;
     }
 
     /**
@@ -382,20 +401,21 @@ public class Microbenchmark extends BlockJUnit4ClassRunner {
     @Override
     protected Description describeChild(FrameworkMethod method) {
         Description original = super.describeChild(method);
-        if (!mRenameIterations) {
-            return original;
-        }
+        boolean isAdditional = isCurrentIterationAdditional(method);
 
         final int iteration = mIterations.getOrDefault(original, 0);
         final List<Annotation> annotations = new ArrayList<>(original.getAnnotations());
-        annotations.add(new IterationMetadata(iteration));
+        annotations.add(new IterationMetadata(iteration, isAdditional));
+
+        String methodName = original.getMethodName();
+        if (mRenameIterations) {
+            String suffix = isAdditional ? "additional" : String.valueOf(iteration);
+            methodName = String.join(mIterationSep, methodName, suffix);
+        }
 
         return Description.createTestDescription(
                 original.getTestClass(),
-                String.join(
-                        mIterationSep,
-                        original.getMethodName(),
-                        String.valueOf(iteration)),
+                methodName,
                 annotations.toArray(Annotation[]::new));
     }
 
@@ -567,13 +587,30 @@ public class Microbenchmark extends BlockJUnit4ClassRunner {
         };
     }
 
+    // Always track iterations even when rename-iterations is false, because
+    // isCurrentIterationAdditional() depends on the iteration count.
     private void updateIterations(FrameworkMethod method) {
-        if (!mRenameIterations) {
-            return;
-        }
         Description original = super.describeChild(method);
         mIterations.computeIfPresent(original, (k, v) -> v + 1);
         mIterations.computeIfAbsent(original, k -> 1);
+    }
+
+    private boolean isAdditionalArtifactIteration(int currentIteration) {
+        if (!mAdditionalArtifactIteration || !mArguments.containsKey("iterations")) {
+            return false;
+        }
+        try {
+            int targetIterations = Integer.parseInt(mArguments.getString("iterations"));
+            return currentIteration == targetIterations + 1;
+        } catch (NumberFormatException e) {
+            return false;
+        }
+    }
+
+    private boolean isCurrentIterationAdditional(FrameworkMethod method) {
+        Description original = super.describeChild(method);
+        int currentIteration = mIterations.getOrDefault(original, 0);
+        return isAdditionalArtifactIteration(currentIteration);
     }
 
     private Statement withNoMetricsBefores(EachTestNotifier eachNotifier, Object test,

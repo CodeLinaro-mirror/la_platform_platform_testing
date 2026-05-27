@@ -775,4 +775,82 @@ public class BaseMetricListenerInstrumentedTest {
                         Mockito.eq(SendToInstrumentation.INST_STATUS_IN_PROGRESS),
                         Mockito.any(Bundle.class));
     }
+
+    public static class MyAdditionalCollector extends BaseMetricListener {
+        public boolean mCalled = false;
+        public MyAdditionalCollector(Bundle b) {
+            super(b);
+        }
+        @Override
+        public void onTestStart(DataRecord testData, Description description) {
+            mCalled = true;
+        }
+    }
+
+    public static class MyDisabledCollector extends BaseMetricListener {
+        public boolean mCalled = false;
+        public MyDisabledCollector(Bundle b) {
+            super(b);
+        }
+        @Override
+        public void onTestStart(DataRecord testData, Description description) {
+            mCalled = true;
+        }
+    }
+
+    @MetricOption(group = "testGroup")
+    @Test
+    public void testAdditionalArtifactIteration_filtering() throws Exception {
+        Bundle args = new Bundle();
+        args.putString(BaseMetricListener.ADDITIONAL_ARTIFACT_ITERATION_OPTION, "true");
+        args.putString("iterations", "2");
+        args.putString(BaseMetricListener.ADDITIONAL_ITERATION_COLLECTORS_OPTION, "MyAdditionalCollector");
+
+        MyAdditionalCollector additionalCollector = new MyAdditionalCollector(args);
+        MyDisabledCollector disabledCollector = new MyDisabledCollector(args);
+
+        Instrumentation mockInstrumentation = Mockito.mock(Instrumentation.class);
+        additionalCollector.setInstrumentation(mockInstrumentation);
+        disabledCollector.setInstrumentation(mockInstrumentation);
+
+        Description runDescription = Description.createSuiteDescription("run");
+        additionalCollector.testRunStarted(runDescription);
+        disabledCollector.testRunStarted(runDescription);
+
+        Description iter1Desc = Description.createTestDescription(
+                "class", "method", new BaseMetricListener.IterationMetadata(1, false));
+        Description iter2Desc = Description.createTestDescription(
+                "class", "method", new BaseMetricListener.IterationMetadata(2, false));
+        Description iter3Desc = Description.createTestDescription(
+                "class", "method", new BaseMetricListener.IterationMetadata(3, true));
+
+        // Iteration 1 (Normal)
+        additionalCollector.testStarted(iter1Desc);
+        disabledCollector.testStarted(iter1Desc);
+        assertTrue(additionalCollector.mCalled);
+        assertTrue(disabledCollector.mCalled);
+        additionalCollector.mCalled = false;
+        disabledCollector.mCalled = false;
+        additionalCollector.testFinished(iter1Desc);
+        disabledCollector.testFinished(iter1Desc);
+
+        // Iteration 2 (Normal)
+        additionalCollector.testStarted(iter2Desc);
+        disabledCollector.testStarted(iter2Desc);
+        assertTrue(additionalCollector.mCalled);
+        assertTrue(disabledCollector.mCalled);
+        additionalCollector.mCalled = false;
+        disabledCollector.mCalled = false;
+        additionalCollector.testFinished(iter2Desc);
+        disabledCollector.testFinished(iter2Desc);
+
+        // Iteration 3 (Additional)
+        additionalCollector.testStarted(iter3Desc);
+        disabledCollector.testStarted(iter3Desc);
+
+        // MyAdditionalCollector is in additional-iteration-collectors, so it runs!
+        assertTrue(additionalCollector.mCalled);
+        // MyDisabledCollector is NOT in the list, so it skips the additional iteration!
+        assertFalse(disabledCollector.mCalled);
+    }
 }
