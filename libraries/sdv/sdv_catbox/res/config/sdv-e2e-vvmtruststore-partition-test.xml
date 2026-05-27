@@ -12,7 +12,7 @@
 -->
 <configuration description="SDV E2E VVMTruststore Partition Test">
     <!-- Template for Device Configuration -->
-    <template-include name="sdv-device-config" default="sdv-device-config/two-devices" />
+    <template-include name="sdv-device-config" default="sdv-device-config/one-device" />
 
     <!-- Plan. Use the same name as the file name -->
     <option name="plan" value="sdv-e2e-vvmtruststore-partition-test"/>

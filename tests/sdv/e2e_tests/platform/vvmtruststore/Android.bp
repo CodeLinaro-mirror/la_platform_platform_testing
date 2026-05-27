@@ -19,9 +19,9 @@ package {
 
 python_test_host {
     name: "SdvE2EVVMTrustStorePartitionTest",
-    main: "sdv_e2e_vvm_truststore_partition_test.py",
+    main: "sdv_e2e_vvmtruststore_partition_test.py",
     srcs: [
-        "sdv_e2e_vvm_truststore_partition_test.py",
+        "sdv_e2e_vvmtruststore_partition_test.py",
     ],
     data: [
         ":sdv_test_fw_device_configs",
@@ -32,5 +32,5 @@ python_test_host {
     defaults: [
         "sdv_test_fw_defaults",
     ],
-    test_config_template: ":sdv_two_devices",
+    test_config_template: ":sdv_one_device",
 }
