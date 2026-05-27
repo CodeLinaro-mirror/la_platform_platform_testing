@@ -75,7 +75,9 @@ android_test {
         "flickerlib-apphelpers",
         "flickerlib-parsers",
         "flickerlib-perfetto",
+        "hamcrest",
         "junit",
+        "libprotobuf-java-lite",
         "perfetto_config-lite",
         "platform-test-core-rules",
         "truth",
@@ -107,6 +109,7 @@ android_test {
         "flickerlib-parsers",
         "flickerlib-perfetto",
         "junit",
+        "libprotobuf-java-lite",
         "perfetto_config-lite",
         // keep-sorted end
     ],
