@@ -63,13 +63,13 @@ class WinscopeZipArtifactTest {
     fun hasTraceFileExistsInZip() {
         val filesInZip =
             mapOf(
-                TraceType.PERFETTO.fileName to "data1",
-                TraceType.SCREEN_RECORDING.fileName to "data2",
+                "trace.perfetto-trace" to "data1",
+                "transition.mp4" to "data2",
             )
         val zipFile = createTestZipFile("archive.zip", filesInZip)
         val artifact = WinscopeZipArtifact(TEST_SCENARIO_KEY, zipFile, 0)
-        Truth.assertThat(artifact.hasTrace(ResultArtifactDescriptor(TraceType.PERFETTO))).isTrue()
-        Truth.assertThat(artifact.hasTrace(ResultArtifactDescriptor(TraceType.SCREEN_RECORDING)))
+        Truth.assertThat(artifact.hasTrace(ResultArtifactDescriptor())).isTrue()
+        Truth.assertThat(artifact.hasTrace(ResultArtifactDescriptor(isScreenRecording = true)))
             .isTrue()
     }
 
@@ -78,7 +78,7 @@ class WinscopeZipArtifactTest {
         val filesInZip = mapOf("trace1.pb" to "data1")
         val zipFile = createTestZipFile("archive.zip", filesInZip)
         val artifact = WinscopeZipArtifact(TEST_SCENARIO_KEY, zipFile, 0)
-        val descriptor = ResultArtifactDescriptor(TraceType.WM)
+        val descriptor = ResultArtifactDescriptor()
         Truth.assertThat(artifact.hasTrace(descriptor)).isFalse()
     }
 
@@ -103,12 +103,12 @@ class WinscopeZipArtifactTest {
         val content = "This is specific trace data"
         val filesInZip =
             mapOf(
-                TraceType.PERFETTO.fileName to content,
-                TraceType.SCREEN_RECORDING.fileName to "other data",
+                "trace.perfetto-trace" to content,
+                "transition.mp4" to "other data",
             )
         val zipFile = createTestZipFile("archive.zip", filesInZip)
         val artifact = WinscopeZipArtifact(TEST_SCENARIO_KEY, zipFile, 0)
-        val descriptor = ResultArtifactDescriptor(TraceType.PERFETTO)
+        val descriptor = ResultArtifactDescriptor()
         val bytes = artifact.readBytes(descriptor)
         Truth.assertThat(bytes).isNotNull()
         Truth.assertThat(String(bytes!!)).isEqualTo(content)
@@ -119,7 +119,7 @@ class WinscopeZipArtifactTest {
         val filesInZip = mapOf("actual_trace.pb" to "some data")
         val zipFile = createTestZipFile("archive.zip", filesInZip)
         val artifact = WinscopeZipArtifact(TEST_SCENARIO_KEY, zipFile, 0)
-        val descriptor = ResultArtifactDescriptor(TraceType.WM)
+        val descriptor = ResultArtifactDescriptor()
         Truth.assertThat(artifact.readBytes(descriptor)).isNull()
     }
 
@@ -127,16 +127,16 @@ class WinscopeZipArtifactTest {
     fun readBytesDescriptorZipFileNotFoundThrowsException() {
         val nonExistentZip = File(outputDir, "non_existent.zip")
         val artifact = WinscopeZipArtifact(TEST_SCENARIO_KEY, nonExistentZip, 0)
-        val descriptor = ResultArtifactDescriptor(TraceType.PERFETTO)
+        val descriptor = ResultArtifactDescriptor()
         artifact.readBytes(descriptor) // Should throw
     }
 
     @Test
     fun readBytesZipDeletedAfterCreationThrowsException() {
-        val filesInZip = mapOf(TraceType.PERFETTO.fileName to "data")
+        val filesInZip = mapOf("trace.perfetto-trace" to "data")
         val zipFile = createTestZipFile("deletable.zip", filesInZip)
         val artifact = WinscopeZipArtifact(TEST_SCENARIO_KEY, zipFile, 0)
-        val descriptor = ResultArtifactDescriptor(TraceType.PERFETTO)
+        val descriptor = ResultArtifactDescriptor()
 
         // Read once, should work
         Truth.assertThat(String(artifact.readBytes(descriptor)!!)).isEqualTo("data")
@@ -159,7 +159,6 @@ class WinscopeZipArtifactTest {
             RunStatus.RUN_EXECUTED.generateArchiveNameFor(
                 TEST_SCENARIO_KEY,
                 0,
-                TraceType.WINSCOPE_ZIP,
             )
         val zipFile = createTestZipFile(initialFileName, mapOf("entry.txt" to "data"))
         val artifact = WinscopeZipArtifact(TEST_SCENARIO_KEY, zipFile, 0)
@@ -172,7 +171,6 @@ class WinscopeZipArtifactTest {
             RunStatus.ASSERTION_SUCCESS.generateArchiveNameFor(
                 TEST_SCENARIO_KEY,
                 0,
-                TraceType.WINSCOPE_ZIP,
             )
 
         Truth.assertThat(artifact.runStatus).isEqualTo(RunStatus.ASSERTION_SUCCESS)

@@ -21,7 +21,6 @@ import android.tools.CleanFlickerEnvironmentRuleWithDataStore
 import android.tools.flicker.assertions.FlickerChecker
 import android.tools.flicker.datastore.CachedResultReader
 import android.tools.flicker.datastore.DataStore
-import android.tools.io.TraceType
 import android.tools.newTestCachedResultWriter
 import android.tools.testutils.TEST_SCENARIO_KEY
 import android.tools.testutils.TestTraces
@@ -59,7 +58,6 @@ class FlickerTestTest {
     fun executesLayers() {
         val predicate: (FlickerTest) -> Unit = { it.assertLayers { executionCount++ } }
         doWriteTraceExecuteAssertionAndVerify(
-            TraceType.PERFETTO,
             predicate,
             TestTraces.LayerTrace.FILE,
             expectedExecutionCount = 2,
@@ -70,7 +68,6 @@ class FlickerTestTest {
     fun executesLayerStart() {
         val predicate: (FlickerTest) -> Unit = { it.assertLayersStart { executionCount++ } }
         doWriteTraceExecuteAssertionAndVerify(
-            TraceType.PERFETTO,
             predicate,
             TestTraces.LayerTrace.FILE,
             expectedExecutionCount = 2,
@@ -81,7 +78,6 @@ class FlickerTestTest {
     fun executesLayerEnd() {
         val predicate: (FlickerTest) -> Unit = { it.assertLayersEnd { executionCount++ } }
         doWriteTraceExecuteAssertionAndVerify(
-            TraceType.PERFETTO,
             predicate,
             TestTraces.LayerTrace.FILE,
             expectedExecutionCount = 2,
@@ -91,32 +87,31 @@ class FlickerTestTest {
     @Test
     fun doesNotExecuteLayersWithoutTrace() {
         val predicate: (FlickerTest) -> Unit = { it.assertLayers { executionCount++ } }
-        doExecuteAssertionWithoutTraceAndVerifyNotExecuted(TraceType.PERFETTO, predicate)
+        doExecuteAssertionWithoutTraceAndVerifyNotExecuted(predicate)
     }
 
     @Test
     fun doesNotExecuteLayersStartWithoutTrace() {
         val predicate: (FlickerTest) -> Unit = { it.assertLayersStart { executionCount++ } }
-        doExecuteAssertionWithoutTraceAndVerifyNotExecuted(TraceType.PERFETTO, predicate)
+        doExecuteAssertionWithoutTraceAndVerifyNotExecuted(predicate)
     }
 
     @Test
     fun doesNotExecuteLayersEndWithoutTrace() {
         val predicate: (FlickerTest) -> Unit = { it.assertLayersEnd { executionCount++ } }
-        doExecuteAssertionWithoutTraceAndVerifyNotExecuted(TraceType.PERFETTO, predicate)
+        doExecuteAssertionWithoutTraceAndVerifyNotExecuted(predicate)
     }
 
     @Test
     fun doesNotExecuteLayerTagWithoutTag() {
         val predicate: (FlickerTest) -> Unit = { it.assertLayersTag("tag") { executionCount++ } }
-        doExecuteAssertionWithoutTraceAndVerifyNotExecuted(TraceType.PERFETTO, predicate)
+        doExecuteAssertionWithoutTraceAndVerifyNotExecuted(predicate)
     }
 
     @Test
     fun executesWm() {
         val predicate: (FlickerTest) -> Unit = { it.assertWm { executionCount++ } }
         doWriteTraceExecuteAssertionAndVerify(
-            TraceType.PERFETTO,
             predicate,
             TestTraces.WMTrace.FILE,
             expectedExecutionCount = 2,
@@ -127,7 +122,6 @@ class FlickerTestTest {
     fun executesWmStart() {
         val predicate: (FlickerTest) -> Unit = { it.assertWmStart { executionCount++ } }
         doWriteTraceExecuteAssertionAndVerify(
-            TraceType.PERFETTO,
             predicate,
             TestTraces.WMTrace.FILE,
             expectedExecutionCount = 2,
@@ -138,7 +132,6 @@ class FlickerTestTest {
     fun executesWmEnd() {
         val predicate: (FlickerTest) -> Unit = { it.assertWmEnd { executionCount++ } }
         doWriteTraceExecuteAssertionAndVerify(
-            TraceType.PERFETTO,
             predicate,
             TestTraces.WMTrace.FILE,
             expectedExecutionCount = 2,
@@ -148,25 +141,25 @@ class FlickerTestTest {
     @Test
     fun doesNotExecuteWmWithoutTrace() {
         val predicate: (FlickerTest) -> Unit = { it.assertWm { executionCount++ } }
-        doExecuteAssertionWithoutTraceAndVerifyNotExecuted(TraceType.PERFETTO, predicate)
+        doExecuteAssertionWithoutTraceAndVerifyNotExecuted(predicate)
     }
 
     @Test
     fun doesNotExecuteWmStartWithoutTrace() {
         val predicate: (FlickerTest) -> Unit = { it.assertWmStart { executionCount++ } }
-        doExecuteAssertionWithoutTraceAndVerifyNotExecuted(TraceType.PERFETTO, predicate)
+        doExecuteAssertionWithoutTraceAndVerifyNotExecuted(predicate)
     }
 
     @Test
     fun doesNotExecuteWmEndWithoutTrace() {
         val predicate: (FlickerTest) -> Unit = { it.assertWmEnd { executionCount++ } }
-        doExecuteAssertionWithoutTraceAndVerifyNotExecuted(TraceType.PERFETTO, predicate)
+        doExecuteAssertionWithoutTraceAndVerifyNotExecuted(predicate)
     }
 
     @Test
     fun doesNotExecuteWmTagWithoutTag() {
         val predicate: (FlickerTest) -> Unit = { it.assertWmTag("tag") { executionCount++ } }
-        doExecuteAssertionWithoutTraceAndVerifyNotExecuted(TraceType.PERFETTO, predicate)
+        doExecuteAssertionWithoutTraceAndVerifyNotExecuted(predicate)
     }
 
     @Test
@@ -174,7 +167,6 @@ class FlickerTestTest {
         assumeFalse(android.tracing.Flags.nativeProtoLogging())
         val predicate: (FlickerTest) -> Unit = { it.assertEventLog { executionCount++ } }
         doWriteTraceExecuteAssertionAndVerify(
-            TraceType.EVENT_LOG,
             predicate,
             TestTraces.EventLog.FILE,
             expectedExecutionCount = 2,
@@ -196,21 +188,21 @@ class FlickerTestTest {
     }
 
     private fun doExecuteAssertionWithoutTraceAndVerifyNotExecuted(
-        traceType: TraceType,
         predicate: (FlickerTest) -> Unit,
+        isScreenRecording: Boolean = false,
     ) =
         doWriteTraceExecuteAssertionAndVerify(
-            traceType,
             predicate,
             file = null,
             expectedExecutionCount = 0,
+            isScreenRecording = isScreenRecording,
         )
 
     private fun doWriteTraceExecuteAssertionAndVerify(
-        traceType: TraceType,
         predicate: (FlickerTest) -> Unit,
         file: File?,
         expectedExecutionCount: Int,
+        isScreenRecording: Boolean = false,
     ) {
         val flickerWrapper =
             FlickerTest(
@@ -221,7 +213,7 @@ class FlickerTestTest {
         val scenario = flickerWrapper.initialize(TEST_SCENARIO_KEY)
         val writer = newTestCachedResultWriter(scenario.key)
         if (file != null) {
-            writer.addTraceResult(traceType, file)
+            writer.addTraceResult(file, isScreenRecording = isScreenRecording)
         }
         writer.write()
 

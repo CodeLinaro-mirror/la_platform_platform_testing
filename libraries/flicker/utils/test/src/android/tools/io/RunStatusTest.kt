@@ -35,7 +35,7 @@ class RunStatusTest {
                     .withStatus(status)
                     .withFiles(
                         mapOf(
-                            ResultArtifactDescriptor(TraceType.WM) to
+                            ResultArtifactDescriptor(isScreenRecording = false) to
                                 java.io.File.createTempFile("test", "")
                         )
                     )

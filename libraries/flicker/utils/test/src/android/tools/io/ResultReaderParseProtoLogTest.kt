@@ -20,9 +20,9 @@ import android.tools.Timestamp
 import android.tools.testutils.TestTraces
 import android.tools.traces.io.ResultReader
 
-/** Tests for [ResultReader] parsing [TraceType.PROTOLOG] */
+/** Tests for [ResultReader] parsing [android.tools.Tag.ALL] */
 class ResultReaderParseProtoLogTest : BaseResultReaderTestParseTrace() {
-    override val assetFiles = mapOf(TraceType.PERFETTO to TestTraces.ProtoLogTrace.FILE)
+    override val assetFiles = mapOf(android.tools.Tag.ALL to TestTraces.ProtoLogTrace.FILE)
     override val traceName = "ProtoLog trace"
     override val startTimeTrace = TestTraces.ProtoLogTrace.START_TIME
     override val endTimeTrace = TestTraces.ProtoLogTrace.END_TIME

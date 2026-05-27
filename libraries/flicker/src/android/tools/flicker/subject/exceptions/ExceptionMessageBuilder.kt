@@ -85,7 +85,7 @@ class ExceptionMessageBuilder {
     fun setReader(value: Reader) = apply {
         this.reader = value
         for (artifact in value.artifacts) {
-            addExtraDescription("${artifact.type} Artifact", artifact)
+            addExtraDescription("${if (artifact.isScreenRecording) "ScreenRecording" else "Perfetto"} Artifact", artifact)
         }
     }
 

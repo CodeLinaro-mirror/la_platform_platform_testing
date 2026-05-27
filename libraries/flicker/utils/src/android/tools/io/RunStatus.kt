@@ -25,15 +25,14 @@ enum class RunStatus(val prefix: String, val isFailure: Boolean) {
     PARSING_FAILURE("FAILED_PARSING", true),
     ASSERTION_FAILED("FAIL", true);
 
-    fun generateArchiveNameFor(testIdentifier: String, counter: Int, type: TraceType): String =
+    fun generateArchiveNameFor(testIdentifier: String, counter: Int, isScreenRecording: Boolean = false): String =
         buildString {
             append(prefix)
             append("__")
             append(testIdentifier)
 
-            if (type != TraceType.WINSCOPE_ZIP) {
-                append("_")
-                append(type.fileName.removeSuffix(".${type.fileExtension}"))
+            if (isScreenRecording) {
+                append("_transition")
             }
 
             if (counter > 0) {
@@ -41,10 +40,7 @@ enum class RunStatus(val prefix: String, val isFailure: Boolean) {
                 append(counter)
             }
 
-            if (!type.fileExtension.contains("winscope")) {
-                append(".winscope")
-            }
-            append(".${type.fileExtension}")
+            append(if (isScreenRecording) ".mp4" else ".winscope.zip")
         }
 
     companion object {

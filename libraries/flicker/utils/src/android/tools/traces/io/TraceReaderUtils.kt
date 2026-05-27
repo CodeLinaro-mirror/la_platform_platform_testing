@@ -19,7 +19,6 @@ package android.tools.traces.io
 import android.content.Context
 import android.tools.Timestamps
 import android.tools.io.Reader
-import android.tools.io.TraceType
 import android.tools.io.TransitionTimeRange
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
@@ -29,15 +28,15 @@ object TraceReaderUtils {
     fun getTraceReaderFromAsset(
         testIdentifier: String,
         path: String,
-        type: TraceType = TraceType.WINSCOPE_ZIP,
+        isScreenRecording: Boolean = false,
     ): Reader {
         val file = readAssetAsFile(path)
 
         val artifact =
-            if (type == TraceType.WINSCOPE_ZIP) {
+            if (path.endsWith(".zip")) {
                 WinscopeZipArtifact(testIdentifier, file, 0)
             } else {
-                SingleTraceFileArtifact(testIdentifier, file, 0, type)
+                SingleTraceFileArtifact(testIdentifier, file, 0, isScreenRecording)
             }
 
         val result =

@@ -22,7 +22,6 @@ import android.tools.device.apphelpers.ClockAppHelper
 import android.tools.flicker.FlickerServiceTracesCollector
 import android.tools.flicker.isShellTransitionsEnabled
 import android.tools.flicker.rules.ArtifactSaverRule
-import android.tools.io.TraceType
 import android.tools.testutils.CleanFlickerEnvironmentRule
 import android.tools.testutils.TEST_SCENARIO
 import android.tools.testutils.assertArchiveContainsFiles
@@ -126,12 +125,12 @@ class FlickerServiceTracesCollectorTest {
 
     companion object {
         val EXPECTED_TRACES_LAUNCHER_ONLY =
-            mutableListOf(TraceType.EVENT_LOG.fileName, TraceType.PERFETTO.fileName).toList()
+            mutableListOf("eventlog.winscope", "trace.perfetto-trace").toList()
 
         val EXPECTED_TRACES_LAUNCHER_FIRST =
-            mutableListOf(TraceType.EVENT_LOG.fileName, TraceType.PERFETTO.fileName).toList()
+            mutableListOf("eventlog.winscope", "trace.perfetto-trace").toList()
 
         val EXPECTED_TRACES_SYSUI_FIRST =
-            mutableListOf(TraceType.EVENT_LOG.fileName, TraceType.PERFETTO.fileName)
+            mutableListOf("eventlog.winscope", "trace.perfetto-trace")
     }
 }
