@@ -454,15 +454,17 @@ class DesktopMouseTestRule(private val deferSetup: Boolean = false) : TestRule {
         // Find ideal number of steps to move a number of PX
         val idealSteps = max(abs(deltaPx.dx), abs(deltaPx.dy)) / MIN_PX_PER_STEP
 
-        // Limit the number of steps while ensuring it's not zero
+        // Limit the number of steps while ensuring it's not zero.
         val steps = max(1, min(maxSteps, idealSteps.toInt()))
         val stepX = (deltaPx.dx / steps).toInt()
         val stepY = (deltaPx.dy / steps).toInt()
-        repeat(steps) { moveInternal(stepX, stepY) }
+        // Perform the move for all but the last step.
+        repeat(steps - 1) { moveInternal(stepX, stepY) }
 
-        // Move any remaining delta
-        val remainingDx = deltaPx.dx - (stepX * steps)
-        val remainingDy = deltaPx.dy - (stepY * steps)
+        // Calculate the final step's delta to ensure the total movement is precise,
+        // accounting for integer truncation in the previous steps.
+        val remainingDx = deltaPx.dx - (stepX * (steps - 1))
+        val remainingDy = deltaPx.dy - (stepY * (steps - 1))
         moveInternal(remainingDx.roundToInt(), remainingDy.roundToInt())
     }
 
