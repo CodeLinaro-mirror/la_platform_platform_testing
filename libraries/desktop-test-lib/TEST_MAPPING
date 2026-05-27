@@ -1,4 +1,14 @@
 {
+  "imports": [
+    {
+      // desktop-test-lib is used by various desktop mode tests.
+      "path": "frameworks/base/libs/WindowManager/Shell/tests/e2e/desktopmode/smoke"
+    },
+    {
+      // desktop-test-lib is used by various desktop mode tests.
+      "path": "frameworks/base/libs/WindowManager/Shell/tests/e2e/desktopmode/scenarios"
+    }
+  ],
   "presubmit": [
     {
       "name": "DesktopTestLibTests"
