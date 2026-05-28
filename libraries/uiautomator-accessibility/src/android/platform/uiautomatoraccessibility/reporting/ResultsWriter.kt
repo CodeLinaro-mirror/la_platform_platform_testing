@@ -17,9 +17,9 @@ package android.platform.uiautomatoraccessibility.reporting
 
 import android.graphics.Bitmap
 import android.util.Log
+import android.view.Display
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.platform.app.InstrumentationRegistry
-import androidx.test.uiautomator.UiDevice
 import com.google.android.apps.common.testing.accessibility.framework.AccessibilityCheckResult
 import com.google.android.apps.common.testing.accessibility.framework.AccessibilityHierarchyCheckResult
 import java.io.File
@@ -79,10 +79,20 @@ class ResultsWriter {
             }
         }
 
-        // Dump accessibility hierarchy
+        // Dump accessibility hierarchy from the immutable tree upon which the check is based
         try {
-            val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
-            device.dumpWindowHierarchy(artifactFile(timestamp, "hierarchy", "uix"))
+            val displayId = element.window?.displayId ?: Display.DEFAULT_DISPLAY
+            val hierarchyElement = severeResults.first().element
+            if (hierarchyElement != null) {
+                val hierarchyProto = hierarchyElement.window.accessibilityHierarchy.toProto()
+                val uixFile = artifactFile(timestamp, "hierarchy", "uix")
+                FileOutputStream(uixFile).use { out ->
+                    AccessibilityXmlDumper.dumpHierarchy(hierarchyProto, out, displayId)
+                }
+            } else {
+                Log.e(TAG, "First severe result has null element, cannot dump hierarchy")
+                throw IllegalStateException("AccessibilityHierarchyCheckResult.element is null")
+            }
         } catch (e: IOException) {
             Log.e(TAG, "Failed to save accessibility hierarchy", e)
         }
