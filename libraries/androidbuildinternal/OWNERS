@@ -1,0 +1,29 @@
+# TODO: Separate library path for build API and ants API, so that we can setup different owners for each.
+
+# PDEIO Test Results Team
+beining@google.com
+heidichan@google.com
+lottechan@google.com
+mdraz@google.com
+meiring@google.com
+mwarton@google.com
+zhihuixie@google.com
+
+
+# Android Build Infra Team
+bili@google.com
+denysch@google.com
+dwillemsen@google.com
+fangk@google.com
+jeffreylu@google.com
+jkolich@google.com
+matthu@google.com
+piipr@google.com
+rgrizzard@google.com
+rsbrown@google.com
+siniavine@google.com
+sunnywu@google.com
+wangzhou@google.com
+wenjiah@google.com
+wuperry@google.com
+zimuy@google.com
