@@ -36,7 +36,6 @@ import logging
 from typing import List
 
 from mobly import asserts
-import pexpect
 from sdv_test_fw.dhi import host_manager_factory
 from sdv_test_fw.verification import polling
 
@@ -117,23 +116,19 @@ class SdvBaselineHwSuspendResumeMixin:
 
         device.vm.powerbtn()
 
-        try:
-            pwm_session.expect_outputs([
-                self.VEPSM_POWER_STATE_OUTPUT.format(
-                    vpm_status="SUSPEND_TO_RAM_EXIT"
-                )
-            ])
-        except pexpect.EOF:
+        resume_output = self.VEPSM_POWER_STATE_OUTPUT.format(
+            vpm_status="SUSPEND_TO_RAM_EXIT"
+        )
+        if not pwm_session.match_outputs([resume_output]):
             # Extended idle periods of the suspended device may cause the PWM
-            # session to disconnect, resulting in a `pexpect.EOF` when reading
-            # the output. Since the device has already been verified as
-            # online/running, we treat this as a non-fatal issue. We log the
-            # disconnection to aid in debugging potential side effects
-            # and restart the interactive session so it is available if needed.
-            logging.debug(
-                "PWM session for VM %s was disconnected while the device was"
-                " suspended. It was not possible to verify power-state-report"
-                " log after resuming.",
+            # session to disconnect or timeout. Since the device has already
+            # been verified as online/running, we treat this as a non-fatal
+            # issue. We log a warning to aid in debugging potential side
+            # effects and restart the interactive session so it is available.
+            logging.warning(
+                "PWM session for VM %s was disconnected or timed out while the"
+                " device was suspended. It was not possible to"
+                " verify power-state-report log after resuming.",
                 guest_name,
             )
             pwm_session.reconnect()

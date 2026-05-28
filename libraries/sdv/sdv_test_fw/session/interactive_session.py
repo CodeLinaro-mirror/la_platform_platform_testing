@@ -100,7 +100,7 @@ class Session:
             None: This method does not return any value. It sends the command
             and handles the interaction with the session.
         """
-        self.log.info(f"Send command: {command}")
+        self.log.info("Send command: %s", command)
         self.session.sendline(command)
 
     def get_output(self):
@@ -149,15 +149,48 @@ class Session:
 
         Raises:
             AssertionError: If any pattern is not found in the output within the
-            specified timeout.
+              specified timeout.
+        """
+        asserts.assert_true(
+            self.match_outputs(outputs, timeout),
+            msg=f"Expected outputs {outputs} were not found within {timeout}s",
+        )
+
+    def match_outputs(self, outputs, timeout=30) -> bool:
+        """Waits for all expected outputs in the session.
+
+        This method searches for a list of patterns in the session's output.
+        If any pattern is not found (due to timeout or EOF), it logs a warning
+        and returns False instead of failing the test or raising an exception.
+
+        Important: In tests, use `expect_outputs` instead of this method unless
+        there is a specific scenario where the test does not require to fail if
+        the output is not found.
+
+        Args:
+            outputs (list of str): A list of patterns to search for in the
+              session output. Each pattern can be a regular expression or a
+              simple string.
+            timeout (int, optional): The timeout in seconds for each pattern
+              search. Defaults to 30.
+
+        Returns:
+            bool: True if all patterns were matched, False if a timeout or EOF
+            occurred.
         """
         for text in outputs:
-            self.log.info(f"Waiting for output: {text}")
+            self.log.info("Waiting for output: %s", text)
             try:
                 self.session.expect(text, timeout=timeout)
-            except pexpect.TIMEOUT:
-                session_content = self.get_output()
-                asserts.fail(
-                    f"Expected output '{text}' was not found within {timeout}"
-                    f" seconds.\nSession content:\n{session_content}"
+            except (pexpect.TIMEOUT, pexpect.EOF) as e:
+                self.log.warning(
+                    "Output '%s' was not found within %s seconds due to %s.",
+                    text,
+                    timeout,
+                    type(e).__name__,
                 )
+                self.log.debug(
+                    "Session content at failure:\n%s", self.get_output()
+                )
+                return False
+        return True
