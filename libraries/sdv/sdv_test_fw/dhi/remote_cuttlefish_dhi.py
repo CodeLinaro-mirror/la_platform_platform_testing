@@ -133,7 +133,7 @@ class RemoteCuttlefishDHI(device_host_interaction.DeviceHostInteraction):
             ) from e
 
         # Host Orchestrator internally ensures the action completes before
-        # returning, so we simply need to verify the device is still online.
+        # returning, so we simply need to verify the device is back online.
         self._device_goes_online_and_responds()
 
     # Not implemented methods must raise an error to ensure they are not used.

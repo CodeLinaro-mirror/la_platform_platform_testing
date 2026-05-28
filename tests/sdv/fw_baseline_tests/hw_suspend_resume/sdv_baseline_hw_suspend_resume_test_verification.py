@@ -42,8 +42,7 @@ class SdvBaselineHwSuspendResumeTestVerification:
         """
         guest_name = device.info.qvm_guest_name
 
-        status = self._device_status(device)
-        logging.info("VM %s status: %s", guest_name, status)
+        logging.info("VM %s status: %s", guest_name, device.vm.status())
 
         qvm_manager = self._get_qvm_manager()
         qvm_pid = qvm_manager.get_current_vm_pid(guest_name)
@@ -140,7 +139,7 @@ class SdvBaselineHwSuspendResumeTestVerification:
             device: The SDV device.
         """
         asserts.assert_true(
-            self._device_is_running(device),
+            device.vm.is_running(),
             f"VM {device.info.qvm_guest_name} is not running",
         )
 

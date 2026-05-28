@@ -116,6 +116,7 @@ class LocalCuttlefishDHI(device_host_interaction.DeviceHostInteraction):
                 f'Failed to start local CF VM: {e}'
             ) from e
 
+        # Ensure VM is Running again.
         polling.wait_for_true_or_raise_exception(
             lambda: (
                 self._cvd_status() == device_host_interaction.VMStatus.RUNNING
@@ -146,8 +147,6 @@ class LocalCuttlefishDHI(device_host_interaction.DeviceHostInteraction):
 
     def powerbtn(self):
         self.log.info('Powerbtn event in VM')
-        # We need to wait until the device is responsive to wake up if it was
-        # sleeping.
         try:
             self._host_manager.powerbutton(self._instance_id)
         except cvd.CvdError as e:
@@ -155,4 +154,6 @@ class LocalCuttlefishDHI(device_host_interaction.DeviceHostInteraction):
                 f'Failed to trigger power button on local CF VM: {e}'
             ) from e
 
+        # We need to wait until the device is responsive to wake up if it was
+        # sleeping.
         self._device_goes_online_and_responds()
