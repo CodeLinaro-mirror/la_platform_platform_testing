@@ -125,12 +125,21 @@ public class LockscreenController {
     }
 
     private boolean setSecureSetting(String key, boolean value, boolean defaultValue) {
+        final int previousValue = setSecureIntSetting(key, value ? 1 : 0, defaultValue ? 1 : 0);
+        return previousValue == 1;
+    }
+
+    /** Sets lock screen lock after timeout setting in secure settings. */
+    public int setLockScreenTimeout(int timeoutMs) {
+        return setSecureIntSetting(Settings.Secure.LOCK_SCREEN_LOCK_AFTER_TIMEOUT, timeoutMs, 5000);
+    }
+
+    private int setSecureIntSetting(String key, int value, int defaultValue) {
         final ContentResolver contentResolver = getContext().getContentResolver();
-        final boolean previousValue =
-                Settings.Secure.getInt(contentResolver, key, defaultValue ? 1 : 0) == 1;
+        final int previousValue = Settings.Secure.getInt(contentResolver, key, defaultValue);
 
         if (value != previousValue) {
-            assertThat(Settings.Secure.putInt(contentResolver, key, value ? 1 : 0)).isTrue();
+            assertThat(Settings.Secure.putInt(contentResolver, key, value)).isTrue();
         }
 
         return previousValue;
