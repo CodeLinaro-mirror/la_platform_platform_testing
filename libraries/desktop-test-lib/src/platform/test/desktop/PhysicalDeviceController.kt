@@ -41,9 +41,9 @@ data class PhysicalDisplayDevice(val d: DisplayDevice) : DisplayDevice by d
  *   mode, the test will use [HumanDialog] to prompt the user to manually connect or disconnect
  *   physical displays to match the [PeripheralsRequest]. This is useful for testing with actual
  *   physical hardware.
- * - **Automated with VKMS:** This mode expects that VKMS is already initialized on the host
- *   (e.g., by host-side test setup). The controller checks if VKMS is initialized and uses it
- *   to simulate physical displays.
+ * - **Automated with VKMS:** This mode expects that VKMS is already initialized on the host (e.g.,
+ *   by host-side test setup). The controller checks if VKMS is initialized and uses it to simulate
+ *   physical displays.
  * - **Handling `PeripheralType.PHYSICAL_OR_SIMULATED`:** When a [PeripheralsRequest] includes
  *   peripherals of type `PHYSICAL_OR_SIMULATED`, this controller will attempt to find and match
  *   actual physical displays. If a `PeripheralType.PHYSICAL` is also requested, and no matching
@@ -56,7 +56,8 @@ class PhysicalDeviceController : PeripheralsController {
     private var optionsProvider = DesktopTestOptionsProvider.getInstance()
     private val displayMonitor = DisplayMonitor(TAG, optionsProvider.allowDisablingDisplays())
     private val vkmsController = VkmsController()
-    private val isAutomatedWithVkms = vkmsController.isInitialized()
+    private val isAutomatedWithVkms =
+        optionsProvider.isAutomated() && vkmsController.isInitialized()
     private var currentDisplaysPeripherals: List<Pair<DisplayPeripheral, Display>>? = null
 
     private val displayFilter: (Display) -> Boolean = { it.displayId != Display.DEFAULT_DISPLAY }
@@ -82,7 +83,7 @@ class PhysicalDeviceController : PeripheralsController {
                 /*isWaitingForCondition=*/ false,
                 displayPeripherals,
                 /*isSimulated=*/ false,
-                displayFilter = displayFilter
+                displayFilter = displayFilter,
             )
 
         if (mustRunTest) {
@@ -220,7 +221,7 @@ class PhysicalDeviceController : PeripheralsController {
                     isWaitingForCondition,
                     peripherals,
                     /*isSimulated=*/ false,
-                    displayFilter = displayFilter
+                    displayFilter = displayFilter,
                 ) != null
             if (result) {
                 // If condition is satisfied - unblock the dialog
