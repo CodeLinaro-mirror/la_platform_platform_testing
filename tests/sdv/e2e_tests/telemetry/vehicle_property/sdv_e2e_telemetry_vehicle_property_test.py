@@ -33,6 +33,8 @@ class SdvE2ETelemetryVehiclePropertyTest(
     _METRICS_CONFIG_FILE_NAME = "vehicle_property_metrics_config.textproto"
     _METRICS_CONFIG_PATH = _SIMULATION_CONFIG_DIR / _METRICS_CONFIG_FILE_NAME
 
+    _PROPERTY_VALUES_PATH = _SIMULATION_CONFIG_DIR / "property_values.txt"
+
     def setup_class(self):
         super().setup_class()
         self.sdv_device = self.get_device("device1")
@@ -43,35 +45,43 @@ class SdvE2ETelemetryVehiclePropertyTest(
             Path(self._METRICS_CONFIG_FILE_NAME)
         )
 
+    def teardown_test(self):
+        # Force stop the property manager client
+        self._stop_property_manager_client()
+
+        super().teardown_test()
+
     def test_vehicle_property(self):
         self.enter_context(self.disable_authz(self.sdv_device))
 
-        self.sdv_device.adb().log().info(
-            "Setting HVAC_FAN_SPEED property for area ROW_2_CENTER to 4"
-        )
-        self.sdv_device.adb().execute_shell_command(
-            "dumpsys android.hardware.automotive.vehicle.IVehicle/default "
-            "--set HVAC_FAN_SPEED -a ROW_2_CENTER -i 4"
-        )
+        # Simulate vehicle property value updates using the CarPropertyManager client.
+        self._start_property_manager_client()
 
+        # Run telemetry simulator
         self._run_simulation()
 
-        # Pull and read the report for HVAC_FAN_SPEED
-        fan_report_path = self.pull_report(
-            device=self.sdv_device,
-            simulator_out_dir=self._SIMULATOR_OUT_DIR,
-            config_uuid=self._METRICS_CONFIG_UUID,
+        # Pull and read 4 reports for HVAC_FAN_SPEED
+        fan_speed_values = self._extract_collected_data(
             report_name="HvacFanSpeedReport",
-            report_number=1,
-        )
-        fan_report = self.parse_binary_report(fan_report_path)
-        fan_report_payload = self.decode_report_payload(
-            self.metrics_config.descriptor_protos, fan_report
+            report_count=4,
+            field_name="hvac_fan_speed",
         )
         expects.expect_equal(
-            fan_report_payload.hvac_fan_speed,
-            [4],
-            "Unexpected hvac_fan_speed report value",
+            fan_speed_values,
+            [1, 3, 5, 7],
+            "Unexpected report values for property HV_AC_FAN_SPEED",
+        )
+
+        # Pull and read 4 reports for HVAC_AC_ON
+        ac_on_values = self._extract_collected_data(
+            report_name="HvacAcOnReport",
+            report_count=4,
+            field_name="hvac_ac_on",
+        )
+        expects.expect_equal(
+            ac_on_values,
+            [0, 1, 0, 1],
+            "Unexpected report values for property HVAC_AC_ON",
         )
 
     def _run_simulation(self):
@@ -94,6 +104,60 @@ class SdvE2ETelemetryVehiclePropertyTest(
             str(self._SIMULATOR_OUT_DIR),
         ])
         return f"{cd_command} && {simulator_command}"
+
+    def _extract_collected_data(
+        self, report_name: str, report_count: int, field_name: str
+    ):
+        result = []
+        for report_number in range(1, report_count + 1):
+            report_path = self.pull_report(
+                device=self.sdv_device,
+                simulator_out_dir=self._SIMULATOR_OUT_DIR,
+                config_uuid=self._METRICS_CONFIG_UUID,
+                report_name=report_name,
+                report_number=report_number,
+            )
+            report = self.parse_binary_report(report_path)
+            report_payload = self.decode_report_payload(
+                self.metrics_config.descriptor_protos, report
+            )
+            field_value = getattr(report_payload, field_name)
+            result.append(field_value[0])
+        return result
+
+    def _start_property_manager_client(self):
+        # Temporarily exempt the property_manager_client app from background limits
+        self.sdv_device.adb().execute_shell_command(
+            shlex_join([
+                "cmd",
+                "deviceidle",
+                "tempwhitelist",
+                "-d",
+                "10000",
+                "com.android.sdv.telemetry.tests.vehicle_property",
+            ])
+        )
+
+        self.sdv_device.adb().execute_shell_command(
+            shlex_join([
+                "am",
+                "start-service",
+                "-n",
+                "com.android.sdv.telemetry.tests.vehicle_property/.PropertyManagerClient",
+                "--es",
+                "file_path",
+                f"{self._PROPERTY_VALUES_PATH}",
+            ])
+        )
+
+    def _stop_property_manager_client(self):
+        self.sdv_device.adb().execute_shell_command(
+            shlex_join([
+                "am",
+                "force-stop",
+                "com.android.sdv.telemetry.tests.vehicle_property",
+            ])
+        )
 
 
 if __name__ == "__main__":

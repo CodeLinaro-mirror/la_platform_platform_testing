@@ -21,6 +21,10 @@ descriptor_protos {
     name: "HvacFanSpeedReport"
     field { name: "hvac_fan_speed" number: 1 label: LABEL_REPEATED type: TYPE_INT32 }
   }
+  message_type {
+    name: "HvacAcOnReport"
+    field { name: "hvac_ac_on" number: 1 label: LABEL_REPEATED type: TYPE_INT32 }
+  }
   syntax: "proto2"
 }
 triggers {
@@ -30,13 +34,27 @@ triggers {
 sources {
   name: "prop_hvac_fan_speed"
   data_source {
+    # property HVAC_FAN_SPEED, area ROW_2_CENTER
     source_identifier: "vhal://0x15400500/32"
+    connection_type: ON_DEMAND
+  }
+}
+sources {
+  name: "prop_hvac_ac_on"
+  data_source {
+    # property HVAC_FAN_SPEED, area ROW_1_LEFT
+    source_identifier: "vhal://0x15200505/1"
     connection_type: ON_DEMAND
   }
 }
 # Expression Node 0
 expression_nodes {
   field_leaf_node { source_name: "prop_hvac_fan_speed" field_names: "int32_values" }
+}
+# Expression Node 1
+expression_nodes {
+  # Boolean properties are represented using the first element in the `int32_values` field.
+  field_leaf_node { source_name: "prop_hvac_ac_on" field_names: "int32_values" }
 }
 metrics_report_configs {
   name: "HvacFanSpeedReport"
@@ -46,6 +64,17 @@ metrics_report_configs {
     field_assignments {
       field_name: "hvac_fan_speed"
       no_aggregation { expression_node_index: 0 }
+    }
+  }
+}
+metrics_report_configs {
+  name: "HvacAcOnReport"
+  trigger_names: "report_trigger"
+  message_builder {
+    message_type: ".aaos.sdv.telemetry.adhoc.HvacAcOnReport"
+    field_assignments {
+      field_name: "hvac_ac_on"
+      no_aggregation { expression_node_index: 1 }
     }
   }
 }
