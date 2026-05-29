@@ -124,6 +124,28 @@ class SdvQosSchedulingSampleTest(sdv_base_test.SdvBaseTestClass):
             f"Realtime speedup ratio {speedup_r}x is below the expected threshold of {self.MIN_SPEEDUP_THRESHOLD}x."
         )
 
+        # 5. Verify PolicyOffender enforcement.
+        logging.info("Waiting for PolicyOffender enforcement verification log...")
+        # Verify both the client's confirmation and the offender's specific OS error.
+        offender_error_regex = r"PolicyOffender failed to set elevated scheduling policy as expected: Operation not permitted \(os error 1\)"
+        client_confirmation_regex = r"PolicyOffender successfully failed to set elevated scheduling policy"
+
+        polling.wait_and_verify_expected_logs(
+            self.adb,
+            grep_text="PolicyOffender failed to set elevated",
+            expected_result=offender_error_regex,
+            timeout=120,
+            assert_msg="Could not find PolicyOffender OS error log (Operation not permitted) in logcat."
+        )
+
+        polling.wait_and_verify_expected_logs(
+            self.adb,
+            grep_text="PolicyOffender successfully failed",
+            expected_result=client_confirmation_regex,
+            timeout=120,
+            assert_msg="Could not find PolicyOffender client confirmation log in logcat."
+        )
+
         self.log_test_info("QoS Scheduling Performance Test completed successfully")
 
     def _get_speedup_coefficient(self, logcat_processor, regex, label):
