@@ -49,6 +49,8 @@ class SdvFWBaselineDHITwoVMTest(
 
         self.sdv_device1 = self.get_device("device1")
         self.sdv_device2 = self.get_device("device2")
+        self.sdv_device1.vm.prepare()
+        self.sdv_device2.vm.prepare()
 
     def teardown_test(self):
         # Verify both devices are responsive after every test.
@@ -84,6 +86,15 @@ class SdvFWBaselineDHITwoVMTest(
         self.verify_local_cf_instantiation(device)
 
     @parameterized.named_parameters(*_DHI_TEST_PARAMS)
+    def test_verify_hw_instantiation(self, device_tag):
+        device = self.get_device(device_tag)
+        asserts.skip_if(
+            not self.is_hw(device),
+            "This test is relevant only for HW execution.",
+        )
+        self.verify_hw_instantiation(device)
+
+    @parameterized.named_parameters(*_DHI_TEST_PARAMS)
     def test_restart_vm(self, device_tag):
         """Test that we can restart a VM."""
         device = self.get_device(device_tag)
@@ -91,6 +102,11 @@ class SdvFWBaselineDHITwoVMTest(
         asserts.skip_if(
             self.is_cf_remote(device),
             "Restart is not supported for multiVM in HO.",
+        )
+        # TODO(b/505325179): Remove skip once supported on HW.
+        asserts.skip_if(
+            self.is_hw(device),
+            "Restart is not supported on HW.",
         )
         self.verify_restart_vm(device)
 
@@ -122,6 +138,11 @@ class SdvFWBaselineDHITwoVMTest(
         asserts.skip_if(
             self.is_cf_remote(device),
             "Stop/Start is not supported for multiVM in HO.",
+        )
+        # TODO(b/505325179): Remove skip once supported on HW.
+        asserts.skip_if(
+            self.is_hw(device),
+            "Stop/Start is not supported on HW.",
         )
 
         self.verify_stop_vm(device)

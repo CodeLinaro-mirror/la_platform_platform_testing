@@ -54,6 +54,9 @@ class SdvFwBaselineDHICommon:
     def verify_local_cf_instantiation(self, device: sdv_device.SdvDevice):
         asserts.assert_equal(device.vm.implementation_info, "local CF VM")
 
+    def verify_hw_instantiation(self, device: sdv_device.SdvDevice):
+        asserts.assert_equal(device.vm.implementation_info, "hardware")
+
     def verify_stop_vm(self, device: sdv_device.SdvDevice):
         try:
             device.vm.stop()
