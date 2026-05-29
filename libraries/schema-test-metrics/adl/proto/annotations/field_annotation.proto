@@ -1,0 +1,55 @@
+//
+// Copyright (C) 2026 The Android Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//
+
+edition = "2024";
+
+package android.testmetrics.adl.proto;
+
+import "google/protobuf/descriptor.proto";
+
+option java_package = "com.google.android.testmetrics.adl.proto";
+
+extend google.protobuf.FieldOptions {
+  // Protobuf fields are already optional by default.
+  // So this annotation doesn't change the proto field's default behaviour.
+  // This annotation is used by the unit test to decide whether the field is
+  // allowed to be missing from the source data.
+  // [(optional_field) = true]: The field is allowed to be missing while
+  // testing.
+  // [(optional_field) = false]: The field is not allowed to be missing while
+  // testing.
+  bool optional_field = 85694293;
+
+  // CDD requirement of the test, formatted as <section_id>[/<requirement_id>].
+  // section_id: Dot-separated numbers (e.g., "2.5.5").
+  // requirement_id (optional): Hyphen-separated alphanumeric parts (e.g.,
+  // "C-1-2", "C-SR-1").
+  //
+  // Valid examples: "2.5.5", "7.1.1.1/C-1-2", "2.2.7.1/C-SR-1".
+  // Invalid examples:
+  // "7.1.1.1/" (missing requirement_id after slash),
+  // "/C-1-2" (missing section_id before slash),
+  // "1-2-3" (section_id is not dot-separated),
+  // "C-1-2" (requirement_id without section_id).
+  // "A.1.2" (section_id contains non-digit character).
+  //
+  // Note: This is a repeated field, so you can define multiple CDD
+  // requirements on the same field.  For example:
+  // message Test {
+  //   int32 field = 1 [(cdd) = "7.1.1.1/C-1-2", (cdd) = "7.1.1.1/C-1-3"];
+  // }
+  repeated string cdd = 49526266;
+}
