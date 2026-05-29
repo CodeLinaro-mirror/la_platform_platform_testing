@@ -22,8 +22,7 @@ import logging
 import time
 from typing import Callable
 
-from common_hw.arm_hardware_suspend_resume import SdvQnxDevice
-from common_hw.arm_hardware_suspend_resume import suspend_and_resume_device
+from common_hw import arm_hardware_suspend_resume
 from mobly import asserts
 import numpy as np
 from sdv_perfetto import perfetto_trace_processor
@@ -55,7 +54,10 @@ class BundleManagementMetricsCollectionTest(sdv_base_test.SdvBaseTestClass):
 
     def setup_class(self):
         super().setup_class()
+
         self.sdv_device = self.get_device("device1")
+        arm_hardware_suspend_resume.setup_device(self.sdv_device)
+
         self.metrics_dict = {}
 
         self.architecture = self.sdv_device.adb().prop.get(
@@ -210,9 +212,8 @@ class BundleManagementMetricsCollectionTest(sdv_base_test.SdvBaseTestClass):
     def test_collect_bundle_metrics_resume_from_ram_arm64(self):
         def reboot_suspend_to_ram_and_resume():
             self.set_and_wait_for_default_vm_state()
-            suspend_and_resume_device(
-                SdvQnxDevice(sdv_device=self.sdv_device, qnx_guest_id=1),
-                is_local_run=self.is_local_run(),
+            arm_hardware_suspend_resume.suspend_and_resume_device(
+                self.sdv_device,
             )
             self._poll_orch_dump_bundle_state(BundleState.STARTED)
 

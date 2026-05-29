@@ -18,7 +18,7 @@ import logging
 from absl.testing import parameterized
 from sdv_test_fw.test_execution import sdv_base_test, sdv_test_runner
 from cuj22_common.sdv_cuj22_base_hw import SdvCuj22BaseHW
-from common_hw.arm_hardware_suspend_resume import suspend_and_resume_devices, SdvQnxDevice
+from common_hw import arm_hardware_suspend_resume
 
 
 class SdvSampleSuspendResumeBothTest(
@@ -28,6 +28,9 @@ class SdvSampleSuspendResumeBothTest(
         super().setup_class()
 
         self.setup_cuj22_devices_hw()
+        arm_hardware_suspend_resume.setup_devices(
+            [self.sdv_device_server, self.sdv_device_client]
+        )
 
     @parameterized.named_parameters(
         {
@@ -41,20 +44,12 @@ class SdvSampleSuspendResumeBothTest(
         )
 
         self.verify_logcat_content_suspend_resume_tests()
-        suspend_and_resume_devices(
-            [
-                SdvQnxDevice(
-                    sdv_device=self.sdv_device_server,
-                    qnx_guest_id=self.SERVER_DEVICE_QNX_ID,
-                ),
-                SdvQnxDevice(
-                    sdv_device=self.sdv_device_client,
-                    qnx_guest_id=self.CLIENT_DEVICE_QNX_ID,
-                )
-            ],
-            is_local_run=self.is_local_run(),
+
+        arm_hardware_suspend_resume.suspend_and_resume_devices(
+            [self.sdv_device_server, self.sdv_device_client],
             extra_wait_in_suspend=wait_time
         )
+
         self.verify_logcat_content_suspend_resume_tests()
 
         logging.info(
