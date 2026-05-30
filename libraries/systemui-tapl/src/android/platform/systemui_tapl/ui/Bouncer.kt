@@ -231,12 +231,7 @@ class Bouncer internal constructor(private val notification: Notification?) {
             )
 
         private val LOCKSCREEN_TEXT_BOX_SELECTOR =
-            if (IS_COMPOSE_BOUNCER_ENABLED) {
-                sysuiResSelector("bouncer_text_entry")
-            } else {
-                By.res(Pattern.compile(SYSUI_PACKAGE + ":id/(pinEntry|passwordEntry)"))
-                    .focused(true)
-            }
+            By.res(Pattern.compile(SYSUI_PACKAGE + ":id/(pinEntry|passwordEntry)")).focused(true)
 
         /** The compose bouncer_text_entry isn't the same as pin_container, but close enough */
         private val PIN_CONTAINER_SELECTOR =
@@ -257,12 +252,7 @@ class Bouncer internal constructor(private val notification: Notification?) {
                 sysuiResSelector("lockPatternView")
             }
 
-        public val PASSWORD_SELECTOR =
-            if (IS_COMPOSE_BOUNCER_ENABLED) {
-                sysuiResSelector("bouncer_text_entry")
-            } else {
-                sysuiResSelector("passwordEntry")
-            }
+        public val PASSWORD_SELECTOR = sysuiResSelector("passwordEntry")
 
         public val KEYPAD_SELECTOR =
             if (IS_COMPOSE_BOUNCER_ENABLED) {
