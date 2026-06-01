@@ -31,3 +31,8 @@ java_import_host {
     name: "libandroid_build_v4_java",
     jars: ["gapic-google-cloud-ci-build-v4-java-0.0.0-SNAPSHOT-all.jar"],
 }
+
+java_import_host {
+    name: "libandroid_testresults_ants_v4_java",
+    jars: ["gapic-google-cloud-testresults-ants-v4-java-0.0.0-SNAPSHOT-all.jar"],
+}
