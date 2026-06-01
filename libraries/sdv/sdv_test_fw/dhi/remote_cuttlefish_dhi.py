@@ -136,6 +136,16 @@ class RemoteCuttlefishDHI(device_host_interaction.DeviceHostInteraction):
         # returning, so we simply need to verify the device is back online.
         self._device_goes_online_and_responds()
 
+    def checkpoint_no_silent_restart(self):
+        self.log.warning(
+            'No-silent-restart verification is not supported in Cuttlefish.'
+        )
+
+    def verify_no_silent_restart(self):
+        self.log.warning(
+            'No-silent-restart verification is not supported in Cuttlefish.'
+        )
+
     # Not implemented methods must raise an error to ensure they are not used.
     # Move methods up once supported.
     def status(self) -> device_host_interaction.VMStatus:
