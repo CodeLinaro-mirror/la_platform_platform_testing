@@ -33,25 +33,11 @@ be provided by the framework directly to allow seamless VPM testing.
 
 import dataclasses
 import logging
-from typing import List
 
-from mobly import asserts
-from sdv_test_fw.dhi import host_manager_factory
 from sdv_test_fw.verification import polling
 
 
 class SdvBaselineHwSuspendResumeMixin:
-    # ==========================================================================
-    # Helpers
-    # ==========================================================================
-
-    def _get_qvm_manager(self):
-        # Requires DHI preparation in setup_class, which takes care of
-        # initializing the host manager, common to all VMs. The framework
-        # ensures using QvmManager for HW and handles the connection and
-        # disconnection. Therefore, we only need to retrieve it to access
-        # qvm_manager functionality.
-        return host_manager_factory.get_host_manager()
 
     # ==========================================================================
     # VPM Commands
@@ -72,9 +58,9 @@ class SdvBaselineHwSuspendResumeMixin:
         logging.info("Suspend %s VM using Power Management", guest_name)
 
         # To ensure the verification of suspend resume is reliable, we update
-        # the pid of the running VM to verify it does not change after resumed.
-        qvm_manager = self._get_qvm_manager()
-        qvm_manager.update_vm_pid(guest_name)
+        # the restart checkpoint to verify it does not change after resumed.
+        # See b/484317350 for more information.
+        device.vm.checkpoint_no_silent_restart()
 
         pwm_session.send_command_and_wait_for_outputs(
             self.VEPSM_POWER_STATE.format(vpm_action="power-on"),
@@ -133,21 +119,8 @@ class SdvBaselineHwSuspendResumeMixin:
             )
             pwm_session.reconnect()
 
-        logging.info(
-            f"Verify VM has not been silently restarted to ensure the"
-            f" reliability of test"
-        )
-        qvm_manager = self._get_qvm_manager()
-        current_pid = qvm_manager.get_current_vm_pid(guest_name)
-        stored_pid = qvm_manager.get_stored_vm_pid(guest_name)
-        asserts.assert_equal(
-            current_pid,
-            stored_pid,
-            msg=(
-                f"VM {guest_name} restarted silently during the"
-                " test, so suspend resume cycle cannot be validated. See"
-                " b/484317350"
-            ),
-        )
+        # Required to detect if the VM restarted silently during suspend/resume
+        # cycle. See b/484317350 for more information.
+        device.vm.verify_no_silent_restart()
 
         logging.info("VM %s resumed successfully", guest_name)
