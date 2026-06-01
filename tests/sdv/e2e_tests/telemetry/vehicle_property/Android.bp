@@ -34,15 +34,9 @@ python_test_host {
     test_options: {
         unit_test: false,
     },
-    device_common_data: [
-        ":SdvPropertyManagerClientApp",
-    ],
     data: [
-        // keep-sorted start
         ":sdv_test_fw_device_configs",
-        "property_values.txt",
         "vehicle_property_metrics_config.textproto",
-        // keep-sorted end
     ],
     defaults: [
         "sdv_test_fw_defaults",
