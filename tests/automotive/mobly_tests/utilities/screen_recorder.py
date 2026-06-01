@@ -62,22 +62,24 @@ class Configs:
         save to path designated by AndroidDevice object.
       video_bit_rate: int, Bit rate to save screen recordings.
       video_size: tuple, Resolution to save screen recordings.
+      prefix: str, The prefix to use for the recorded video file names.
     """
 
     def __init__(self,
             output_dir: Optional[str] = None,
             video_bit_rate: Optional[int] = None,
-            video_size: Optional[tuple[int, int]] = None) -> None:
+            video_size: Optional[tuple[int, int]] = None,
+            prefix: str = 'video') -> None:
         if video_bit_rate is None:
             video_bit_rate = DEFAULT_BIT_RATE
         self.output_dir = output_dir
         self.video_bit_rate = video_bit_rate
         self.video_size = video_size
+        self.prefix = prefix
 
     def __repr__(self):
-        return 'Configs(dir={} bit_rate={} size={})'.format(self.output_dir,
-                                                            self.video_bit_rate,
-                                                            self.video_size)
+        return (f'Configs(dir={self.output_dir}, bit_rate={self.video_bit_rate}, '
+                f'size={self.video_size}, prefix={self.prefix})')
 
 
 class ScreenRecorder(base_service.BaseService):
@@ -104,6 +106,7 @@ class ScreenRecorder(base_service.BaseService):
         self._video_bit_rate = max(
                 min(configs.video_bit_rate, MAX_BIT_RATE), MIN_BIT_RATE)
         self._video_size = configs.video_size
+        self._prefix = configs.prefix
         self._proc = None
         self._proc_mutex = threading.Lock()
         self._stopped = threading.Event()
@@ -112,9 +115,11 @@ class ScreenRecorder(base_service.BaseService):
         self._output_filename = None
 
     def __repr__(self) -> str:
-        return 'ScreenRecorder(serial={} dir={} bit_rate={} size={})'.format(
-                self._device.serial, self._output_dir, self._video_bit_rate,
-                self._video_size)
+        return (
+            f'ScreenRecorder(serial={self._device.serial}, dir={self._output_dir}, '
+            f'bit_rate={self._video_bit_rate}, size={self._video_size}, '
+            f'prefix={self._prefix})'
+        )
 
     @property
     def is_alive(self) -> bool:
@@ -302,7 +307,7 @@ class ScreenRecorder(base_service.BaseService):
         Returns:
           The path on the device to store the clip.
         """
-        basename = self._device.generate_filename('video', extension_name='mp4')
+        basename = self._device.generate_filename(self._prefix, extension_name='mp4')
         self._output_filename = basename
         return str(pathlib.PurePosixPath(recording_dir, basename))
 

@@ -47,7 +47,7 @@ class BluetoothBaseTest(base_test.BaseTestClass):
         self.bt_utils = (bt_utils.BTUtils(self.discoverer, self.target))
 
         logging.info("\tRegistering Mobly ScreenRecorder service on HU and Target")
-        recorder_configs = screen_recorder.Configs()
+        recorder_configs = screen_recorder.Configs(prefix=self.__class__.__name__)
         self.discoverer.services.register('screen_recorder', screen_recorder.ScreenRecorder, recorder_configs)
         self.target.services.register('screen_recorder', screen_recorder.ScreenRecorder, recorder_configs)
 
