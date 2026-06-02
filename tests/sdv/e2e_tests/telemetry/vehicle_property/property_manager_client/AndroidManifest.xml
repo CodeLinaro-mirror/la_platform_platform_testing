@@ -20,6 +20,8 @@
 
     <!-- Permissions for standard climate controls -->
     <uses-permission android:name="android.car.permission.CONTROL_CAR_CLIMATE" />
+    <uses-permission android:name="android.car.permission.GET_CAR_VENDOR_CATEGORY_INFO" />
+    <uses-permission android:name="android.car.permission.SET_CAR_VENDOR_CATEGORY_INFO" />
 
     <application
         android:label="SDV Property Manager Client App"
