@@ -50,7 +50,7 @@ public class MemLeaksListener extends BaseCollectionListener<Long> {
         String diffOnFlagString = args.getString(DIFF_ON, "true");
         boolean diffOnFlag = Boolean.parseBoolean(diffOnFlagString.replace("\n", "").trim());
 
-        String collectAllFlagString = args.getString(COLLECT_ALL_PROCESSES, "true");
+        String collectAllFlagString = args.getString(COLLECT_ALL_PROCESSES, "false");
         boolean collectAllProcFlag =
                 Boolean.parseBoolean(collectAllFlagString.replace("\n", "").trim());
 
