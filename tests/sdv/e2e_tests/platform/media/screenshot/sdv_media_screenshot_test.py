@@ -49,9 +49,14 @@ class SdvMediaScreenshotTest(sdv_base_test.SdvBaseTestClass):
 
     def open_golden_file(self):
         GOLDEN_FILENAME = 'sdv_gl_gen_texture.png'
-        if self.user_params.get('env') == 'local':
-            return importlib.resources.files('goldens').joinpath(GOLDEN_FILENAME).open('rb')
 
+        # Try relative path directly (aligned with other tests using data artifacts)
+        golden_path = Path("goldens") / GOLDEN_FILENAME
+        if golden_path.exists():
+            logging.info(f"Found golden file at {golden_path}")
+            return open(golden_path, 'rb')
+
+        # Fallback to search in CI environment
         log_path = Path(self.sdv_device.log_path())
         test_dir = str(Path().joinpath(*log_path.parts[:3]))
         search_path = f"{test_dir}/**/{GOLDEN_FILENAME}"
