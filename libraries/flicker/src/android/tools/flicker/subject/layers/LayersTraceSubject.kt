@@ -26,7 +26,7 @@ import android.tools.flicker.subject.region.RegionTraceSubject
 import android.tools.function.AssertionPredicate
 import android.tools.io.Reader
 import android.tools.traces.component.ComponentNameMatcher
-import android.tools.traces.component.IComponentMatcher
+import android.tools.traces.component.ILayerMatcher
 import android.tools.traces.component.IComponentNameMatcher
 import android.tools.traces.component.SurfaceViewBackgroundMatcher
 import android.tools.traces.region.RegionTrace
@@ -159,7 +159,7 @@ constructor(
 
     /** Checks that all visible layers are shown for more than one consecutive entry */
     fun visibleLayersShownMoreThanOneConsecutiveEntry(
-        ignoreLayers: List<IComponentMatcher> = VISIBLE_FOR_MORE_THAN_ONE_ENTRY_IGNORE_LAYERS
+        ignoreLayers: List<ILayerMatcher> = VISIBLE_FOR_MORE_THAN_ONE_ENTRY_IGNORE_LAYERS
     ): LayersTraceSubject = apply {
         if (subjects.isEmpty()) {
             return@apply
@@ -218,11 +218,11 @@ constructor(
     }
 
     /** {@inheritDoc} */
-    override fun notContains(componentMatcher: IComponentMatcher): LayersTraceSubject =
+    override fun notContains(componentMatcher: ILayerMatcher): LayersTraceSubject =
         notContains(componentMatcher, isOptional = false)
 
     /** See [notContains] */
-    fun notContains(componentMatcher: IComponentMatcher, isOptional: Boolean): LayersTraceSubject =
+    fun notContains(componentMatcher: ILayerMatcher, isOptional: Boolean): LayersTraceSubject =
         apply {
             addAssertion("notContains(${componentMatcher.toLayerIdentifier()})", isOptional) {
                 it.notContains(componentMatcher)
@@ -230,11 +230,11 @@ constructor(
         }
 
     /** {@inheritDoc} */
-    override fun contains(componentMatcher: IComponentMatcher): LayersTraceSubject =
+    override fun contains(componentMatcher: ILayerMatcher): LayersTraceSubject =
         contains(componentMatcher, isOptional = false)
 
     /** See [contains] */
-    fun contains(componentMatcher: IComponentMatcher, isOptional: Boolean): LayersTraceSubject =
+    fun contains(componentMatcher: ILayerMatcher, isOptional: Boolean): LayersTraceSubject =
         apply {
             addAssertion("contains(${componentMatcher.toLayerIdentifier()})", isOptional) {
                 it.contains(componentMatcher)
@@ -242,11 +242,11 @@ constructor(
         }
 
     /** {@inheritDoc} */
-    override fun isVisible(componentMatcher: IComponentMatcher): LayersTraceSubject =
+    override fun isVisible(componentMatcher: ILayerMatcher): LayersTraceSubject =
         isVisible(componentMatcher, isOptional = false)
 
     /** See [isVisible] */
-    fun isVisible(componentMatcher: IComponentMatcher, isOptional: Boolean): LayersTraceSubject =
+    fun isVisible(componentMatcher: ILayerMatcher, isOptional: Boolean): LayersTraceSubject =
         apply {
             addAssertion("isVisible(${componentMatcher.toLayerIdentifier()})", isOptional) {
                 it.isVisible(componentMatcher)
@@ -255,13 +255,13 @@ constructor(
 
     /** {@inheritDoc} */
     override fun isInvisible(
-        componentMatcher: IComponentMatcher,
+        componentMatcher: ILayerMatcher,
         mustExist: Boolean,
     ): LayersTraceSubject = isInvisible(componentMatcher, mustExist, isOptional = false)
 
     /** See [isInvisible] */
     fun isInvisible(
-        componentMatcher: IComponentMatcher,
+        componentMatcher: ILayerMatcher,
         mustExist: Boolean = false,
         isOptional: Boolean,
     ): LayersTraceSubject = apply {
@@ -271,12 +271,12 @@ constructor(
     }
 
     /** {@inheritDoc} */
-    override fun isOccluded(componentMatcher: IComponentMatcher): LayersTraceSubject = apply {
+    override fun isOccluded(componentMatcher: ILayerMatcher): LayersTraceSubject = apply {
         isOccluded(componentMatcher, isOptional = false)
     }
 
     /** See [isOccluded] */
-    fun isOccluded(componentMatcher: IComponentMatcher, isOptional: Boolean): LayersTraceSubject =
+    fun isOccluded(componentMatcher: ILayerMatcher, isOptional: Boolean): LayersTraceSubject =
         apply {
             addAssertion("isOccluded(${componentMatcher.toLayerIdentifier()})", isOptional) {
                 it.isOccluded(componentMatcher)
@@ -289,21 +289,21 @@ constructor(
     ): LayersTraceSubject = isSplashScreenVisibleFor(componentMatcher, isOptional = false)
 
     /** {@inheritDoc} */
-    override fun hasColor(componentMatcher: IComponentMatcher): LayersTraceSubject = apply {
+    override fun hasColor(componentMatcher: ILayerMatcher): LayersTraceSubject = apply {
         addAssertion("hasColor(${componentMatcher.toLayerIdentifier()})") {
             it.hasColor(componentMatcher)
         }
     }
 
     /** {@inheritDoc} */
-    override fun hasNoColor(componentMatcher: IComponentMatcher): LayersTraceSubject = apply {
+    override fun hasNoColor(componentMatcher: ILayerMatcher): LayersTraceSubject = apply {
         addAssertion("hasNoColor(${componentMatcher.toLayerIdentifier()})") {
             it.hasNoColor(componentMatcher)
         }
     }
 
     /** {@inheritDoc} */
-    override fun hasRoundedCorners(componentMatcher: IComponentMatcher): LayersTraceSubject =
+    override fun hasRoundedCorners(componentMatcher: ILayerMatcher): LayersTraceSubject =
         apply {
             addAssertion("hasRoundedCorners(${componentMatcher.toLayerIdentifier()})") {
                 it.hasRoundedCorners(componentMatcher)
@@ -311,7 +311,7 @@ constructor(
         }
 
     /** {@inheritDoc} */
-    override fun hasNoRoundedCorners(componentMatcher: IComponentMatcher): LayersTraceSubject =
+    override fun hasNoRoundedCorners(componentMatcher: ILayerMatcher): LayersTraceSubject =
         apply {
             addAssertion("hasNoRoundedCorners(${componentMatcher.toLayerIdentifier()})") {
                 it.hasNoRoundedCorners(componentMatcher)
@@ -336,12 +336,12 @@ constructor(
         visibleRegion(componentMatcher = null, useCompositionEngineRegionOnly = false)
 
     /** See [visibleRegion] */
-    fun visibleRegion(componentMatcher: IComponentMatcher?): RegionTraceSubject =
+    fun visibleRegion(componentMatcher: ILayerMatcher?): RegionTraceSubject =
         visibleRegion(componentMatcher, useCompositionEngineRegionOnly = false)
 
     /** {@inheritDoc} */
     override fun visibleRegion(
-        componentMatcher: IComponentMatcher?,
+        componentMatcher: ILayerMatcher?,
         useCompositionEngineRegionOnly: Boolean,
     ): RegionTraceSubject {
         val regionTrace =
@@ -386,7 +386,7 @@ constructor(
         hasFrameSequence(ComponentNameMatcher("", name), frameNumbers)
 
     fun hasFrameSequence(
-        componentMatcher: IComponentMatcher,
+        componentMatcher: ILayerMatcher,
         frameNumbers: Iterable<Long>,
     ): LayersTraceSubject = apply {
         val firstFrame = frameNumbers.first()
@@ -450,7 +450,7 @@ constructor(
 
     companion object {
         @JvmField
-        val VISIBLE_FOR_MORE_THAN_ONE_ENTRY_IGNORE_LAYERS =
+        val VISIBLE_FOR_MORE_THAN_ONE_ENTRY_IGNORE_LAYERS: List<ILayerMatcher> =
             listOf(
                 ComponentNameMatcher.SPLASH_SCREEN,
                 ComponentNameMatcher.SNAPSHOT,

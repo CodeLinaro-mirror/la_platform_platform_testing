@@ -87,6 +87,14 @@ data class ComponentName(override val packageName: String, override val classNam
         return result
     }
 
+    internal fun toShortLayerName(): String {
+        var result = this.toShortWindowName()
+        if (result.contains("/") && !result.contains("#")) {
+            result = "$result#"
+        }
+        return result
+    }
+
     private fun appendShortString(sb: StringBuilder, packageName: String, className: String) {
         sb.append(packageName).append('/')
         appendShortClassName(sb, packageName, className)

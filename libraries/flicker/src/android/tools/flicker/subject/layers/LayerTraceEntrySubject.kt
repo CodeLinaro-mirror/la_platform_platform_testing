@@ -31,7 +31,7 @@ import android.tools.function.AssertionPredicate
 import android.tools.io.Reader
 import android.tools.traces.component.ComponentNameMatcher
 import android.tools.traces.component.ComponentSplashScreenMatcher
-import android.tools.traces.component.IComponentMatcher
+import android.tools.traces.component.ILayerMatcher
 import android.tools.traces.component.IComponentNameMatcher
 import android.tools.traces.surfaceflinger.Layer
 import android.tools.traces.surfaceflinger.LayerTraceEntry
@@ -110,12 +110,12 @@ constructor(
         visibleRegion(componentMatcher = null, useCompositionEngineRegionOnly = true)
 
     /** See [visibleRegion] */
-    fun visibleRegion(componentMatcher: IComponentMatcher): RegionSubject =
+    fun visibleRegion(componentMatcher: ILayerMatcher): RegionSubject =
         visibleRegion(componentMatcher, useCompositionEngineRegionOnly = true)
 
     /** {@inheritDoc} */
     override fun visibleRegion(
-        componentMatcher: IComponentMatcher?,
+        componentMatcher: ILayerMatcher?,
         useCompositionEngineRegionOnly: Boolean,
     ): RegionSubject {
         val selectedLayers =
@@ -152,7 +152,7 @@ constructor(
     }
 
     /** {@inheritDoc} */
-    override fun contains(componentMatcher: IComponentMatcher): LayerTraceEntrySubject = apply {
+    override fun contains(componentMatcher: ILayerMatcher): LayerTraceEntrySubject = apply {
         val layers = entry.getLayersForDisplay(displayId)
         if (!componentMatcher.layerMatchesAnyOf(layers)) {
             val errorMsgBuilder =
@@ -166,7 +166,7 @@ constructor(
     }
 
     /** {@inheritDoc} */
-    override fun notContains(componentMatcher: IComponentMatcher): LayerTraceEntrySubject = apply {
+    override fun notContains(componentMatcher: ILayerMatcher): LayerTraceEntrySubject = apply {
         val layers = subjects.map { it.layer }
         val foundElements = componentMatcher.filterLayers(layers)
 
@@ -183,7 +183,7 @@ constructor(
     }
 
     /** {@inheritDoc} */
-    override fun isVisible(componentMatcher: IComponentMatcher): LayerTraceEntrySubject = apply {
+    override fun isVisible(componentMatcher: ILayerMatcher): LayerTraceEntrySubject = apply {
         contains(componentMatcher)
         val layers = subjects.map { it.layer }
         val matchedLayers = componentMatcher.filterLayers(layers)
@@ -225,7 +225,7 @@ constructor(
 
     /** {@inheritDoc} */
     override fun isInvisible(
-        componentMatcher: IComponentMatcher,
+        componentMatcher: ILayerMatcher,
         mustExist: Boolean,
     ): LayerTraceEntrySubject = apply {
         if (mustExist) {
@@ -273,7 +273,7 @@ constructor(
     }
 
     /** {@inheritDoc} */
-    override fun isOccluded(componentMatcher: IComponentMatcher): LayerTraceEntrySubject = apply {
+    override fun isOccluded(componentMatcher: ILayerMatcher): LayerTraceEntrySubject = apply {
         contains(componentMatcher)
         val layers = subjects.map { it.layer }
         val hasOccludedComponent =
@@ -345,7 +345,7 @@ constructor(
     }
 
     /** {@inheritDoc} */
-    override fun hasColor(componentMatcher: IComponentMatcher): LayerTraceEntrySubject = apply {
+    override fun hasColor(componentMatcher: ILayerMatcher): LayerTraceEntrySubject = apply {
         contains(componentMatcher)
 
         val targets = componentMatcher.filterLayers(subjects.map { it.layer })
@@ -362,7 +362,7 @@ constructor(
     }
 
     /** {@inheritDoc} */
-    override fun hasNoColor(componentMatcher: IComponentMatcher): LayerTraceEntrySubject = apply {
+    override fun hasNoColor(componentMatcher: ILayerMatcher): LayerTraceEntrySubject = apply {
         val targets = componentMatcher.filterLayers(subjects.map { it.layer })
         val hasNoLayerColor = targets.all { it.color.isEmpty() }
 
@@ -388,7 +388,7 @@ constructor(
     }
 
     /** {@inheritDoc} */
-    override fun hasRoundedCorners(componentMatcher: IComponentMatcher): LayerTraceEntrySubject =
+    override fun hasRoundedCorners(componentMatcher: ILayerMatcher): LayerTraceEntrySubject =
         apply {
             contains(componentMatcher)
 
@@ -409,7 +409,7 @@ constructor(
         }
 
     /** {@inheritDoc} */
-    override fun hasNoRoundedCorners(componentMatcher: IComponentMatcher): LayerTraceEntrySubject =
+    override fun hasNoRoundedCorners(componentMatcher: ILayerMatcher): LayerTraceEntrySubject =
         apply {
             contains(componentMatcher)
 
@@ -430,7 +430,7 @@ constructor(
         }
 
     /** See [layer] */
-    fun layer(componentMatcher: IComponentMatcher): LayerSubject? {
+    fun layer(componentMatcher: ILayerMatcher): LayerSubject? {
         return layer { componentMatcher.layerMatchesAnyOf(it) }
     }
 
@@ -458,7 +458,7 @@ constructor(
      * @return ancestor [LayerSubject] that matches the [predicate] or `null` if not found
      */
     fun findAncestorLayer(
-        componentMatcher: IComponentMatcher,
+        componentMatcher: ILayerMatcher,
         predicate: Predicate<Layer>,
     ): LayerSubject? {
         val layerSubject = layer(componentMatcher) ?: return null

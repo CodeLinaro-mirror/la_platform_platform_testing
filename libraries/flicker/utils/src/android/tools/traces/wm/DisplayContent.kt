@@ -19,7 +19,7 @@ package android.tools.traces.wm
 import android.graphics.Rect
 import android.tools.PlatformConsts
 import android.tools.Rotation
-import android.tools.traces.component.IComponentMatcher
+import android.tools.traces.component.IWindowMatcher
 import android.tools.traces.wm.Utils.collectDescendants
 import kotlin.math.min
 
@@ -90,14 +90,14 @@ class DisplayContent(
      * @param componentMatcher Components to search
      * @return if [componentMatcher] matches any activity
      */
-    fun containsActivity(componentMatcher: IComponentMatcher): Boolean =
+    fun containsActivity(componentMatcher: IWindowMatcher): Boolean =
         rootTasks.any { it.containsActivity(componentMatcher) }
 
     /**
      * @param componentMatcher Components to search
      * @return THe [DisplayArea] matching [componentMatcher], or null if none matches
      */
-    fun getTaskDisplayArea(componentMatcher: IComponentMatcher): DisplayArea? {
+    fun getTaskDisplayArea(componentMatcher: IWindowMatcher): DisplayArea? {
         val taskDisplayAreas =
             this.collectDescendants<DisplayArea> { it.isTaskDisplayArea }
                 .filter { it.containsActivity(componentMatcher) }

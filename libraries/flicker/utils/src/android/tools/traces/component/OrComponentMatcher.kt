@@ -21,6 +21,62 @@ import android.tools.traces.wm.Activity
 import android.tools.traces.wm.WindowContainer
 import java.util.function.Predicate
 
+class OrLayerMatcher(private val componentMatchers: Collection<ILayerMatcher>) : ILayerMatcher {
+    /** {@inheritDoc} */
+    override fun layerMatchesAnyOf(layer: Layer): Boolean {
+        return componentMatchers.any { it.layerMatchesAnyOf(layer) }
+    }
+
+    /** {@inheritDoc} */
+    override fun layerMatchesAnyOf(layers: Collection<Layer>): Boolean {
+        return componentMatchers.any { it.layerMatchesAnyOf(layers) }
+    }
+
+    /** {@inheritDoc} */
+    override fun check(
+        layers: Collection<Layer>,
+        condition: Predicate<Collection<Layer>>,
+    ): Boolean {
+        return componentMatchers.any { oredComponent ->
+            oredComponent.check(layers) { condition.test(it) }
+        }
+    }
+
+    /** {@inheritDoc} */
+    override fun toLayerIdentifier(): String =
+        componentMatchers.joinToString(" or ") { it.toLayerIdentifier() }
+}
+
+class OrWindowMatcher(private val componentMatchers: Collection<IWindowMatcher>) : IWindowMatcher {
+    /** {@inheritDoc} */
+    override fun windowMatchesAnyOf(window: WindowContainer): Boolean {
+        return componentMatchers.any { it.windowMatchesAnyOf(window) }
+    }
+
+    /** {@inheritDoc} */
+    override fun windowMatchesAnyOf(windows: Collection<WindowContainer>): Boolean {
+        return componentMatchers.any { it.windowMatchesAnyOf(windows) }
+    }
+
+    /** {@inheritDoc} */
+    override fun activityMatchesAnyOf(activity: Activity): Boolean {
+        return componentMatchers.any { it.activityMatchesAnyOf(activity) }
+    }
+
+    /** {@inheritDoc} */
+    override fun activityMatchesAnyOf(activities: Collection<Activity>): Boolean {
+        return componentMatchers.any { it.activityMatchesAnyOf(activities) }
+    }
+
+    /** {@inheritDoc} */
+    override fun toActivityIdentifier(): String =
+        componentMatchers.joinToString(" or ") { it.toActivityIdentifier() }
+
+    /** {@inheritDoc} */
+    override fun toWindowIdentifier(): String =
+        componentMatchers.joinToString(" or ") { it.toWindowIdentifier() }
+}
+
 class OrComponentMatcher(private val componentMatchers: Collection<IComponentMatcher>) :
     IComponentMatcher {
 

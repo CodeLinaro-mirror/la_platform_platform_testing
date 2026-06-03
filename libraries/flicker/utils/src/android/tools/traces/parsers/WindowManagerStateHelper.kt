@@ -41,6 +41,8 @@ import android.tools.traces.component.ComponentNameMatcher.Companion.SPLASH_SCRE
 import android.tools.traces.component.ComponentNameMatcher.Companion.SPLIT_DIVIDER
 import android.tools.traces.component.ComponentNameMatcher.Companion.TRANSITION_SNAPSHOT
 import android.tools.traces.component.IComponentMatcher
+import android.tools.traces.component.ILayerMatcher
+import android.tools.traces.component.IWindowMatcher
 import android.tools.traces.getCurrentStateDump
 import android.tools.traces.surfaceflinger.LayerTraceEntry
 import android.tools.traces.surfaceflinger.LayersTrace
@@ -97,7 +99,7 @@ constructor(
      * @return a [WindowState] from the current device state matching [componentMatcher], or null
      *   otherwise
      */
-    fun getWindow(componentMatcher: IComponentMatcher): WindowState? {
+    fun getWindow(componentMatcher: IWindowMatcher): WindowState? {
         return this.currentState.wmState.windowStates.firstOrNull {
             componentMatcher.windowMatchesAnyOf(it)
         }
@@ -107,7 +109,7 @@ constructor(
      * @param componentMatcher Components to search
      * @return The frame [Region] a [WindowState] matching [componentMatcher]
      */
-    fun getWindowRegion(componentMatcher: IComponentMatcher): Region =
+    fun getWindowRegion(componentMatcher: IWindowMatcher): Region =
         getWindow(componentMatcher)?.frameRegion ?: Region()
 
     /** Factory function to create a new [StateSyncBuilder] object from a state helper */
@@ -243,7 +245,7 @@ constructor(
          */
         @JvmOverloads
         fun withFullScreenAppGone(
-            componentMatcher: IComponentMatcher,
+            componentMatcher: IWindowMatcher,
             displayId: Int = Display.DEFAULT_DISPLAY,
         ) =
             withAppTransitionIdle(displayId)
@@ -345,7 +347,7 @@ constructor(
          * @param componentMatcher Components to search
          * @param activityStates expected activity states
          */
-        fun withActivityState(componentMatcher: IComponentMatcher, vararg activityStates: String) =
+        fun withActivityState(componentMatcher: IWindowMatcher, vararg activityStates: String) =
             add(
                 Condition(
                     "state of ${componentMatcher.toActivityIdentifier()} to be any of " +
@@ -375,7 +377,7 @@ constructor(
          */
         @JvmOverloads
         fun withActivityRemoved(
-            componentMatcher: IComponentMatcher,
+            componentMatcher: IWindowMatcher,
             displayId: Int = Display.DEFAULT_DISPLAY,
         ) =
             withAppTransitionIdle(displayId)
@@ -439,7 +441,7 @@ constructor(
          *
          * @param componentMatcher Components to search
          */
-        fun withLayerVisible(componentMatcher: IComponentMatcher) =
+        fun withLayerVisible(componentMatcher: ILayerMatcher) =
             add(ConditionsFactory.isLayerVisible(componentMatcher))
 
         /**
@@ -450,7 +452,7 @@ constructor(
          * @param compareFn custom comparator to compare `visibleRegion` vs `expectedRegion`
          */
         fun withSurfaceMatchingVisibleRegion(
-            componentMatcher: IComponentMatcher,
+            componentMatcher: ILayerMatcher,
             expectedRegion: Region,
             compareFn: (Region, Region) -> Boolean = { surfaceRegion, expected ->
                 surfaceRegion == expected
@@ -557,7 +559,7 @@ constructor(
         /** Waits until the given app is the top visible app window. */
         @JvmOverloads
         fun withTopVisibleApp(
-            componentMatcher: IComponentMatcher,
+            componentMatcher: IWindowMatcher,
             displayId: Int? = null,
         ): StateSyncBuilder {
             return add(
@@ -575,11 +577,11 @@ constructor(
          * in order.
          *
          * This function verifies that the top visible app windows (`wmState.visibleAppWindows`)
-         * match the provided `IComponentMatcher` instances in the order they are specified. It
+         * match the provided `IWindowMatcher` instances in the order they are specified. It
          * ensures there are enough visible windows and that each window matches its corresponding
          * matcher.
          */
-        fun withTopVisibleApps(vararg matchers: IComponentMatcher): StateSyncBuilder =
+        fun withTopVisibleApps(vararg matchers: IWindowMatcher): StateSyncBuilder =
             withTopVisibleApps(*matchers, displayId = null)
 
         /**
@@ -587,11 +589,11 @@ constructor(
          * in order on a specific display.
          *
          * This function verifies that the top visible app windows match the provided
-         * `IComponentMatcher` instances in the order they are specified. It ensures there are
+         * `IWindowMatcher` instances in the order they are specified. It ensures there are
          * enough visible windows and that each window matches its corresponding matcher.
          */
         fun withTopVisibleApps(
-            vararg matchers: IComponentMatcher,
+            vararg matchers: IWindowMatcher,
             displayId: Int? = null,
         ): StateSyncBuilder {
             return add("withTopVisibleApps[display=$displayId]") {
@@ -647,7 +649,7 @@ constructor(
                 }
             }
 
-        fun withFullScreenAppCondition(componentMatcher: IComponentMatcher, displayId: Int) =
+        fun withFullScreenAppCondition(componentMatcher: IWindowMatcher, displayId: Int) =
             waitForValidStateCondition(
                 WaitForValidActivityState.Builder(componentMatcher)
                     .setWindowingMode(WindowConfiguration.WINDOWING_MODE_FULLSCREEN)
@@ -656,7 +658,7 @@ constructor(
                     .build()
             )
 
-        fun withFreeformAppCondition(componentMatcher: IComponentMatcher, displayId: Int) =
+        fun withFreeformAppCondition(componentMatcher: IWindowMatcher, displayId: Int) =
             waitForValidStateCondition(
                 WaitForValidActivityState.Builder(componentMatcher)
                     .setWindowingMode(WindowConfiguration.WINDOWING_MODE_FREEFORM)
