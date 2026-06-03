@@ -16,6 +16,7 @@ import unittest
 from unittest import mock
 
 from sdv_test_fw.device import sdv_info
+from sdv_test_fw.device import sdv_property
 
 
 class SdvDeviceTagTests(unittest.TestCase):
@@ -49,16 +50,16 @@ class SdvTargetTests(unittest.TestCase):
 
 class SdvVmTests(unittest.TestCase):
 
-    def test_cf_from_flavor(self):
-        device_flavor = "sdv_core_cf-userdebug"
-
-        result = sdv_info.SdvVm.from_flavor(device_flavor)
+    def test_cf_from_hw_lab_when_empty(self):
+        result = sdv_info.SdvVm.from_hw_lab("")
         self.assertEqual(result, sdv_info.SdvVm.CF)
 
-    def test_hw_from_flavor(self):
-        device_flavor = "sdv_core_arm64-userdebug"
+    def test_cf_from_hw_lab_when_false(self):
+        result = sdv_info.SdvVm.from_hw_lab("false")
+        self.assertEqual(result, sdv_info.SdvVm.CF)
 
-        result = sdv_info.SdvVm.from_flavor(device_flavor)
+    def test_hw_from_hw_lab(self):
+        result = sdv_info.SdvVm.from_hw_lab("true")
         self.assertEqual(result, sdv_info.SdvVm.HW)
 
 
@@ -69,18 +70,19 @@ class SdvInfoProperties(unittest.TestCase):
     def setUp(self):
         super().setUp()
         mock_adb_device = mock.MagicMock()
-        # Provide a valid internal call to
-        # adb_device.prop.get(SdvDeviceProperty.BUILD_FLAVOR) as it allows to
-        # complete the initialization without errors. Instance is also set with
-        # prop.get but it is set directly. We are overriding the members in each
-        # test with default valid values so the prop result does not matter.
-        mock_adb_device.prop.get.return_value = "sdv_core_cf-userdebug"
+        # Explicitly mock each queried property so constructor initializes cleanly.
+        mock_adb_device.prop.get.side_effect = lambda prop: {
+            sdv_property.SdvDeviceProperty.BUILD_FLAVOR: (
+                "sdv_core_cf-userdebug"
+            ),
+            sdv_property.SdvDeviceProperty.HW_LAB: "false",
+            sdv_property.SdvDeviceProperty.INSTANCE_NAME: "instance1",
+        }.get(prop, "")
         mock_adb_device.get_device_serial.return_value = "192.168.1.100:5555"
         self.info = sdv_info.SdvInfo(mock_adb_device)
         self.set_info_members()
 
     def set_info_members(self, target=DEFAULT_TARGET, vm=DEFAULT_VM):
-        self.info.instance_name = "instance1"
         self.info._target = target
         self.info._vm = vm
 

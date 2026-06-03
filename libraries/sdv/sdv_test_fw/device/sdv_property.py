@@ -34,6 +34,8 @@ class SdvDeviceProperty(enum.Enum):
     HEALTH_MONITOR_AGENT_STARTUP_TIMEOUT_SEC = (
         "ro.boot.sdv.health_monitor.agent_startup_timeout_sec"
     )
+    HW_LAB = "ro.boot.sdv.hw_lab"
+    HYPERVISOR = "ro.boot.sdv.hypervisor"
     IGNORE_AVB_STATE = "ro.boot.sdv.ignore_avb_state"
     INIT_OPEN_DICE_SAMPLE_FILE = "ro.boot.sdv.init_open_dice.sample_file"
     INSTANCE_NAME = "ro.boot.sdv.instance_name"
@@ -74,8 +76,8 @@ class SdvProperty:
         Args:
             sdv_property (SdvDeviceProperty): The specific device property to
               update.
-            value (str): The value to set the property to. If
-            empty string, system property is cleared.
+            value (str): The value to set the property to. If empty string,
+              system property is cleared.
 
         Raises:
             Exception:
@@ -110,13 +112,13 @@ class SdvProperty:
         Returns:
             str: The value of the property. Empty string if property does
             not exist, or is empty.
-
         """
         # adb.getprop returns None both if property does not exist, or
         # if it is empty.
         value = self._device.adb.getprop(sdv_property.value)
         self._device.log.info(
-            f"Device system property: {sdv_property.value} = '{value}'")
+            f"Device system property: {sdv_property.value} = '{value}'"
+        )
 
         if not value:
             value = ""
@@ -125,6 +127,7 @@ class SdvProperty:
 
     def clear(self, sdv_property: SdvDeviceProperty) -> str:
         """Clears the value of an Android device property.
+
         Args:
             sdv_property (SdvDeviceProperty): Property to be cleared.
         """
@@ -133,4 +136,4 @@ class SdvProperty:
             f"Clearing device system property: {sdv_property.value}"
         )
 
-        self._device.adb.shell(f"setprop {sdv_property.value} \"\"")
+        self._device.adb.shell(f'setprop {sdv_property.value} ""')

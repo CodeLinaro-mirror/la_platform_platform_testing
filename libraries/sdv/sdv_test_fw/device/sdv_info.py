@@ -68,15 +68,12 @@ class SdvVm(enum.Enum):
     HW = 'HW VM'
 
     @classmethod
-    def from_flavor(cls, device_flavor: str) -> 'SdvVm':
-        # The flavor property for CF VMs contains _cf while for hardware there is
-        # no relevant information. We assume that if it is not cuttlefish, it is
-        # hardware
-        # e.g. CF: sdv_core_cf-userdebug
-        # e.g. HW: sdv_core_arm64-userdebug
-        if '_cf' in device_flavor:
-            return cls.CF
-        return cls.HW
+    def from_hw_lab(cls, hw_lab_prop: str) -> 'SdvVm':
+        # If ro.boot.sdv.hw_lab is 'true', it is hardware.
+        # Otherwise (absent, empty, 'false'), it defaults to Cuttlefish (CF).
+        if hw_lab_prop == 'true':
+            return cls.HW
+        return cls.CF
 
 
 class SdvInfo:
@@ -109,7 +106,10 @@ class SdvInfo:
             sdv_property.SdvDeviceProperty.BUILD_FLAVOR
         )
         self._target = SdvTarget.from_flavor(device_flavor)
-        self._vm = SdvVm.from_flavor(device_flavor)
+
+        # Retrieve hw_lab property to determine the VM architecture
+        hw_lab = adb_device.prop.get(sdv_property.SdvDeviceProperty.HW_LAB)
+        self._vm = SdvVm.from_hw_lab(hw_lab)
 
     @property
     def device_tag(self) -> str:
