@@ -157,3 +157,13 @@ class LocalCuttlefishDHI(device_host_interaction.DeviceHostInteraction):
         # We need to wait until the device is responsive to wake up if it was
         # sleeping.
         self._device_goes_online_and_responds()
+
+    def checkpoint_no_silent_restart(self):
+        self.log.warning(
+            'No-silent-restart verification is not supported in Cuttlefish.'
+        )
+
+    def verify_no_silent_restart(self):
+        self.log.warning(
+            'No-silent-restart verification is not supported in Cuttlefish.'
+        )

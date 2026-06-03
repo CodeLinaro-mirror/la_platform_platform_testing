@@ -123,6 +123,36 @@ class HardwareDHI(device_host_interaction.DeviceHostInteraction):
         self._device_wakes_up()
         # TODO(b/512371678): Call also _device_goes_online_and_responds()
 
+    def checkpoint_no_silent_restart(self):
+        self.log.info('Updating VM checkpoint.')
+        try:
+            self._host_manager.update_vm_pid(self._device_info.qvm_guest_name)
+        except qvm_manager.QvmManagerError as e:
+            raise device_host_interaction.DeviceHostInteractionError(
+                f'Failed to set checkpoint for no silent restart check: {e}'
+            ) from e
+
+    def verify_no_silent_restart(self):
+        self.log.info('Verifying VM has not been silently restarted.')
+        try:
+            current_pid = self._host_manager.get_current_vm_pid(
+                self._device_info.qvm_guest_name
+            )
+            stored_pid = self._host_manager.get_stored_vm_pid(
+                self._device_info.qvm_guest_name
+            )
+
+            if current_pid != stored_pid:
+                raise device_host_interaction.DeviceHostInteractionError(
+                    f'VM {self._device_info.qvm_guest_name} restarted silently.'
+                    f' VM process PID changed from {stored_pid} to'
+                    f' {current_pid}.'
+                )
+        except qvm_manager.QvmManagerError as e:
+            raise device_host_interaction.DeviceHostInteractionError(
+                f'Failed to verify VM has not been silently restarted: {e}'
+            ) from e
+
     # Not implemented methods must raise an error to ensure they are not used.
     # Move methods up once supported.
     def stop(self):

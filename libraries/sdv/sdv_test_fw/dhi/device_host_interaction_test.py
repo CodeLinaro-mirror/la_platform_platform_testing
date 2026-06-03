@@ -93,6 +93,12 @@ class DhiBaseLogicTest(unittest.TestCase):
         def powerbtn(self):
             pass
 
+        def checkpoint_no_silent_restart(self):
+            pass
+
+        def verify_no_silent_restart(self):
+            pass
+
     def setUp(self):
         self.dhi = self.MockDHI()
 
@@ -308,6 +314,48 @@ class HardwareTest(DhiTestCase):
             self.implemented_methods, qvm_manager.QvmManagerError('test error')
         )
 
+    def test_checkpoint_no_silent_restart_success(self):
+        self.dhi.checkpoint_no_silent_restart()
+        self.mock_host_manager.update_vm_pid.assert_called_once_with('sdv-1')
+
+    def test_checkpoint_no_silent_restart_raises_error_on_qvm_error(self):
+        self.mock_host_manager.update_vm_pid.side_effect = (
+            qvm_manager.QvmManagerError('test error')
+        )
+        with self.assertRaises(
+            device_host_interaction.DeviceHostInteractionError
+        ):
+            self.dhi.checkpoint_no_silent_restart()
+
+    def test_verify_no_silent_restart_success(self):
+        self.mock_host_manager.get_current_vm_pid.return_value = '1234'
+        self.mock_host_manager.get_stored_vm_pid.return_value = '1234'
+        self.dhi.verify_no_silent_restart()
+        self.mock_host_manager.get_current_vm_pid.assert_called_once_with(
+            'sdv-1'
+        )
+        self.mock_host_manager.get_stored_vm_pid.assert_called_once_with(
+            'sdv-1'
+        )
+
+    def test_verify_no_silent_restart_failure(self):
+        self.mock_host_manager.get_current_vm_pid.return_value = '5678'
+        self.mock_host_manager.get_stored_vm_pid.return_value = '1234'
+        with self.assertRaisesRegex(
+            device_host_interaction.DeviceHostInteractionError,
+            'VM sdv-1 restarted silently.',
+        ):
+            self.dhi.verify_no_silent_restart()
+
+    def test_verify_no_silent_restart_raises_error_on_qvm_error(self):
+        self.mock_host_manager.get_current_vm_pid.side_effect = (
+            qvm_manager.QvmManagerError('test error')
+        )
+        with self.assertRaises(
+            device_host_interaction.DeviceHostInteractionError
+        ):
+            self.dhi.verify_no_silent_restart()
+
     def test_device_wakes_up_success(self):
         with mock.patch.object(self.dhi, 'is_running', return_value=True):
             self.dhi._device_wakes_up()
@@ -403,6 +451,20 @@ class LocalCuttlefishTest(DhiTestCase):
             self.implemented_methods, cvd.CvdError('test error')
         )
 
+    def test_checkpoint_no_silent_restart_logs_warning(self):
+        with mock.patch.object(self.dhi.log, 'warning') as mock_warning:
+            self.dhi.checkpoint_no_silent_restart()
+            mock_warning.assert_called_once_with(
+                'No-silent-restart verification is not supported in Cuttlefish.'
+            )
+
+    def test_verify_no_silent_restart_logs_warning(self):
+        with mock.patch.object(self.dhi.log, 'warning') as mock_warning:
+            self.dhi.verify_no_silent_restart()
+            mock_warning.assert_called_once_with(
+                'No-silent-restart verification is not supported in Cuttlefish.'
+            )
+
 
 class RemoteCuttlefishTest(DhiTestCase):
 
@@ -449,6 +511,20 @@ class RemoteCuttlefishTest(DhiTestCase):
             self.implemented_methods,
             host_orchestrator.HostOrchestratorError('test error'),
         )
+
+    def test_checkpoint_no_silent_restart_logs_warning(self):
+        with mock.patch.object(self.dhi.log, 'warning') as mock_warning:
+            self.dhi.checkpoint_no_silent_restart()
+            mock_warning.assert_called_once_with(
+                'No-silent-restart verification is not supported in Cuttlefish.'
+            )
+
+    def test_verify_no_silent_restart_logs_warning(self):
+        with mock.patch.object(self.dhi.log, 'warning') as mock_warning:
+            self.dhi.verify_no_silent_restart()
+            mock_warning.assert_called_once_with(
+                'No-silent-restart verification is not supported in Cuttlefish.'
+            )
 
     def test_restart_raises_error_on_multivm_request(self):
         multivm_dhi = remote_cuttlefish_dhi.RemoteCuttlefishDHI(

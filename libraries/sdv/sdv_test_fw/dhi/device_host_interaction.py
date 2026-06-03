@@ -253,3 +253,33 @@ class DeviceHostInteraction(abc.ABC):
             DeviceHostInteractionError: There is any error while triggering
             the power button event.
         """
+
+    @abc.abstractmethod
+    def checkpoint_no_silent_restart(self):
+        """Captures checkpoint for verify_no_silent_restart.
+
+        This captures a signature of the active VM (e.g., the host process
+        identifier) to establish a baseline. Subsequent calls to
+        `verify_no_silent_restart` will compare the VM's live state against this
+        checkpoint to detect any silent restarts (b/484317350).
+
+        This should be called at the specific point in the test lifecycle from
+        which silent restarts must be monitored.
+
+        Raises:
+            DeviceHostInteractionError: If capturing the checkpoint fails.
+        """
+
+    @abc.abstractmethod
+    def verify_no_silent_restart(self):
+        """Verifies that the VM has not silently restarted since the last checkpoint.
+
+        Compares the live VM state against the baseline captured by
+        `checkpoint_no_silent_restart`. If the VM has silently restarted, a
+        `DeviceHostInteractionError` is raised, as it is considered an infra
+        error.
+
+        Raises:
+            DeviceHostInteractionError: If a silent restart has occurred, or if
+            retrieving the live VM state for comparison fails.
+        """
