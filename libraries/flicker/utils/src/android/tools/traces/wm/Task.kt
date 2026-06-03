@@ -17,7 +17,7 @@
 package android.tools.traces.wm
 
 import android.graphics.Rect
-import android.tools.traces.component.IComponentMatcher
+import android.tools.traces.component.IWindowMatcher
 
 /**
  * Represents a task in the window manager hierarchy
@@ -112,7 +112,7 @@ class Task(
      * @param componentMatcher Components to search
      * @return the first [Activity] matching [componentMatcher], or null otherwise
      */
-    fun getActivity(componentMatcher: IComponentMatcher): Activity? = getActivity { activity ->
+    fun getActivity(componentMatcher: IWindowMatcher): Activity? = getActivity { activity ->
         componentMatcher.activityMatchesAnyOf(activity)
     }
 
@@ -120,7 +120,7 @@ class Task(
      * @param componentMatcher Components to search
      * @return if any activity matches [componentMatcher]
      */
-    fun containsActivity(componentMatcher: IComponentMatcher) =
+    fun containsActivity(componentMatcher: IWindowMatcher) =
         getActivity(componentMatcher) != null
 
     override fun toString(): String {

@@ -16,7 +16,7 @@
 
 package android.tools.flicker.subject.layers
 
-import android.tools.traces.component.IComponentMatcher
+import android.tools.traces.component.ILayerMatcher
 import android.tools.traces.component.IComponentNameMatcher
 import android.tools.traces.surfaceflinger.Display
 import android.tools.traces.surfaceflinger.Layer
@@ -38,7 +38,7 @@ interface ILayerSubject<LayerSubjectType, RegionSubjectType> {
      *   visible region when the information is not available from the CE
      */
     fun visibleRegion(
-        componentMatcher: IComponentMatcher? = null,
+        componentMatcher: ILayerMatcher? = null,
         useCompositionEngineRegionOnly: Boolean = true,
     ): RegionSubjectType
 
@@ -47,24 +47,24 @@ interface ILayerSubject<LayerSubjectType, RegionSubjectType> {
      *
      * @param componentMatcher Components to search
      */
-    fun contains(componentMatcher: IComponentMatcher): LayerSubjectType
+    fun contains(componentMatcher: ILayerMatcher): LayerSubjectType
 
     /**
      * Asserts the state doesn't contain a [Layer] matching [componentMatcher]
      *
      * @param componentMatcher Components to search
      */
-    fun notContains(componentMatcher: IComponentMatcher): LayerSubjectType
+    fun notContains(componentMatcher: ILayerMatcher): LayerSubjectType
 
     /**
      * Asserts that a [Layer] matching [componentMatcher] is visible.
      *
      * @param componentMatcher Components to search
      */
-    fun isVisible(componentMatcher: IComponentMatcher): LayerSubjectType
+    fun isVisible(componentMatcher: ILayerMatcher): LayerSubjectType
 
     /** Manual overload for java compatibility */
-    fun isInvisible(componentMatcher: IComponentMatcher): LayerSubjectType =
+    fun isInvisible(componentMatcher: ILayerMatcher): LayerSubjectType =
         isInvisible(componentMatcher, false)
 
     /**
@@ -74,14 +74,14 @@ interface ILayerSubject<LayerSubjectType, RegionSubjectType> {
      * @param componentMatcher Components to search
      * @param mustExist when set to true, will fail if the component is not found
      */
-    fun isInvisible(componentMatcher: IComponentMatcher, mustExist: Boolean): LayerSubjectType
+    fun isInvisible(componentMatcher: ILayerMatcher, mustExist: Boolean): LayerSubjectType
 
     /**
      * Asserts that a [Layer] matching [componentMatcher] is invisible due to occlusion only.
      *
      * @param componentMatcher Components to search
      */
-    fun isOccluded(componentMatcher: IComponentMatcher): LayerSubjectType
+    fun isOccluded(componentMatcher: ILayerMatcher): LayerSubjectType
 
     /**
      * Asserts that the entry contains a visible splash screen [Layer] for a [layer] matching
@@ -96,28 +96,28 @@ interface ILayerSubject<LayerSubjectType, RegionSubjectType> {
      *
      * @param componentMatcher Components to search
      */
-    fun hasColor(componentMatcher: IComponentMatcher): LayerSubjectType
+    fun hasColor(componentMatcher: ILayerMatcher): LayerSubjectType
 
     /**
      * Asserts that all [Layer]s matching [componentMatcher] have a no color set on them.
      *
      * @param componentMatcher Components to search
      */
-    fun hasNoColor(componentMatcher: IComponentMatcher): LayerSubjectType
+    fun hasNoColor(componentMatcher: ILayerMatcher): LayerSubjectType
 
     /**
      * Asserts that all [Layer]s matching [componentMatcher] have rounded corners.
      *
      * @param componentMatcher Components to search
      */
-    fun hasRoundedCorners(componentMatcher: IComponentMatcher): LayerSubjectType
+    fun hasRoundedCorners(componentMatcher: ILayerMatcher): LayerSubjectType
 
     /**
      * Asserts that all [Layer]s matching [componentMatcher] have no rounded corners.
      *
      * @param componentMatcher Components to search
      */
-    fun hasNoRoundedCorners(componentMatcher: IComponentMatcher): LayerSubjectType
+    fun hasNoRoundedCorners(componentMatcher: ILayerMatcher): LayerSubjectType
 
     /**
      * Obtains a [LayerSubject] for the first occurrence of a [Layer] with [Layer.name] containing

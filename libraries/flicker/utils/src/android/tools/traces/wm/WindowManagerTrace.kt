@@ -19,7 +19,7 @@ package android.tools.traces.wm
 import android.tools.Rotation
 import android.tools.Timestamp
 import android.tools.Trace
-import android.tools.traces.component.IComponentMatcher
+import android.tools.traces.component.IWindowMatcher
 
 /**
  * Contains a collection of parsed WindowManager trace entries and assertions to apply over a single
@@ -80,14 +80,14 @@ data class WindowManagerTrace(override val entries: Collection<WindowManagerStat
         return null
     }
 
-    fun getLastVisibleTimestamp(matcher: IComponentMatcher, before: Timestamp): Timestamp? {
+    fun getLastVisibleTimestamp(matcher: IWindowMatcher, before: Timestamp): Timestamp? {
         return entries
             .filter { it.timestamp < before }
             .findLast { it.isVisible(matcher) }
             ?.timestamp
     }
 
-    fun getLastInvisibleTimestamp(matcher: IComponentMatcher, before: Timestamp): Timestamp? {
+    fun getLastInvisibleTimestamp(matcher: IWindowMatcher, before: Timestamp): Timestamp? {
         return entries
             .filter { it.timestamp < before }
             .findLast { !it.isVisible(matcher) }

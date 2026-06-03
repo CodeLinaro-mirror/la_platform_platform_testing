@@ -16,7 +16,7 @@
 
 package android.tools.traces.wm
 
-import android.tools.traces.component.IComponentMatcher
+import android.tools.traces.component.IWindowMatcher
 import android.tools.traces.wm.Utils.collectDescendants
 
 /**
@@ -37,7 +37,7 @@ class Activity(
      *
      * @param componentMatcher Components to search
      */
-    fun getWindows(componentMatcher: IComponentMatcher): Collection<WindowState> = getWindows {
+    fun getWindows(componentMatcher: IWindowMatcher): Collection<WindowState> = getWindows {
         componentMatcher.windowMatchesAnyOf(it)
     }
 
@@ -46,7 +46,7 @@ class Activity(
      *
      * @param componentMatcher Components to search
      */
-    fun hasWindow(componentMatcher: IComponentMatcher): Boolean =
+    fun hasWindow(componentMatcher: IWindowMatcher): Boolean =
         getWindows(componentMatcher).isNotEmpty()
 
     internal fun hasWindowState(windowState: WindowState): Boolean =

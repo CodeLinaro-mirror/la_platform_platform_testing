@@ -18,11 +18,11 @@ package android.tools.traces.parsers
 
 import android.app.ActivityTaskManager
 import android.app.WindowConfiguration
-import android.tools.traces.component.IComponentMatcher
+import android.tools.traces.component.IWindowMatcher
 import android.view.Display
 
 data class WaitForValidActivityState(
-    @JvmField val activityMatcher: IComponentMatcher?,
+    @JvmField val activityMatcher: IWindowMatcher?,
     @JvmField val windowIdentifier: String?,
     @JvmField val stackId: Int,
     @JvmField val windowingMode: Int,
@@ -30,7 +30,7 @@ data class WaitForValidActivityState(
     @JvmField val displayId: Int,
 ) {
     constructor(
-        activityName: IComponentMatcher
+        activityName: IWindowMatcher
     ) : this(
         activityName,
         windowIdentifier = activityName.toWindowIdentifier(),
@@ -74,7 +74,7 @@ data class WaitForValidActivityState(
         return sb.toString()
     }
 
-    class Builder constructor(internal var activityName: IComponentMatcher? = null) {
+    class Builder constructor(internal var activityName: IWindowMatcher? = null) {
         internal var windowIdentifier: String? = activityName?.toWindowIdentifier()
         internal var stackId = ActivityTaskManager.INVALID_STACK_ID
         internal var windowingMode = WindowConfiguration.WINDOWING_MODE_UNDEFINED

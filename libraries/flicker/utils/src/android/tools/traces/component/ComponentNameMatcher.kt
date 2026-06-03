@@ -93,10 +93,10 @@ class ComponentNameMatcher(var component: ComponentName) : IComponentNameMatcher
         get() = { it.contains(component.toActivityName()) }
 
     private val windowNameFilter: (String) -> Boolean
-        get() = { it.contains(component.toWindowName()) }
+        get() = { it.contains(component.toWindowName()) || it.contains(component.toShortWindowName()) }
 
     private val layerNameFilter: (String) -> Boolean
-        get() = { it.contains(component.toLayerName()) }
+        get() = { it.contains(component.toLayerName()) || it.contains(component.toShortLayerName()) }
 
     companion object {
         // FlickerLibTest still need this field.

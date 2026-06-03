@@ -20,7 +20,7 @@ import android.graphics.Rect
 import android.tools.Timestamps
 import android.tools.TraceEntry
 import android.tools.traces.component.ComponentNameMatcher
-import android.tools.traces.component.IComponentMatcher
+import android.tools.traces.component.ILayerMatcher
 
 /**
  * Represents a single Layer trace entry.
@@ -71,7 +71,7 @@ class LayerTraceEntry(
      *   layer matches [componentMatcher] or if the matching layer's buffer is empty
      */
     @JvmOverloads
-    fun getLayerWithBuffer(componentMatcher: IComponentMatcher, displayId: Int? = null): Layer? {
+    fun getLayerWithBuffer(componentMatcher: ILayerMatcher, displayId: Int? = null): Layer? {
         return getLayersForDisplay(displayId).firstOrNull {
             componentMatcher.layerMatchesAnyOf(it) && !it.activeBuffer.isEmpty
         }
@@ -104,7 +104,7 @@ class LayerTraceEntry(
     @JvmOverloads
     fun isAnimating(
         prevState: LayerTraceEntry?,
-        componentMatcher: IComponentMatcher? = null,
+        componentMatcher: ILayerMatcher? = null,
         displayId: Int? = null,
     ): Boolean {
         val layersOnDisplay = getLayersForDisplay(displayId)
@@ -135,7 +135,7 @@ class LayerTraceEntry(
      * @param displayId Display to search (maps to layerStackId)
      */
     @JvmOverloads
-    fun isVisible(componentMatcher: IComponentMatcher, displayId: Int? = null): Boolean =
+    fun isVisible(componentMatcher: ILayerMatcher, displayId: Int? = null): Boolean =
         getLayersForDisplay(displayId)
             .filter { it.isVisible }
             .any { componentMatcher.layerMatchesAnyOf(it) }

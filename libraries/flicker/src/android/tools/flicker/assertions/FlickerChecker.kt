@@ -22,7 +22,8 @@ import android.tools.flicker.subject.layers.LayersTraceSubject
 import android.tools.flicker.subject.region.RegionTraceSubject
 import android.tools.flicker.subject.wm.WindowManagerStateSubject
 import android.tools.flicker.subject.wm.WindowManagerTraceSubject
-import android.tools.traces.component.IComponentMatcher
+import android.tools.traces.component.ILayerMatcher
+import android.tools.traces.component.IWindowMatcher
 
 interface FlickerChecker {
     /**
@@ -54,7 +55,7 @@ interface FlickerChecker {
     fun assertWmTag(tag: String, assertion: WindowManagerStateSubject.() -> Unit)
 
     fun assertWmVisibleRegion(
-        componentMatcher: IComponentMatcher,
+        componentMatcher: IWindowMatcher,
         assertion: RegionTraceSubject.() -> Unit,
     )
 
@@ -97,7 +98,7 @@ interface FlickerChecker {
      * @param assertion Assertion predicate
      */
     fun assertLayersVisibleRegion(
-        componentMatcher: IComponentMatcher,
+        componentMatcher: ILayerMatcher,
         useCompositionEngineRegionOnly: Boolean = true,
         assertion: RegionTraceSubject.() -> Unit,
     )

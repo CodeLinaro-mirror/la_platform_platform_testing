@@ -26,6 +26,8 @@ import android.tools.Rotation
 import android.tools.traces.component.ComponentNameMatcher
 import android.tools.traces.component.ComponentNameMatcher.Companion.BUBBLE
 import android.tools.traces.component.IComponentMatcher
+import android.tools.traces.component.ILayerMatcher
+import android.tools.traces.component.IWindowMatcher
 import android.tools.traces.surfaceflinger.Layer
 import android.tools.traces.surfaceflinger.Transform
 import android.tools.traces.surfaceflinger.Transform.Companion.isFlagSet
@@ -266,7 +268,7 @@ object ConditionsFactory {
 
     @JvmOverloads
     fun containsActivity(
-        componentMatcher: IComponentMatcher,
+        componentMatcher: IWindowMatcher,
         displayId: Int? = null,
     ): Condition<DeviceStateDump> =
         Condition(
@@ -284,7 +286,7 @@ object ConditionsFactory {
 
     @JvmOverloads
     fun containsWindow(
-        componentMatcher: IComponentMatcher,
+        componentMatcher: IWindowMatcher,
         displayId: Int? = null,
     ): Condition<DeviceStateDump> =
         Condition("containsWindow[${componentMatcher.toWindowIdentifier()}, display=$displayId]") {
@@ -293,7 +295,7 @@ object ConditionsFactory {
 
     @JvmOverloads
     fun isWindowSurfaceShown(
-        componentMatcher: IComponentMatcher,
+        componentMatcher: IWindowMatcher,
         displayId: Int? = null,
     ): Condition<DeviceStateDump> =
         Condition(
@@ -304,7 +306,7 @@ object ConditionsFactory {
 
     @JvmOverloads
     fun isActivityVisible(
-        componentMatcher: IComponentMatcher,
+        componentMatcher: IWindowMatcher,
         displayId: Int? = null,
     ): Condition<DeviceStateDump> =
         Condition(
@@ -334,7 +336,7 @@ object ConditionsFactory {
 
     @JvmOverloads
     fun isWindowVisible(
-        componentMatcher: IComponentMatcher,
+        componentMatcher: IWindowMatcher,
         displayId: Int? = null,
     ): Condition<DeviceStateDump> =
         ConditionList(
@@ -347,7 +349,7 @@ object ConditionsFactory {
 
     @JvmOverloads
     fun isLayerVisible(
-        componentMatcher: IComponentMatcher,
+        componentMatcher: ILayerMatcher,
         displayId: Int? = null,
     ): Condition<DeviceStateDump> =
         Condition("isLayerVisible[${componentMatcher.toLayerIdentifier()}, display=$displayId]") {
@@ -362,7 +364,7 @@ object ConditionsFactory {
     /** Condition to check if the given layer is opaque */
     @JvmOverloads
     fun isLayerOpaque(
-        componentMatcher: IComponentMatcher,
+        componentMatcher: ILayerMatcher,
         displayId: Int? = null,
     ): Condition<DeviceStateDump> =
         Condition("isLayerOpaque[${componentMatcher.toLayerIdentifier()}, display=$displayId]") {
@@ -371,7 +373,7 @@ object ConditionsFactory {
 
     @JvmOverloads
     fun isLayerColorAlphaOne(
-        componentMatcher: IComponentMatcher,
+        componentMatcher: ILayerMatcher,
         displayId: Int? = null,
     ): Condition<DeviceStateDump> =
         Condition(
@@ -391,7 +393,7 @@ object ConditionsFactory {
 
     @JvmOverloads
     fun isLayerTransformFlagSet(
-        componentMatcher: IComponentMatcher,
+        componentMatcher: ILayerMatcher,
         transform: Int,
         displayId: Int? = null,
     ): Condition<DeviceStateDump> =
@@ -463,7 +465,7 @@ object ConditionsFactory {
         Condition("hasBubbleWindow") { it.wmState.containsWindow(BUBBLE) }
 
     /** Checks whether the given component is in fullscreen mode. */
-    fun isInFullscreenMode(componentMatcher: IComponentMatcher): Condition<DeviceStateDump> =
+    fun isInFullscreenMode(componentMatcher: IWindowMatcher): Condition<DeviceStateDump> =
         Condition("isInFullscreenMode") { it.wmState.isInFullscreenMode(componentMatcher) }
 
     @JvmOverloads
