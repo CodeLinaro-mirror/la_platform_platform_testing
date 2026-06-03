@@ -37,6 +37,7 @@ import android.os.Handler
 import android.os.Looper
 import android.platform.uiautomatorhelpers.ShellPrivilege
 import android.platform.uiautomatorhelpers.WaitUtils
+import android.provider.Settings
 import android.util.Log
 import android.view.Display.DEFAULT_DISPLAY
 import android.view.DisplayInfo
@@ -97,6 +98,7 @@ class DesktopMouseTestRule(private val deferSetup: Boolean = false) : TestRule {
         private var virtualMouse: VirtualMouse? = null
         private val displayIdsWithMouseScalingDisabled = mutableListOf<Int>()
         private val handler = Handler(Looper.getMainLooper())
+        private var originalContextualCursorValue: Int = 1
         private val displayListener =
             object : DisplayManager.DisplayListener {
                 override fun onDisplayAdded(displayId: Int) {
@@ -129,6 +131,18 @@ class DesktopMouseTestRule(private val deferSetup: Boolean = false) : TestRule {
                 Log.w(TAG, "setup() called more than once, ignoring")
                 return@runBlocking
             }
+
+            // Capture and disable contextual cursor
+            ShellPrivilege(uiAutomation, Manifest.permission.WRITE_SECURE_SETTINGS).use {
+                originalContextualCursorValue =
+                    Settings.Secure.getInt(
+                        context.contentResolver,
+                        USE_CONTEXTUAL_CURSOR_SETTING,
+                        1,
+                    )
+                Settings.Secure.putInt(context.contentResolver, USE_CONTEXTUAL_CURSOR_SETTING, 0)
+            }
+
             ShellPrivilege(uiAutomation, Manifest.permission.CREATE_VIRTUAL_DEVICE).use {
                 virtualDevice =
                     virtualDeviceManager.createVirtualDevice(
@@ -211,6 +225,15 @@ class DesktopMouseTestRule(private val deferSetup: Boolean = false) : TestRule {
         }
 
         override fun after() {
+            // Restore the setting to initial value
+            ShellPrivilege(uiAutomation, Manifest.permission.WRITE_SECURE_SETTINGS).use {
+                Settings.Secure.putInt(
+                    context.contentResolver,
+                    USE_CONTEXTUAL_CURSOR_SETTING,
+                    originalContextualCursorValue,
+                )
+            }
+
             displayManager.unregisterDisplayListener(displayListener)
             for (displayId in displayIdsWithMouseScalingDisabled) {
                 try {
@@ -683,6 +706,7 @@ class DesktopMouseTestRule(private val deferSetup: Boolean = false) : TestRule {
         private const val VIRTUAL_MOUSE_VENDOR_ID = 123
         private const val VIRTUAL_MOUSE_PRODUCT_ID = 456
         private const val TAG = "DesktopMouseTestRule"
+        private const val USE_CONTEXTUAL_CURSOR_SETTING = "use_contextual_cursor"
 
         // Mimics UiAutomator delay for injecting MotionEvent
         private val MOUSE_INPUT_DELAY = 5.milliseconds
