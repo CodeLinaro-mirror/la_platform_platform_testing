@@ -109,9 +109,11 @@ class AccessibilityXmlDumperTest {
             device.takeScreenshot(screenshotFile)
             logs.addTestLog("screenshot", screenshotFile)
 
-            // 3. Compare the XMLs (sanitizing original XML to remove omitted attributes)
-            val sanitizedOriginalXml = removeOmittedAttributes(originalXml)
-            assertThat(ourXml).isEqualTo(sanitizedOriginalXml)
+            // 3. Compare the XMLs (sanitizing original XML to remove omitted attributes, and
+            // sanitizing time in both)
+            val sanitizedOurXml = sanitizeTime(ourXml)
+            val sanitizedOriginalXml = sanitizeTime(removeOmittedAttributes(originalXml))
+            assertThat(sanitizedOurXml).isEqualTo(sanitizedOriginalXml)
 
             assertThat(originalXml).contains("text=\"Hello World\"")
             assertThat(originalXml).contains("text=\"CLICK ME\"")
@@ -167,6 +169,11 @@ class AccessibilityXmlDumperTest {
         private fun removeOmittedAttributes(xml: String): String {
             val pattern = """\s+(focused|selected|password)="[^"]*"""".toRegex()
             return xml.replace(pattern, "")
+        }
+
+        private fun sanitizeTime(xml: String): String {
+            val pattern = """\b\d{1,2}:\d{2}\b""".toRegex()
+            return xml.replace(pattern, "00:00")
         }
     }
 }
