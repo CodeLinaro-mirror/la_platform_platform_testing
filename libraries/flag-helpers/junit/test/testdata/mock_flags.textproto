@@ -1,0 +1,41 @@
+# Mock parsed flags for testing DeviceTestResourceFlags.
+# This file is compiled into aconfig.pb using aprotoc and packaged as a test resource.
+# To recompile:
+# aprotoc --encode=android.aconfig.parsed_flags build/make/tools/aconfig/aconfig_protos/protos/aconfig.proto < platform_testing/libraries/flag-helpers/junit/test/testdata/mock_flags.textproto > platform_testing/libraries/flag-helpers/junit/test/testdata/aconfig.pb
+
+parsed_flag {
+  package: "com.android.test"
+  name: "readonly_enabled_flag"
+  namespace: "test"
+  description: "test read only enabled flag"
+  bug: "123"
+  state: ENABLED
+  permission: READ_ONLY
+}
+parsed_flag {
+  package: "com.android.test"
+  name: "readonly_disabled_flag"
+  namespace: "test"
+  description: "test read only disabled flag"
+  bug: "123"
+  state: DISABLED
+  permission: READ_ONLY
+}
+parsed_flag {
+  package: "com.android.test"
+  name: "readwrite_enabled_flag"
+  namespace: "test"
+  description: "test read write enabled flag"
+  bug: "123"
+  state: ENABLED
+  permission: READ_WRITE
+}
+parsed_flag {
+  package: "com.android.test"
+  name: "readwrite_disabled_flag"
+  namespace: "test"
+  description: "test read write disabled flag"
+  bug: "123"
+  state: DISABLED
+  permission: READ_WRITE
+}
