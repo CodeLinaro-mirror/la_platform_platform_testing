@@ -42,9 +42,10 @@ class CalendarPopup internal constructor(val displayId: Int = DEFAULT_DISPLAY) {
     }
 
     /** Clicks the Month-Year header to open the year selection list. */
-    fun openYearSelector(year: String) {
-        val monthYearHeader = waitForObj(panelSelector).findObject(By.textContains(year))
-        checkNotNull(monthYearHeader) { "Month-Year header containing $year not found" }
+    fun openYearSelector() {
+        val monthYearHeader =
+            waitForObj(panelSelector).findObject(By.descContains("Switch to selecting a year"))
+        checkNotNull(monthYearHeader) { "Month-Year header not found" }
         monthYearHeader.click()
     }
 
