@@ -232,7 +232,10 @@ class Bouncer internal constructor(private val notification: Notification?) {
 
         private val LOCKSCREEN_TEXT_BOX_SELECTOR =
             if (IS_COMPOSE_BOUNCER_ENABLED) {
-                sysuiResSelector("bouncer_text_entry")
+                // Without com.android.systemui.focus_anything_on_bouncer, the pin/password entry
+                // text box is not necessarily focused when entering the PinBouncer/PasswordBouncer.
+                // Even with that flag, focus can be moved to other elements too.
+                By.res(Pattern.compile(SYSUI_PACKAGE + ":id/(pinEntry|passwordEntry)"))
             } else {
                 By.res(Pattern.compile(SYSUI_PACKAGE + ":id/(pinEntry|passwordEntry)"))
                     .focused(true)
@@ -257,12 +260,7 @@ class Bouncer internal constructor(private val notification: Notification?) {
                 sysuiResSelector("lockPatternView")
             }
 
-        public val PASSWORD_SELECTOR =
-            if (IS_COMPOSE_BOUNCER_ENABLED) {
-                sysuiResSelector("bouncer_text_entry")
-            } else {
-                sysuiResSelector("passwordEntry")
-            }
+        public val PASSWORD_SELECTOR = sysuiResSelector("passwordEntry")
 
         public val KEYPAD_SELECTOR =
             if (IS_COMPOSE_BOUNCER_ENABLED) {
