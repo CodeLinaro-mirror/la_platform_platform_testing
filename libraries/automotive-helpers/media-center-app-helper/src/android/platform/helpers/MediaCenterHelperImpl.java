@@ -603,6 +603,18 @@ public class MediaCenterHelperImpl extends AbstractStandardAppHelper implements 
 
     /** {@inheritDoc} */
     @Override
+    public void openTestMediaAppCommand() {
+        Log.i(LOG_TAG, "Opening the test media application");
+        getSpectatioUiUtil().pressHome();
+        getSpectatioUiUtil().waitForIdle();
+        getSpectatioUiUtil()
+                .executeShellCommand(
+                        getCommandFromConfig(
+                                AutomotiveConfigConstants.TEST_MEDIA_APP_LAUNCH_COMMAND));
+    }
+
+    /** {@inheritDoc} */
+    @Override
     public void waitUntilTheElementPresent(String elementText) {
         BySelector elementSelector = By.text(elementText);
         getSpectatioUiUtil().waitForUiObject(elementSelector);

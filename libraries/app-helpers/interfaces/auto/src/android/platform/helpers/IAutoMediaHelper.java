@@ -443,6 +443,13 @@ public interface IAutoMediaHelper extends IAppHelper, Scrollable {
     /**
      * Setup expectations: on home screen.
      *
+     * <p>This method is used to open the Test Media App.
+     */
+    void openTestMediaAppCommand();
+
+    /**
+     * Setup expectations: on home screen.
+     *
      * <p>This method is used to open Test Media screen.
      */
     void openTestMediaApp();
