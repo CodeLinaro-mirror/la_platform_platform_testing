@@ -353,6 +353,7 @@ public class AutomotiveConfigConstants {
     public static final String MEDIA_SONGS_LIST = "MEDIA_SONGS_LIST";
     public static final String MEDIA_LAUNCH_BLUETOOTH_AUDIO_COMMAND =
             "MEDIA_LAUNCH_BLUETOOTH_AUDIO_COMMAND";
+    public static final String TEST_MEDIA_APP_LAUNCH_COMMAND = "TEST_MEDIA_APP_LAUNCH_COMMAND";
     public static final String ENABLE_DISABLE_BT_TOGGLE = "ENABLE_DISABLE_BT_TOGGLE";
     public static final String CANCEL_BT_AUDIO_CONNECTION_BUTTON =
             "CANCEL_BT_AUDIO_CONNECTION_BUTTON";

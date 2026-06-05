@@ -24,7 +24,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.junit.runners.JUnit4;
 
-/** Opens the Settings application and exits after. */
+/** Opens the Media Center application and exits after. */
 @Scenario
 @RunWith(JUnit4.class)
 public class OpenApp {
@@ -32,6 +32,6 @@ public class OpenApp {
 
     @Test
     public void testOpen() {
-        sHelper.get().openUsingAppGrid();
+        sHelper.get().openTestMediaAppCommand();
     }
 }
