@@ -24,6 +24,7 @@ package android.tools.traces.monitors
 
 import android.tools.Tag
 import android.tools.io.Reader
+import android.tools.io.TraceType
 import android.tools.traces.io.IResultData
 import android.tools.traces.io.ResultReader
 import android.tools.traces.io.ResultReaderWithLru
@@ -50,9 +51,10 @@ private fun buildResultReader(resultData: IResultData): ResultReader = ResultRea
 private fun readBytes(
     reader: ResultReader,
     debugFile: File?,
+    traceType: TraceType = TraceType.PERFETTO,
     tag: String = Tag.ALL,
 ): ByteArray {
-    val bytes = reader.readBytes(tag) ?: error("Missing trace")
+    val bytes = reader.readBytes(traceType, tag) ?: error("Missing trace $traceType")
     reader.result.artifacts.forEach { it.deleteIfExists() }
     debugFile?.writeBytes(bytes)
     return bytes

@@ -20,9 +20,9 @@ import android.tools.Timestamp
 import android.tools.testutils.TestTraces
 import android.tools.traces.io.ResultReader
 
-/** Tests for [ResultReader] parsing [android.tools.Tag.ALL] */
+/** Tests for [ResultReader] parsing [TraceType.TRANSITION] */
 class ResultReaderParseTransitionsTest : BaseResultReaderTestParseTrace() {
-    override val assetFiles = mapOf(android.tools.Tag.ALL to TestTraces.TransitionTrace.FILE)
+    override val assetFiles = mapOf(TraceType.PERFETTO to TestTraces.TransitionTrace.FILE)
     override val traceName = "Transitions trace"
     override val startTimeTrace = TestTraces.TransitionTrace.START_TIME
     override val endTimeTrace = TestTraces.TransitionTrace.END_TIME

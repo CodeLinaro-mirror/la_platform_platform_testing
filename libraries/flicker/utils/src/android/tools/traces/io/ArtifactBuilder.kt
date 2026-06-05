@@ -20,6 +20,7 @@ import android.tools.io.BUFFER_SIZE
 import android.tools.io.FLICKER_IO_TAG
 import android.tools.io.ResultArtifactDescriptor
 import android.tools.io.RunStatus
+import android.tools.io.TraceType
 import android.tools.traces.deleteIfExists
 import android.tools.withTracing
 import android.util.Log
@@ -58,15 +59,15 @@ class ArtifactBuilder {
             require(testIdentifier.isNotEmpty()) { "Test identifier shouldn't be empty" }
             require(files.isNotEmpty()) { "No files to add to artifact" }
 
-            val isScreenRecording = getArtifactType()
+            val artifactType = getArtifactType()
             val artifactFile = createArtifactFile()
 
-            if (files.size > 1) {
+            if (artifactType == TraceType.WINSCOPE_ZIP) {
                 writeToZip(artifactFile, files)
                 WinscopeZipArtifact(testIdentifier, artifactFile, counter)
             } else {
                 files.values.first().copyTo(artifactFile, overwrite = true)
-                SingleTraceFileArtifact(testIdentifier, artifactFile, counter, isScreenRecording)
+                SingleTraceFileArtifact(testIdentifier, artifactFile, counter, artifactType)
             }
         }
     }
@@ -83,13 +84,13 @@ class ArtifactBuilder {
     private fun getArtifactFileName(): String {
         val runStatus = runStatus ?: error("Missing run status")
         val outputDir = outputDir ?: error("Missing output dir")
-        val isScreenRecording = getArtifactType()
+        val artifactType = getArtifactType()
 
         var artifactAlreadyExists =
-            existsArtifactFor(outputDir, testIdentifier, counter, isScreenRecording)
+            existsArtifactFor(outputDir, testIdentifier, counter, artifactType)
         while (artifactAlreadyExists && counter < 100) {
             artifactAlreadyExists =
-                existsArtifactFor(outputDir, testIdentifier, ++counter, isScreenRecording)
+                existsArtifactFor(outputDir, testIdentifier, ++counter, artifactType)
         }
 
         require(!artifactAlreadyExists) {
@@ -103,26 +104,31 @@ class ArtifactBuilder {
                 "Directory contains ${files?.joinToString()?.ifEmpty { "no files" }}"
         }
 
-        return runStatus.generateArchiveNameFor(testIdentifier, counter, isScreenRecording)
+        return runStatus.generateArchiveNameFor(testIdentifier, counter, artifactType)
     }
 
     private fun existsArtifactFor(
         outputDir: File,
         testIdentifier: String,
         counter: Int,
-        isScreenRecording: Boolean,
+        artifactType: TraceType,
     ): Boolean {
         return RunStatus.entries.any {
             outputDir
-                .resolve(it.generateArchiveNameFor(testIdentifier, counter, isScreenRecording))
+                .resolve(it.generateArchiveNameFor(testIdentifier, counter, artifactType))
                 .exists()
         }
     }
 
-    private fun getArtifactType(): Boolean {
+    private fun getArtifactType(): TraceType {
         val files = files
         require(files.isNotEmpty()) { "No files to add to artifact" }
-        return files.keys.first().isScreenRecording
+
+        return if (files.size > 1) {
+            TraceType.WINSCOPE_ZIP
+        } else {
+            files.keys.first().traceType
+        }
     }
 
     private fun addFile(zipOutputStream: ZipOutputStream, artifact: File, nameInArchive: String) {

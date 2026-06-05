@@ -18,6 +18,7 @@ package android.tools.traces.io
 
 import android.tools.io.Artifact
 import android.tools.io.RunStatus
+import android.tools.io.TraceType
 import android.tools.traces.deleteIfExists
 import android.tools.withTracing
 import java.io.File
@@ -27,7 +28,7 @@ internal constructor(
     private val testIdentifier: String,
     artifactFile: File,
     private val counter: Int,
-    override val isScreenRecording: Boolean = false,
+    override val type: TraceType,
 ) : Artifact {
     var file: File = artifactFile
         private set
@@ -83,6 +84,6 @@ internal constructor(
 
     /** updates the artifact status to [newStatus] */
     private fun getNewFilePath(newStatus: RunStatus): File {
-        return file.resolveSibling(newStatus.generateArchiveNameFor(testIdentifier, counter, isScreenRecording))
+        return file.resolveSibling(newStatus.generateArchiveNameFor(testIdentifier, counter, type))
     }
 }

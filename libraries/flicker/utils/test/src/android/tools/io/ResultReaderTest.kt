@@ -48,7 +48,7 @@ class ResultReaderTest {
     fun failFileNotFound() {
         val data =
             newTestResultWriter()
-                .addTraceResult(java.io.File.createTempFile("test", ""))
+                .addTraceResult(TraceType.PERFETTO, java.io.File.createTempFile("test", ""))
                 .write()
         data.artifacts.forEach { it.deleteIfExists() }
         val reader = ResultReader(data)
@@ -67,7 +67,7 @@ class ResultReaderTest {
             )
         val reader = ResultReader(result)
         Truth.assertThat(reader.countFiles()).isEqualTo(0)
-        Truth.assertThat(reader.hasTraceFile()).isFalse()
+        Truth.assertThat(reader.hasTraceFile(TraceType.WM)).isFalse()
         Truth.assertThat(reader.runStatus).isEqualTo(RunStatus.UNDEFINED)
     }
 
@@ -79,13 +79,13 @@ class ResultReaderTest {
         val writer1 =
             newTestResultWriter()
                 .withOutputDir(createTempDirectory().toFile())
-                .addTraceResult(TestTraces.EventLog.FILE)
+                .addTraceResult(TraceType.PERFETTO, TestTraces.EventLog.FILE)
         val result1 = writer1.write()
 
         val writer2 =
             newTestResultWriter()
                 .withOutputDir(createTempDirectory().toFile())
-                .addTraceResult(TestTraces.LayerTrace.FILE)
+                .addTraceResult(TraceType.PERFETTO, TestTraces.LayerTrace.FILE)
         val result2 = writer2.write()
 
         val combinedArtifacts = result1.artifacts + result2.artifacts
@@ -94,7 +94,8 @@ class ResultReaderTest {
         val reader = ResultReader(combinedResult)
 
         Truth.assertThat(reader.countFiles()).isEqualTo(2)
-        Truth.assertThat(reader.hasTraceFile()).isTrue()
+        Truth.assertThat(reader.hasTraceFile(TraceType.EVENT_LOG)).isTrue()
+        Truth.assertThat(reader.hasTraceFile(TraceType.PERFETTO)).isTrue()
         Truth.assertThat(reader.readEventLogTrace()).isNotNull()
         Truth.assertThat(reader.readLayersTrace()).isNotNull()
     }
@@ -104,14 +105,14 @@ class ResultReaderTest {
         val writer1 =
             newTestResultWriter()
                 .withOutputDir(createTempDirectory().toFile())
-                .addTraceResult(java.io.File.createTempFile("test", ""), tag = "test1")
+                .addTraceResult(TraceType.WM, java.io.File.createTempFile("test", ""))
                 .setRunComplete()
         val result1 = writer1.write()
 
         val writer2 =
             newTestResultWriter()
                 .withOutputDir(createTempDirectory().toFile())
-                .addTraceResult(java.io.File.createTempFile("test", ""), tag = "test2")
+                .addTraceResult(TraceType.EVENT_LOG, java.io.File.createTempFile("test", ""))
                 .setRunComplete()
         val result2 = writer2.write()
 
@@ -130,7 +131,7 @@ class ResultReaderTest {
     fun slicedResultKeepsStatusInSync() {
         val data =
             newTestResultWriter()
-                .addTraceResult(java.io.File.createTempFile("test", ""))
+                .addTraceResult(TraceType.WM, java.io.File.createTempFile("test", ""))
                 .setRunComplete()
                 .write()
         val reader = ResultReader(data)
@@ -158,11 +159,11 @@ class ResultReaderTest {
         val writer =
             newTestResultWriter()
                 .withOutputDir(createTempDirectory().toFile())
-                .addTraceResult(TestTraces.LayerTrace.FILE)
+                .addTraceResult(TraceType.PERFETTO, TestTraces.LayerTrace.FILE)
         val result = writer.write()
         val reader = ResultReader(result)
 
-        val traceData = reader.readBytes()
+        val traceData = reader.readBytes(TraceType.PERFETTO)
         requireNotNull(traceData)
 
         android.tools.traces.parsers.perfetto.TraceProcessorSession.loadPerfettoTrace(traceData) {

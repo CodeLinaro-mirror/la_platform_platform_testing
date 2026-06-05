@@ -20,6 +20,7 @@ import android.tools.Timestamp
 import android.tools.io.Artifact
 import android.tools.io.Reader
 import android.tools.io.RunStatus
+import android.tools.io.TraceType
 import android.tools.traces.events.CujTrace
 import android.tools.traces.events.EventLog
 import android.tools.traces.parsers.perfetto.TimestampConverter
@@ -84,7 +85,7 @@ class ParsedTracesReader(
 
     override fun readWmState(tag: String): WindowManagerTrace? = wmDumps[tag]
 
-    override fun readBytes(tag: String): ByteArray? {
+    override fun readBytes(traceType: TraceType, tag: String): ByteArray? {
         error("Feature not available")
     }
 }

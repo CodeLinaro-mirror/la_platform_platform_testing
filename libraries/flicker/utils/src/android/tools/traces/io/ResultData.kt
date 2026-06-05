@@ -20,6 +20,7 @@ import android.tools.Timestamp
 import android.tools.io.Artifact
 import android.tools.io.ResultArtifactDescriptor
 import android.tools.io.RunStatus
+import android.tools.io.TraceType
 import android.tools.io.TransitionTimeRange
 
 /**
@@ -87,18 +88,19 @@ open class ResultData(
     }
 
     private fun validateArtifacts() {
-        val typeToArtifact = mutableMapOf<Boolean, Artifact>()
+        val typeToArtifact = mutableMapOf<TraceType, Artifact>()
 
         for (artifact in artifacts) {
-            val isScreenRecording = artifact.isScreenRecording
-            if (isScreenRecording) {
-                require(!typeToArtifact.containsKey(isScreenRecording)) {
-                    "Sanity check failure: multiple artifacts for isScreenRecording=$isScreenRecording. " +
-                        "Included in $artifact and ${typeToArtifact[isScreenRecording]}"
+            for (traceType in TraceType.entries) {
+                if (artifact.hasTrace(ResultArtifactDescriptor(traceType))) {
+                    require(!typeToArtifact.containsKey(traceType)) {
+                        "Sanity check failure: multiple artifacts for trace type $traceType. " +
+                            "Included in $artifact and ${typeToArtifact[traceType]}"
+                    }
+
+                    typeToArtifact.put(traceType, artifact)
                 }
             }
-
-            typeToArtifact.put(isScreenRecording, artifact)
         }
     }
 }

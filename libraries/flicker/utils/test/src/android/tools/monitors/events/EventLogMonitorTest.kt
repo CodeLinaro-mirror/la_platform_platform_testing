@@ -16,6 +16,7 @@
 
 package android.tools.monitors.events
 
+import android.tools.io.TraceType
 import android.tools.monitors.TraceMonitorTest
 import android.tools.testutils.CleanFlickerEnvironmentRule
 import android.tools.testutils.newTestResultWriter
@@ -39,7 +40,7 @@ import org.junit.Test
  * FlickerLibTest:EventLogMonitorTest}
  */
 class EventLogMonitorTest : TraceMonitorTest<EventLogMonitor>() {
-    override val isScreenRecording = false
+    override val traceType = TraceType.EVENT_LOG
 
     override fun getMonitor(): EventLogMonitor = EventLogMonitor()
 
@@ -257,7 +258,7 @@ class EventLogMonitorTest : TraceMonitorTest<EventLogMonitor>() {
         val reader = ResultReader(result)
 
         Truth.assertWithMessage("Trace not found")
-            .that(reader.hasTraceFile(isScreenRecording = false))
+            .that(reader.hasTraceFile(TraceType.EVENT_LOG))
             .isTrue()
     }
 

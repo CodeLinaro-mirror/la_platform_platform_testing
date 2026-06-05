@@ -70,7 +70,7 @@ class ArtifactBuilderTest {
 
     @Test
     fun buildArtifactWithFiles() {
-        val expectedDescriptor = ResultArtifactDescriptor(isScreenRecording = false)
+        val expectedDescriptor = ResultArtifactDescriptor(TraceType.WM)
         val expectedFiles = mapOf(expectedDescriptor to File.createTempFile("test", ""))
         val artifact =
             createDefaultArtifactBuilder(
@@ -137,7 +137,7 @@ class ArtifactBuilderTest {
             .withName(TEST_SCENARIO_KEY)
             .withOutputDir(createTempDirectory().toFile())
             .withFiles(
-                mapOf(ResultArtifactDescriptor(isScreenRecording = false) to File.createTempFile("test", ""))
+                mapOf(ResultArtifactDescriptor(TraceType.WM) to File.createTempFile("test", ""))
             )
             .build()
     }
@@ -148,7 +148,7 @@ class ArtifactBuilderTest {
             .withOutputDir(createTempDirectory().toFile())
             .withStatus(RunStatus.RUN_FAILED)
             .withFiles(
-                mapOf(ResultArtifactDescriptor(isScreenRecording = false) to File.createTempFile("test", ""))
+                mapOf(ResultArtifactDescriptor(TraceType.WM) to File.createTempFile("test", ""))
             )
             .build()
     }
@@ -159,7 +159,7 @@ class ArtifactBuilderTest {
             .withName(TEST_SCENARIO_KEY)
             .withStatus(RunStatus.RUN_FAILED)
             .withFiles(
-                mapOf(ResultArtifactDescriptor(isScreenRecording = false) to File.createTempFile("test", ""))
+                mapOf(ResultArtifactDescriptor(TraceType.WM) to File.createTempFile("test", ""))
             )
             .build()
     }

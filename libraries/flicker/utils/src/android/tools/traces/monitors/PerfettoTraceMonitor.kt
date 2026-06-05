@@ -16,6 +16,7 @@
 
 package android.tools.traces.monitors
 
+import android.tools.io.TraceType
 import android.tools.traces.executeShellCommand
 import com.android.internal.protolog.common.LogLevel
 import java.io.File
@@ -39,7 +40,7 @@ open class PerfettoTraceMonitor(
     private val tearDownAction: Runnable? = null,
     private val jankCujEnabled: Boolean = false,
 ) : TraceMonitor() {
-    override val isScreenRecording = false
+    override val traceType = TraceType.PERFETTO
     override val isEnabled
         get() = perfettoPid != null
 
@@ -70,7 +71,7 @@ open class PerfettoTraceMonitor(
             executeShellCommand("device_config put interaction_jank_monitor sampling_interval 1")
             executeShellCommand("device_config put interaction_jank_monitor enabled true")
         }
-        val fileName = File.createTempFile("trace.perfetto-trace", "").name
+        val fileName = File.createTempFile(traceType.fileName, "").name
         traceFile = PERFETTO_TRACES_DIR.resolve(fileName)
 
         setupAction?.run()
