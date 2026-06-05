@@ -29,7 +29,7 @@ import org.junit.runners.MethodSorters
 @FixMethodOrder(MethodSorters.NAME_ASCENDING)
 class ResultReaderParseEventLogTest : BaseResultReaderTestParseTrace() {
 
-    override val assetFiles = mapOf(android.tools.Tag.ALL to TestTraces.EventLog.FILE)
+    override val assetFiles = mapOf(TraceType.EVENT_LOG to TestTraces.EventLog.FILE)
     override val traceName = "Event Log"
     override val startTimeTrace = TestTraces.EventLog.START_TIME
     override val endTimeTrace = TestTraces.EventLog.END_TIME

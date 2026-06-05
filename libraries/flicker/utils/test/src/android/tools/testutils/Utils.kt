@@ -23,6 +23,7 @@ import android.tools.Timestamps
 import android.tools.io.Reader
 import android.tools.io.ResultArtifactDescriptor
 import android.tools.io.RunStatus
+import android.tools.io.TraceType
 import android.tools.rules.StopAllTracesRule
 import android.tools.testrules.CacheCleanupRule
 import android.tools.testrules.InitializeCrossPlatformRule
@@ -197,10 +198,11 @@ fun readAsset(relativePath: String): ByteArray {
 fun readAssetAsFile(relativePath: String): File {
     val context: Context = InstrumentationRegistry.getInstrumentation().context
     return File(context.cacheDir, relativePath).also {
-        it.parentFile?.mkdirs()
-        it.outputStream().use { cache ->
-            context.assets.open("testdata/$relativePath").use { inputStream ->
-                inputStream.copyTo(cache)
+        if (!it.exists()) {
+            it.outputStream().use { cache ->
+                context.assets.open("testdata/$relativePath").use { inputStream ->
+                    inputStream.copyTo(cache)
+                }
             }
         }
     }
@@ -228,8 +230,8 @@ fun createDefaultArtifactBuilder(
     outputDir: File = createTempDirectory().toFile(),
     files: Map<ResultArtifactDescriptor, File> =
         mapOf(
-            ResultArtifactDescriptor() to File.createTempFile("test", ""),
-            ResultArtifactDescriptor(isScreenRecording = true) to File.createTempFile("test", ""),
+            ResultArtifactDescriptor(TraceType.WM) to File.createTempFile("test", ""),
+            ResultArtifactDescriptor(TraceType.EVENT_LOG) to File.createTempFile("test", ""),
         ),
 ) =
     ArtifactBuilder()

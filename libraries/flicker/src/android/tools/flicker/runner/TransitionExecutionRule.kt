@@ -19,6 +19,7 @@ package android.tools.flicker.runner
 import android.tools.flicker.FlickerTag
 import android.tools.flicker.FlickerTestData
 import android.tools.flicker.junit.Utils
+import android.tools.io.TraceType
 import android.tools.traces.getCurrentState
 import android.tools.traces.io.ResultWriter
 import android.tools.traces.monitors.NoTraceMonitor
@@ -125,11 +126,11 @@ class TransitionExecutionRule(
             tags.add(tag)
 
             val deviceStateBytes = getCurrentState()
-            val perfettoDumpFile = File.createTempFile("trace.perfetto-trace", tag)
+            val perfettoDumpFile = File.createTempFile(TraceType.PERFETTO.fileName, tag)
 
             perfettoDumpFile.writeBytes(deviceStateBytes)
 
-            resultWriter.addTraceResult(perfettoDumpFile, tag)
+            resultWriter.addTraceResult(TraceType.PERFETTO, perfettoDumpFile, tag)
         }
     }
 }

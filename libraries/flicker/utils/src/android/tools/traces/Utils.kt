@@ -25,6 +25,7 @@ import android.os.Process
 import android.os.SystemClock
 import android.tools.MILLISECOND_AS_NANOSECONDS
 import android.tools.io.DumpType
+import android.tools.io.TraceType
 import android.tools.traces.io.ResultReader
 import android.tools.traces.monitors.PerfettoTraceMonitor
 import android.tools.traces.parsers.DeviceDumpParser
@@ -129,7 +130,7 @@ fun getCurrentState(vararg dumpTypes: DumpType = arrayOf(DumpType.SF, DumpType.W
             }
             .build()
             .withTracing(resultReaderProvider = { ResultReader(it) }) {}
-    val perfettoTrace = reader.readBytes() ?: ByteArray(0)
+    val perfettoTrace = reader.readBytes(TraceType.PERFETTO) ?: ByteArray(0)
 
     reader.artifacts.forEach { it.deleteIfExists() }
 

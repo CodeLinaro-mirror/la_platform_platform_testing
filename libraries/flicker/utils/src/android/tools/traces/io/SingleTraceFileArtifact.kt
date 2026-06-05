@@ -18,6 +18,7 @@ package android.tools.traces.io
 
 import android.tools.io.FLICKER_IO_TAG
 import android.tools.io.ResultArtifactDescriptor
+import android.tools.io.TraceType
 import android.util.Log
 import java.io.File
 import java.io.IOException
@@ -26,16 +27,16 @@ class SingleTraceFileArtifact(
     testIdentifier: String,
     artifactFile: File,
     counter: Int,
-    isScreenRecording: Boolean = false,
-) : FileArtifact(testIdentifier, artifactFile, counter, isScreenRecording) {
+    type: TraceType,
+) : FileArtifact(testIdentifier, artifactFile, counter, type) {
 
-    override fun hasTrace(descriptor: ResultArtifactDescriptor) = isScreenRecording == descriptor.isScreenRecording
+    override fun hasTrace(descriptor: ResultArtifactDescriptor) = type == descriptor.traceType
 
     override fun traceCount() = 1
 
     @Throws(IOException::class)
     override fun readBytes(descriptor: ResultArtifactDescriptor): ByteArray? {
         Log.d(FLICKER_IO_TAG, "Reading descriptor=$descriptor from $this")
-        return if (isScreenRecording == descriptor.isScreenRecording) readBytes() else null
+        return if (type == descriptor.traceType) readBytes() else null
     }
 }

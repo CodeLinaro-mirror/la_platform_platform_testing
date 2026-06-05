@@ -22,11 +22,11 @@
 package android.tools.traces.parsers.perfetto
 
 import android.tools.FLICKER_TAG
+import android.tools.io.TraceType
 import android.tools.withTracing
 import android.util.Log
 import androidx.benchmark.traceprocessor.PerfettoTrace
 import androidx.benchmark.traceprocessor.TraceProcessor
-import androidx.benchmark.macro.runServer
 import java.io.File
 import java.io.FileOutputStream
 
@@ -39,7 +39,7 @@ interface TraceProcessorSession {
         @JvmStatic
         fun <T> loadPerfettoTrace(trace: ByteArray, predicate: (TraceProcessorSession) -> T): T {
             return withTracing("TraceProcessorSession#loadPerfettoTrace") {
-                val traceFile = File.createTempFile("trace.perfetto-trace", "")
+                val traceFile = File.createTempFile(TraceType.PERFETTO.fileName, "")
                 FileOutputStream(traceFile).use { it.write(trace) }
                 val result =
                     TraceProcessor.runServer(

@@ -20,14 +20,16 @@ import android.annotation.SuppressLint
 import android.tools.Timestamp
 import android.tools.flicker.subject.FlickerSubject
 import android.tools.flicker.subject.FlickerTraceSubject
+import android.tools.io.TraceType
 import android.tools.testutils.TestTraces
 
 @SuppressLint("VisibleForTests")
 class SubjectsParserTestWM : BaseSubjectsParserTest() {
     override val assetFile = TestTraces.WMTrace.FILE
-    override val expectedStartTime = TestTraces.WMTrace.START_TIME
-    override val expectedEndTime = TestTraces.WMTrace.END_TIME
+    override val expectedStartTime = TestTraces.LegacyWMTrace.START_TIME
+    override val expectedEndTime = TestTraces.LegacyWMTrace.END_TIME
     override val subjectName = "WM Trace"
+    override val traceType = TraceType.PERFETTO
 
     override fun getTime(timestamp: Timestamp) = timestamp.elapsedNanos
 

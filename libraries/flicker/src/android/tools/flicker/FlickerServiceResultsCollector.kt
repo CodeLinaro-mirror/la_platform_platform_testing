@@ -24,7 +24,9 @@ import android.tools.flicker.assertions.AssertionResult
 import android.tools.flicker.config.FlickerServiceConfig
 import android.tools.flicker.config.ScenarioId
 import android.tools.io.Reader
+import android.tools.io.ResultArtifactDescriptor
 import android.tools.io.RunStatus
+import android.tools.io.TraceType
 import android.tools.traces.getDefaultFlickerOutputDir
 import android.util.Log
 import androidx.test.platform.app.InstrumentationRegistry
@@ -201,14 +203,12 @@ constructor(
             } finally {
                 // We want to report the Perfetto trace which contains all the relevant data
                 // CB will pull the file specified by the WINSCOPE_FILE_PATH_KEY metric
-                val isPerfetto: (android.tools.io.Artifact) -> Boolean = {
-                    it.fileName.endsWith("perfetto-trace") || it.absolutePath.endsWith("perfetto-trace")
-                }
-                require(reader.artifacts.count(isPerfetto) <= 1) {
+                val perfettoDescriptor = ResultArtifactDescriptor(TraceType.PERFETTO)
+                require(reader.artifacts.count { it.hasTrace(perfettoDescriptor) } <= 1) {
                     "Expected at most a single artifact with a Perfetto trace..."
                 }
                 val targetArtifact =
-                    reader.artifacts.firstOrNull(isPerfetto)
+                    reader.artifacts.firstOrNull { it.hasTrace(perfettoDescriptor) }
                         // Fallback to the first artifact if no Perfetto trace is found
                         ?: reader.artifacts.first()
 

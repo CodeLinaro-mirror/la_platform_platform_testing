@@ -18,6 +18,7 @@ package android.tools.flicker.datastore
 
 import android.annotation.SuppressLint
 import android.tools.CleanFlickerEnvironmentRuleWithDataStore
+import android.tools.io.TraceType
 import android.tools.testutils.TEST_SCENARIO_KEY
 import android.tools.testutils.TestTraces
 import android.tools.testutils.newTestResultWriter
@@ -37,7 +38,7 @@ class CachedResultReaderTest {
     @Test
     fun readFromStore() {
         val writer = newTestResultWriter(TEST_SCENARIO_KEY)
-        writer.addTraceResult(TestTraces.LayerTrace.FILE)
+        writer.addTraceResult(TraceType.PERFETTO, TestTraces.LayerTrace.FILE)
         val result = writer.write()
         DataStore.addResult(TEST_SCENARIO_KEY, result)
         val reader = CachedResultReader(TEST_SCENARIO_KEY)

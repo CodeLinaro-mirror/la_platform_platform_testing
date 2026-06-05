@@ -20,6 +20,7 @@ import android.annotation.SuppressLint
 import android.tools.Timestamp
 import android.tools.flicker.subject.FlickerSubject
 import android.tools.flicker.subject.FlickerTraceSubject
+import android.tools.io.TraceType
 import android.tools.testutils.TestTraces
 
 @SuppressLint("VisibleForTests")
@@ -28,6 +29,7 @@ class SubjectsParserTestLayers : BaseSubjectsParserTest() {
     override val expectedStartTime = TestTraces.LayerTrace.START_TIME
     override val expectedEndTime = TestTraces.LayerTrace.END_TIME
     override val subjectName = "SF Trace"
+    override val traceType = TraceType.PERFETTO
 
     override fun getTime(timestamp: Timestamp) = timestamp.systemUptimeNanos
 

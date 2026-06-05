@@ -17,6 +17,7 @@
 package android.tools.traces.monitors
 
 import android.tools.function.Supplier
+import android.tools.io.TraceType
 import android.tools.traces.io.IResultData
 import android.tools.traces.io.IoUtils
 import android.tools.traces.io.ResultReader
@@ -31,13 +32,13 @@ import kotlin.io.path.createTempDirectory
  */
 abstract class TraceMonitor : ITransitionMonitor {
     abstract val isEnabled: Boolean
-    open val isScreenRecording: Boolean = false
+    abstract val traceType: TraceType
 
     protected abstract fun doStart()
 
     protected abstract fun doStop(): File
 
-    protected open fun doStopTraces(): List<Pair<Boolean, File>> = listOf(isScreenRecording to doStop())
+    protected open fun doStopTraces(): Map<TraceType, File> = mapOf(traceType to doStop())
 
     final override fun start() {
         withTracing("${this::class.simpleName}#start") {
@@ -49,7 +50,7 @@ abstract class TraceMonitor : ITransitionMonitor {
     open fun validateStart() {
         if (this.isEnabled) {
             throw UnsupportedOperationException(
-                "trace already running. " +
+                "${traceType.name} trace already running. " +
                     "This is likely due to chained 'withTracing' calls."
             )
         }
@@ -62,14 +63,15 @@ abstract class TraceMonitor : ITransitionMonitor {
                 withTracing("${this::class.simpleName}#stop") {
                     doStopTraces()
                         .map { (key, value) -> key to moveTraceFileToTmpDir(value) }
+                        .toMap()
                 }
             } catch (e: Throwable) {
                 throw RuntimeException(
-                    "Could not stop trace and save it",
+                    "Could not stop ${traceType.name} trace and save it to ${traceType.fileName}",
                     e,
                 )
             }
-        artifacts.forEach { (key, value) -> writer.addTraceResult(value, isScreenRecording = key) }
+        artifacts.forEach { (key, value) -> writer.addTraceResult(key, value) }
     }
 
     private fun moveTraceFileToTmpDir(sourceFile: File): File {

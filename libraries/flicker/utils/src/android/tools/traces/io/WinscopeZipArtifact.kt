@@ -19,6 +19,7 @@ package android.tools.traces.io
 import android.tools.io.BUFFER_SIZE
 import android.tools.io.FLICKER_IO_TAG
 import android.tools.io.ResultArtifactDescriptor
+import android.tools.io.TraceType
 import android.util.Log
 import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
@@ -31,7 +32,7 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 
 class WinscopeZipArtifact(testIdentifier: String, artifactFile: File, counter: Int) :
-    FileArtifact(testIdentifier, artifactFile, counter, isScreenRecording = false) {
+    FileArtifact(testIdentifier, artifactFile, counter, TraceType.WINSCOPE_ZIP) {
 
     override fun hasTrace(descriptor: ResultArtifactDescriptor): Boolean {
         var found = false
