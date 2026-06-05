@@ -17,7 +17,6 @@
 package android.tools.traces.monitors.events
 
 import android.tools.Timestamp
-import android.tools.io.TraceType
 import android.tools.traces.events.EventLog
 import android.tools.traces.executeShellCommand
 import android.tools.traces.monitors.LOG_TAG
@@ -40,7 +39,7 @@ open class EventLogMonitor : TraceMonitor() {
         }
     }
 
-    override val traceType = TraceType.EVENT_LOG
+    override val isScreenRecording = false
     final override var isEnabled = false
         private set
 
@@ -58,7 +57,7 @@ open class EventLogMonitor : TraceMonitor() {
         val sinceTime = traceStartTime?.unixNanosToLogFormat() ?: error("Missing start timestamp")
 
         traceStartTime = null
-        val outputFile = File.createTempFile(TraceType.EVENT_LOG.fileName, "")
+        val outputFile = File.createTempFile("eventlog.winscope", "")
 
         FileOutputStream(outputFile).use {
             it.write("${EventLog.MAGIC_NUMBER}\n".toByteArray())

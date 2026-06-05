@@ -26,7 +26,6 @@ import android.tools.flicker.subject.layers.LayersTraceSubject
 import android.tools.flicker.subject.wm.WindowManagerStateSubject
 import android.tools.flicker.subject.wm.WindowManagerTraceSubject
 import android.tools.io.RunStatus
-import android.tools.io.TraceType
 import android.tools.testutils.CleanFlickerEnvironmentRule
 import android.tools.testutils.newTestResultWriter
 import android.tools.testutils.outputFileName
@@ -44,8 +43,6 @@ abstract class BaseSubjectsParserTest {
     protected abstract val subjectName: String
     protected abstract val expectedStartTime: Timestamp
     protected abstract val expectedEndTime: Timestamp
-    protected abstract val traceType: TraceType
-
     protected abstract fun getTime(timestamp: Timestamp): Long
 
     protected abstract fun doParseTrace(parser: TestSubjectsParser): FlickerTraceSubject<*>?
@@ -53,7 +50,7 @@ abstract class BaseSubjectsParserTest {
     protected abstract fun doParseState(parser: TestSubjectsParser, tag: String): FlickerSubject?
 
     protected open fun writeTrace(writer: ResultWriter): ResultWriter {
-        writer.addTraceResult(traceType, assetFile)
+        writer.addTraceResult(assetFile)
         return writer
     }
 

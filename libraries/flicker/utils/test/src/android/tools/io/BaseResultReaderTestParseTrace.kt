@@ -32,7 +32,7 @@ import org.junit.Test
 
 /** Base class for [ResultReader] tests parsing traces */
 abstract class BaseResultReaderTestParseTrace {
-    protected abstract val assetFiles: Map<TraceType, File>
+    protected abstract val assetFiles: Map<String, File>
     protected abstract val traceName: String
     protected abstract val startTimeTrace: Timestamp
     protected abstract val endTimeTrace: Timestamp
@@ -45,7 +45,7 @@ abstract class BaseResultReaderTestParseTrace {
     protected abstract fun getTime(traceTime: Timestamp): Long
 
     protected open fun setupWriter(writer: ResultWriter): ResultWriter {
-        assetFiles.forEach { (traceType, assetFile) -> writer.addTraceResult(traceType, assetFile) }
+        assetFiles.forEach { (traceType, assetFile) -> writer.addTraceResult(assetFile, tag = traceType) }
         return writer
     }
 

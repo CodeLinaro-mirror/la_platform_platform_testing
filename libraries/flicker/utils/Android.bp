@@ -31,7 +31,7 @@ filegroup {
     srcs: [
         "src/android/tools/TracingExtensions.kt",
         "src/android/tools/function/Predicate.kt",
-        "src/android/tools/io/TraceType.kt",
+
         "src/android/tools/io/Consts.kt",
         "src/android/tools/LogConsts.kt",
     ],

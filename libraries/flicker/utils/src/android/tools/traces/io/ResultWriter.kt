@@ -23,7 +23,6 @@ import android.tools.io.Artifact
 import android.tools.io.FLICKER_IO_TAG
 import android.tools.io.ResultArtifactDescriptor
 import android.tools.io.RunStatus
-import android.tools.io.TraceType
 import android.tools.io.TransitionTimeRange
 import android.tools.withTracing
 import android.util.Log
@@ -71,12 +70,12 @@ open class ResultWriter {
      * @param traceType used when adding [artifact] to the result artifact
      * @param tag used when adding [artifact] to the result artifact
      */
-    fun addTraceResult(traceType: TraceType, artifact: File, tag: String = Tag.ALL) = apply {
+    fun addTraceResult(artifact: File, tag: String = Tag.ALL, isScreenRecording: Boolean = false) = apply {
         Log.d(
             FLICKER_IO_TAG,
-            "Add trace result file=$artifact type=$traceType tag=$tag testIdentifier=$testIdentifier",
+            "Add trace result file=$artifact isScreenRecording=$isScreenRecording tag=$tag testIdentifier=$testIdentifier",
         )
-        val fileDescriptor = ResultArtifactDescriptor(traceType, tag)
+        val fileDescriptor = ResultArtifactDescriptor(tag, isScreenRecording)
         require(!files.containsKey(fileDescriptor)) { "File already added: $fileDescriptor" }
         files[fileDescriptor] = artifact
     }
@@ -92,8 +91,8 @@ open class ResultWriter {
                 Log.w(FLICKER_IO_TAG, "Writing result with $runStatus run status")
             }
 
-            val screenRecordings = files.filter { it.key.traceType == TraceType.SCREEN_RECORDING }
-            val otherTraces = files.filter { it.key.traceType != TraceType.SCREEN_RECORDING }
+            val screenRecordings = files.filter { it.key.isScreenRecording }
+            val otherTraces = files.filter { !it.key.isScreenRecording }
 
             val winscopeArtifact =
                 if (otherTraces.isEmpty()) {

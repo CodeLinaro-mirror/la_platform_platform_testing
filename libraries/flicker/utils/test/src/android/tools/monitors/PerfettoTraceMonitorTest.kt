@@ -21,7 +21,6 @@ import android.platform.test.annotations.RequiresFlagsEnabled
 import android.platform.test.flag.junit.CheckFlagsRule
 import android.platform.test.flag.junit.DeviceFlagsValueProvider
 import android.tools.device.apphelpers.BrowserAppHelper
-import android.tools.io.TraceType
 import android.tools.testutils.CleanFlickerEnvironmentRule
 import android.tools.traces.io.IResultData
 import android.tools.traces.io.ResultReader
@@ -50,7 +49,7 @@ import org.junit.runners.MethodSorters
 class PerfettoTraceMonitorTest : TraceMonitorTest<PerfettoTraceMonitor>() {
     @get:Rule val checkFlagsRule: CheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()
 
-    override val traceType = TraceType.PERFETTO
+    override val isScreenRecording = false
 
     override fun getMonitor() =
         PerfettoTraceMonitor.newBuilder().enableLayersTrace().enableTransactionsTrace().build()
@@ -94,7 +93,7 @@ class PerfettoTraceMonitorTest : TraceMonitorTest<PerfettoTraceMonitor>() {
         val debugFile = getDebugFile("uiTrace-PerfettoTraceMonitorTest-layersDump")
         Truth.assertThat(reader.artifacts).hasLength(1)
         debugFile.writeBytes(reader.artifacts.first().readBytes())
-        val traceData = reader.readBytes(TraceType.PERFETTO) ?: ByteArray(0)
+        val traceData = reader.readBytes() ?: ByteArray(0)
         assertTrace(traceData)
 
         val trace =
@@ -118,7 +117,7 @@ class PerfettoTraceMonitorTest : TraceMonitorTest<PerfettoTraceMonitor>() {
         val debugFile = getDebugFile("uiTrace-PerfettoTraceMonitorTest-withTransitionTracingTest")
         Truth.assertThat(reader.artifacts).hasLength(1)
         debugFile.writeBytes(reader.artifacts.first().readBytes())
-        val traceData = reader.readBytes(TraceType.PERFETTO) ?: ByteArray(0)
+        val traceData = reader.readBytes() ?: ByteArray(0)
         assertTrace(traceData)
 
         val trace =
@@ -153,7 +152,7 @@ class PerfettoTraceMonitorTest : TraceMonitorTest<PerfettoTraceMonitor>() {
                     imeApp.closeIME(wmHelper)
                 }
 
-            val traceData = reader.readBytes(TraceType.PERFETTO) ?: ByteArray(0)
+            val traceData = reader.readBytes() ?: ByteArray(0)
             assertTrace(traceData)
 
             getDebugFile(
@@ -236,7 +235,7 @@ class PerfettoTraceMonitorTest : TraceMonitorTest<PerfettoTraceMonitor>() {
         val debugFile = getDebugFile("uiTrace-PerfettoTraceMonitorTest-imeTracingTest")
         Truth.assertThat(reader.artifacts).hasLength(1)
         debugFile.writeBytes(reader.artifacts.first().readBytes())
-        val traceData = reader.readBytes(TraceType.PERFETTO) ?: ByteArray(0)
+        val traceData = reader.readBytes() ?: ByteArray(0)
         assertTrace(traceData)
 
         val queryRowsCount = { session: TraceProcessorSession, tableName: String ->
@@ -281,7 +280,7 @@ class PerfettoTraceMonitorTest : TraceMonitorTest<PerfettoTraceMonitor>() {
         val debugFile = getDebugFile("uiTrace-PerfettoTraceMonitorTest-viewCaptureTracingTest")
         Truth.assertThat(reader.artifacts).hasLength(1)
         debugFile.writeBytes(reader.artifacts.first().readBytes())
-        val traceData = reader.readBytes(TraceType.PERFETTO) ?: ByteArray(0)
+        val traceData = reader.readBytes() ?: ByteArray(0)
         assertTrace(traceData)
 
         val countRows =
@@ -312,7 +311,7 @@ class PerfettoTraceMonitorTest : TraceMonitorTest<PerfettoTraceMonitor>() {
         val debugFile = getDebugFile("uiTrace-PerfettoTraceMonitorTest-windowManagerTracingTest")
         Truth.assertThat(reader.artifacts).hasLength(1)
         debugFile.writeBytes(reader.artifacts.first().readBytes())
-        val traceData = reader.readBytes(TraceType.PERFETTO) ?: ByteArray(0)
+        val traceData = reader.readBytes() ?: ByteArray(0)
         assertTrace(traceData)
 
         val countRows =
@@ -340,7 +339,7 @@ class PerfettoTraceMonitorTest : TraceMonitorTest<PerfettoTraceMonitor>() {
         val debugFile = getDebugFile("uiTrace-PerfettoTraceMonitorTest-windowManagerDumpTest")
         Truth.assertThat(reader.artifacts).hasLength(1)
         debugFile.writeBytes(reader.artifacts.first().readBytes())
-        val traceData = reader.readBytes(TraceType.PERFETTO) ?: ByteArray(0)
+        val traceData = reader.readBytes() ?: ByteArray(0)
         assertTrace(traceData)
 
         val countRows =
@@ -391,7 +390,7 @@ class PerfettoTraceMonitorTest : TraceMonitorTest<PerfettoTraceMonitor>() {
 
         val debugFile = getDebugFile("uiTrace-PerfettoTraceMonitorTest-jankCujTracingTest")
         debugFile.writeBytes(reader.artifacts.first().readBytes())
-        val traceData = reader.readBytes(TraceType.PERFETTO) ?: ByteArray(0)
+        val traceData = reader.readBytes() ?: ByteArray(0)
         assertTrace(traceData)
 
         TraceProcessorSession.loadPerfettoTrace(traceData) { session ->

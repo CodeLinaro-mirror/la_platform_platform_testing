@@ -74,7 +74,7 @@ class ResultWriterTest {
             ResultWriter()
                 .withName(TEST_SCENARIO_KEY)
                 .withOutputDir(createTempDirectory().toFile())
-                .addTraceResult(TraceType.WM, File.createTempFile("test", ""))
+                .addTraceResult(File.createTempFile("test", ""))
         val result = writer.write()
         Truth.assertThat(result.artifacts).hasLength(1)
         val path = File(result.artifacts.first().absolutePath)
@@ -86,7 +86,7 @@ class ResultWriterTest {
         outputFileName(RunStatus.RUN_EXECUTED).deleteIfExists()
         val writer =
             newTestResultWriter()
-                .addTraceResult(TraceType.WM, File.createTempFile("test", ""))
+                .addTraceResult(File.createTempFile("test", ""))
                 .setRunComplete()
         val result = writer.write()
         Truth.assertThat(result.artifacts).hasLength(1)
@@ -99,7 +99,7 @@ class ResultWriterTest {
         outputFileName(RunStatus.RUN_FAILED).deleteIfExists()
         val writer =
             newTestResultWriter()
-                .addTraceResult(TraceType.WM, File.createTempFile("test", ""))
+                .addTraceResult(File.createTempFile("test", ""))
                 .setRunFailed(EXPECTED_FAILURE)
         val result = writer.write()
         Truth.assertThat(result.artifacts).hasLength(1)
@@ -114,7 +114,7 @@ class ResultWriterTest {
     fun writesTransitionTime() {
         val writer =
             newTestResultWriter()
-                .addTraceResult(TraceType.WM, File.createTempFile("test", ""))
+                .addTraceResult(File.createTempFile("test", ""))
                 .setTransitionStartTime(TestTraces.TIME_5)
                 .setTransitionEndTime(TestTraces.TIME_10)
 
@@ -130,24 +130,24 @@ class ResultWriterTest {
     @Test
     fun writeWMTrace() {
         val writer =
-            newTestResultWriter().addTraceResult(TraceType.WM, TestTraces.LegacyWMTrace.FILE)
+            newTestResultWriter().addTraceResult(TestTraces.LegacyWMTrace.FILE)
         val result = writer.write()
         val reader = ResultReader(result)
         Truth.assertWithMessage("File count").that(reader.countFiles()).isEqualTo(1)
         Truth.assertWithMessage("Has file with type")
-            .that(reader.hasTraceFile(TraceType.WM))
+            .that(reader.hasTraceFile())
             .isTrue()
     }
 
     @Test
     fun writeLayersTrace() {
         val writer =
-            newTestResultWriter().addTraceResult(TraceType.PERFETTO, TestTraces.LayerTrace.FILE)
+            newTestResultWriter().addTraceResult(TestTraces.LayerTrace.FILE)
         val result = writer.write()
         val reader = ResultReader(result)
         Truth.assertWithMessage("File count").that(reader.countFiles()).isEqualTo(1)
         Truth.assertWithMessage("Has file with type")
-            .that(reader.hasTraceFile(TraceType.PERFETTO))
+            .that(reader.hasTraceFile())
             .isTrue()
     }
 
@@ -155,12 +155,12 @@ class ResultWriterTest {
     fun writeTransactionTrace() {
         val writer =
             newTestResultWriter()
-                .addTraceResult(TraceType.PERFETTO, TestTraces.TransactionTrace.FILE)
+                .addTraceResult(TestTraces.TransactionTrace.FILE)
         val result = writer.write()
         val reader = ResultReader(result)
         Truth.assertWithMessage("File count").that(reader.countFiles()).isEqualTo(1)
         Truth.assertWithMessage("Has file with type")
-            .that(reader.hasTraceFile(TraceType.PERFETTO))
+            .that(reader.hasTraceFile())
             .isTrue()
     }
 
@@ -168,16 +168,13 @@ class ResultWriterTest {
     fun writeAllTraces() {
         val writer =
             newTestResultWriter()
-                .addTraceResult(TraceType.WM, TestTraces.LegacyWMTrace.FILE)
-                .addTraceResult(TraceType.PERFETTO, TestTraces.LayerTrace.FILE)
+                .addTraceResult(TestTraces.LegacyWMTrace.FILE)
+                .addTraceResult(TestTraces.LayerTrace.FILE, tag = "layers")
         val result = writer.write()
         val reader = ResultReader(result)
         Truth.assertWithMessage("File count").that(reader.countFiles()).isEqualTo(2)
         Truth.assertWithMessage("Has file with type")
-            .that(reader.hasTraceFile(TraceType.WM))
-            .isTrue()
-        Truth.assertWithMessage("Has file with type")
-            .that(reader.hasTraceFile(TraceType.PERFETTO))
+            .that(reader.hasTraceFile())
             .isTrue()
     }
 
@@ -185,8 +182,8 @@ class ResultWriterTest {
     fun writesScreenRecordingSeparately() {
         val writer =
             newTestResultWriter()
-                .addTraceResult(TraceType.SCREEN_RECORDING, TestTraces.ScreenRecording.FILE)
-                .addTraceResult(TraceType.PERFETTO, TestTraces.TransactionTrace.FILE)
+                .addTraceResult(TestTraces.ScreenRecording.FILE, isScreenRecording = true)
+                .addTraceResult(TestTraces.TransactionTrace.FILE)
 
         val result = writer.write()
 
@@ -194,11 +191,11 @@ class ResultWriterTest {
 
         val screenRecordingArtifact =
             result.artifacts.firstOrNull {
-                it.hasTrace(ResultArtifactDescriptor(TraceType.SCREEN_RECORDING))
+                it.hasTrace(ResultArtifactDescriptor(isScreenRecording = true))
             }
         val otherTraceArtifact =
             result.artifacts.firstOrNull {
-                it.hasTrace(ResultArtifactDescriptor(TraceType.PERFETTO))
+                it.hasTrace(ResultArtifactDescriptor())
             }
 
         Truth.assertWithMessage("Screen recording artifact exists")

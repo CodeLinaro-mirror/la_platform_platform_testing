@@ -18,8 +18,8 @@ package android.tools.monitors
 
 import android.app.Instrumentation
 import android.tools.Tag
+import android.tools.io.ResultArtifactDescriptor
 import android.tools.io.RunStatus
-import android.tools.io.TraceType
 import android.tools.testutils.CleanFlickerEnvironmentRule
 import android.tools.testutils.newTestResultWriter
 import android.tools.testutils.outputFileName
@@ -40,7 +40,7 @@ abstract class TraceMonitorTest<T : TraceMonitor> {
 
     abstract fun assertTrace(traceData: ByteArray)
 
-    abstract val traceType: TraceType
+    abstract val isScreenRecording: Boolean
 
     protected open val tag = Tag.ALL
     protected val instrumentation: Instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -50,7 +50,7 @@ abstract class TraceMonitorTest<T : TraceMonitor> {
     @Before
     open fun before() {
         Truth.assertWithMessage(
-                "Trace ${traceMonitor.traceType} already enabled before starting test"
+                "Trace ${if (traceMonitor.isScreenRecording) "ScreenRecording" else "Perfetto"} already enabled before starting test"
             )
             .that(traceMonitor.isEnabled)
             .isFalse()
@@ -63,7 +63,7 @@ abstract class TraceMonitorTest<T : TraceMonitor> {
             traceMonitor.stop(newTestResultWriter())
         }
         outputFileName(RunStatus.RUN_EXECUTED).deleteIfExists()
-        Truth.assertWithMessage("Failed to disable ${traceMonitor.traceType} trace at end of test")
+        Truth.assertWithMessage("Failed to disable ${if (traceMonitor.isScreenRecording) "ScreenRecording" else "Perfetto"} trace at end of test")
             .that(traceMonitor.isEnabled)
             .isFalse()
     }
@@ -94,13 +94,13 @@ abstract class TraceMonitorTest<T : TraceMonitor> {
         traceMonitor.stop(writer)
         val result = writer.write()
         val reader = ResultReader(result)
-        Truth.assertWithMessage("Trace file exists ${traceMonitor.traceType}")
-            .that(reader.hasTraceFile(traceMonitor.traceType, tag))
+        Truth.assertWithMessage("Trace file exists ${if (traceMonitor.isScreenRecording) "ScreenRecording" else "Perfetto"}")
+            .that(reader.hasTraceFile(tag, isScreenRecording = traceMonitor.isScreenRecording))
             .isTrue()
 
         val trace =
-            reader.readBytes(traceMonitor.traceType, tag)
-                ?: error("Missing trace file ${traceMonitor.traceType}")
+            reader.readBytes(ResultArtifactDescriptor(tag, isScreenRecording = traceMonitor.isScreenRecording))
+                ?: error("Missing trace file ${if (traceMonitor.isScreenRecording) "ScreenRecording" else "Perfetto"}")
         Truth.assertWithMessage("Trace file size").that(trace.size).isGreaterThan(0)
         assertTrace(trace)
     }
@@ -112,7 +112,7 @@ abstract class TraceMonitorTest<T : TraceMonitor> {
                 device.pressHome()
                 device.pressRecentApps()
             }
-        val trace = reader.readBytes(traceType, tag) ?: ByteArray(0)
+        val trace = reader.readBytes(ResultArtifactDescriptor(tag, isScreenRecording = isScreenRecording)) ?: ByteArray(0)
         assertTrace(trace)
     }
 

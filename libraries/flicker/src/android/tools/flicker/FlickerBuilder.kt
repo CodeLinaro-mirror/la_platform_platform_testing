@@ -18,7 +18,6 @@ package android.tools.flicker
 
 import android.app.Instrumentation
 import android.tools.flicker.Utils.ALL_MONITORS
-import android.tools.io.TraceType
 import android.tools.traces.getDefaultFlickerOutputDir
 import android.tools.traces.monitors.ITransitionMonitor
 import android.tools.traces.monitors.NoTraceMonitor
@@ -88,7 +87,7 @@ class FlickerBuilder(
         val traceFiles = _traceFiles()
         // Remove all trace monitor and use only monitor that read from existing trace file
         this.traceMonitors.clear()
-        addMonitor(NoTraceMonitor { it.addTraceResult(TraceType.PERFETTO, traceFiles.perfetto) })
+        addMonitor(NoTraceMonitor { it.addTraceResult(traceFiles.perfetto) })
 
         // Remove all transitions execution
         this.transitionCommands.clear()

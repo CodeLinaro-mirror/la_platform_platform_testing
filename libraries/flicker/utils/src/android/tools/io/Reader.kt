@@ -74,7 +74,7 @@ interface Reader {
      * @return [ByteArray] with the contents of a file from the artifact, or null if the file
      *   doesn't exist
      */
-    fun readBytes(traceType: TraceType, tag: String = Tag.ALL): ByteArray?
+    fun readBytes(tag: String = Tag.ALL): ByteArray?
 
     /** Updates the status of the artifacts to [status] (including updating the file names) */
     fun updateStatus(status: RunStatus) {

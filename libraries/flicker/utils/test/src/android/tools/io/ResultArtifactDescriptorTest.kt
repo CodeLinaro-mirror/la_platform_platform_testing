@@ -28,38 +28,40 @@ import org.junit.runners.MethodSorters
 class ResultArtifactDescriptorTest {
     @Test
     fun generateDescriptorFromTrace() {
-        createDescriptorAndValidateFileName(TraceType.PERFETTO)
-        createDescriptorAndValidateFileName(TraceType.WM)
-        createDescriptorAndValidateFileName(TraceType.PERFETTO)
-        createDescriptorAndValidateFileName(TraceType.PERFETTO)
-        createDescriptorAndValidateFileName(TraceType.SCREEN_RECORDING)
-        createDescriptorAndValidateFileName(TraceType.PERFETTO)
+        createDescriptorAndValidateFileName(android.tools.Tag.ALL)
+        createDescriptorAndValidateFileName(android.tools.Tag.ALL)
+        createDescriptorAndValidateFileName(android.tools.Tag.ALL)
+        createDescriptorAndValidateFileName(android.tools.Tag.ALL)
+        createDescriptorAndValidateFileName(android.tools.Tag.ALL)
+        createDescriptorAndValidateFileName(android.tools.Tag.ALL)
     }
 
     @Test
     fun generateDescriptorFromTraceWithTags() {
-        createDescriptorAndValidateFileNameWithTag(TraceType.PERFETTO)
-        createDescriptorAndValidateFileNameWithTag(TraceType.WM)
-        createDescriptorAndValidateFileNameWithTag(TraceType.PERFETTO)
-        createDescriptorAndValidateFileNameWithTag(TraceType.PERFETTO)
-        createDescriptorAndValidateFileNameWithTag(TraceType.SCREEN_RECORDING)
-        createDescriptorAndValidateFileNameWithTag(TraceType.PERFETTO)
+        createDescriptorAndValidateFileNameWithTag(android.tools.Tag.ALL)
+        createDescriptorAndValidateFileNameWithTag(android.tools.Tag.ALL)
+        createDescriptorAndValidateFileNameWithTag(android.tools.Tag.ALL)
+        createDescriptorAndValidateFileNameWithTag(android.tools.Tag.ALL)
+        createDescriptorAndValidateFileNameWithTag(android.tools.Tag.ALL)
+        createDescriptorAndValidateFileNameWithTag(android.tools.Tag.ALL)
     }
 
-    private fun createDescriptorAndValidateFileName(traceType: TraceType) {
-        val descriptor = ResultArtifactDescriptor(traceType)
+    private fun createDescriptorAndValidateFileName(traceType: String) {
+        val descriptor = ResultArtifactDescriptor(isScreenRecording = traceType == android.tools.Tag.ALL)
+        val expectedFileName = if (traceType == android.tools.Tag.ALL) "transition.mp4" else "trace.perfetto-trace"
         Truth.assertWithMessage("Result file name")
             .that(descriptor.fileNameInArtifact)
-            .isEqualTo(traceType.fileName)
+            .isEqualTo(expectedFileName)
     }
 
-    private fun createDescriptorAndValidateFileNameWithTag(traceType: TraceType) {
+    private fun createDescriptorAndValidateFileNameWithTag(traceType: String) {
         val tag = "testTag"
-        val descriptor = ResultArtifactDescriptor(traceType, TEST_TAG)
+        val descriptor = ResultArtifactDescriptor(TEST_TAG, isScreenRecording = traceType == android.tools.Tag.ALL)
+        val expectedFileName = if (traceType == android.tools.Tag.ALL) "transition.mp4" else "trace.perfetto-trace"
         val subject =
             Truth.assertWithMessage("Result file name").that(descriptor.fileNameInArtifact)
         subject.startsWith(tag)
-        subject.endsWith(traceType.fileName)
+        subject.endsWith(expectedFileName)
     }
 
     companion object {

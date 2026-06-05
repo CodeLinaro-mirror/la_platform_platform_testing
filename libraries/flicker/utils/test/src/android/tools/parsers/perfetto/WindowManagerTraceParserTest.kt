@@ -17,7 +17,6 @@
 package android.tools.parsers.perfetto
 
 import android.tools.Cache
-import android.tools.io.TraceType
 import android.tools.testutils.CleanFlickerEnvironmentRule
 import android.tools.testutils.readAsset
 import android.tools.traces.io.ResultReader
@@ -62,7 +61,7 @@ class WindowManagerTraceParserTest {
                 device.pressHome()
                 device.pressRecentApps()
             }
-        val data = reader.readBytes(TraceType.PERFETTO) ?: ByteArray(0)
+        val data = reader.readBytes() ?: ByteArray(0)
         val trace =
             TraceProcessorSession.loadPerfettoTrace(data) { session ->
                 WindowManagerTraceParser().parse(session)

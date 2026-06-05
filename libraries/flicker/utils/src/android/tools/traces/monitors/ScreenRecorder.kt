@@ -18,7 +18,6 @@ package android.tools.traces.monitors
 
 import android.content.Context
 import android.os.SystemClock
-import android.tools.io.TraceType
 import android.util.Log
 import androidx.annotation.VisibleForTesting
 import java.io.File
@@ -30,7 +29,7 @@ constructor(
     private val context: Context,
     private val outputFile: File = File.createTempFile("transition", "screen_recording"),
 ) : TraceMonitor() {
-    override val traceType = TraceType.SCREEN_RECORDING
+    override val isScreenRecording = true
 
     private var recordingThread: Thread? = null
     private var recordingRunnable: ScreenRecordingRunnable? = null

@@ -19,9 +19,9 @@ package android.tools.flicker
 import android.tools.FLICKER_TAG
 import android.tools.flicker.Utils.ALL_MONITORS
 import android.tools.io.Reader
-import android.tools.io.TraceType
 import android.tools.traces.io.ResultReaderWithLru
 import android.tools.traces.io.ResultWriter
+import android.tools.traces.monitors.ScreenRecorder
 import android.util.Log
 import java.io.File
 import kotlin.io.path.createTempDirectory
@@ -31,7 +31,7 @@ class FlickerServiceTracesCollector
 constructor(private val outputDir: File = createTempDirectory().toFile()) : TracesCollector {
     private var testIdentifier: String = ""
 
-    private val traceMonitors = ALL_MONITORS.filter { it.traceType != TraceType.SCREEN_RECORDING }
+    private val traceMonitors = ALL_MONITORS.filter { it !is ScreenRecorder }
 
     override fun start(testIdentifier: String) {
         reportErrorsBlock("Failed to start traces") {

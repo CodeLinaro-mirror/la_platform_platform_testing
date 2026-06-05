@@ -20,7 +20,6 @@ import android.tools.Timestamp
 import android.tools.io.FLICKER_IO_TAG
 import android.tools.io.Reader
 import android.tools.io.ResultArtifactDescriptor
-import android.tools.io.TraceType
 import android.tools.io.TransitionTimeRange
 import android.tools.traces.events.CujTrace
 import android.tools.traces.events.EventLog
@@ -46,7 +45,7 @@ open class ResultReaderWithLru(
     /** {@inheritDoc} */
     @Throws(IOException::class)
     override fun readWmTrace(): WindowManagerTrace? {
-        val descriptor = ResultArtifactDescriptor(TraceType.PERFETTO)
+        val descriptor = ResultArtifactDescriptor()
         val artifact = reader.artifacts.firstOrNull { it.hasTrace(descriptor) } ?: return null
         val key = CacheKey(artifact.stableId, descriptor, reader.transitionTimeRange)
         return wmTraceCache.logAndReadTrace(key) { reader.readWmTrace() }
@@ -55,7 +54,7 @@ open class ResultReaderWithLru(
     /** {@inheritDoc} */
     @Throws(IOException::class)
     override fun readLayersTrace(): LayersTrace? {
-        val descriptor = ResultArtifactDescriptor(TraceType.PERFETTO)
+        val descriptor = ResultArtifactDescriptor()
         val artifact = reader.artifacts.firstOrNull { it.hasTrace(descriptor) } ?: return null
         val key = CacheKey(artifact.stableId, descriptor, reader.transitionTimeRange)
         return layersTraceCache.logAndReadTrace(key) { reader.readLayersTrace() }
@@ -64,7 +63,7 @@ open class ResultReaderWithLru(
     /** {@inheritDoc} */
     @Throws(IOException::class)
     override fun readEventLogTrace(): EventLog? {
-        val descriptor = ResultArtifactDescriptor(TraceType.EVENT_LOG)
+        val descriptor = ResultArtifactDescriptor()
         val artifact = reader.artifacts.firstOrNull { it.hasTrace(descriptor) } ?: return null
         val key = CacheKey(artifact.stableId, descriptor, reader.transitionTimeRange)
         return eventLogCache.logAndReadTrace(key) { reader.readEventLogTrace() }
@@ -73,7 +72,7 @@ open class ResultReaderWithLru(
     /** {@inheritDoc} */
     @Throws(IOException::class)
     override fun readWmState(tag: String): WindowManagerTrace? {
-        val descriptor = ResultArtifactDescriptor(TraceType.PERFETTO, tag)
+        val descriptor = ResultArtifactDescriptor(tag)
         val artifact = reader.artifacts.firstOrNull { it.hasTrace(descriptor) } ?: return null
         val key = CacheKey(artifact.stableId, descriptor, reader.transitionTimeRange)
         return wmTraceCache.logAndReadTrace(key) { reader.readWmState(tag) }
@@ -82,7 +81,7 @@ open class ResultReaderWithLru(
     /** {@inheritDoc} */
     @Throws(IOException::class)
     override fun readLayersDump(tag: String): LayersTrace? {
-        val descriptor = ResultArtifactDescriptor(TraceType.PERFETTO, tag)
+        val descriptor = ResultArtifactDescriptor(tag)
         val artifact = reader.artifacts.firstOrNull { it.hasTrace(descriptor) } ?: return null
         val key = CacheKey(artifact.stableId, descriptor, reader.transitionTimeRange)
         return layersTraceCache.logAndReadTrace(key) { reader.readLayersDump(tag) }
@@ -91,7 +90,7 @@ open class ResultReaderWithLru(
     /** {@inheritDoc} */
     @Throws(IOException::class)
     override fun readTransactionsTrace(): TransactionsTrace? {
-        val descriptor = ResultArtifactDescriptor(TraceType.PERFETTO)
+        val descriptor = ResultArtifactDescriptor()
         val artifact = reader.artifacts.firstOrNull { it.hasTrace(descriptor) } ?: return null
         val key = CacheKey(artifact.stableId, descriptor, reader.transitionTimeRange)
         return transactionsTraceCache.logAndReadTrace(key) { reader.readTransactionsTrace() }
@@ -100,7 +99,7 @@ open class ResultReaderWithLru(
     /** {@inheritDoc} */
     @Throws(IOException::class)
     override fun readTransitionsTrace(): TransitionsTrace? {
-        val descriptor = ResultArtifactDescriptor(TraceType.PERFETTO)
+        val descriptor = ResultArtifactDescriptor()
         val artifact = reader.artifacts.firstOrNull { it.hasTrace(descriptor) } ?: return null
         val key = CacheKey(artifact.stableId, descriptor, reader.transitionTimeRange)
         return transitionsTraceCache.logAndReadTrace(key) { reader.readTransitionsTrace() }
@@ -109,7 +108,7 @@ open class ResultReaderWithLru(
     /** {@inheritDoc} */
     @Throws(IOException::class)
     override fun readProtoLogTrace(): ProtoLogTrace? {
-        val descriptor = ResultArtifactDescriptor(TraceType.PERFETTO)
+        val descriptor = ResultArtifactDescriptor()
         val artifact = reader.artifacts.firstOrNull { it.hasTrace(descriptor) } ?: return null
         val key = CacheKey(artifact.stableId, descriptor, reader.transitionTimeRange)
         return protoLogTraceCache.logAndReadTrace(key) { reader.readProtoLogTrace() }
@@ -118,7 +117,7 @@ open class ResultReaderWithLru(
     /** {@inheritDoc} */
     @Throws(IOException::class)
     override fun readCujTrace(): CujTrace? {
-        val descriptor = ResultArtifactDescriptor(TraceType.PERFETTO)
+        val descriptor = ResultArtifactDescriptor()
         val artifact = reader.artifacts.firstOrNull { it.hasTrace(descriptor) } ?: return null
         val key = CacheKey(artifact.stableId, descriptor, reader.transitionTimeRange)
         return cujTraceCache.logAndReadTrace(key) { reader.readCujTrace() }
@@ -130,10 +129,10 @@ open class ResultReaderWithLru(
         return ResultReaderWithLru(slicedReader.result, slicedReader)
     }
 
-    private fun <TraceType> LruCache<CacheKey, TraceType>.logAndReadTrace(
+    private fun <T> LruCache<CacheKey, T>.logAndReadTrace(
         key: CacheKey,
-        predicate: () -> TraceType?,
-    ): TraceType? {
+        predicate: () -> T?,
+    ): T? {
         return withTracing("logAndReadTrace") {
             var value = this[key]
             if (value == null) {

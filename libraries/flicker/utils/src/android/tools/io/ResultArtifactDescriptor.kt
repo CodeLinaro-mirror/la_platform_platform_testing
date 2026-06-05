@@ -20,35 +20,32 @@ import android.tools.Tag
 
 /** Descriptor for files inside flicker result artifacts */
 class ResultArtifactDescriptor(
-    /** Trace or dump type */
-    val traceType: TraceType,
-    /** If the trace/dump is associated with a tag */
     val tag: String = Tag.ALL,
+    val isScreenRecording: Boolean = false,
 ) {
     private val isTagTrace: Boolean
         get() = tag != Tag.ALL
 
-    /** Name of the trace file in the result artifact (e.g. zip) */
     val fileNameInArtifact: String = buildString {
         if (isTagTrace) {
             append(tag)
             append("__")
         }
-        append(traceType.fileName)
+        append(if (isScreenRecording) "transition.mp4" else "trace.perfetto-trace")
     }
 
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
         if (other !is ResultArtifactDescriptor) return false
 
-        if (traceType != other.traceType) return false
+        if (isScreenRecording != other.isScreenRecording) return false
         if (tag != other.tag) return false
 
         return true
     }
 
     override fun hashCode(): Int {
-        var result = traceType.hashCode()
+        var result = isScreenRecording.hashCode()
         result = 31 * result + tag.hashCode()
         return result
     }

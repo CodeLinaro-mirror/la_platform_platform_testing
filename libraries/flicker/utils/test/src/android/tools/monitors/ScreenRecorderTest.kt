@@ -21,7 +21,7 @@ import android.media.MediaCodec
 import android.media.MediaFormat
 import android.media.MediaParser
 import android.os.SystemClock
-import android.tools.io.TraceType
+import android.tools.io.ResultArtifactDescriptor
 import android.tools.testutils.CleanFlickerEnvironmentRule
 import android.tools.testutils.newTestResultWriter
 import android.tools.traces.io.ResultReader
@@ -68,11 +68,11 @@ class ScreenRecorderTest {
 
         val reader = ResultReader(result)
         Truth.assertWithMessage("Screen recording file exists")
-            .that(reader.hasTraceFile(TraceType.SCREEN_RECORDING))
+            .that(reader.hasTraceFile(isScreenRecording = true))
             .isTrue()
 
         val outputData =
-            reader.readBytes(TraceType.SCREEN_RECORDING) ?: error("Screen recording not found")
+            reader.readBytes(ResultArtifactDescriptor(isScreenRecording = true)) ?: error("Screen recording not found")
         val (metadataTrack, videoTrack) = parseScreenRecording(outputData)
 
         Truth.assertWithMessage("No video data found").that(videoTrack.isEmpty()).isFalse()

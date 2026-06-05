@@ -22,7 +22,6 @@ import android.tools.io.Artifact
 import android.tools.io.FLICKER_IO_TAG
 import android.tools.io.Reader
 import android.tools.io.ResultArtifactDescriptor
-import android.tools.io.TraceType
 import android.tools.parsers.events.EventLogParser
 import android.tools.traces.events.CujTrace
 import android.tools.traces.events.EventLog
@@ -87,7 +86,7 @@ open class ResultReader(result: IResultData) : Reader {
         if (timestampConverter != null) {
             return timestampConverter
         }
-        val traceData = readBytes(ResultArtifactDescriptor(TraceType.PERFETTO)) ?: return null
+        val traceData = readBytes(ResultArtifactDescriptor(isScreenRecording = false)) ?: return null
         TraceProcessorSession.loadPerfettoTrace(traceData) { session ->
             extractTimestampConverterFromSession(session)
         }
@@ -109,10 +108,10 @@ open class ResultReader(result: IResultData) : Reader {
     override val executionError
         get() = result.executionError
 
-    override fun readBytes(traceType: TraceType, tag: String): ByteArray? =
-        readBytes(ResultArtifactDescriptor(traceType, tag))
+    override fun readBytes(tag: String): ByteArray? =
+        readBytes(ResultArtifactDescriptor(tag))
 
-    private fun readBytes(descriptor: ResultArtifactDescriptor): ByteArray? {
+    fun readBytes(descriptor: ResultArtifactDescriptor): ByteArray? {
         for (artifact in result.artifacts) {
             if (artifact.hasTrace(descriptor)) {
                 return artifact.readBytes(descriptor)
@@ -130,7 +129,7 @@ open class ResultReader(result: IResultData) : Reader {
     @Throws(IOException::class)
     override fun readWmState(tag: String): WindowManagerTrace? {
         return withTracing("readWmState#$tag") {
-            val descriptor = ResultArtifactDescriptor(TraceType.PERFETTO, tag)
+            val descriptor = ResultArtifactDescriptor(tag)
             Log.d(FLICKER_IO_TAG, "Reading WM trace descriptor=$descriptor from $result")
             val traceData = readBytes(descriptor)
             traceData?.let {
@@ -147,7 +146,7 @@ open class ResultReader(result: IResultData) : Reader {
     @Throws(IOException::class)
     override fun readWmTrace(): WindowManagerTrace? {
         return withTracing("readWmTrace") {
-            val traceData = readBytes(ResultArtifactDescriptor(TraceType.PERFETTO))
+            val traceData = readBytes(ResultArtifactDescriptor())
             traceData?.let {
                 loadPerfettoTrace(traceData) { session ->
                     WindowManagerTraceParser()
@@ -169,7 +168,7 @@ open class ResultReader(result: IResultData) : Reader {
     @Throws(IOException::class)
     override fun readLayersTrace(): LayersTrace? {
         return withTracing("readLayersTrace") {
-            val descriptor = ResultArtifactDescriptor(TraceType.PERFETTO)
+            val descriptor = ResultArtifactDescriptor()
             readBytes(descriptor)?.let {
                 loadPerfettoTrace(it) { session ->
                     LayersTraceParser()
@@ -193,7 +192,7 @@ open class ResultReader(result: IResultData) : Reader {
     @Throws(IOException::class)
     override fun readLayersDump(tag: String): LayersTrace? {
         return withTracing("readLayersDump#$tag") {
-            val descriptor = ResultArtifactDescriptor(TraceType.PERFETTO, tag)
+            val descriptor = ResultArtifactDescriptor(tag)
             readBytes(descriptor)?.let {
                 loadPerfettoTrace(it) { session ->
                     LayersTraceParser().parse(session, clearCache = true)
@@ -214,7 +213,7 @@ open class ResultReader(result: IResultData) : Reader {
         }
 
     private fun doReadTransactionsTrace(from: Timestamp, to: Timestamp): TransactionsTrace? {
-        val traceData = readBytes(ResultArtifactDescriptor(TraceType.PERFETTO))
+        val traceData = readBytes(ResultArtifactDescriptor())
         return traceData?.let {
             val trace =
                 loadPerfettoTrace(traceData) { session ->
@@ -233,7 +232,7 @@ open class ResultReader(result: IResultData) : Reader {
     @Throws(IOException::class)
     override fun readTransitionsTrace(): TransitionsTrace? {
         return withTracing("readTransitionsTrace") {
-            readBytes(ResultArtifactDescriptor(TraceType.PERFETTO))?.let {
+            readBytes(ResultArtifactDescriptor())?.let {
                 loadPerfettoTrace(it) { session ->
                     TransitionsTraceParser()
                         .parse(
@@ -254,7 +253,7 @@ open class ResultReader(result: IResultData) : Reader {
     @Throws(IOException::class)
     override fun readProtoLogTrace(): ProtoLogTrace? {
         return withTracing("readProtoLogTrace") {
-            val traceData = readBytes(ResultArtifactDescriptor(TraceType.PERFETTO))
+            val traceData = readBytes(ResultArtifactDescriptor())
 
             traceData?.let {
                 loadPerfettoTrace(traceData) { session ->
@@ -277,7 +276,7 @@ open class ResultReader(result: IResultData) : Reader {
     @Throws(IOException::class)
     override fun readEventLogTrace(): EventLog? {
         return withTracing("readEventLogTrace") {
-            val descriptor = ResultArtifactDescriptor(TraceType.EVENT_LOG)
+            val descriptor = ResultArtifactDescriptor()
             readBytes(descriptor)?.let {
                 EventLogParser()
                     .parseSlice(it, from = transitionTimeRange.start, to = transitionTimeRange.end)
@@ -293,7 +292,7 @@ open class ResultReader(result: IResultData) : Reader {
     @Throws(IOException::class)
     override fun readCujTrace(): CujTrace? {
         return withTracing("readCujTrace") {
-            val traceData = readBytes(ResultArtifactDescriptor(TraceType.PERFETTO))
+            val traceData = readBytes(ResultArtifactDescriptor())
 
             traceData?.let {
                 loadPerfettoTrace(traceData) { session ->
@@ -319,9 +318,8 @@ open class ResultReader(result: IResultData) : Reader {
     /** @return the number of files in the artifact */
     @VisibleForTesting fun countFiles(): Int = result.artifacts.sumOf { it.traceCount() }
 
-    /** @return if a file with type [traceType] linked to a [tag] exists in the artifact */
-    fun hasTraceFile(traceType: TraceType, tag: String = Tag.ALL): Boolean {
-        val descriptor = ResultArtifactDescriptor(traceType, tag)
+    fun hasTraceFile(tag: String = Tag.ALL, isScreenRecording: Boolean = false): Boolean {
+        val descriptor = ResultArtifactDescriptor(tag, isScreenRecording)
         return result.artifacts.any { it.hasTrace(descriptor) }
     }
 

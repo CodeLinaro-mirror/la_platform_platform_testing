@@ -17,7 +17,7 @@
 package android.tools.io
 
 interface Artifact {
-    val type: TraceType
+    val isScreenRecording: Boolean
     val runStatus: RunStatus
     val absolutePath: String
     val fileName: String

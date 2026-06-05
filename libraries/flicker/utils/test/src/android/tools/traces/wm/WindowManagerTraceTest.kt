@@ -35,7 +35,7 @@ import org.junit.runners.MethodSorters
  */
 @FixMethodOrder(MethodSorters.NAME_ASCENDING)
 class WindowManagerTraceTest {
-    private val reader = getWmTraceReaderFromAsset("wm_trace_openchrome")
+    private val reader by lazy { getWmTraceReaderFromAsset("wm_trace_openchrome") }
     private val trace
         get() = reader.readWmTrace() ?: error("Unable to read WM trace")
 
