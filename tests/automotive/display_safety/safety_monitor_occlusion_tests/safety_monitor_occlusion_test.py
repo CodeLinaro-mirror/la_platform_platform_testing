@@ -34,31 +34,31 @@ class SafetyMonitorOcclusionTest(
 
   def setup_test(self):
     super().setup_test()
-    self.ad = self.android_devices[0]
-    self.ad.adb.shell('setprop log.tag.har-safety-monitor DEBUG')
+    self.ad = self.device1
+    self.ad.adb.execute_shell_command('setprop log.tag.har-safety-monitor DEBUG')
     self.reset_display_safety_ui_to_default_state()
     self._restart_safety_monitor()
 
   def _restart_safety_monitor(self):
     """Restarts the safety monitor service to ensure a clean state."""
     logging.info('Restarting safety monitor...')
-    self.ad.adb.shell(f'stop {self._SAFETY_MONITOR_BINARY}')
-    self.ad.adb.shell(f'start {self._SAFETY_MONITOR_BINARY}')
+    self.ad.adb.execute_shell_command(f'stop {self._SAFETY_MONITOR_BINARY}')
+    self.ad.adb.execute_shell_command(f'start {self._SAFETY_MONITOR_BINARY}')
     time.sleep(2) # Wait for it to start
 
     # Verify it is running
-    out = self.ad.adb.shell(f'pidof {self._SAFETY_MONITOR_BINARY}')
+    out = self.ad.adb.execute_shell_command(f'pidof {self._SAFETY_MONITOR_BINARY}')
     if not out:
         raise RuntimeError(f'{self._SAFETY_MONITOR_BINARY} is not running.')
 
   def _clear_logcat(self):
-    self.ad.adb.shell('logcat -c')
+    self.ad.adb.execute_shell_command('logcat -c')
 
   def _search_logcat(self, pattern: str) -> bool:
     """Searches for a pattern in logcat."""
-    cmd = f'logcat -d -s {self._LOG_TAG} | grep "{pattern}"'
+    cmd = f"logcat -d -s {self._LOG_TAG} | grep '{pattern}'"
     try:
-        out = self.ad.adb.shell(cmd)
+        out = self.ad.adb.execute_shell_command(cmd)
         return bool(out and out.strip())
     except Exception:
         return False
@@ -66,7 +66,7 @@ class SafetyMonitorOcclusionTest(
   def _get_telltale_bounds(self, telltale_name: str):
     """Fetches the bounds (x, y, width, height) of a telltale from data.json."""
     try:
-        content = self.ad.adb.shell(f'cat {self._DATA_JSON_PATH}')
+        content = self.ad.adb.execute_shell_command(f'cat {self._DATA_JSON_PATH}')
         data = json.loads(content)
         for element in data.get('static_ui_elements', []):
             if element.get('name') == telltale_name:
@@ -99,7 +99,7 @@ class SafetyMonitorOcclusionTest(
 
     # Move buggy to cover the telltale
     logging.info(f'Moving buggy to cover {telltale_log_name} at ({center_x}, {center_y})')
-    self.ad.adb.shell(f'harry_rpc_client move-buggy --x {center_x} --y {center_y}')
+    self.ad.adb.execute_shell_command(f'harry_rpc_client move-buggy --x {center_x} --y {center_y}')
 
     # Wait for UI to update
     time.sleep(2)
@@ -125,7 +125,7 @@ class SafetyMonitorOcclusionTest(
 
     # Teardown: Move buggy away
     logging.info('Moving buggy away')
-    self.ad.adb.shell('harry_rpc_client move-buggy --x 0 --y 0')
+    self.ad.adb.execute_shell_command('harry_rpc_client move-buggy --x 0 --y 0')
 
 if __name__ == '__main__':
   test_runner.run()

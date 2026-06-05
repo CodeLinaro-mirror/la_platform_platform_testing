@@ -15,7 +15,10 @@
 import contextlib
 import enum
 import logging
-from typing import Dict, Type
+import re
+import time
+from typing import Any, Dict, Type
+
 
 
 
@@ -67,6 +70,7 @@ class DisplaySafetyBaseTestClass(test_base.SpectatioHostBaseTestClass):
   _IMAGE_COMPARISON_STRATEGIES = {
       'PIL': '_get_pil_comparator',
       'MSE': '_get_mse_comparator',
+      'TEMPLATE_MATCHING': '_get_template_matching_comparator',
   }
 
   TELLTALE_SIGNS = [
@@ -82,6 +86,13 @@ class DisplaySafetyBaseTestClass(test_base.SpectatioHostBaseTestClass):
     PARK = 'P'
     REVERSE = 'R'
     NEUTRAL = 'N'
+
+  def get_test_arg(
+      self, name: str, default: Any = None, required: bool = False
+  ) -> Any:
+    if name in self.user_params:
+      return self.user_params[name]
+    return super().get_test_arg(name, default=default, required=required)
 
   def _create_gemini_service(self):
     """
@@ -296,6 +307,21 @@ class DisplaySafetyBaseTestClass(test_base.SpectatioHostBaseTestClass):
         golden_image_path, test_image_path, diff_threshold
     )
 
+  def _get_template_matching_comparator(
+      self, golden_image_path: str, test_image_path: str
+  ) -> image_comparison.ImageComparator:
+    """
+      Creates a template-matching-based image comparator.
+    """
+    match_threshold = float(
+        self.get_test_arg(
+            'image_comparison_match_threshold', default='0.95', required=False
+        )
+    )
+    return image_comparison.CompareImagesUsingTemplateMatching(
+        golden_image_path, test_image_path, match_threshold
+    )
+
   def _create_image_comparator(
       self, golden_image_path: str, test_image_path: str
   ) -> image_comparison.ImageComparator:
@@ -359,6 +385,64 @@ class DisplaySafetyBaseTestClass(test_base.SpectatioHostBaseTestClass):
       for telltale in self.TELLTALE_SIGNS:
         client.post_telltale_status(telltale, is_on=False)
     logging.info(f'{self._LOG_TAG}: UI reset complete.')
+  def test_driver_ui_is_started_on_user0_display2(self):
+    """
+      Verifies that DriverUI is running as user 0 on display 2.
+      If not running, it starts it on user 0, display 2.
+    """
+    if self.device_type != self.DeviceType.SDV_IVI:
+      # Skip this check on other devices (e.g. Media/HAR VM)
+      return
+
+    # Check if DriverUI is running as user 0 on display 2
+    output = self.device1.adb.execute_shell_command(
+        'dumpsys activity activities'
+    )
+    displays = re.split(r'Display #', output)
+    dui_running = False
+    for display_section in displays[1:]:
+      lines = display_section.split('\n')
+      if not lines:
+        continue
+      display_id = lines[0].split()[0]
+      if display_id == '2':
+        # Search for com.android.car.driverui/.MainActivity under display 2 and user 0
+        for line in lines:
+          if 'com.android.car.driverui/.MainActivity' in line and 'u0 ' in line:
+            dui_running = True
+            break
+        break
+
+    if not dui_running:
+      logging.info('DriverUI is not running as user 0 on display 2. Starting it...')
+      # Start DriverUI on display 2, user 0
+      self.device1.adb.execute_shell_command(
+          'am start-activity --display 2 --user 0 -n com.android.car.driverui/.MainActivity'
+      )
+      time.sleep(5) # Wait for it to launch
+
+      # Verify again
+      output = self.device1.adb.execute_shell_command('dumpsys activity activities')
+      displays = re.split(r'Display #', output)
+      for display_section in displays[1:]:
+        lines = display_section.split('\n')
+        if not lines:
+          continue
+        display_id = lines[0].split()[0]
+        if display_id == '2':
+          for line in lines:
+            if 'com.android.car.driverui/.MainActivity' in line and 'u0 ' in line:
+              dui_running = True
+              break
+          break
+
+      self.asserts.assert_true(
+          dui_running,
+          'Failed to start DriverUI as user 0 on display 2.'
+      )
+    else:
+      logging.info('DriverUI is already running as user 0 on display 2.')
+
   def teardown_class(self):
     if self.device_type == self.DeviceType.SDV_MEDIA:
       logging.info(f'{self._LOG_TAG}: Restarting fake vehicle data service.')
