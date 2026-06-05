@@ -98,6 +98,30 @@ public class BaseMetricListener extends InstrumentationRunListener {
     public static final String ARGUMENT_DISABLE_METRIC_COLLECTION = "disable";
     // Collect metric every nth iteration of a test with the same name.
     public static final String COLLECT_ITERATION_INTERVAL = "collect_iteration_interval";
+    /**
+     * Enables an additional artifact-only iteration at the end of the test run.
+     *
+     * <p>During this final iteration, standard performance metric collectors are skipped to prevent
+     * jank noise, while specific artifact collectors (e.g. screen recording) defined in {@link
+     * #ADDITIONAL_ITERATION_COLLECTORS_OPTION} will run.
+     *
+     * <p>To protect the math of mean-across-iterations calculations in downstream metric utilities,
+     * this final iteration uses a non-numeric suffix (e.g. {@code $additional} instead of {@code
+     * $11}) when renamed. This prevents Tradefed from grouping this extra run under the main test ID.
+     */
+    public static final String ADDITIONAL_ARTIFACT_ITERATION_OPTION =
+            "additional-artifact-iteration";
+
+    /**
+     * Specifies a comma-separated list of collector class names or aliases that should run during
+     * the additional iteration.
+     *
+     * <p>Only the collectors explicitly listed here will execute during the final iteration enabled
+     * by {@link #ADDITIONAL_ARTIFACT_ITERATION_OPTION}. All other collectors will automatically
+     * skip it.
+     */
+    public static final String ADDITIONAL_ITERATION_COLLECTORS_OPTION =
+            "additional-iteration-collectors";
     // Create output directory in temporary rather than external storage.
     public static final String ARGUMENT_USE_TEMPORARY_STORAGE = "use-temporary-storage";
 
@@ -642,6 +666,10 @@ public class BaseMetricListener extends InstrumentationRunListener {
      * @return True if the collector should run.
      */
     private boolean shouldRun(Description desc) {
+        if (isAdditionalArtifactIteration(desc)) {
+            return isCollectorEnabledForAdditionalIteration();
+        }
+
         if (mDisableMetricCollection) {
             return false;
         }
@@ -694,6 +722,52 @@ public class BaseMetricListener extends InstrumentationRunListener {
         return true;
     }
 
+    /**
+     * Checks if the current iteration is the additional artifact-only iteration.
+     *
+     * <p>The additional iteration runs after all target iterations have completed (i.e. as iteration
+     * {@code targetIterations + 1}) and is enabled via {@link #ADDITIONAL_ARTIFACT_ITERATION_OPTION}.
+     *
+     * <p><strong>Deduplication Suffix Note:</strong> When iteration renaming is enabled, the
+     * additional iteration is named with a non-numeric suffix (e.g. {@code testMethod$additional}
+     * instead of {@code testMethod$11}). This prevents Tradefed's {@code MetricUtility} from
+     * stripping the iteration suffix and grouping the extra run under the main test case, which
+     * would otherwise incorrectly increment the divisor count and corrupt the mean-across-iterations
+     * calculations for performance metrics.
+     */
+
+    private boolean isAdditionalArtifactIteration(Description desc) {
+        for (Annotation annotation : desc.getAnnotations()) {
+            if (annotation instanceof IterationMetadata) {
+                return ((IterationMetadata) annotation).isAdditional();
+            }
+        }
+        return false;
+    }
+
+    private boolean isCollectorEnabledForAdditionalIteration() {
+        Bundle args = getArgsBundle();
+        String collectorsStr = args.getString(ADDITIONAL_ITERATION_COLLECTORS_OPTION, "");
+        if (collectorsStr.isEmpty()) {
+            return false;
+        }
+        List<String> collectors = Arrays.asList(collectorsStr.split(","));
+
+        String simpleName = this.getClass().getSimpleName();
+        String fullName = this.getClass().getName();
+
+        if (collectors.contains(simpleName) || collectors.contains(fullName)) {
+            return true;
+        }
+
+        OptionClass optionClass = this.getClass().getAnnotation(OptionClass.class);
+        if (optionClass != null && collectors.contains(optionClass.alias())) {
+            return true;
+        }
+
+        return false;
+    }
+
     /** Returns iteration number for the test or 0 if the test hasn't started executing yet */
     protected int getIteration(Description description) {
         for (Annotation annotation : description.getAnnotations()) {
@@ -714,13 +788,23 @@ public class BaseMetricListener extends InstrumentationRunListener {
     public static class IterationMetadata implements Annotation {
 
         private final int mIteration;
+        private final boolean mIsAdditional;
 
         public IterationMetadata(int iteration) {
+            this(iteration, false);
+        }
+
+        public IterationMetadata(int iteration, boolean isAdditional) {
             mIteration = iteration;
+            mIsAdditional = isAdditional;
         }
 
         public int getIteration() {
             return mIteration;
+        }
+
+        public boolean isAdditional() {
+            return mIsAdditional;
         }
 
         @Override
@@ -731,12 +815,12 @@ public class BaseMetricListener extends InstrumentationRunListener {
         @Override
         public boolean equals(Object o) {
             if (!(o instanceof IterationMetadata that)) return false;
-            return mIteration == that.mIteration;
+            return mIteration == that.mIteration && mIsAdditional == that.mIsAdditional;
         }
 
         @Override
         public int hashCode() {
-            return Objects.hashCode(mIteration);
+            return Objects.hash(mIteration, mIsAdditional);
         }
     }
 }

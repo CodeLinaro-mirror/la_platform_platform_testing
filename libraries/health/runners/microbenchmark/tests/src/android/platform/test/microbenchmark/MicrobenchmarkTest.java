@@ -1392,4 +1392,82 @@ public final class MicrobenchmarkTest {
             sLogs.add("@NoMetricAfter: grandchild class");
         }
     }
+
+    @Test
+    public void testAdditionalArtifactIteration() throws InitializationError {
+        android.app.Instrumentation mockInstrumentation =
+                Mockito.mock(android.app.Instrumentation.class);
+        Context mockContext = Mockito.mock(Context.class);
+        BatteryManager mockBatteryManager = Mockito.mock(BatteryManager.class);
+        Mockito.when(mockContext.getSystemService(Context.BATTERY_SERVICE))
+                .thenReturn(mockBatteryManager);
+        Mockito.when(mockInstrumentation.getContext()).thenReturn(mockContext);
+        android.app.Instrumentation originalInstrumentation =
+                InstrumentationRegistry.getInstrumentation();
+        Bundle originalArguments = InstrumentationRegistry.getArguments();
+
+        try {
+            InstrumentationRegistry.registerInstance(mockInstrumentation, originalArguments);
+
+            Bundle args = new Bundle();
+            args.putString("iterations", "2");
+            args.putString("rename-iterations", "true");
+            args.putString("additional-artifact-iteration", "true");
+
+            LoggingMicrobenchmark loggingRunner =
+                    new LoggingMicrobenchmark(LoggingTest.class, args);
+            Result result = new JUnitCore().run(loggingRunner);
+            assertThat(result.wasSuccessful()).isTrue();
+
+            // Verify sLogs shows 3 iterations executed (including the additional iteration)
+            assertThat(sLogs)
+                    .containsAtLeast(
+                            "begin: testMethod$1("
+                                    + "android.platform.test.microbenchmark.MicrobenchmarkTest$"
+                                    + "LoggingTest)",
+                            "begin: testMethod$2("
+                                    + "android.platform.test.microbenchmark.MicrobenchmarkTest$"
+                                    + "LoggingTest)",
+                            "begin: testMethod$additional("
+                                    + "android.platform.test.microbenchmark.MicrobenchmarkTest$"
+                                    + "LoggingTest)")
+                    .inOrder();
+
+            // Verify metrics
+            ArgumentCaptor<Bundle> bundleCaptor = ArgumentCaptor.forClass(Bundle.class);
+            verify(mockInstrumentation, Mockito.atLeastOnce())
+                    .sendStatus(Mockito.eq(2), bundleCaptor.capture());
+
+            List<Bundle> capturedBundles = bundleCaptor.getAllValues();
+            boolean foundIteration1Metric = false;
+            boolean foundIteration2Metric = false;
+            boolean foundIteration3Metric = false;
+            int tightRuleMetricCount = 0;
+
+            for (Bundle b : capturedBundles) {
+                for (String key : b.keySet()) {
+                    if (key.equals("cb_health_atTest_testMethod_1_duration_ms")) {
+                        foundIteration1Metric = true;
+                    }
+                    if (key.equals("cb_health_atTest_testMethod_2_duration_ms")) {
+                        foundIteration2Metric = true;
+                    }
+                    if (key.equals("cb_health_atTest_testMethod_additional_duration_ms")) {
+                        foundIteration3Metric = true;
+                    }
+                    if (key.equals("cb_health_atTightRule_TightRule_duration_ms")) {
+                        tightRuleMetricCount++;
+                    }
+                }
+            }
+
+            assertTrue("Expected iteration 1 metric", foundIteration1Metric);
+            assertTrue("Expected iteration 2 metric", foundIteration2Metric);
+            assertThat(foundIteration3Metric).isTrue();
+            assertThat(tightRuleMetricCount).isEqualTo(3); // MetricTrackingRule still tracks it
+
+        } finally {
+            InstrumentationRegistry.registerInstance(originalInstrumentation, originalArguments);
+        }
+    }
 }
