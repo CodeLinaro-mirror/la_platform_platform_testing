@@ -27,11 +27,11 @@ filegroup {
 python_test_host {
     name: "SdvMediaScreenshotTest",
     main: "sdv_media_screenshot_test.py",
-    srcs: ["sdv_media_screenshot_test.py"],
+    srcs: [
+        "sdv_media_screenshot_test.py",
+    ],
     data: [
         ":sdv_test_fw_device_configs",
-    ],
-    device_first_data: [
         ":SdvMediaScreenshotTest_goldens",
     ],
     test_options: {
