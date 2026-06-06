@@ -225,39 +225,6 @@ constructor(
         return false
     }
 
-    /**
-     * Clicks share button.
-     *
-     * This will trigger the app dialog when the share button is clicked.
-     */
-    fun clickShareButton() {
-        openThreeDotsMenu()
-        device.wait(Until.findObject(By.textContains("Share")), WAIT_TIME_IN_MILLISECONDS)?.click()
-        device.waitForIdle()
-    }
-
-    /**
-     * Clicks voice search button in search box.
-     *
-     * This will trigger the permissions dialog if microphone permissions are not yet granted.
-     */
-    fun clickVoiceButtonInSearchBox() {
-        // Navigate to NTP where the voice search button is consistently present
-        openThreeDotsMenu()
-        clickNewTabInMenu()
-
-        val selector = By.res(packageName, VOICE_SEARCH_BUTTON_ID)
-        val backupSelector = By.res(packageName, MIC_BUTTON_ID)
-
-        val button =
-            uiDevice.wait(Until.findObject(selector), WAIT_TIME_IN_MILLISECONDS)
-                ?: uiDevice.wait(Until.findObject(backupSelector), WAIT_TIME_IN_MILLISECONDS)
-                ?: error("Can't find voice search button ($selector or $backupSelector)")
-
-        button.click()
-        device.waitForIdle()
-    }
-
     private fun findObject(selector: BySelector): UiObject2 =
         uiDevice.wait(Until.findObject(selector), WAIT_TIME_IN_MILLISECONDS)
             ?: error("Can't find object $selector")
@@ -269,7 +236,6 @@ constructor(
 
         private const val TAG = "BrowserAppHelper"
 
-        const val SHARE_BUTTON_DESC = "Share"
         const val EBAY_INTENT = "m.ebay.com"
         const val GOOGLE_INTENT = "google.com"
         private const val NOTIFICATION_PERMISSION_TEXT = "Chrome notifications make things easier"
@@ -279,8 +245,6 @@ constructor(
         private const val MORE_BUTTON_ID = "more_button"
         private const val ACKNOWLEDGED_BUTTON_TEXT = "Got it"
         private const val ADD_TO_HOME_SCREEN_TEXT = "Add to Home screen"
-        private const val VOICE_SEARCH_BUTTON_ID = "voice_search_button"
-        private const val MIC_BUTTON_ID = "mic_button"
         private const val MANAGE_WINDOWS_ID = "manage_all_windows_menu_id"
         private const val NEW_WINDOW_ID = "new_window_menu_id"
 
