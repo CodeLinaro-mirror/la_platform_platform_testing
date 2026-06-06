@@ -26,6 +26,7 @@ import android.graphics.Region
 import android.os.SystemClock
 import android.os.Trace
 import android.tools.Rotation
+import android.tools.io.WINSCOPE_EXT
 import android.tools.traces.Condition
 import android.tools.traces.ConditionsFactory
 import android.tools.traces.DeviceStateDump
@@ -34,11 +35,14 @@ import android.tools.traces.WaitCondition
 import android.tools.traces.component.ComponentNameMatcher.Companion.BUBBLE
 import android.tools.traces.component.ComponentNameMatcher.Companion.IME
 import android.tools.traces.component.ComponentNameMatcher.Companion.LAUNCHER
+import android.tools.traces.component.ComponentNameMatcher.Companion.POPUP_WINDOW
 import android.tools.traces.component.ComponentNameMatcher.Companion.SNAPSHOT
 import android.tools.traces.component.ComponentNameMatcher.Companion.SPLASH_SCREEN
 import android.tools.traces.component.ComponentNameMatcher.Companion.SPLIT_DIVIDER
 import android.tools.traces.component.ComponentNameMatcher.Companion.TRANSITION_SNAPSHOT
 import android.tools.traces.component.IComponentMatcher
+import android.tools.traces.component.ILayerMatcher
+import android.tools.traces.component.IWindowMatcher
 import android.tools.traces.getCurrentStateDump
 import android.tools.traces.surfaceflinger.LayerTraceEntry
 import android.tools.traces.surfaceflinger.LayersTrace
@@ -49,6 +53,7 @@ import android.tools.traces.wm.WindowState
 import android.util.Log
 import android.view.Display
 import androidx.test.platform.app.InstrumentationRegistry
+import java.io.File
 import java.util.function.Predicate
 import java.util.function.Supplier
 
@@ -59,9 +64,13 @@ constructor(
     /** Instrumentation to run the tests */
     private val instrumentation: Instrumentation = InstrumentationRegistry.getInstrumentation(),
     private val clearCacheAfterParsing: Boolean = true,
+    private val ignoreLayersInVirtualDisplay: Boolean = true,
     /** Predicate to supply a new UI information */
     private val deviceDumpSupplier: Supplier<DeviceStateDump> = Supplier {
-        getCurrentStateDump(clearCacheAfterParsing = clearCacheAfterParsing)
+        getCurrentStateDump(
+            clearCacheAfterParsing = clearCacheAfterParsing,
+            ignoreLayersInVirtualDisplay = ignoreLayersInVirtualDisplay,
+        )
     },
     /** Number of attempts to satisfy a wait condition */
     private val numRetries: Int = DEFAULT_RETRY_LIMIT,
@@ -90,7 +99,7 @@ constructor(
      * @return a [WindowState] from the current device state matching [componentMatcher], or null
      *   otherwise
      */
-    fun getWindow(componentMatcher: IComponentMatcher): WindowState? {
+    fun getWindow(componentMatcher: IWindowMatcher): WindowState? {
         return this.currentState.wmState.windowStates.firstOrNull {
             componentMatcher.windowMatchesAnyOf(it)
         }
@@ -100,7 +109,7 @@ constructor(
      * @param componentMatcher Components to search
      * @return The frame [Region] a [WindowState] matching [componentMatcher]
      */
-    fun getWindowRegion(componentMatcher: IComponentMatcher): Region =
+    fun getWindowRegion(componentMatcher: IWindowMatcher): Region =
         getWindow(componentMatcher)?.frameRegion ?: Region()
 
     /** Factory function to create a new [StateSyncBuilder] object from a state helper */
@@ -113,13 +122,31 @@ constructor(
     inner class StateSyncBuilder(private val deviceDumpSupplier: Supplier<DeviceStateDump>) {
         private val conditionBuilder = createConditionBuilder()
         private var lastMessage = ""
+        private val failureDumpFiles = mutableListOf<String>()
 
         private fun createConditionBuilder(): WaitCondition.Builder<DeviceStateDump> =
             WaitCondition.Builder(numRetries) { deviceDumpSupplier.get() }
                 .onStart { Trace.beginSection(it) }
                 .onEnd { Trace.endSection() }
                 .onSuccess { updateCurrState(it) }
-                .onFailure { updateCurrState(it) }
+                .onFailure { dump ->
+                    if (dump != null) {
+                        updateCurrState(dump)
+                    }
+                    val perfettoDump = DeviceDumpParser.lastPerfettoTraceData
+
+                    if (perfettoDump.isNotEmpty()) {
+                        val file =
+                            File(
+                                instrumentation.context.filesDir,
+                                "wait_condition_failure_${System.currentTimeMillis()}.$WINSCOPE_EXT",
+                            )
+                        file.writeBytes(perfettoDump)
+                        DeviceDumpParser.retainedDumpFiles.add(file)
+                        failureDumpFiles.add(file.name)
+                        Log.e(LOG_TAG, "Saved perfetto dump on failure to ${file.absolutePath}")
+                    }
+                }
                 .onLog { msg, isError ->
                     lastMessage = msg
                     if (isError) {
@@ -183,6 +210,12 @@ constructor(
                     if (layerState != null) {
                         appendLine("Last checked layer state at ${layerState.timestamp}.")
                     }
+                    if (failureDumpFiles.isNotEmpty()) {
+                        appendLine(
+                            "See failure dumps in test artifacts: " +
+                                failureDumpFiles.joinToString()
+                        )
+                    }
                 }
             }
         }
@@ -199,9 +232,24 @@ constructor(
             componentMatcher: IComponentMatcher,
             displayId: Int = Display.DEFAULT_DISPLAY,
         ) =
-            withFullScreenAppCondition(componentMatcher)
+            withFullScreenAppCondition(componentMatcher, displayId)
                 .withAppTransitionIdle(displayId)
                 .add(ConditionsFactory.isLayerVisible(componentMatcher))
+
+        /**
+         * Waits for an app matching [componentMatcher] to be visible, not in full screen, and for
+         * nothing to be animating
+         *
+         * @param componentMatcher Components to search
+         * @param displayId of the target display
+         */
+        @JvmOverloads
+        fun withFullScreenAppGone(
+            componentMatcher: IWindowMatcher,
+            displayId: Int = Display.DEFAULT_DISPLAY,
+        ) =
+            withAppTransitionIdle(displayId)
+                .add(ConditionsFactory.isInFullscreenMode(componentMatcher).negate())
 
         /**
          * Waits for an app matching [componentMatcher] to be visible, in freeform, and for nothing
@@ -215,7 +263,7 @@ constructor(
             componentMatcher: IComponentMatcher,
             displayId: Int = Display.DEFAULT_DISPLAY,
         ) =
-            withFreeformAppCondition(componentMatcher)
+            withFreeformAppCondition(componentMatcher, displayId)
                 .withAppTransitionIdle(displayId)
                 .add(ConditionsFactory.isLayerVisible(componentMatcher))
 
@@ -229,7 +277,7 @@ constructor(
             withAppTransitionIdle(displayId)
                 .withNavOrTaskBarVisible()
                 .withStatusBarVisible()
-                .add(ConditionsFactory.isHomeActivityVisible())
+                .add(ConditionsFactory.isHomeActivityVisible(displayId))
                 .add(ConditionsFactory.isLauncherLayerVisible())
 
         /**
@@ -280,7 +328,7 @@ constructor(
         @JvmOverloads
         fun withRecentsActivityVisible(displayId: Int = Display.DEFAULT_DISPLAY) =
             withAppTransitionIdle(displayId)
-                .add(ConditionsFactory.isRecentsActivityVisible())
+                .add(ConditionsFactory.isRecentsActivityVisible(displayId))
                 .add(ConditionsFactory.isLayerVisible(LAUNCHER))
 
         /**
@@ -299,7 +347,7 @@ constructor(
          * @param componentMatcher Components to search
          * @param activityStates expected activity states
          */
-        fun withActivityState(componentMatcher: IComponentMatcher, vararg activityStates: String) =
+        fun withActivityState(componentMatcher: IWindowMatcher, vararg activityStates: String) =
             add(
                 Condition(
                     "state of ${componentMatcher.toActivityIdentifier()} to be any of " +
@@ -329,12 +377,12 @@ constructor(
          */
         @JvmOverloads
         fun withActivityRemoved(
-            componentMatcher: IComponentMatcher,
+            componentMatcher: IWindowMatcher,
             displayId: Int = Display.DEFAULT_DISPLAY,
         ) =
             withAppTransitionIdle(displayId)
-                .add(ConditionsFactory.containsActivity(componentMatcher).negate())
-                .add(ConditionsFactory.containsWindow(componentMatcher).negate())
+                .add(ConditionsFactory.containsActivity(componentMatcher, displayId).negate())
+                .add(ConditionsFactory.containsWindow(componentMatcher, displayId).negate())
 
         /**
          * Wait until the splash screen and snapshot starting windows no longer exist, no layers are
@@ -362,7 +410,7 @@ constructor(
             displayId: Int = Display.DEFAULT_DISPLAY,
         ) =
             withAppTransitionIdle(displayId)
-                .add(ConditionsFactory.isWindowSurfaceShown(componentMatcher).negate())
+                .add(ConditionsFactory.isWindowSurfaceShown(componentMatcher, displayId).negate())
                 .add(ConditionsFactory.isLayerVisible(componentMatcher).negate())
                 .add(ConditionsFactory.isAppTransitionIdle(displayId))
 
@@ -377,17 +425,23 @@ constructor(
         fun withWindowSurfaceAppeared(
             componentMatcher: IComponentMatcher,
             displayId: Int = Display.DEFAULT_DISPLAY,
-        ) =
-            withAppTransitionIdle(displayId)
-                .add(ConditionsFactory.isWindowSurfaceShown(componentMatcher))
-                .add(ConditionsFactory.isLayerVisible(componentMatcher))
+        ): StateSyncBuilder {
+            val stateSyncBuilder =
+                withAppTransitionIdle(displayId)
+                    .add(ConditionsFactory.isWindowSurfaceShown(componentMatcher, displayId))
+            // TODO(b/450119880): Layer verification on another display is not yet supported
+            if (displayId == Display.DEFAULT_DISPLAY) {
+                stateSyncBuilder.add(ConditionsFactory.isLayerVisible(componentMatcher))
+            }
+            return stateSyncBuilder
+        }
 
         /**
          * Wait until least one [LayerState] matching [componentMatcher] is visible
          *
          * @param componentMatcher Components to search
          */
-        fun withLayerVisible(componentMatcher: IComponentMatcher) =
+        fun withLayerVisible(componentMatcher: ILayerMatcher) =
             add(ConditionsFactory.isLayerVisible(componentMatcher))
 
         /**
@@ -398,7 +452,7 @@ constructor(
          * @param compareFn custom comparator to compare `visibleRegion` vs `expectedRegion`
          */
         fun withSurfaceMatchingVisibleRegion(
-            componentMatcher: IComponentMatcher,
+            componentMatcher: ILayerMatcher,
             expectedRegion: Region,
             compareFn: (Region, Region) -> Boolean = { surfaceRegion, expected ->
                 surfaceRegion == expected
@@ -490,16 +544,30 @@ constructor(
             add(ConditionsFactory.isLayerVisible(TRANSITION_SNAPSHOT).negate())
 
         /** Waits until the is no top visible app window in the [WindowManagerState] */
-        fun withoutTopVisibleAppWindows() =
-            add("noAppWindowsOnTop") { it.wmState.topVisibleAppWindow == null }
+        @JvmOverloads
+        fun withoutTopVisibleAppWindows(displayId: Int? = null) =
+            add("noAppWindowsOnTop[display=$displayId]") {
+                val topVisible =
+                    if (displayId == null) it.wmState.topVisibleAppWindow
+                    else it.wmState.getTopVisibleAppWindow(displayId)
+                topVisible == null
+            }
 
         /** Waits until the keyguard is showing */
         fun withKeyguardShowing() = add("withKeyguardShowing") { it.wmState.isKeyguardShowing }
 
         /** Waits until the given app is the top visible app window. */
-        fun withTopVisibleApp(componentMatcher: IComponentMatcher): StateSyncBuilder {
-            return add("withTopVisibleApp") {
-                val topVisible = it.wmState.topVisibleAppWindow
+        @JvmOverloads
+        fun withTopVisibleApp(
+            componentMatcher: IWindowMatcher,
+            displayId: Int? = null,
+        ): StateSyncBuilder {
+            return add(
+                "withTopVisibleApp[${componentMatcher.toWindowIdentifier()}, display=$displayId]"
+            ) {
+                val topVisible =
+                    if (displayId == null) it.wmState.topVisibleAppWindow
+                    else it.wmState.getTopVisibleAppWindow(displayId)
                 return@add topVisible != null && componentMatcher.windowMatchesAnyOf(topVisible)
             }
         }
@@ -509,13 +577,36 @@ constructor(
          * in order.
          *
          * This function verifies that the top visible app windows (`wmState.visibleAppWindows`)
-         * match the provided `IComponentMatcher` instances in the order they are specified. It
+         * match the provided `IWindowMatcher` instances in the order they are specified. It
          * ensures there are enough visible windows and that each window matches its corresponding
          * matcher.
          */
-        fun withTopVisibleApps(vararg matchers: IComponentMatcher): StateSyncBuilder {
-            return add("withTopVisibleApps") {
-                val visibleApps = it.wmState.visibleAppWindows
+        fun withTopVisibleApps(vararg matchers: IWindowMatcher): StateSyncBuilder =
+            withTopVisibleApps(*matchers, displayId = null)
+
+        /**
+         * Adds a condition to check if the top visible application windows match the given matchers
+         * in order on a specific display.
+         *
+         * This function verifies that the top visible app windows match the provided
+         * `IWindowMatcher` instances in the order they are specified. It ensures there are
+         * enough visible windows and that each window matches its corresponding matcher.
+         */
+        fun withTopVisibleApps(
+            vararg matchers: IWindowMatcher,
+            displayId: Int? = null,
+        ): StateSyncBuilder {
+            return add("withTopVisibleApps[display=$displayId]") {
+                val visibleAppWindows =
+                    if (displayId == null) it.wmState.visibleAppWindows
+                    else it.wmState.getVisibleAppWindows(displayId)
+
+                val visibleApps =
+                    visibleAppWindows.filter { appWindow ->
+                        TOP_APPS_IGNORE_MATCHERS.none { matcher ->
+                            matcher.windowMatchesAnyOf(appWindow)
+                        }
+                    }
 
                 if (visibleApps.size < matchers.size || visibleApps !is List) {
                     // Not enough windows in the visible list or visibleApps collection is not List
@@ -558,19 +649,21 @@ constructor(
                 }
             }
 
-        fun withFullScreenAppCondition(componentMatcher: IComponentMatcher) =
+        fun withFullScreenAppCondition(componentMatcher: IWindowMatcher, displayId: Int) =
             waitForValidStateCondition(
                 WaitForValidActivityState.Builder(componentMatcher)
                     .setWindowingMode(WindowConfiguration.WINDOWING_MODE_FULLSCREEN)
                     .setActivityType(WindowConfiguration.ACTIVITY_TYPE_STANDARD)
+                    .setDisplayId(displayId)
                     .build()
             )
 
-        fun withFreeformAppCondition(componentMatcher: IComponentMatcher) =
+        fun withFreeformAppCondition(componentMatcher: IWindowMatcher, displayId: Int) =
             waitForValidStateCondition(
                 WaitForValidActivityState.Builder(componentMatcher)
                     .setWindowingMode(WindowConfiguration.WINDOWING_MODE_FREEFORM)
                     .setActivityType(WindowConfiguration.ACTIVITY_TYPE_STANDARD)
+                    .setDisplayId(displayId)
                     .build()
             )
     }
@@ -581,6 +674,8 @@ constructor(
         // uses it, and some tests might be sensitive to the waiting interval.
         private const val DEFAULT_RETRY_LIMIT = 20
         private const val DEFAULT_RETRY_INTERVAL_MS = 300L
+
+        private val TOP_APPS_IGNORE_MATCHERS = listOf(POPUP_WINDOW)
 
         /** @return true if it should wait for some activities to become visible. */
         private fun shouldWaitForActivities(
@@ -600,7 +695,7 @@ constructor(
             wmState: WindowManagerState
         ): Boolean {
             val matcher = activityMatcher ?: error("Activity name missing in $this")
-            val matchedWindowStates = wmState.getMatchingVisibleWindowState(matcher)
+            val matchedWindowStates = wmState.getMatchingVisibleWindowState(matcher, displayId)
 
             if (matchedWindowStates.isEmpty()) {
                 Log.i(LOG_TAG, "Activity window not visible: $windowIdentifier")

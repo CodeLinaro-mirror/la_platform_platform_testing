@@ -19,6 +19,9 @@ package android.platform.tests;
 import static junit.framework.Assert.assertFalse;
 import static junit.framework.Assert.assertTrue;
 
+import android.Manifest;
+import android.app.Instrumentation;
+import android.app.UiAutomation;
 import android.content.pm.UserInfo;
 import android.platform.helpers.AutomotiveConfigConstants;
 import android.platform.helpers.HelperAccessor;
@@ -26,12 +29,12 @@ import android.platform.helpers.IAutoSettingHelper;
 import android.platform.helpers.IAutoUserHelper;
 import android.platform.helpers.MultiUserHelper;
 import android.platform.helpers.SettingsConstants;
-import android.platform.test.rules.ConditionalIgnore;
-import android.platform.test.rules.ConditionalIgnoreRule;
-import android.platform.test.rules.IgnoreOnPortrait;
 import android.util.Log;
 
+import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.runner.AndroidJUnit4;
+
+import com.android.compatibility.common.util.AdoptShellPermissionsRule;
 
 import org.junit.After;
 import org.junit.Before;
@@ -45,9 +48,19 @@ import org.junit.runner.RunWith;
  */
 @RunWith(AndroidJUnit4.class)
 public class AddUserSettings {
-    @Rule public ConditionalIgnoreRule rule = new ConditionalIgnoreRule();
+    @Rule
+    public final AdoptShellPermissionsRule mShellPermissionsRule =
+            new AdoptShellPermissionsRule(
+                    InstrumentationRegistry.getInstrumentation().getUiAutomation(),
+                    Manifest.permission.CREATE_USERS,
+                    Manifest.permission.MANAGE_USERS);
+
+    private final Instrumentation mInstrumentation = InstrumentationRegistry.getInstrumentation();
+    private final UiAutomation mUiAutomation = mInstrumentation.getUiAutomation();
+
 
     private static final String DRIVER = AutomotiveConfigConstants.HOME_DRIVER_BUTTON;
+    private UserInfo mNewUser;
 
     private final MultiUserHelper mMultiUserHelper = MultiUserHelper.getInstance();
     private HelperAccessor<IAutoUserHelper> mUsersHelper;
@@ -66,36 +79,35 @@ public class AddUserSettings {
 
     @After
     public void goBackToHomeScreen() {
+        Log.i(LOG_TAG, "Act: New user is deleted");
+        mMultiUserHelper.removeUser(mNewUser);
+
         Log.i(LOG_TAG, "Act: Go back to Home Screen");
         mSettingHelper.get().exit();
     }
 
     @Test
-    @ConditionalIgnore(condition = IgnoreOnPortrait.class)
     public void testAddNonAdminUser() throws Exception {
-        // create new user
         Log.i(LOG_TAG, "Act: Get current userinfo");
         UserInfo initialUser = mMultiUserHelper.getCurrentForegroundUserInfo();
+
         Log.i(LOG_TAG, "Act: Create a non-admin user");
         mUsersHelper.get().addUser();
-        // switched to new user
+
         Log.i(LOG_TAG, "Act: Get current userinfo");
-        UserInfo newUser = mMultiUserHelper.getCurrentForegroundUserInfo();
-        // switch from new user to initial user
+        mNewUser = mMultiUserHelper.getCurrentForegroundUserInfo();
 
         Log.i(LOG_TAG, "Act: Switch to Initial user");
         mUsersHelper.get().switchUsingUserIcon(DRIVER);
 
-        // verify new user is seen in list of users
         Log.i(LOG_TAG, "Assert: Newly created user in user ist");
-        assertTrue(mMultiUserHelper.getUserByName(newUser.name) != null);
-        // Verify new user is non-Admin
+        assertTrue(mMultiUserHelper.getUserByName(mNewUser.name) != null);
+
         Log.i(LOG_TAG, "Act: Open Profile & Accounts setting");
         mSettingHelper.get().openSetting(SettingsConstants.PROFILE_ACCOUNT_SETTINGS);
+
         Log.i(LOG_TAG, "Assert: Newly  created user does not have admin access");
-        assertFalse("New user has Admin Access", mUsersHelper.get().isNewUserAnAdmin(newUser.name));
-        // remove new user
-        Log.i(LOG_TAG, "Act: New user is deleted");
-        mMultiUserHelper.removeUser(newUser);
+        assertFalse(
+                "New user has Admin Access", mUsersHelper.get().isNewUserAnAdmin(mNewUser.name));
     }
 }

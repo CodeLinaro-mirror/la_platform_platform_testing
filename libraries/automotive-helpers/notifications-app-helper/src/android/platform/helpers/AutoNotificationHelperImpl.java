@@ -28,10 +28,7 @@ import androidx.test.uiautomator.UiObject2;
 
 import java.util.List;
 
-/**
- * Helper for Notifications on Automotive device openNotification() for swipeDown is removed- Not
- * supported in UDC- bug b/285387870
- */
+/** Helper for Notifications on Automotive device */
 public class AutoNotificationHelperImpl extends AbstractStandardAppHelper
         implements IAutoNotificationHelper {
 
@@ -43,6 +40,7 @@ public class AutoNotificationHelperImpl extends AbstractStandardAppHelper
     private BySelector mScrollableElementSelector;
     private ScrollDirection mScrollDirection;
     private static final int WAIT_MS = 30000;
+    private static final long DURATION = 500;
 
     public AutoNotificationHelperImpl(Instrumentation instr) {
         super(instr);
@@ -126,6 +124,17 @@ public class AutoNotificationHelperImpl extends AbstractStandardAppHelper
         return postedNotification != null;
     }
 
+    /** {@inheritDoc} */
+    @Override
+    public boolean checkHeadsUpNotificationIsGone(String title) {
+        BySelector selector = By.text(title);
+        if (getSpectatioUiUtil().hasUiElement(selector)) {
+            getSpectatioUiUtil().waitForUiObjectToBeGone(selector, WAIT_MS);
+        }
+
+        return !getSpectatioUiUtil().hasUiElement(selector);
+    }
+
     /**
      * Setup expectations: None.
      *
@@ -185,6 +194,13 @@ public class AutoNotificationHelperImpl extends AbstractStandardAppHelper
         }
 
         return false;
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public void openNotificationUsingSwipeDown() {
+        // Swipe Down From top of screen to the bottom in one step
+        getSpectatioUiUtil().swipeDown();
     }
 
     /** {@inheritDoc} */
@@ -386,6 +402,21 @@ public class AutoNotificationHelperImpl extends AbstractStandardAppHelper
     }
 
     @Override
+    public void scrollMultiplePages(int pages, boolean forward) {
+        for (int i = 0; i < pages; i++) {
+            if (!isAppInForeground()) {
+                open();
+            }
+            boolean success = forward ? scrollDownOnePage() : scrollUpOnePage();
+            if (!success) {
+                RunUtil.getDefault().sleep(DURATION);
+                if (forward) scrollDownOnePage(); else scrollUpOnePage();
+            }
+            RunUtil.getDefault().sleep(DURATION);
+        }
+    }
+
+    @Override
     public boolean isRecentNotification() {
         BySelector recentNotificationsPanel =
                 getUiElementFromConfig(AutomotiveConfigConstants.RECENT_NOTIFICATIONS);
@@ -459,6 +490,20 @@ public class AutoNotificationHelperImpl extends AbstractStandardAppHelper
         open();
         UiObject2 manage_btn = findInNotificationList(selector);
         return manage_btn != null;
+    }
+
+    private static class RunUtil {
+        private static RunUtil sInstance;
+        private RunUtil() {}
+        private static RunUtil getDefault() {
+            if (sInstance == null) {
+                sInstance = new RunUtil();
+            }
+            return sInstance;
+        }
+        private void sleep(long duration) {
+            android.os.SystemClock.sleep(duration);
+        }
     }
 
 }

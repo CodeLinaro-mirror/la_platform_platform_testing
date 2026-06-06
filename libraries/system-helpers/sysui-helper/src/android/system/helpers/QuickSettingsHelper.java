@@ -18,8 +18,8 @@ package android.system.helpers;
 
 import static android.content.Context.CONTEXT_IGNORE_SECURITY;
 
-import static com.android.systemui.Flags.qsUiRefactorComposeFragment;
-import static com.android.systemui.Flags.sceneContainer;
+import static com.android.systemui.Flags.qsSplitInternetTileRw;
+import static com.android.systemui.Flags.qsSplitInternetTileSuppression;
 
 import android.app.Instrumentation;
 import android.content.Context;
@@ -55,9 +55,10 @@ public class QuickSettingsHelper {
     private static final int SHORT_TIMEOUT = 500;
     private static final String SYSTEMUI_PACKAGE = "com.android.systemui";
     private static final String QS_DEFAULT_TILES_RES =
-            (qsUiRefactorComposeFragment() || sceneContainer())
-                    ? "quick_settings_tiles_new_default"
+            (qsSplitInternetTileRw() && !qsSplitInternetTileSuppression())
+                    ? "quick_settings_tiles_default_split"
                     : "quick_settings_tiles_default";
+    private static final String QS_DEFAULT_HSU_TILES_RES = "hsu_allow_list_qs_tiles";
     private static final BySelector FOOTER_SELECTOR = By.res(SYSTEMUI_PACKAGE, "qs_footer");
     private static final String SYSUI_QS_TILES_SETTING = "sysui_qs_tiles";
     private static final String SET_QS_TILES_COMMAND = "cmd statusbar set-tiles ";
@@ -65,6 +66,7 @@ public class QuickSettingsHelper {
     @NonNull private final UiDevice mDevice;
     @NonNull private final Instrumentation mInstrumentation;
     private List<String> mDefaultQSTileList = null;
+    private List<String> mDefaultHsuQSTileList = null;
     private List<String> mPreviousQSTileList = null;
     private final CommandsHelper mCommandsHelper;
 
@@ -73,25 +75,53 @@ public class QuickSettingsHelper {
         mInstrumentation = inst;
         mCommandsHelper = CommandsHelper.getInstance(mInstrumentation);
         try {
-            obtainDefaultQSTiles();
+            Context sysUIContext =
+                    mInstrumentation
+                            .getContext()
+                            .createPackageContext(SYSTEMUI_PACKAGE, CONTEXT_IGNORE_SECURITY);
+            mDefaultQSTileList = obtainDefaultQSTiles(sysUIContext);
+            mDefaultHsuQSTileList = obtainDefaultHsuQSTiles(sysUIContext);
+        } catch (PackageManager.NameNotFoundException e) {
+            Log.e(LOG_TAG, "Getting package context fails!", e);
         } catch (Exception e) {
             Log.e(LOG_TAG, "obtainDefaultQSTiles fails!", e);
         }
     }
 
-    private void obtainDefaultQSTiles() throws PackageManager.NameNotFoundException {
-        final Context sysUIContext =
-                mInstrumentation
-                        .getContext()
-                        .createPackageContext(SYSTEMUI_PACKAGE, CONTEXT_IGNORE_SECURITY);
-        final int qsTileListResId =
-                sysUIContext
-                        .getResources()
-                        .getIdentifier(QS_DEFAULT_TILES_RES, "string", SYSTEMUI_PACKAGE);
-        final String defaultQSTiles = sysUIContext.getString(qsTileListResId);
-        mDefaultQSTileList = Arrays.asList(defaultQSTiles.split(","));
+    private List<String> obtainDefaultHsuQSTiles(Context sysUIContext) {
+        final int qsHsuTileListResId = getResId(sysUIContext, QS_DEFAULT_HSU_TILES_RES, "array");
+        String[] defaultHsuQSTiles = sysUIContext.getResources().getStringArray(qsHsuTileListResId);
+        return handleSplitInternetTile(defaultHsuQSTiles);
     }
 
+    private List<String> obtainDefaultQSTiles(Context sysUIContext) {
+        final int qsTileListResId = getResId(sysUIContext, QS_DEFAULT_TILES_RES, "string");
+        final String defaultQSTiles = sysUIContext.getString(qsTileListResId);
+        final String[] splitList = defaultQSTiles.split(",");
+        return handleSplitInternetTile(splitList);
+    }
+
+    private int getResId(Context sysUIContext, String res, String type) {
+        return sysUIContext.getResources().getIdentifier(res, type, SYSTEMUI_PACKAGE);
+    }
+
+    private List<String> handleSplitInternetTile(String[] tiles) {
+        // Migration from internet to wifi tile and viceversa
+        for (int i = 0; i < tiles.length; i++) {
+            String tile = tiles[i];
+            if ("internet".equals(tile)
+                    && (qsSplitInternetTileRw() && !qsSplitInternetTileSuppression())) {
+                tiles[i] = "wifi";
+            } else if ("wifi".equals(tile)
+                    && !(qsSplitInternetTileRw() && !qsSplitInternetTileSuppression())) {
+                tiles[i] = "internet";
+            }
+        }
+        return Arrays.asList(tiles);
+    }
+
+    /** Deprecated. Use classes in systemui-tapl and tiles in QSBase */
+    @Deprecated
     public enum QuickSettingDefaultTiles {
         WIFI("Wi-Fi"),
         SIM("Mobile data"),
@@ -179,6 +209,11 @@ public class QuickSettingsHelper {
     /** Gets the default list of QuickSettings */
     public List<String> getQSDefaultTileList() {
         return mDefaultQSTileList;
+    }
+
+    /** Gets the default list of QuickSettings */
+    public List<String> getQSDefaultHsuTileList() {
+        return mDefaultHsuQSTileList;
     }
 
     /**

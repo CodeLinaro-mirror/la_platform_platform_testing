@@ -48,8 +48,9 @@ public class Dex2oatPressureRule extends TestWatcher {
     // Option for filter to compile the packages with, and some associated variables.
     public static final String COMPILATION_FILTER_OPTION = "dex2oat-stressor-compilation-filter";
     public static final String SPEED_FILTER = "speed";
+    public static final String VERIFY_FILTER = "verify";
     public static final ImmutableList<String> SUPPORTED_FILTERS_LIST =
-            ImmutableList.of(SPEED_FILTER, "quicken", "verify");
+            ImmutableList.of(SPEED_FILTER, "quicken", VERIFY_FILTER);
 
     // A switch for turning the stressor off for quick a/b comparisons.
     public static final String ENABLE_OPTION = "dex2oat-stressor-enable";

@@ -25,7 +25,6 @@ import static android.platform.uiautomatorhelpers.DeviceHelpers.getUiDevice;
 import static android.platform.uiautomatorhelpers.WaitUtils.ensureThat;
 
 import static com.android.settingslib.flags.Flags.newStatusBarIcons;
-import static com.android.systemui.Flags.statusBarChipsModernization;
 
 import static com.google.common.truth.Truth.assertThat;
 import static com.google.common.truth.Truth.assertWithMessage;
@@ -33,9 +32,8 @@ import static com.google.common.truth.Truth.assertWithMessage;
 import static org.junit.Assume.assumeFalse;
 
 import android.annotation.Nullable;
-import android.graphics.Point;
+import android.app.Flags;
 import android.graphics.Rect;
-import android.platform.helpers.foldable.UnfoldAnimationTestingUtils;
 import android.platform.systemui_tapl.controller.NotificationController;
 import android.platform.uiautomatorhelpers.DeviceHelpers;
 import android.platform.uiautomatorhelpers.WaitUtils;
@@ -46,10 +44,10 @@ import androidx.test.uiautomator.SearchCondition;
 import androidx.test.uiautomator.UiObject2;
 import androidx.test.uiautomator.Until;
 
+import java.time.Duration;
+import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 import java.util.function.Predicate;
 import java.util.regex.Pattern;
 
@@ -57,6 +55,9 @@ import java.util.regex.Pattern;
 public class StatusBar {
 
     private static final BySelector PERCENTAGE_SELECTOR = By.text(Pattern.compile("\\d+%"));
+    // Matches a 12h or 24h time format.
+    private static final Pattern REGEX_TIME_PATTERN =
+            Pattern.compile("^(?:[01]?\\d|2[0-3]):[0-5]\\d");
     private static final String BATTERY_ID = "battery";
     static final String BATTERY_LEVEL_TEXT_ID = "battery_percentage_view";
     static final String CLOCK_ID = "clock";
@@ -70,9 +71,8 @@ public class StatusBar {
     private static final String DATA_SAVER_ICON_DESC = "Data Saver is on";
     // https://hsv.googleplex.com/6227911158792192?node=18
     static final String DOCK_DEFEND_ICON_SUFFIX_STRING = "charging paused for battery protection";
-    static final String DND_ICON_DESC = "Do Not Disturb is on";
+    static final String DND_ICON_DESC = "Do Not Disturb";
     private static final String WIFI_ICON_ID = "wifi_combo";
-    private static final String ONGOING_ACTIVITY_CHIP_ICON_ID = "ongoing_activity_chip_primary";
     // Corresponds with OngoingActivityChip.STATUS_BAR_CHIP_CONTENT_ID
     private static final String STATUS_BAR_CHIP_CONTENT_ID = "ongoing_activity_chip_content";
     // Corresponds to ScreenRecordChipViewModel.KEY
@@ -89,6 +89,21 @@ public class StatusBar {
         mDisplayId = displayId;
         verifyClockIsVisible();
     }
+
+    /**
+     * Represents the status bar mode. The values correspond to the {@code StatusBarMode} enum in
+     * frameworks/base/packages/SystemUI/src/com/android/systemui/statusbar/data/model/StatusBarMode.kt.
+     */
+    // LINT.IfChange
+    public enum StatusBarMode {
+        LIGHTS_OUT,
+        LIGHTS_OUT_TRANSPARENT,
+        OPAQUE_DARK,
+        OPAQUE_LIGHT,
+        SEMI_TRANSPARENT,
+        TRANSPARENT
+    }
+    // LINT.ThenChange(frameworks/base/packages/SystemUI/src/com/android/systemui/statusbar/data/model/StatusBarMode.kt)
 
     private BySelector statusBarSelector(String resourceId) {
         return sysuiResSelector(resourceId, mDisplayId);
@@ -193,11 +208,9 @@ public class StatusBar {
 
     /** Assert that clock indicator is visible. */
     private void verifyClockIsVisible() {
-        // Matches 12h or 24h time format
-        Pattern timePattern = Pattern.compile("^(?:[01]?\\d|2[0-3]):[0-5]\\d");
         DeviceHelpers.waitForObj(
-                By.displayId(mDisplayId).pkg("com.android.systemui").text(timePattern),
-                SHORT_WAIT,
+                By.displayId(mDisplayId).pkg("com.android.systemui").text(REGEX_TIME_PATTERN),
+                LONG_WAIT,
                 () -> "Clock should be visible.");
     }
 
@@ -243,11 +256,46 @@ public class StatusBar {
                 .getVisibleBounds();
     }
 
+    /** Returns the visible bounds of the status bar. */
+    private Rect getVisibleBounds() {
+        return DeviceHelpers.INSTANCE
+                .waitForObj(
+                        /* UiDevice= */ getUiDevice(),
+                        /* selector= */ statusBarSelector("status_bar"),
+                        /* timeout= */ SHORT_WAIT,
+                        /* errorProvider= */ () -> "Status bar not found.")
+                .getVisibleBounds();
+    }
+
+    /**
+     * Verifies that the status bar is dark opaque.
+     *
+     * @param message message to prepend to the assertion failure reason.
+     */
+    public void verifyIsDarkOpaque(String message) {
+        ensureThat(
+                message + ": Status bar mode should become OPAQUE_DARK",
+                () -> getStatusBarMode() == StatusBarMode.OPAQUE_DARK);
+
+        ensureThat(
+                message + ": Status bar center should be black",
+                () -> {
+                    Rect bounds = getVisibleBounds();
+                    android.graphics.Bitmap bitmap = getUiDevice().takeScreenshot();
+                    if (bitmap == null) {
+                        android.util.Log.e("StatusBar", "Failed to get the bitmap");
+                        return false;
+                    }
+
+                    return bitmap.getPixel(bounds.centerX(), bounds.centerY())
+                            == android.graphics.Color.BLACK;
+                });
+    }
+
     /** Assert that alarm icon is visible. */
     public void verifyAlarmIconIsVisible() {
         DeviceHelpers.waitForObj(
                 By.pkg("com.android.systemui")
-                        .clazz("android.widget.ImageView")
                         .descContains(ALARM_ICON_DESC_PREFIX_STRING),
                 SHORT_WAIT,
                 () -> "Alarm icon should be visible.");
@@ -259,8 +307,8 @@ public class StatusBar {
                         getUiDevice()
                                 .wait(
                                         Until.hasObject(
-                                                statusBarSelector(STATUS_ICON_CONTAINER_ID)
-                                                        .hasChild(
+                                                statusBarSelector(UI_SYSTEM_ICONS_ID)
+                                                        .hasDescendant(
                                                                 By.desc(AIRPLANE_MODE_ICON_DESC))),
                                         SHORT_WAIT.toMillis()))
                 .isTrue();
@@ -272,8 +320,9 @@ public class StatusBar {
                         getUiDevice()
                                 .wait(
                                         Until.hasObject(
-                                                statusBarSelector(STATUS_ICON_CONTAINER_ID)
-                                                        .hasChild(By.desc(DATA_SAVER_ICON_DESC))),
+                                                statusBarSelector(UI_SYSTEM_ICONS_ID)
+                                                        .hasDescendant(
+                                                                By.desc(DATA_SAVER_ICON_DESC))),
                                         SHORT_WAIT.toMillis()))
                 .isTrue();
     }
@@ -305,7 +354,7 @@ public class StatusBar {
     public UiObject2 getClock() {
         return DeviceHelpers.INSTANCE.waitForObj(
                 /* UiDevice= */ getUiDevice(),
-                /* selector= */ statusBarSelector(CLOCK_ID),
+                /* selector= */ By.pkg("com.android.systemui").text(REGEX_TIME_PATTERN),
                 /* timeout= */ SHORT_WAIT,
                 /* errorProvider= */ () -> "Clock not found.");
     }
@@ -314,23 +363,19 @@ public class StatusBar {
         return getClock().getText();
     }
 
-    /** Returns the position of views in StatusBar. */
-    public Set<UnfoldAnimationTestingUtils.Icon> getStatusBarViewPositions() {
-        Set<UnfoldAnimationTestingUtils.Icon> statusBarViewPositions = new HashSet<>();
+    /** Returns items in the StatusBar like clock, connectivity, battery indicators, etc. */
+    public List<StatusBarItem> getStatusBarItems() {
+        final List<StatusBarItem> statusBarItems = new ArrayList<>();
         mStatusBarViewIds.forEach(
                 viewId -> {
                     UiObject2 viewUiObject =
                             DeviceHelpers.INSTANCE.waitForNullableObj(
                                     statusBarSelector(viewId), SHORT_WAIT);
                     if (viewUiObject != null) {
-                        Rect iconPosition = viewUiObject.getVisibleBounds();
-                        statusBarViewPositions.add(
-                                new UnfoldAnimationTestingUtils.Icon(
-                                        viewId,
-                                        new Point(iconPosition.centerX(), iconPosition.centerY())));
+                        statusBarItems.add(new StatusBarItem(viewId, viewUiObject));
                     }
                 });
-        return statusBarViewPositions;
+        return statusBarItems;
     }
 
     /** Assert that DND icon is visible. */
@@ -340,23 +385,30 @@ public class StatusBar {
                         getUiDevice()
                                 .wait(
                                         Until.hasObject(
-                                                statusBarSelector(STATUS_ICON_CONTAINER_ID)
-                                                        .hasChild(
+                                                statusBarSelector(UI_SYSTEM_ICONS_ID)
+                                                        .hasDescendant(
                                                                 statusBarDescContainsSelector(
                                                                         DND_ICON_DESC))),
-                                        SHORT_WAIT.toMillis()))
+                                        LONG_WAIT.toMillis()))
                 .isTrue();
     }
 
     /** Returns the value of the battery level on StatusBar. Experimental. */
     public String getBatteryLevel() {
         UiObject2 batteryPercentage =
-                DeviceHelpers.INSTANCE.waitForObj(
-                        /* UiDevice= */ getUiDevice(),
-                        /* selector= */ statusBarSelector(BATTERY_LEVEL_TEXT_ID),
-                        /* timeout= */ LONG_WAIT,
-                        /* errorProvider= */ () -> "Battery percentage not found.");
+                waitForStatusBarChildView(BATTERY_LEVEL_TEXT_ID, "Battery percentage not found.",
+                        LONG_WAIT);
         return batteryPercentage.getText();
+    }
+
+    public UiObject2 getNotificationIconContainer() {
+        return waitForStatusBarChildView(NOTIFICATION_ICON_CONTAINER_ID,
+                "The notification icon is not found on the status bar.");
+    }
+
+    public UiObject2 getStatusIconContainer() {
+        return waitForStatusBarChildView(STATUS_ICON_CONTAINER_ID,
+                "The status icon is not found on the status bar.");
     }
 
     /** Assert that WiFi icon is visible. Experimental. */
@@ -371,22 +423,17 @@ public class StatusBar {
     /** Assert that silent icon is visible. */
     public void verifySilentIconIsVisible() {
         DeviceHelpers.INSTANCE.assertVisible(
-                statusBarSelector(STATUS_ICON_CONTAINER_ID)
-                        .hasChild(statusBarDescContainsSelector(SILENT_ICON_DESC_PREFIX_STRING)),
+                statusBarSelector(UI_SYSTEM_ICONS_ID)
+                        .hasDescendant(
+                                statusBarDescContainsSelector(SILENT_ICON_DESC_PREFIX_STRING)),
                 LONG_WAIT,
                 () -> "Silent icon should be visible in status bar.");
     }
 
     /** Assert that the screen record chip is visible. */
     public void verifyScreenRecordChipIsVisible() {
-        String resSelector;
-        if (statusBarChipsModernization()) {
-            resSelector = SCREEN_RECORDING_CHIP_ID;
-        } else {
-            resSelector = ONGOING_ACTIVITY_CHIP_ICON_ID;
-        }
         DeviceHelpers.INSTANCE.assertVisible(
-                statusBarSelector(resSelector)
+                statusBarSelector(SCREEN_RECORDING_CHIP_ID)
                         .hasDescendant(statusBarDescContainsSelector(SCREEN_RECORD_DESC_STRING)),
                 LONG_WAIT,
                 () -> "Recording chip should be visible in status bar.");
@@ -409,22 +456,40 @@ public class StatusBar {
             return;
         }
 
-        BySelector chipTextSelector = statusBarSelector(STATUS_BAR_CHIP_CONTENT_ID);
-        if (!text.isEmpty()) {
-            UiObject2 chipText =
-                    DeviceHelpers.INSTANCE.waitForObj(
-                            /* UiDevice= */ getUiDevice(),
-                            /* selector= */ chipTextSelector,
-                            /* timeout= */ LONG_WAIT,
-                            /* errorProvider= */ () -> "Chip text not found.");
-            assertWithMessage("Status bar chip text should be " + text)
-                    .that(chipText.getText())
-                    .isEqualTo(text);
+        if (Flags.statusBarHeadline()) {
+            BySelector chipTextSelector =
+                    By.text(text).hasAncestor(statusBarSelector(notificationKey));
+            if (!text.isEmpty()) {
+                DeviceHelpers.INSTANCE.assertVisible(
+                        /* selector= */ chipTextSelector,
+                        /* timeout= */ LONG_WAIT,
+                        /* errorProvider= */ () -> "Chip text not found.");
+            } else {
+                DeviceHelpers.INSTANCE.assertVisibility(
+                        /* selector= */ chipTextSelector,
+                        /* visible= */ false,
+                        /* timeout= */ LONG_WAIT,
+                        /* errorProvider= */ () ->
+                                "StatusBar chip is showing text when it shouldn't be");
+            }
         } else {
-            DeviceHelpers.INSTANCE.assertInvisible(
-                    chipTextSelector,
-                    LONG_WAIT,
-                    () -> "StatusBar chip is showing text when it shouldn't be");
+            BySelector chipTextSelector = statusBarSelector(STATUS_BAR_CHIP_CONTENT_ID);
+            if (!text.isEmpty()) {
+                UiObject2 chipText =
+                        DeviceHelpers.INSTANCE.waitForObj(
+                                /* UiDevice= */ getUiDevice(),
+                                /* selector= */ chipTextSelector,
+                                /* timeout= */ LONG_WAIT,
+                                /* errorProvider= */ () -> "Chip text not found.");
+                assertWithMessage("Status bar chip text should be " + text)
+                        .that(chipText.getText())
+                        .isEqualTo(text);
+            } else {
+                DeviceHelpers.INSTANCE.assertInvisible(
+                        chipTextSelector,
+                        LONG_WAIT,
+                        () -> "StatusBar chip is showing text when it shouldn't be");
+            }
         }
     }
 
@@ -442,6 +507,21 @@ public class StatusBar {
                 () -> "Privacy chip should be visible in status bar.");
     }
 
+    /** Returns the DateTime chip on StatusBar. */
+    public UiObject2 getDateTimeChip() {
+        return DeviceHelpers.INSTANCE.waitForObj(
+                /* UiDevice= */ getUiDevice(),
+                /* selector= */ statusBarSelector("dateTimeChip"),
+                /* timeout= */ SHORT_WAIT,
+                /* errorProvider= */ () -> "DateTime chip not found.");
+    }
+
+    /** Clicks the DateTime chip in the status bar and returns the CalendarPopup. */
+    public CalendarPopup showCalendarPopup() {
+        getDateTimeChip().click();
+        return new CalendarPopup(mDisplayId);
+    }
+
     /** Assert there is at least one status icon visible. */
     public void verifyAtLeastOneStatusIconIsVisible() {
         UiObject2 statusBar = DeviceHelpers.waitForObj(statusBarSelector(STATUS_ICON_CONTAINER_ID));
@@ -454,8 +534,9 @@ public class StatusBar {
     public void assertVibrateIconVisibility(boolean visible) {
         DeviceHelpers.INSTANCE.assertVisibility(
                 /* UiDevice= */ getUiDevice(),
-                /* selector= */ statusBarSelector(STATUS_ICON_CONTAINER_ID)
-                        .hasChild(statusBarDescContainsSelector(VIBRATE_ICON_DESC_PREFIX_STRING)),
+                /* selector= */ statusBarSelector(UI_SYSTEM_ICONS_ID)
+                        .hasDescendant(
+                                statusBarDescContainsSelector(VIBRATE_ICON_DESC_PREFIX_STRING)),
                 /* visible= */ visible,
                 /* timeout= */ LONG_WAIT);
     }
@@ -468,5 +549,48 @@ public class StatusBar {
         ensureThat(
                 "Visible StatusBar icon count should be " + expected,
                 () -> getNotificationIconCount() == expected);
+    }
+
+    /** Returns the current status bar mode. The status bar mode info comes from the dump info. */
+    public StatusBarMode getStatusBarMode() {
+        String cmd =
+                "dumpsys activity service com.android.systemui/.SystemUIService "
+                        + "StatusBarModePerDisplayRepository(displayId="
+                        + mDisplayId
+                        + ")";
+
+        try {
+            String result = getUiDevice().executeShellCommand(cmd);
+            String[] lines = result.split("\n");
+            for (String line : lines) {
+                if (line.contains("statusBarMode:")) {
+                    String modeStr =
+                            line.substring(
+                                            line.indexOf("statusBarMode:")
+                                                    + "statusBarMode:".length())
+                                    .trim();
+                    return StatusBarMode.valueOf(modeStr);
+                }
+            }
+
+            throw new IllegalStateException(
+                    "Could not find statusBarMode in dump output: " + result);
+        } catch (java.io.IOException e) {
+            throw new RuntimeException("Failed to execute dumpsys command", e);
+        }
+    }
+
+    private UiObject2 waitForStatusBarChildView(String viewId, String errorMessage) {
+        return waitForStatusBarChildView(viewId, errorMessage, SHORT_WAIT);
+    }
+
+    private UiObject2 waitForStatusBarChildView(String viewId, String errorMessage,
+            Duration waitDuration) {
+        return DeviceHelpers.INSTANCE
+                .waitForObj(
+                        /* UiDevice= */ getUiDevice(),
+                        /* selector= */ statusBarSelector(viewId),
+                        /* timeout= */ waitDuration,
+                        /* errorProvider= */ () -> errorMessage);
     }
 }

@@ -92,6 +92,7 @@ object PlatformConsts {
     const val STATE_DESTROYED = "DESTROYED"
     const val DESKTOP_MODE_MINIMUM_WINDOW_WIDTH_DP = 386
     const val DESKTOP_MODE_MINIMUM_WINDOW_HEIGHT_DP = 352
+    const val DESKTOP_MODE_CASCADING_OFFSET_DP = 60
     internal const val APP_STATE_IDLE = "APP_STATE_IDLE"
     internal const val ACTIVITY_TYPE_UNDEFINED = 0
     internal const val ACTIVITY_TYPE_STANDARD = 1
@@ -100,8 +101,11 @@ object PlatformConsts {
     internal const val ACTIVITY_TYPE_RECENTS = 3
     internal const val WINDOWING_MODE_UNDEFINED = 0
 
+    /** @see android.app.WindowConfiguration.WINDOWING_MODE_FULLSCREEN */
+    const val WINDOWING_MODE_FULLSCREEN = 1
+
     /** @see android.app.WindowConfiguration.WINDOWING_MODE_PINNED */
-    internal const val WINDOWING_MODE_PINNED = 2
+    const val WINDOWING_MODE_PINNED = 2
 
     /** @see android.app.WindowConfiguration.WINDOWING_MODE_FREEFORM */
     internal const val WINDOWING_MODE_FREEFORM = 5

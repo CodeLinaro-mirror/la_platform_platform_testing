@@ -55,7 +55,7 @@ private constructor(
     private val condition: Condition<T>,
     private val retryLimit: Int,
     private val onLog: BiConsumer<String, Boolean>?,
-    private val onFailure: Consumer<T>?,
+    private val onFailure: Consumer<T?>?,
     private val onRetry: Consumer<T>?,
     private val onSuccess: Consumer<T>?,
     private val onStart: Consumer<String>?,
@@ -77,11 +77,11 @@ private constructor(
         var success = false
         for (i in 0..retryLimit) {
             val result = doWaitForRetry(i)
-            success = result.first
-            currState = result.second
+            success = result?.first ?: false
+            currState = result?.second
             if (success) {
                 break
-            } else if (i < retryLimit) {
+            } else if (i < retryLimit && currState != null) {
                 onRetry?.accept(currState)
             }
         }
@@ -94,10 +94,16 @@ private constructor(
         }
     }
 
-    private fun doWaitForRetry(retryNr: Int): Pair<Boolean, T> {
+    private fun doWaitForRetry(retryNr: Int): Pair<Boolean, T>? {
         onStart?.accept("doWaitForRetry")
         try {
-            val currState = supplier.get()
+            val currState: T =
+                try {
+                    supplier.get()
+                } catch (e: Exception) {
+                    onLog?.accept("***Failed to get state: ${e.message}", false)
+                    return null
+                }
             return if (condition.isSatisfied(currState)) {
                 onLog?.accept("***Waiting for $condition ... Success!", false)
                 onSuccess?.accept(currState)
@@ -106,7 +112,9 @@ private constructor(
                 val detailedMessage = condition.getMessage(currState)
                 val isError = retryNr + 1 >= retryLimit
                 onLog?.accept(
-                    "***Waiting for $detailedMessage... retry=${retryNr + 1}/$retryLimit", isError)
+                    "***Waiting for $detailedMessage... retry=${retryNr + 1}/$retryLimit",
+                    isError,
+                )
                 Pair(false, currState)
             }
         } finally {
@@ -123,7 +131,6 @@ private constructor(
             }
         onLog?.accept("***Waiting for $detailedMessage ... Failed!", true)
         if (onFailure != null) {
-            require(currState != null) { "Missing last result for failure notification" }
             onFailure.accept(currState)
         }
     }
@@ -132,7 +139,7 @@ private constructor(
         private val conditions = mutableListOf<Condition<T>>()
         private var onStart: Consumer<String>? = null
         private var onEnd: Consumer<String>? = null
-        private var onFailure: Consumer<T>? = null
+        private var onFailure: Consumer<T?>? = null
         private var onRetry: Consumer<T>? = null
         private var onSuccess: Consumer<T>? = null
         private var onLog: BiConsumer<String, Boolean>? = null
@@ -156,7 +163,7 @@ private constructor(
          * Executes the action when the condition does not satisfy within the time limit. The passed
          * object to the consumer will be the last result from the supplier.
          */
-        fun onFailure(onFailure: Consumer<T>): Builder<T> = apply { this.onFailure = onFailure }
+        fun onFailure(onFailure: Consumer<T?>): Builder<T> = apply { this.onFailure = onFailure }
 
         fun onLog(onLog: BiConsumer<String, Boolean>): Builder<T> = apply { this.onLog = onLog }
 

@@ -44,15 +44,33 @@ public class ValidateSpectatioConfigForUnknownProperties implements TypeAdapterF
         }
 
         try {
-            // Patch the reflection to be compatible with the changes in
-            // ReflectiveTypeAdapterFactory
-            // introduced by
-            // https://android-review.git.corp.google.com/c/platform/external/gson/+/2298458
-            Field f = ReflectiveTypeAdapterFactory.Adapter.class.getDeclaredField("boundFields");
+            // HACK WARNING: This reflection-based monkey patching is totally unsupported.
+            //
+            // We want to throw an error when the JSON form of an object contains unknown fields.
+            // We do that by using reflection to access ReflectiveTypeAdapterFactory internals and
+            // replace the map that stores bound fields with a wrapper that throws an exception
+            // instead of retuning null when get() is called for a nonexistent key.
+            //
+            // There is a long-standing feature request for Gson to support this natively,
+            // but in the meantime we must commit crimes.
+            Object objectWithMap;
+            Field f;
+            try {
+                // Gson 2.14
+                Field dataField =
+                        ReflectiveTypeAdapterFactory.Adapter.class.getDeclaredField("fieldsData");
+                dataField.setAccessible(true);
+                objectWithMap = dataField.get(delegate);
+                f = objectWithMap.getClass().getDeclaredField("deserializedFields");
+            } catch (NoSuchFieldException ex) {
+                // Gson 2.10
+                objectWithMap = delegate;
+                f = ReflectiveTypeAdapterFactory.Adapter.class.getDeclaredField("boundFields");
+            }
             f.setAccessible(true);
 
             Map boundFieldsMap =
-                    new LinkedHashMap((Map) f.get(delegate)) {
+                    new LinkedHashMap((Map) f.get(objectWithMap)) {
                         @Override
                         public Object get(Object key) {
                             if (!super.containsKey(key) || super.get(key) == null) {
@@ -65,9 +83,13 @@ public class ValidateSpectatioConfigForUnknownProperties implements TypeAdapterF
                         }
                     };
 
-            f.set(delegate, boundFieldsMap);
+            f.set(objectWithMap, boundFieldsMap);
         } catch (Exception ex) {
-            throw new RuntimeException(ex);
+            throw new RuntimeException(
+                    "Error when monkey patching Gson internals. This may be caused by a Gson"
+                        + " upgrade. Please modify ValidateSpectatioConfigForUnknownProperties to"
+                        + " support the new version.",
+                    ex);
         }
 
         return delegate;

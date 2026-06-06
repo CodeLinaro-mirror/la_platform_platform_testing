@@ -23,7 +23,7 @@ import android.tools.flicker.assertors.ComponentTemplate
 import android.tools.flicker.config.splitscreen.Components.SPLIT_SCREEN_DIVIDER
 import android.tools.flicker.subject.layers.LayerTraceEntrySubject
 import android.tools.flicker.subject.layers.LayersTraceSubject
-import android.tools.traces.component.IComponentMatcher
+import android.tools.traces.component.ILayerMatcher
 
 class SplitAppLayerBoundsBecomesVisible(
     private val component: ComponentTemplate,
@@ -60,8 +60,8 @@ class SplitAppLayerBoundsBecomesVisible(
 
     companion object {
         fun LayersTraceSubject.splitAppLayerBoundsSnapToDivider(
-            component: IComponentMatcher,
-            splitScreenDivider: IComponentMatcher,
+            component: ILayerMatcher,
+            splitScreenDivider: ILayerMatcher,
             landscapePosLeft: Boolean,
             portraitPosTop: Boolean,
         ): LayersTraceSubject {
@@ -76,8 +76,8 @@ class SplitAppLayerBoundsBecomesVisible(
         }
 
         private fun LayerTraceEntrySubject.splitAppLayerBoundsSnapToDivider(
-            component: IComponentMatcher,
-            splitScreenDivider: IComponentMatcher,
+            component: ILayerMatcher,
+            splitScreenDivider: ILayerMatcher,
             landscapePosLeft: Boolean,
             portraitPosTop: Boolean,
         ): LayerTraceEntrySubject {

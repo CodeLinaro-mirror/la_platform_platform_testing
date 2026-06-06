@@ -42,6 +42,9 @@ public class SettingHelperImpl extends AbstractStandardAppHelper implements IAut
     private static final String LOG_TAG = SettingHelperImpl.class.getSimpleName();
 
     private static final String SCREEN_BRIGHTNESS = "screen_brightness";
+
+    private static final String MEDIA_VOLUME = "volume_music_bus";
+    private static final String DEVICE_VOLUME = "volume_voice_bus";
     private static final int WAIT_MS = 20000;
 
     private static final int SWITCH_TOGGLE_WAIT = 5000;
@@ -132,6 +135,28 @@ public class SettingHelperImpl extends AbstractStandardAppHelper implements IAut
         executeWorkflow(setting);
     }
 
+    /** {@inheritDoc} */
+    @Override
+    public void openSettingWithName(String settingName) {
+        BySelector selector = By.text(settingName);
+        UiObject2 object =
+                mScrollUtility.scrollAndFindUiObject(
+                        mScrollAction,
+                        mScrollDirection,
+                        mForwardButtonSelector,
+                        mBackwardButtonSelector,
+                        mScrollableElementSelector,
+                        selector,
+                        String.format("Scroll on system setting to find %s", selector));
+
+        getSpectatioUiUtil()
+                .validateUiObject(
+                        object,
+                        String.format("Unable to find UI Element %s.", selector.toString()));
+
+        getSpectatioUiUtil().clickAndWait(object);
+    }
+
     @Override
     public String getPageTitleText() {
         UiObject2 pageToolbarTitle = getPageTitle();
@@ -159,6 +184,72 @@ public class SettingHelperImpl extends AbstractStandardAppHelper implements IAut
 
     /** {@inheritDoc} */
     @Override
+    public void openLanguagesInputForRTL(boolean isRtl) {
+        UiObject2 languagesInputMenu;
+        if (isRtl) {
+            languagesInputMenu =
+                    getMenu(
+                            getUiElementFromConfig(
+                                    AutomotiveConfigConstants.LANGUAGES_AND_INPUT_MENU_RTL));
+        } else {
+            languagesInputMenu =
+                    getMenu(
+                            getUiElementFromConfig(
+                                    AutomotiveConfigConstants.LANGUAGES_AND_INPUT_MENU));
+        }
+
+        getSpectatioUiUtil()
+                .validateUiObject(
+                        languagesInputMenu,
+                        String.format("Unable to find UI Element for language input menu"));
+        getSpectatioUiUtil().clickAndWait(languagesInputMenu);
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public void openLanguageMenuForRTL(boolean isRtl) {
+        UiObject2 languageMenu;
+        if (isRtl) {
+            languageMenu =
+                    getMenu(getUiElementFromConfig(AutomotiveConfigConstants.LANGUAGES_MENU_RTL));
+        } else {
+            languageMenu =
+                    getMenu(getUiElementFromConfig(AutomotiveConfigConstants.LANGUAGES_MENU));
+        }
+
+        getSpectatioUiUtil()
+                .validateUiObject(
+                        languageMenu, String.format("Unable to find UI Element for language menu"));
+        getSpectatioUiUtil().clickAndWait(languageMenu);
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public void setLanguage(String language, String subLanguage) {
+        selectLanguageOption(language);
+        if (!subLanguage.isEmpty()) selectLanguageOption(subLanguage);
+    }
+
+    private UiObject2 getMenu(BySelector selector) {
+        UiObject2 object =
+                mScrollUtility.scrollAndFindUiObject(
+                        mScrollAction,
+                        mScrollDirection,
+                        mForwardButtonSelector,
+                        mBackwardButtonSelector,
+                        mScrollableElementSelector,
+                        selector,
+                        String.format("Scroll on system setting to find %s", selector));
+
+        getSpectatioUiUtil()
+                .validateUiObject(
+                        object,
+                        String.format("Unable to find UI Element %s.", selector.toString()));
+        return object;
+    }
+
+    /** {@inheritDoc} */
+    @Override
     public void turnOnOffWifi(boolean onOff) {
         boolean isOn = isWifiOn();
         if (isOn != onOff) {
@@ -172,7 +263,6 @@ public class SettingHelperImpl extends AbstractStandardAppHelper implements IAut
             throw new RuntimeException("Wi-Fi enabled state is already " + (onOff ? "on" : "off"));
         }
     }
-
     /** {@inheritDoc} */
     @Override
     public boolean isWifiOn() {
@@ -436,10 +526,18 @@ public class SettingHelperImpl extends AbstractStandardAppHelper implements IAut
 
     /** {@inheritDoc} */
     @Override
+    public boolean isSettingsBackNavIconDisplayed() {
+        BySelector settingbackBtn =
+                getUiElementFromConfig(AutomotiveConfigConstants.SETTINGS_BACK_NAV_ICON);
+        getSpectatioUiUtil().waitForUiObject(settingbackBtn);
+        return getSpectatioUiUtil().hasUiElement(settingbackBtn);
+    }
+
+    /** {@inheritDoc} */
+    @Override
     public void openMenuWith(String... menuOptions) {
         // Scroll and Find Subsettings
         for (String menu : menuOptions) {
-            getSpectatioUiUtil().waitForText(menu, WAIT_MS, SpectatioUiUtil.TextMatchType.EXACT);
             Pattern menuPattern = Pattern.compile(menu, Pattern.CASE_INSENSITIVE);
             BySelector selector = By.text(menuPattern);
 
@@ -481,6 +579,48 @@ public class SettingHelperImpl extends AbstractStandardAppHelper implements IAut
             getSpectatioUiUtil().clickAndWait(object);
             getSpectatioUiUtil().waitForIdle();
         }
+    }
+
+    private void selectLanguageOption(String langOption) {
+        // Scroll and Find given Language name
+        BySelector selector = By.textContains(langOption);
+
+        ScrollActions scrollAction =
+                ScrollActions.valueOf(
+                        getActionFromConfig(
+                                AutomotiveConfigConstants.SETTINGS_SUB_SETTING_SCROLL_ACTION));
+
+        BySelector forwardButtonSelector =
+                getUiElementFromConfig(
+                        AutomotiveConfigConstants.SETTINGS_SUB_SETTING_SCROLL_FORWARD_BUTTON);
+        BySelector backwardButtonSelector =
+                getUiElementFromConfig(
+                        AutomotiveConfigConstants.SETTINGS_SUB_SETTING_SCROLL_BACKWARD_BUTTON);
+
+        BySelector scrollableElementSelector =
+                getUiElementFromConfig(
+                        AutomotiveConfigConstants.SETTINGS_SUB_SETTING_SCROLL_ELEMENT);
+        ScrollDirection scrollDirection =
+                ScrollDirection.valueOf(
+                        getActionFromConfig(
+                                AutomotiveConfigConstants.SETTINGS_SUB_SETTING_SCROLL_DIRECTION));
+
+        UiObject2 object =
+                mScrollUtility.scrollAndFindUiObject(
+                        scrollAction,
+                        scrollDirection,
+                        forwardButtonSelector,
+                        backwardButtonSelector,
+                        scrollableElementSelector,
+                        selector,
+                        String.format("Scroll on setting to find subssetting %s", selector));
+
+        getSpectatioUiUtil()
+                .validateUiObject(
+                        object,
+                        String.format("Unable to find UI Element %s.", selector.toString()));
+        getSpectatioUiUtil().clickAndWait(object);
+        getSpectatioUiUtil().waitForIdle();
     }
 
     /** {@inheritDoc} */
@@ -527,13 +667,43 @@ public class SettingHelperImpl extends AbstractStandardAppHelper implements IAut
     public void findSettingMenuAndClick(String setting) {}
 
     @Override
-    public int setBrightness(float targetPercentage) {
+    public int setBrightness(double targetPercentage) {
         mSeekUtility.registerSeekBar(
                 SCREEN_BRIGHTNESS,
                 AutomotiveConfigConstants.BRIGHTNESS_SEEKBAR,
                 SeekUtility.SeekLayout.HORIZONTAL,
                 () -> getValue(SCREEN_BRIGHTNESS));
         return mSeekUtility.seek(SCREEN_BRIGHTNESS, targetPercentage);
+    }
+
+    @Override
+    public int setSoundLevel(double level) {
+        mSeekUtility.registerSeekBar(
+                DEVICE_VOLUME,
+                AutomotiveConfigConstants.SOUND_SEEKBAR,
+                SeekUtility.SeekLayout.HORIZONTAL,
+                () -> getValue(DEVICE_VOLUME));
+        return mSeekUtility.seek(DEVICE_VOLUME, level);
+    }
+
+    @Override
+    public int setMediaSoundLevelLow() {
+        mSeekUtility.registerSeekBar(
+                MEDIA_VOLUME,
+                AutomotiveConfigConstants.MEDIA_SOUND_SEEKBAR,
+                SeekUtility.SeekLayout.HORIZONTAL,
+                () -> getValue(MEDIA_VOLUME));
+        return mSeekUtility.seek(MEDIA_VOLUME, 0.1);
+    }
+
+    @Override
+    public int setMediaSoundLevelHigh() {
+        mSeekUtility.registerSeekBar(
+                MEDIA_VOLUME,
+                AutomotiveConfigConstants.MEDIA_SOUND_SEEKBAR,
+                SeekUtility.SeekLayout.HORIZONTAL,
+                () -> getValue(MEDIA_VOLUME));
+        return mSeekUtility.seek(MEDIA_VOLUME, 0.7);
     }
 
     /**

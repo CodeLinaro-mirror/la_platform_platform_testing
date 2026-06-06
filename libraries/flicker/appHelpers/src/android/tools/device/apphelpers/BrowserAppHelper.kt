@@ -28,7 +28,9 @@ import android.tools.traces.wm.WindowingMode
 import android.util.Log
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
+import androidx.test.uiautomator.BySelector
 import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
 import java.time.Duration
 
@@ -86,6 +88,35 @@ constructor(
             .click()
     }
 
+    /** Clicks add to home screen button in menu and clicks add when the dialog appear. */
+    fun clickAddToHomeScreenInMenu() {
+        // Wait for the menu to fully open by checking for a menu item that always exists
+        // (e.g. New window). We should not wait on the scrollable itself as the whole menu might
+        // fit without scrolling in a large screen scenario.
+        findObject(By.res(packageName, NEW_WINDOW_ID))
+
+        val scrollable =
+            androidx.test.uiautomator.UiScrollable(
+                androidx.test.uiautomator.UiSelector().scrollable(true)
+            )
+        if (scrollable.exists()) {
+            scrollable.scrollTextIntoView(ADD_TO_HOME_SCREEN_TEXT)
+        }
+        findObject(By.text(ADD_TO_HOME_SCREEN_TEXT)).also { it.click() }
+        findObject(By.res(packageName, "positive_button")).also { it.click() }
+        device.waitForIdle()
+    }
+
+    /** Clicks the manage windows in the menu. */
+    fun clickManageWindowsInMenu() {
+        findObject(By.res(packageName, MANAGE_WINDOWS_ID)).also { it.click() }
+    }
+
+    /** Clicks new window in the menu to open a new instance of the app in a new window. */
+    fun clickNewWindowInMenu() {
+        findObject(By.res(packageName, NEW_WINDOW_ID)).also { it.click() }
+    }
+
     /** Clears the Chrome application's storage and data. */
     fun clearStorage() {
         device.executeShellCommand("pm clear $packageName")
@@ -124,14 +155,8 @@ constructor(
         // on the draggable tab area.
         val startDraggingPoint =
             Point(/* x= */ windowBounds.left + 300, /* y= */ windowBounds.top + 40)
-        // Define the drag end point. This point is intentionally outside the original window bounds
-        // (100px left, 100px up from the window's top-left corner) to simulate dragging the tab
-        // clear of the window, triggering the "tear" action.
         val endDraggingPoint =
-            when (direction) {
-                TabDraggingDirection.TOP_LEFT ->
-                    Point(/* x= */ windowBounds.left - 100, /* y= */ windowBounds.top - 100)
-            }
+            Point(windowBounds.left + direction.xDiff, windowBounds.top + direction.yDiff)
         device.drag(
             startDraggingPoint.x,
             startDraggingPoint.y,
@@ -164,14 +189,14 @@ constructor(
     fun closePopupsIfNeeded(device: UiDevice): Boolean {
         if (device.hasObject(By.text(NOTIFICATION_PERMISSION_TEXT))) {
             val negativeButton = device.findObject(By.res(packageName, NEGATIVE_BUTTON_ID))
-            negativeButton.click()
+            negativeButton?.click()
             Log.d(TAG, "Dismiss grant notification pop-up")
             return true
         }
 
         if (device.hasObject(By.text(AD_PRIVACY_TITLE_TEXT))) {
             val negativeButton = device.findObject(By.res(packageName, NEGATIVE_BUTTON_ID))
-            negativeButton.click()
+            negativeButton?.click()
             Log.d(TAG, "Dismiss ad privacy pop-up")
 
             // Next popup about ad privacy is showed immediately - we need to close it as well
@@ -181,7 +206,7 @@ constructor(
             )
             if (device.hasObject(By.res(packageName, MORE_BUTTON_ID))) {
                 val moreButton = device.findObject(By.res(packageName, MORE_BUTTON_ID))
-                moreButton.click()
+                moreButton?.click()
                 device.waitForIdle()
                 Log.d(TAG, "Click the more button")
             }
@@ -191,7 +216,7 @@ constructor(
                     Until.findObject(By.text(ACKNOWLEDGED_BUTTON_TEXT)),
                     WAIT_TIME_IN_MILLISECONDS,
                 )
-            ackButton.click()
+            ackButton?.click()
             Log.d(TAG, "Dismiss other ad privacy pop-up")
             device.waitForIdle()
             return true
@@ -200,22 +225,74 @@ constructor(
         return false
     }
 
+    /**
+     * Clicks share button.
+     *
+     * This will trigger the app dialog when the share button is clicked.
+     */
+    fun clickShareButton() {
+        openThreeDotsMenu()
+        device.wait(Until.findObject(By.textContains("Share")), WAIT_TIME_IN_MILLISECONDS)?.click()
+        device.waitForIdle()
+    }
+
+    /**
+     * Clicks voice search button in search box.
+     *
+     * This will trigger the permissions dialog if microphone permissions are not yet granted.
+     */
+    fun clickVoiceButtonInSearchBox() {
+        // Navigate to NTP where the voice search button is consistently present
+        openThreeDotsMenu()
+        clickNewTabInMenu()
+
+        val selector = By.res(packageName, VOICE_SEARCH_BUTTON_ID)
+        val backupSelector = By.res(packageName, MIC_BUTTON_ID)
+
+        val button =
+            uiDevice.wait(Until.findObject(selector), WAIT_TIME_IN_MILLISECONDS)
+                ?: uiDevice.wait(Until.findObject(backupSelector), WAIT_TIME_IN_MILLISECONDS)
+                ?: error("Can't find voice search button ($selector or $backupSelector)")
+
+        button.click()
+        device.waitForIdle()
+    }
+
+    private fun findObject(selector: BySelector): UiObject2 =
+        uiDevice.wait(Until.findObject(selector), WAIT_TIME_IN_MILLISECONDS)
+            ?: error("Can't find object $selector")
+
     companion object {
-        enum class TabDraggingDirection {
-            TOP_LEFT
+        enum class TabDraggingDirection(val xDiff: Int, val yDiff: Int) {
+            TOP_LEFT(xDiff = -100, yDiff = -100)
         }
 
         private const val TAG = "BrowserAppHelper"
 
+        const val SHARE_BUTTON_DESC = "Share"
+        const val EBAY_INTENT = "m.ebay.com"
+        const val GOOGLE_INTENT = "google.com"
         private const val NOTIFICATION_PERMISSION_TEXT = "Chrome notifications make things easier"
         private const val AD_PRIVACY_TITLE_TEXT = "Turn on an ad privacy feature"
         private const val OTHER_AD_PRIVACY_TITLE_TEXT = "Other ad privacy features now available"
         private const val NEGATIVE_BUTTON_ID = "negative_button"
         private const val MORE_BUTTON_ID = "more_button"
         private const val ACKNOWLEDGED_BUTTON_TEXT = "Got it"
+        private const val ADD_TO_HOME_SCREEN_TEXT = "Add to Home screen"
+        private const val VOICE_SEARCH_BUTTON_ID = "voice_search_button"
+        private const val MIC_BUTTON_ID = "mic_button"
+        private const val MANAGE_WINDOWS_ID = "manage_all_windows_menu_id"
+        private const val NEW_WINDOW_ID = "new_window_menu_id"
 
-        private val WAIT_TIME_IN_MILLISECONDS = Duration.ofSeconds(3).toMillis()
-        private const val MIN_WINDOW_WIDTH_FOR_TAB_TEARING_DP = 600
+        private val WAIT_TIME_IN_MILLISECONDS = Duration.ofSeconds(10).toMillis()
+        private const val MIN_WINDOW_WIDTH_FOR_TAB_TEARING_DP = 475
+
+        /** Opens a specified web page in the Chrome browser. */
+        fun getSpecialBrowserIntent(intentString: String): Intent {
+            val intent = Intent(Intent.ACTION_VIEW, Uri.parse("http://$intentString"))
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            return intent
+        }
 
         private fun getBrowserIntent(): Intent {
             val intent = Intent(Intent.ACTION_VIEW, Uri.parse("http://"))

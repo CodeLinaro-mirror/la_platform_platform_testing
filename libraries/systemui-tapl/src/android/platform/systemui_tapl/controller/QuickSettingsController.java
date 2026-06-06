@@ -20,6 +20,10 @@ import static android.platform.uiautomatorhelpers.DeviceHelpers.getUiDevice;
 
 import static androidx.test.platform.app.InstrumentationRegistry.getInstrumentation;
 
+import static com.google.common.truth.Truth.assertThat;
+
+import static org.junit.Assert.assertEquals;
+
 import android.system.helpers.QuickSettingsHelper;
 
 import java.util.List;
@@ -37,7 +41,7 @@ public class QuickSettingsController {
         mHelper = new QuickSettingsHelper(getUiDevice(), getInstrumentation());
     }
 
-    /** Places a tile in quick settings as the first tile. Add the tile if necessary */
+    /** Places a tile in quick settings as the first tile. Add the tile if necessary. */
     public void addAsFirstTile(String tileName) {
         mHelper.setFirstQS(tileName);
     }
@@ -52,9 +56,22 @@ public class QuickSettingsController {
         return mHelper.getQSDefaultTileList();
     }
 
+    /** Gets the list of default QS tiles for the headless system user. */
+    public List<String> getDefaultHsuTiles() {
+        return mHelper.getQSDefaultHsuTileList();
+    }
+
     /** Gets the list of current QS tiles. */
     public List<String> getCurrentTiles() {
         return mHelper.getCurrentTilesList();
+    }
+
+    public void assertCurrentTilePosition(String tile, int position) {
+        assertEquals(tile, getCurrentTiles().get(position));
+    }
+
+    public void assertTileIsRemoved(String tile) {
+        assertThat(getCurrentTiles()).doesNotContain(tile);
     }
 
     /**

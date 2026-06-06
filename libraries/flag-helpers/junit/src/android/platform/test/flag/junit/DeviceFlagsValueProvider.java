@@ -33,6 +33,7 @@ import java.util.Set;
 public class DeviceFlagsValueProvider implements IFlagsValueProvider {
     private static final String READ_DEVICE_CONFIG_PERMISSION =
             "android.permission.READ_DEVICE_CONFIG";
+    private static final String TAG = "DeviceFlagsValue";
 
     private static final Set<String> VALID_BOOLEAN_VALUE = Set.of("true", "false");
 
@@ -54,7 +55,7 @@ public class DeviceFlagsValueProvider implements IFlagsValueProvider {
     }
 
     public DeviceFlagsValueProvider() {
-        mUiAutomation = InstrumentationRegistry.getInstrumentation().getUiAutomation();
+        this(InstrumentationRegistry.getInstrumentation().getUiAutomation());
     }
 
     private DeviceFlagsValueProvider(UiAutomation uiAutomation) {
@@ -75,6 +76,12 @@ public class DeviceFlagsValueProvider implements IFlagsValueProvider {
             throw new FlagReadException(
                     flag, "Flag name is not the expected format {packageName}.{flagName}.");
         }
+
+        if (DeviceTestResourceFlags.isStaticAconfigPbEnabled()) {
+            return DeviceTestResourceFlags.getBoolean(parsedFlag);
+        }
+
+        // Fallback to the reflection
         String className = parsedFlag.flagsClassName();
         String simpleFlagName = parsedFlag.simpleFlagName();
 

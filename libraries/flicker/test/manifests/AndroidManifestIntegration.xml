@@ -17,6 +17,7 @@
 
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
           package="android.tools.integration">
+    <application android:debuggable="true" />
     <instrumentation android:name="androidx.test.runner.AndroidJUnitRunner"
                      android:targetPackage="android.tools.integration"
                      android:label="WindowManager Flicker Lib Integration Test">

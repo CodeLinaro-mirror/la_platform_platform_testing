@@ -18,7 +18,9 @@ package android.tools.traces.region
 
 import android.tools.Timestamp
 import android.tools.Trace
-import android.tools.traces.component.IComponentMatcher
+import android.tools.traces.component.ILayerMatcher
+import android.tools.traces.component.IWindowMatcher
+
 
 /**
  * Contains a collection of parsed Region trace entries.
@@ -28,10 +30,20 @@ import android.tools.traces.component.IComponentMatcher
  * This is a generic object that is reused by both Flicker and Winscope and cannot access internal
  * Java/Android functionality
  */
-data class RegionTrace(
-    val components: IComponentMatcher?,
+data class RegionTrace private constructor(
+    val components: Any?,
     override val entries: Collection<RegionEntry>,
 ) : Trace<RegionEntry> {
+
+    constructor(
+        components: ILayerMatcher?,
+        entries: Collection<RegionEntry>
+    ) : this(components as Any?, entries)
+
+    constructor(
+        components: IWindowMatcher?,
+        entries: Collection<RegionEntry>
+    ) : this(components as Any?, entries)
 
     override fun slice(startTimestamp: Timestamp, endTimestamp: Timestamp): Trace<RegionEntry> {
         return RegionTrace(

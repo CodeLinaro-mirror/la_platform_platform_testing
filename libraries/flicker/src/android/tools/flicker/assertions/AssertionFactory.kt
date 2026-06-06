@@ -25,7 +25,8 @@ import android.tools.flicker.subject.layers.LayersTraceSubject
 import android.tools.flicker.subject.region.RegionTraceSubject
 import android.tools.flicker.subject.wm.WindowManagerStateSubject
 import android.tools.flicker.subject.wm.WindowManagerTraceSubject
-import android.tools.traces.component.IComponentMatcher
+import android.tools.traces.component.ILayerMatcher
+import android.tools.traces.component.IWindowMatcher
 import android.tools.withTracing
 
 class AssertionFactory {
@@ -87,7 +88,7 @@ class AssertionFactory {
      * @param assertion Assertion predicate
      */
     fun createWmVisibleRegionAssertion(
-        componentMatcher: IComponentMatcher,
+        componentMatcher: IWindowMatcher,
         assertion: RegionTraceSubject.() -> Unit,
     ): AssertionData =
         withTracing("createWmVisibleRegionAssertion") {
@@ -162,7 +163,7 @@ class AssertionFactory {
      * @param assertion Assertion predicate
      */
     fun createLayersVisibleRegionAssertion(
-        componentMatcher: IComponentMatcher,
+        componentMatcher: ILayerMatcher,
         useCompositionEngineRegionOnly: Boolean = true,
         assertion: RegionTraceSubject.() -> Unit,
     ): AssertionData =

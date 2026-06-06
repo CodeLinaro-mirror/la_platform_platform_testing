@@ -18,7 +18,8 @@ import re
 import os
 import gzip
 import shutil
-from impl.cached_golden import CachedGolden
+import datetime
+from impl.models.cached_golden import CachedGolden
 from impl.golden_watchers.golden_watcher import GoldenWatcher
 import itertools
 
@@ -31,30 +32,26 @@ class AtestGoldenWatcher(GoldenWatcher):
         self.cached_golden_service = cached_golden_service
         # name -> CachedGolden
         self.cached_goldens = {}
+        # Ensure temp_dir exists
+        os.makedirs(self.temp_dir, exist_ok=True)
         self.refresh_golden_files()
 
     def clean(self):
-        self.cached_goldens = {}
+        # Deletion is disabled for Atest mode to prevent unintended data loss
+        # and because results persist in /tmp.
+        pass
 
     def refresh_golden_files(self):
 
-        # Atest writes the files with a wide variety of filenames. Examples
-        # log/stub/local_atest/inv_8184127433410125702/light_portrait_pagingRight.actual.json_4383267726505225616.txt.gz
-        # log/invocation_3042186109657619915/inv_5155363728971335727/recordMotion_captureCrossfade.actual_10536896158799342698.json
-        # log/stub/local_atest/inv_6860054371355660320/light_portrait_noOverscrollRight.actual_118505410949600545.json.gz
-
-        # log/stub/local_atest/inv_6860054371355660320/light_portrait_noOverscrollRight.actual_12613191689435798576.mp4
-        # log/invocation_3042186109657619915/inv_5155363728971335727/recordMotion_captureCrossfade.actual_1988198704080929506.mp4
-        # log/stub/local_atest/inv_8184127433410125702/light_portrait_pagingRight.actual.mp4_1617964025478041468.txt.gz
-
+        # Support both new (.motion.actual.json) and legacy (.actual.json) formats
+        # Tradefed appends hashes like .motion.actual_123.json or .actual_123.json
         pattern_type = (
-            r".*/(?P<name>.*)\.actual((\.(?P<ext1>[a-zA-Z0-9]+)_(?P<hash1>\d+)\.txt)|(_(?P<hash2>\d+)\.(?P<ext2>[a-zA-Z0-9]+)))(?P<compressed>\.gz)?"
+            r".*/(?:(?P<name_m>.*)\.motion\.actual|(?P<name_a>.*)\.actual)(?:(?:(\.(?P<ext1>[a-zA-Z0-9]+)_(?P<hash1>\d+)\.txt)|(_(?P<hash2>\d+)\.(?P<ext2>[a-zA-Z0-9]+))))(?P<compressed>\.gz)?|.*/(?P<name_legacy>.*)\.motion\.json(?P<compressed_l>\.gz)?"
         )
 
         # Output from on-device runs
-        # Modifying the search regex to handle files not ending with json as given above.
         for filename in glob.iglob(
-            f"{self.atest_latest_dir}//**/*.actual*json*", recursive=True
+            f"{self.atest_latest_dir}//**/*.json*", recursive=True
         ):
 
             match = re.search(pattern_type, filename)
@@ -62,24 +59,27 @@ class AtestGoldenWatcher(GoldenWatcher):
             if not match:
                 continue
 
-            golden_name = match.group("name")
+            golden_name = match.group("name_m") or match.group("name_a") or match.group("name_legacy")
             ext = match.group("ext1") or match.group("ext2")
-            hash = match.group("hash1") or match.group("hash2")
-            is_compressed = match.group("compressed") == ".gz"
+            hash = match.group("hash1") or match.group("hash2") or "legacy"
+            is_compressed = (match.group("compressed") or match.group("compressed_l")) == ".gz"
 
-            local_file = os.path.join(self.temp_dir, f"{golden_name}_{hash}.actual.json")
+            file_time = datetime.datetime.fromtimestamp(os.path.getmtime(filename)).isoformat()
+
+            # Maintain the structure for the local file in the temp dir
+            local_suffix = "motion.actual.json" if ".motion." in os.path.basename(filename) else "actual.json"
+            local_file = os.path.join(self.temp_dir, f"{golden_name}_{hash}.{local_suffix}")
             self.copy_file(filename, local_file, is_compressed)
-            golden = self.cached_golden_service(filename, local_file)
+            golden = self.cached_golden_service(filename, local_file, test_time=file_time)
 
             if golden.video_location:
+                # Video files are always .actual.mp4 (no .motion prefix)
                 mp4Pattern = f"{self.atest_latest_dir}/**/{golden_name}.actual*.mp4*"
                 zipPattern = f"{self.atest_latest_dir}/**/{golden_name}.actual*.zip*"
 
-                # Create iterators for each pattern
                 mp4_iterator = glob.iglob(mp4Pattern, recursive=True)
                 zip_iterator = glob.iglob(zipPattern, recursive=True)
 
-                # Chain the iterators together
                 combined_iter = itertools.chain(mp4_iterator, zip_iterator)
                 for video_filename in combined_iter:
 

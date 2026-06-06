@@ -121,6 +121,20 @@ public interface IAutoHomeHelper extends IAppHelper {
     void openStatusBarProfiles();
 
     /**
+     * Setup expectations: To close Profile Icon button.
+     *
+     * <p>Closes the Profile Icon button on status bar.
+     */
+    void closeStatusBarProfiles();
+
+    /**
+     * Setup expectations: Open quick controls
+     *
+     * <p>Getting profile names displayin gin quick controls
+     */
+    List<String> getProfileNamesFromQuickControls();
+
+    /**
      * Setup expectations: To get Profiles in a List
      *
      * <p>Getting Profiles in a list and comparing based on position
@@ -166,4 +180,25 @@ public interface IAutoHomeHelper extends IAppHelper {
      * <p>Checks HVAC panel is opened
      */
     boolean isHVACOpen();
+
+    /**
+     * Setup expectations: Home Screen
+     *
+     * <p>Clicks on Maps App on Dock
+     */
+    void clickMapsAppOnDock();
+
+    /**
+     * Setup expectations: Home Screen
+     *
+     * <p>Clicks on Bluetooth Audio App on Dock
+     */
+    void clickBluetoothAudioAppOnDock();
+
+    /**
+     * Setup expectations: Home Screen
+     *
+     * <p>Clicks on Play store App on Dock
+     */
+    void clickPlaystoreAppOnDock();
 }

@@ -1,0 +1,24 @@
+{
+  "desktop-postsubmit": [
+    {
+      "name": "TestHwcComposition"
+    },
+    {
+      "name": "TestHwcToggleDisplayPower"
+    },
+    {
+      "name": "VkmsTestHwcHotplugs"
+    },
+    {
+      "name": "VkmsTestHwcWriteback"
+    }
+  ],
+  "DtsDisplayPerformance": [
+    {
+      "name": "TestHwcComposition"
+    },
+    {
+      "name": "TestHwcToggleDisplayPower"
+    }
+  ]
+}

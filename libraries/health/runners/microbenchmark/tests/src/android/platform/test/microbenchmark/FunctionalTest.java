@@ -17,6 +17,8 @@ package android.platform.test.microbenchmark;
 
 import static com.google.common.truth.Truth.assertThat;
 
+import static org.junit.Assume.assumeFalse;
+
 import android.platform.test.microbenchmark.Microbenchmark.NoMetricAfter;
 import android.platform.test.microbenchmark.Microbenchmark.NoMetricBefore;
 import android.platform.test.rule.TestWatcher;
@@ -71,12 +73,132 @@ public final class FunctionalTest {
                         "@NoMetricBefore",
                         "@Before",
                         "@Test method body",
-                        "@NoMetricAfter",
                         "@After",
+                        "@NoMetricAfter",
                         "@Rule finished",
                         "@NoMetricRule finished")
                 .inOrder();
     }
+
+    @Test
+    public void assumptionFailed_inNoMetricBefore_reportsAssumptionFailure_andRunsAfters()
+            throws InitializationError {
+        Functional runner = new Functional(AssumptionFailedNoMetricBeforeTest.class);
+
+        Result result = new JUnitCore().run(runner);
+
+        assertThat(result.wasSuccessful()).isTrue();
+        assertThat(result.getAssumptionFailureCount()).isEqualTo(1);
+        assertThat(sLogs)
+                .containsExactly(
+                        "@NoMetricRule starting",
+                        "@Rule starting",
+                        "@NoMetricBefore",
+                        // No @Before because failed assumption is in a @NoMetricBefore block,
+                        // which happens before @Before
+                        "AssumptionFailedTest#noMetricBefore",
+                        "@After",
+                        "@NoMetricAfter",
+                        "@Rule finished",
+                        "@NoMetricRule finished")
+                .inOrder();
+    }
+
+    @Test
+    public void assumptionFailed_inBefore_reportsAssumptionFailure_andRunsAfters()
+            throws InitializationError {
+        Functional runner = new Functional(AssumptionFailedBeforeTest.class);
+
+        Result result = new JUnitCore().run(runner);
+
+        assertThat(result.wasSuccessful()).isTrue();
+        assertThat(result.getAssumptionFailureCount()).isEqualTo(1);
+        assertThat(sLogs)
+                .containsExactly(
+                        "@NoMetricRule starting",
+                        "@Rule starting",
+                        "@NoMetricBefore",
+                        "@Before",
+                        "AssumptionFailedTest#before",
+                        "@After",
+                        "@NoMetricAfter",
+                        "@Rule finished",
+                        "@NoMetricRule finished")
+                .inOrder();
+    }
+
+    @Test
+    public void assumptionFailed_inTest_reportsAssumptionFailure_andRunsAfters()
+            throws InitializationError {
+        Functional runner = new Functional(AssumptionFailedDuringTest.class);
+
+        Result result = new JUnitCore().run(runner);
+
+        assertThat(result.wasSuccessful()).isTrue();
+        assertThat(result.getAssumptionFailureCount()).isEqualTo(1);
+        assertThat(sLogs)
+                .containsExactly(
+                        "@NoMetricRule starting",
+                        "@Rule starting",
+                        "@NoMetricBefore",
+                        "@Before",
+                        "@Test method body",
+                        "AssumptionFailedTest#test",
+                        "@After",
+                        "@NoMetricAfter",
+                        "@Rule finished",
+                        "@NoMetricRule finished")
+                .inOrder();
+    }
+
+    @Test
+    public void assumptionFailed_inAfter_reportsAssumptionFailure_andRunsAfters()
+            throws InitializationError {
+        Functional runner = new Functional(AssumptionFailedAfterTest.class);
+
+        Result result = new JUnitCore().run(runner);
+
+        assertThat(result.wasSuccessful()).isTrue();
+        assertThat(result.getAssumptionFailureCount()).isEqualTo(1);
+        assertThat(sLogs)
+                .containsExactly(
+                        "@NoMetricRule starting",
+                        "@Rule starting",
+                        "@NoMetricBefore",
+                        "@Before",
+                        "@Test method body",
+                        "AssumptionFailedTest#after",
+                        "@After",
+                        "@NoMetricAfter",
+                        "@Rule finished",
+                        "@NoMetricRule finished")
+                .inOrder();
+    }
+
+    @Test
+    public void assumptionFailed_inNoMetricAfter_reportsAssumptionFailure_andRunsAfters()
+            throws InitializationError {
+        Functional runner = new Functional(AssumptionFailedNoMetricAfterTest.class);
+
+        Result result = new JUnitCore().run(runner);
+
+        assertThat(result.wasSuccessful()).isTrue();
+        assertThat(result.getAssumptionFailureCount()).isEqualTo(1);
+        assertThat(sLogs)
+                .containsExactly(
+                        "@NoMetricRule starting",
+                        "@Rule starting",
+                        "@NoMetricBefore",
+                        "@Before",
+                        "@Test method body",
+                        "@After",
+                        "AssumptionFailedTest#noMetricAfter",
+                        "@NoMetricAfter",
+                        "@Rule finished",
+                        "@NoMetricRule finished")
+                .inOrder();
+    }
+
     @Test
     public void failedTest_reportsFailure() throws InitializationError {
         Functional runner = new Functional(LoggingFailedTest.class);
@@ -90,8 +212,8 @@ public final class FunctionalTest {
                         "@Rule starting",
                         "@NoMetricBefore",
                         "@Before",
-                        "@NoMetricAfter",
                         "@After",
+                        "@NoMetricAfter",
                         "@Rule finished",
                         "@NoMetricRule finished")
                 .inOrder();
@@ -109,8 +231,9 @@ public final class FunctionalTest {
                 .containsExactly(
                         "@NoMetricRule starting",
                         "@Rule starting",
-                        "@NoMetricAfter",
+                        "@NoMetricBefore",
                         "@After",
+                        "@NoMetricAfter",
                         "@Rule finished",
                         "@NoMetricRule finished")
                 .inOrder();
@@ -131,16 +254,41 @@ public final class FunctionalTest {
                         "@NoMetricBefore",
                         "@Before",
                         "@Test method body",
-                        "@NoMetricAfter",
                         "@After",
+                        "@NoMetricAfter",
                         "@Rule finished",
                         "@NoMetricRule finished")
                 .inOrder();
     }
 
+    @Test
+    public void annotationsWithInheritance_runsSuperclassFirstAndLast() throws InitializationError {
+        Functional runner = new Functional(GrandchildClassLoggingTest.class);
+
+        Result result = new JUnitCore().run(runner);
+
+        assertThat(result.wasSuccessful()).isTrue();
+        assertThat(sLogs)
+                .containsExactly(
+                        "@NoMetricBefore: super class",
+                        "@NoMetricBefore: child class",
+                        "@NoMetricBefore: grandchild class",
+                        "@Before: super class",
+                        "@Before: child class",
+                        "@Before: grandchild class",
+                        "@Test method body",
+                        "@After: grandchild class",
+                        "@After: child class",
+                        "@After: super class",
+                        "@NoMetricAfter: grandchild class",
+                        "@NoMetricAfter: child class",
+                        "@NoMetricAfter: super class")
+                .inOrder();
+    }
+
     /**
-     * A test that logs {@link Before}, {@link After}, {@link Test} included,
-     * used in conjunction with {@link Functional} to
+     * A test that logs {@link NoMetricBefore}, {@link Before}, {@link After}, {@link
+     * NoMetricAfter}, {@link Test} included, used in conjunction with {@link Functional} to
      * determine all {@link Statement}s are evaluated in the proper order.
      */
     @RunWith(Functional.class)
@@ -214,6 +362,48 @@ public final class FunctionalTest {
         }
     }
 
+    public static class AssumptionFailedNoMetricBeforeTest extends LoggingTest {
+        @NoMetricBefore
+        public void setUpAssume() {
+            sLogs.add("AssumptionFailedTest#noMetricBefore");
+            assumeFalse(true);
+        }
+    }
+
+    public static class AssumptionFailedBeforeTest extends LoggingTest {
+        @Before
+        public void setUpAssume() {
+            sLogs.add("AssumptionFailedTest#before");
+            assumeFalse(true);
+        }
+    }
+
+    public static class AssumptionFailedDuringTest extends LoggingTest {
+        @Override
+        @Test
+        public void testMethod() {
+            super.testMethod();
+            sLogs.add("AssumptionFailedTest#test");
+            assumeFalse(true);
+        }
+    }
+
+    public static class AssumptionFailedAfterTest extends LoggingTest {
+        @After
+        public void tearDownAssume() {
+            sLogs.add("AssumptionFailedTest#after");
+            assumeFalse(true);
+        }
+    }
+
+    public static class AssumptionFailedNoMetricAfterTest extends LoggingTest {
+        @NoMetricAfter
+        public void tearDownAssume() {
+            sLogs.add("AssumptionFailedTest#noMetricAfter");
+            assumeFalse(true);
+        }
+    }
+
     public static class LoggingTestCreationFailure extends LoggingTest {
         public LoggingTestCreationFailure() {
             throw new RuntimeException("I failed.");
@@ -255,6 +445,85 @@ public final class FunctionalTest {
         @Override
         public void finished(Description description) {
             sLogs.add("@NoMetricRule finished");
+        }
+    }
+
+    public abstract static class SuperClassLoggingTest {
+        /** */
+        @NoMetricBefore
+        public void superClassNoMetricBefore() {
+            sLogs.add("@NoMetricBefore: super class");
+        }
+
+        @Before
+        public void beforeMethod() {
+            sLogs.add("@Before: super class");
+        }
+
+        @After
+        public void afterMethod() {
+            sLogs.add("@After: super class");
+        }
+
+        /** */
+        @NoMetricAfter
+        public void superClassNoMetricAfter() {
+            sLogs.add("@NoMetricAfter: super class");
+        }
+    }
+
+    public abstract static class ChildClassLoggingTest extends SuperClassLoggingTest {
+        /** */
+        @NoMetricBefore
+        public void childClassNoMetricBefore() {
+            sLogs.add("@NoMetricBefore: child class");
+        }
+
+        @Before
+        public void childBeforeMethod() {
+            sLogs.add("@Before: child class");
+        }
+
+        @After
+        public void childAfterMethod() {
+            sLogs.add("@After: child class");
+        }
+
+        /** */
+        @NoMetricAfter
+        public void childClassNoMetricAfter() {
+            sLogs.add("@NoMetricAfter: child class");
+        }
+    }
+
+    @RunWith(Functional.class)
+    public static class GrandchildClassLoggingTest extends ChildClassLoggingTest {
+        /** */
+        @NoMetricBefore
+        public void grandchildClassNoMetricBefore() {
+            sLogs.add("@NoMetricBefore: grandchild class");
+        }
+
+        @Before
+        public void grandchildBeforeMethod() {
+            sLogs.add("@Before: grandchild class");
+        }
+
+        /** */
+        @Test
+        public void testMethod() {
+            sLogs.add("@Test method body");
+        }
+
+        @After
+        public void grandchildAfterMethod() {
+            sLogs.add("@After: grandchild class");
+        }
+
+        /** */
+        @NoMetricAfter
+        public void grandchildClassNoMetricAfter() {
+            sLogs.add("@NoMetricAfter: grandchild class");
         }
     }
 }

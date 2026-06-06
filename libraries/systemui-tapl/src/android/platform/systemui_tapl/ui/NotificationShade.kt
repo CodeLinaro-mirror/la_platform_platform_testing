@@ -16,9 +16,11 @@
 
 package android.platform.systemui_tapl.ui
 
-import android.hardware.display.DisplayManager
+import android.content.Context
 import android.os.SystemClock
 import android.platform.helpers.ShadeUtils
+import android.platform.systemui_tapl.ui.quicksettings.QuickQuickSettings
+import android.platform.systemui_tapl.ui.quicksettings.QuickSettings
 import android.platform.systemui_tapl.utils.DeviceUtils.LONG_WAIT
 import android.platform.systemui_tapl.utils.DeviceUtils.settingsResSelector
 import android.platform.systemui_tapl.utils.DeviceUtils.sysuiResSelector
@@ -28,13 +30,12 @@ import android.platform.test.scenario.tapl_common.TaplUiObject
 import android.platform.uiautomatorhelpers.DeviceHelpers.assertInvisible
 import android.platform.uiautomatorhelpers.DeviceHelpers.assertVisible
 import android.platform.uiautomatorhelpers.DeviceHelpers.betterSwipe
-import android.platform.uiautomatorhelpers.DeviceHelpers.context
 import android.platform.uiautomatorhelpers.DeviceHelpers.uiDevice
 import android.platform.uiautomatorhelpers.DeviceHelpers.waitForObj
 import android.platform.uiautomatorhelpers.FLING_GESTURE_INTERPOLATOR
 import android.view.Display.DEFAULT_DISPLAY
+import android.view.KeyEvent
 import android.view.WindowManager
-import android.view.WindowManager.LayoutParams.TYPE_APPLICATION
 import android.view.WindowMetrics
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
@@ -51,9 +52,14 @@ import java.time.Duration
 import kotlin.math.floor
 
 /** System UI test automation object representing the notification shade. */
-class NotificationShade internal constructor(val displayId: Int = DEFAULT_DISPLAY) {
+class NotificationShade
+internal constructor(
+    val displayId: Int = DEFAULT_DISPLAY,
+    val displayContext: Context = Root.get(displayId).displayContext,
+) {
+
     init {
-        if (ShadeUtils.isSplitShadeConfig()) {
+        if (ShadeUtils.isSplitShadeConfig(displayContext)) {
             val qsBounds = quickSettingsContainer.visibleBounds
             val notificationBounds = notificationShadeScrollContainer.visibleBounds
             assertWithMessage(
@@ -62,17 +68,6 @@ class NotificationShade internal constructor(val displayId: Int = DEFAULT_DISPLA
                 .that(qsBounds.right <= notificationBounds.left)
                 .isTrue()
         }
-    }
-
-    private val displayContext by lazy {
-        if (displayId == DEFAULT_DISPLAY) return@lazy context
-
-        // We create a new window context to get accurate bounds for overlay displays
-        val displayManager =
-            context.getSystemService(DisplayManager::class.java)
-                ?: error("Couldn't get DisplayManager")
-        val display = displayManager.getDisplay(displayId)
-        return@lazy context.createWindowContext(display, TYPE_APPLICATION, null)
     }
 
     /* fromLockscreen= */
@@ -101,32 +96,29 @@ class NotificationShade internal constructor(val displayId: Int = DEFAULT_DISPLA
 
     fun verifyIsEmpty() {
         assertWithMessage("Notification shade is not empty")
-            .waitUntilVisible(sysuiResSelector(UI_EMPTY_SHADE_VIEW_ID))
+            .waitUntilVisible(sysuiResSelector(UI_EMPTY_SHADE_CONTENT_ID, displayId))
     }
 
     fun verifyIsNotEmpty() {
         assertWithMessage("Notification shade is empty")
-            .waitUntilGone(sysuiResSelector(UI_EMPTY_SHADE_VIEW_ID))
+            .waitUntilGone(sysuiResSelector(UI_EMPTY_SHADE_CONTENT_ID, displayId))
     }
 
     fun verifyIsShowingFooter() {
         assertWithMessage("Notification footer is invisible")
-            .waitUntilVisible(sysuiResSelector(UI_SETTINGS_BUTTON_ID))
+            .waitUntilVisible(sysuiResSelector(UI_SETTINGS_BUTTON_ID, displayId))
     }
 
     fun verifyIsNotShowingFooter() {
         assertWithMessage("Notification footer is visible")
-            .waitUntilGone(sysuiResSelector(UI_SETTINGS_BUTTON_ID))
+            .waitUntilGone(sysuiResSelector(UI_SETTINGS_BUTTON_ID, displayId))
     }
 
     /** Click Manage button to open notification settings page. */
     fun openNotificationSettingsFromButton() {
-        val manageBtn =
-            if (Flags.notificationsRedesignFooterView())
-                scrollAndFindButton("Notification settings")
-            else scrollAndFindButton("Manage")
-        assertThat(manageBtn).isNotNull()
-        Gestures.click(manageBtn!!, "Settings button")
+        val settingsBtn = scrollAndFindButton("Notification settings")
+        assertThat(settingsBtn).isNotNull()
+        Gestures.click(settingsBtn!!, "Settings button")
 
         settingsResSelector("app_bar").assertVisible()
     }
@@ -147,16 +139,16 @@ class NotificationShade internal constructor(val displayId: Int = DEFAULT_DISPLA
     fun clearAllNotifications() {
         scrollToBottom()
         val device = uiDevice
-        sysuiResSelector(UI_EMPTY_SHADE_VIEW_ID).assertInvisible {
+        sysuiResSelector(UI_EMPTY_SHADE_CONTENT_ID, displayId).assertInvisible {
             "Shade is empty; cannot clear all"
         }
         TaplUiDevice.waitForObject(
-                sysuiResSelector(UI_CLEAR_ALL_BUTTON_ID),
+                sysuiResSelector(UI_CLEAR_ALL_BUTTON_ID, displayId),
                 objectName = "Clear All button",
             )
             .click()
         waitForShadeToClose(displayId)
-        Root.get().goHomeViaKeycode()
+        Root.get(displayId).goHomeViaKeycode()
     }
 
     /**
@@ -240,6 +232,12 @@ class NotificationShade internal constructor(val displayId: Int = DEFAULT_DISPLA
         waitForShadeToClose(displayId)
     }
 
+    /** Closes the shade with keyboard shortcut (Meta + N). */
+    fun closeWithKeyboardShortcut() {
+        uiDevice.pressKeyCode(KeyEvent.KEYCODE_N, KeyEvent.META_META_ON)
+        waitForShadeToClose(displayId)
+    }
+
     private val quickSettingsContainer: UiObject2
         get() =
             waitForObj(
@@ -270,6 +268,9 @@ class NotificationShade internal constructor(val displayId: Int = DEFAULT_DISPLA
 
     /** Scrolls the shade down. */
     fun scrollDown() {
+        check(displayId == DEFAULT_DISPLAY) {
+            "scrolling shade on external displays is not supported yet"
+        }
         NotificationStack.scrollNotificationListOnce(Direction.DOWN)
     }
 
@@ -286,9 +287,9 @@ class NotificationShade internal constructor(val displayId: Int = DEFAULT_DISPLA
      */
     val type: NotificationShadeType
         get() {
-            val stackBounds = notificationsStack!!.visibleBounds
+            val stackBounds = getNotificationsStack(displayId)!!.visibleBounds
             val stackWidth = stackBounds.width()
-            val displayWidth = uiDevice.displayWidth
+            val displayWidth = uiDevice.getDisplayWidth(displayId)
             return if (stackWidth <= displayWidth / 2) NotificationShadeType.SPLIT
             else NotificationShadeType.NORMAL
         }
@@ -348,9 +349,8 @@ class NotificationShade internal constructor(val displayId: Int = DEFAULT_DISPLA
 
     companion object {
         private const val WAIT_TIME = 10_000L
-        private const val UI_EMPTY_SHADE_VIEW_ID = "no_notifications"
-        private val UI_SETTINGS_BUTTON_ID =
-            if (Flags.notificationsRedesignFooterView()) "settings_button" else "manage_text"
+        private const val UI_EMPTY_SHADE_CONTENT_ID = "empty_shade_content"
+        private const val UI_SETTINGS_BUTTON_ID = "settings_button"
         private const val UI_QS_CONTAINER_ID = "quick_settings_container"
         private const val UI_RESPONSE_TIMEOUT_MSECS: Long = 3000
         private const val UI_CLEAR_ALL_BUTTON_ID = "dismiss_text"
@@ -364,21 +364,36 @@ class NotificationShade internal constructor(val displayId: Int = DEFAULT_DISPLA
         const val SHELF_BG_ID = "backgroundNormal"
         const val UI_SCROLLABLE_ELEMENT_ID = "notification_stack_scroller"
         const val HEADER_EXPAND_BUTTON = "expand_button"
+        @JvmStatic
+        fun getNotificationsStack(displayId: Int = DEFAULT_DISPLAY): UiObject2? =
+            uiDevice.wait(
+                Until.findObject(sysuiResSelector(UI_NOTIFICATION_LIST_ID, displayId)),
+                SHORT_TRANSITION_WAIT,
+            )
+
         val notificationsStack: UiObject2?
-            get() =
-                uiDevice.wait(
-                    Until.findObject(sysuiResSelector(UI_NOTIFICATION_LIST_ID)),
-                    SHORT_TRANSITION_WAIT,
-                )
+            get() = getNotificationsStack(DEFAULT_DISPLAY)
+
+        @JvmStatic
+        fun isShowingBottomOfShade(displayId: Int = DEFAULT_DISPLAY): Boolean =
+            isShowingEmptyShade(displayId) || isShowingFooter(displayId)
 
         val isShowingBottomOfShade: Boolean
-            get() = isShowingEmptyShade || isShowingFooter
+            get() = isShowingBottomOfShade(DEFAULT_DISPLAY)
+
+        @JvmStatic
+        fun isShowingEmptyShade(displayId: Int = DEFAULT_DISPLAY): Boolean =
+            uiDevice.hasObject(sysuiResSelector(UI_EMPTY_SHADE_CONTENT_ID, displayId))
 
         private val isShowingEmptyShade: Boolean
-            get() = uiDevice.hasObject(sysuiResSelector(UI_EMPTY_SHADE_VIEW_ID))
+            get() = isShowingEmptyShade(DEFAULT_DISPLAY)
+
+        @JvmStatic
+        fun isShowingFooter(displayId: Int = DEFAULT_DISPLAY): Boolean =
+            uiDevice.hasObject(sysuiResSelector(UI_SETTINGS_BUTTON_ID, displayId))
 
         private val isShowingFooter: Boolean
-            get() = uiDevice.hasObject(sysuiResSelector(UI_SETTINGS_BUTTON_ID))
+            get() = isShowingFooter(DEFAULT_DISPLAY)
 
         @JvmStatic
         @JvmOverloads

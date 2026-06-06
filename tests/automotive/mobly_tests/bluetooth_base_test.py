@@ -15,7 +15,7 @@ from mobly.controllers.android_device_lib.snippet_client_v2 import Config
 from utilities import spectatio_utils
 from utilities import bt_utils
 from utilities.main_utils import common_main, get_test_args
-from utilities.video_utils_service import VideoRecording
+from utilities import screen_recorder
 
 
 class BluetoothBaseTest(base_test.BaseTestClass):
@@ -46,10 +46,11 @@ class BluetoothBaseTest(base_test.BaseTestClass):
         self.call_utils = (spectatio_utils.CallUtils(self.discoverer))
         self.bt_utils = (bt_utils.BTUtils(self.discoverer, self.target))
 
-        logging.info("\tInitializing video services on HU")
-        self.video_utils_service = VideoRecording(self.discoverer, self.__class__.__name__)
-        logging.info("\tInitializing video services on target")
-        self.video_utils_service_target = VideoRecording(self.target, self.__class__.__name__)
+        logging.info("\tRegistering Mobly ScreenRecorder service on HU and Target")
+        recorder_configs = screen_recorder.Configs(prefix=self.__class__.__name__)
+        self.discoverer.services.register('screen_recorder', screen_recorder.ScreenRecorder, recorder_configs)
+        self.target.services.register('screen_recorder', screen_recorder.ScreenRecorder, recorder_configs)
+
 
     def setup_test(self):
         # Make sure bluetooth is on.
@@ -73,6 +74,7 @@ class BluetoothBaseTest(base_test.BaseTestClass):
         self.target.mbs.btDisable()
 
     def teardown_no_video_recording(self):
+        android_device.take_bug_reports(self.ads, destination=self.log_path)
         # Turn Bluetooth off on both devices.
         logging.info("Running basic test teardown.")
         self.call_utils.press_home()
@@ -85,26 +87,17 @@ class BluetoothBaseTest(base_test.BaseTestClass):
 
 
     def hu_recording_handler(self):
-        logging.info("Stopping the screen recording on Discoverer Device")
-        self.video_utils_service.stop_screen_recording()
-        logging.info("Pull the screen recording from Discoverer device")
-        self.video_utils_service.pull_recording_file(self.log_path)
-        logging.info("delete the screen recording from the Discoverer device")
-        self.video_utils_service.delete_screen_recording_from_device()
-
-        logging.info("Stopping the screen recording on Target Device")
-        self.video_utils_service_target.stop_screen_recording()
-        logging.info("Pull the screen recording from Target device")
-        self.video_utils_service_target.pull_recording_file(self.log_path)
-        logging.info("delete the screen recording from the Target device")
-        self.video_utils_service_target.delete_screen_recording_from_device()
+        logging.info("[MOBLY] Stopping the screen recording on Discoverer Device")
+        self.discoverer.services.screen_recorder.stop()
+        logging.info("[MOBLY] Stopping the screen recording on Target Device")
+        self.target.services.screen_recorder.stop()
 
     def enable_recording(self):
-        logging.info("Enabling video recording for Discoverer device")
-        self.video_utils_service.enable_screen_recording()
-        logging.info("Enabling video recording for Target device")
-        self.video_utils_service_target.enable_screen_recording()
-        logging.info("Video recording started on Discoverer and Target")
+        logging.info("[MOBLY] Enabling video recording for Discoverer device")
+        self.discoverer.services.screen_recorder.start()
+        logging.info("[MOBLY] Enabling video recording for Target device")
+        self.target.services.screen_recorder.start()
+        logging.info("[MOBLY] Video recording started on Discoverer and Target")
 
 if __name__ == '__main__':
     common_main()

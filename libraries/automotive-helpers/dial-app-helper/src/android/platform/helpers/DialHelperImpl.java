@@ -20,14 +20,19 @@ import android.app.Instrumentation;
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothManager;
 import android.content.Context;
+import android.graphics.Rect;
 import android.platform.helpers.ScrollUtility.ScrollActions;
 import android.platform.helpers.ScrollUtility.ScrollDirection;
 import android.platform.helpers.exceptions.UnknownUiException;
 import android.platform.spectatio.exceptions.MissingUiElementException;
 
+import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.uiautomator.By;
 import androidx.test.uiautomator.BySelector;
+import androidx.test.uiautomator.UiDevice;
 import androidx.test.uiautomator.UiObject2;
+import androidx.test.uiautomator.UiScrollable;
+import androidx.test.uiautomator.UiSelector;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -35,7 +40,7 @@ import java.util.List;
 /** DialHelperImpl class for Android Auto platform functional tests */
 public class DialHelperImpl extends AbstractStandardAppHelper implements IAutoDialHelper {
     private static final String LOG_TAG = DialHelperImpl.class.getSimpleName();
-
+    private static final int WAIT_TIME_MS = 20000;
     private BluetoothManager mBluetoothManager;
     private BluetoothAdapter mBluetoothAdapter;
 
@@ -870,7 +875,7 @@ public class DialHelperImpl extends AbstractStandardAppHelper implements IAutoDi
     public boolean isBluetoothHfpErrorDisplayed() {
         BySelector bluetoothHfpErrorSelector =
                 getUiElementFromConfig(AutomotiveConfigConstants.DIALER_VIEW);
-        return getSpectatioUiUtil().hasUiElement(bluetoothHfpErrorSelector);
+        return getSpectatioUiUtil().hasUiElement(bluetoothHfpErrorSelector, WAIT_TIME_MS);
     }
 
     /** This method is used to get list of visible contacts */
@@ -926,6 +931,18 @@ public class DialHelperImpl extends AbstractStandardAppHelper implements IAutoDi
                 getUiElementFromConfig(AutomotiveConfigConstants.DIALER_RECENTS);
         return getSpectatioUiUtil().hasUiElement(dialerRecentsSelector);
     }
+
+    /** {@inheritDoc} */
+    @Override
+    public void openDialerRecentsTab() {
+        BySelector dialerRecentsSelector =
+                getUiElementFromConfig(AutomotiveConfigConstants.DIALER_RECENTS);
+        UiObject2 dialerRecents = getSpectatioUiUtil().findUiObject(dialerRecentsSelector);
+        getSpectatioUiUtil()
+                .validateUiObject(dialerRecents, AutomotiveConfigConstants.DIALER_RECENTS);
+        getSpectatioUiUtil().clickAndWait(dialerRecents);
+    }
+
     /** {@inheritDoc} */
     @Override
     public boolean verifyDialerContactsTab() {
@@ -970,5 +987,63 @@ public class DialHelperImpl extends AbstractStandardAppHelper implements IAutoDi
         BySelector dialerSettingsSelector =
                 getUiElementFromConfig(AutomotiveConfigConstants.CONNECT_TO_BLUETOOTH);
         return getSpectatioUiUtil().hasUiElement(dialerSettingsSelector);
+    }
+
+    @Override
+    public boolean scrollDownOnePage() {
+        UiObject2 contacts_list = getSpectatioUiUtil().findUiObject(mScrollableElementSelector);
+        boolean swipeResult = false;
+        if (contacts_list != null && contacts_list.isScrollable()) {
+            swipeResult =
+                    mScrollUtility.scrollForward(
+                            mScrollAction,
+                            mScrollDirection,
+                            mForwardButtonSelector,
+                            mScrollableElementSelector,
+                            String.format("Scroll down one page on contacts list"));
+        }
+        return swipeResult;
+    }
+
+    @Override
+    public boolean scrollUpOnePage() {
+        UiObject2 contacts_list = getSpectatioUiUtil().findUiObject(mScrollableElementSelector);
+        boolean swipeResult = false;
+        if (contacts_list != null && contacts_list.isScrollable()) {
+            swipeResult =
+                    mScrollUtility.scrollBackward(
+                            mScrollAction,
+                            mScrollDirection,
+                            mBackwardButtonSelector,
+                            mScrollableElementSelector,
+                            String.format("Scroll up one page on contacts list"));
+        }
+        return swipeResult;
+    }
+
+    @Override
+    public void performPaneScroll(boolean isDown) {
+        try {
+            UiScrollable contactList = new UiScrollable(new UiSelector().scrollable(true));
+            if (contactList.exists()) {
+                Rect bounds = contactList.getBounds();
+                int centerX = bounds.centerX();
+                int padding = (int) (bounds.height() * 0.2);
+                int startY, endY;
+
+                if (isDown) {
+                    startY = bounds.bottom - padding;
+                    endY = bounds.top + padding;
+                } else {
+                    startY = bounds.top + padding;
+                    endY = bounds.bottom - padding;
+                }
+                UiDevice device =
+                        UiDevice.getInstance(InstrumentationRegistry.getInstrumentation());
+                device.swipe(centerX, startY, centerX, endY, 10);
+            }
+        } catch (Exception e) {
+            throw new RuntimeException("Scroll failed: " + e.getMessage(), e);
+        }
     }
 }

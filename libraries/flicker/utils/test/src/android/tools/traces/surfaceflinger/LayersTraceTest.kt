@@ -34,6 +34,9 @@ class LayersTraceTest {
     private fun detectRootLayer(fileName: String) {
         val reader = getLayerTraceReaderFromAsset(fileName)
         val trace = reader.readLayersTrace() ?: error("Unable to read layers trace")
+        Truth.assertWithMessage("Does not have any entries")
+            .that(trace.entries.size)
+            .isGreaterThan(0)
         for (entry in trace.entries) {
             val rootLayers = entry.children
             Truth.assertWithMessage("Does not have any root layer")
@@ -65,7 +68,7 @@ class LayersTraceTest {
     fun canTestLayerOccludedByAppLayerHasVisibleRegion() {
         val reader = getLayerTraceReaderFromAsset("layers_trace_occluded.perfetto-trace")
         val trace = reader.readLayersTrace() ?: error("Unable to read layers trace")
-        val entry = trace.getEntryExactlyAt(Timestamps.from(systemUptimeNanos = 1700382131522L))
+        val entry = trace.getEntryExactlyAt(Timestamps.from(elapsedNanos = 1700382131522L))
         val component =
             ComponentNameMatcher("", "com.android.server.wm.flicker.testapp.SimpleActivity#0")
         val layer = entry.getLayerWithBuffer(component)
@@ -93,21 +96,24 @@ class LayersTraceTest {
         val component = ComponentNameMatcher("", layerName)
         val reader = getLayerTraceReaderFromAsset("layers_trace_occluded.perfetto-trace")
         val trace = reader.readLayersTrace() ?: error("Unable to read layers trace")
-        val entry = trace.getEntryExactlyAt(Timestamps.from(systemUptimeNanos = 1700382131522L))
+        val entry = trace.getEntryExactlyAt(Timestamps.from(elapsedNanos = 1700382131522L))
         val layer = entry.getLayerWithBuffer(component)
-        val occludedBy = layer?.occludedBy ?: emptyList()
-        val partiallyOccludedBy = layer?.partiallyOccludedBy ?: emptyList()
-        Truth.assertWithMessage("Layer $layerName should be occluded").that(occludedBy).isNotEmpty()
-        Truth.assertWithMessage("Layer $layerName should not be partially occluded")
-            .that(partiallyOccludedBy)
-            .isEmpty()
+        val visibilityReason: Collection<String> = layer?.visibilityReason ?: emptyList<String>()
+        val occludedBy: Collection<Int> = layer?.occludedBy ?: emptyList<Int>()
+
         Truth.assertWithMessage("Layer $layerName should be occluded")
-            .that(occludedBy.joinToString())
-            .contains(
-                "Splash Screen com.android.server.wm.flicker.testapp#0 buffer:w:1440, " +
-                    "h:3040, stride:1472, format:1 frame#1 visible:" +
-                    "SkRegion((346,1583,1094,2839))"
-            )
+            .that(occludedBy.size)
+            .isEqualTo(1)
+        Truth.assertWithMessage("Layer $layerName should be occluded by 66060")
+            .that(occludedBy.iterator().next())
+            .isEqualTo(229)
+
+        Truth.assertWithMessage("Layer $layerName should only have one reason for visibility")
+            .that(visibilityReason.size)
+            .isEqualTo(1)
+        Truth.assertWithMessage("Layer $layerName should be occluded")
+            .that(visibilityReason.iterator().next())
+            .isEqualTo("occluded")
     }
 
     @Test
@@ -118,7 +124,7 @@ class LayersTraceTest {
         val matchingEntry = trace.getFirstEntryWithOnDisplayAfter(Timestamps.min())
 
         Truth.assertThat(matchingEntry.timestamp)
-            .isEqualTo(Timestamps.from(null, 20143030557279, 1685030549975607247))
+            .isEqualTo(Timestamps.from(20143030557279, 20143030557279, 1685030549975607247))
 
         try {
             trace.getFirstEntryWithOnDisplayAfter(Timestamps.max())
@@ -135,13 +141,43 @@ class LayersTraceTest {
         val matchingEntry = trace.getLastEntryWithOnDisplayBefore(Timestamps.max())
 
         Truth.assertThat(matchingEntry.timestamp)
-            .isEqualTo(Timestamps.from(null, 20147964614573, 1685030554909664541))
+            .isEqualTo(Timestamps.from(20147964614573, 20147964614573, 1685030554909664541))
 
         try {
             trace.getLastEntryWithOnDisplayBefore(Timestamps.min())
         } catch (e: Throwable) {
             Truth.assertThat(e).hasMessageThat().contains("No entry before")
         }
+    }
+
+    @Test
+    fun getLastVisibleTimestamp() {
+        val reader = getLayerTraceReaderFromAsset("layers_trace_occluded.perfetto-trace")
+        val trace = reader.readLayersTrace() ?: error("Unable to read layers trace")
+        val component =
+            ComponentNameMatcher("", "com.android.server.wm.flicker.testapp.SimpleActivity#0")
+        val timestamp = Timestamps.from(elapsedNanos = 1700382131522L)
+
+        val lastVisibleTimestamp = trace.getLastVisibleTimestamp(component, timestamp)
+        Truth.assertThat(lastVisibleTimestamp).isNotNull()
+        Truth.assertThat(lastVisibleTimestamp!!.elapsedNanos).isLessThan(timestamp.elapsedNanos)
+        Truth.assertThat(trace.getEntryExactlyAt(lastVisibleTimestamp).isVisible(component))
+            .isTrue()
+    }
+
+    @Test
+    fun getLastInvisibleTimestamp() {
+        val reader = getLayerTraceReaderFromAsset("layers_trace_occluded.perfetto-trace")
+        val trace = reader.readLayersTrace() ?: error("Unable to read layers trace")
+        val component =
+            ComponentNameMatcher("", "com.android.server.wm.flicker.testapp.SimpleActivity#0")
+        val timestamp = Timestamps.from(elapsedNanos = 1700382131522L)
+
+        val lastInvisibleTimestamp = trace.getLastInvisibleTimestamp(component, timestamp)
+        Truth.assertThat(lastInvisibleTimestamp).isNotNull()
+        Truth.assertThat(lastInvisibleTimestamp!!.elapsedNanos).isLessThan(timestamp.elapsedNanos)
+        Truth.assertThat(trace.getEntryExactlyAt(lastInvisibleTimestamp).isVisible(component))
+            .isFalse()
     }
 
     companion object {

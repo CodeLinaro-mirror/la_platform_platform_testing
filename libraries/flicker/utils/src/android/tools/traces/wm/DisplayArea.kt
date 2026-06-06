@@ -16,7 +16,7 @@
 
 package android.tools.traces.wm
 
-import android.tools.traces.component.IComponentMatcher
+import android.tools.traces.component.IWindowMatcher
 import android.tools.traces.wm.Utils.collectDescendants
 
 /**
@@ -39,7 +39,7 @@ class DisplayArea(val isTaskDisplayArea: Boolean, private val windowContainer: W
      * @param componentMatcher Components to search
      * @return if [componentMatcher] matches any activity
      */
-    fun containsActivity(componentMatcher: IComponentMatcher): Boolean {
+    fun containsActivity(componentMatcher: IWindowMatcher): Boolean {
         return if (!isTaskDisplayArea) {
             false
         } else {

@@ -93,15 +93,16 @@ class ComponentNameMatcher(var component: ComponentName) : IComponentNameMatcher
         get() = { it.contains(component.toActivityName()) }
 
     private val windowNameFilter: (String) -> Boolean
-        get() = { it.contains(component.toWindowName()) }
+        get() = { it.contains(component.toWindowName()) || it.contains(component.toShortWindowName()) }
 
     private val layerNameFilter: (String) -> Boolean
-        get() = { it.contains(component.toLayerName()) }
+        get() = { it.contains(component.toLayerName()) || it.contains(component.toShortLayerName()) }
 
     companion object {
         // FlickerLibTest still need this field.
         @JvmField val NAV_BAR_LEGACY = ComponentNameMatcher("", "NavigationBar0")
         @JvmField val TASK_BAR = ComponentNameMatcher("", "Taskbar")
+        @JvmField val TASK_BAR_OVERLAY = ComponentNameMatcher("", "Taskbar Overlay")
         // The navigation bar window are unified to "Taskbar".
         @JvmField val NAV_BAR = TASK_BAR
         @JvmField val STATUS_BAR = ComponentNameMatcher("", "StatusBar")
@@ -139,6 +140,8 @@ class ComponentNameMatcher(var component: ComponentName) : IComponentNameMatcher
 
         @JvmField val POINTER_LOCATION = ComponentNameMatcher("", "PointerLocation")
 
+        @JvmField val POPUP_WINDOW = ComponentNameMatcher("", "PopupWindow")
+
         @JvmField
         val WIRED_CHARGING_ANIMATION = ComponentNameMatcher("", "Wired Charging Animation#")
 
@@ -162,6 +165,9 @@ class ComponentNameMatcher(var component: ComponentName) : IComponentNameMatcher
 
         @JvmField val DEFAULT_TASK_DISPLAY_AREA = ComponentNameMatcher("", "DefaultTaskDisplayArea")
 
+        // Component for the desktop mode window handle layer.
+        @JvmField val DESKTOP_HANDLE = ComponentNameMatcher("", "desktop-handle")
+
         @JvmField
         val DESKTOP_WALLPAPER_ACTIVITY =
             ComponentNameMatcher(
@@ -171,9 +177,46 @@ class ComponentNameMatcher(var component: ComponentName) : IComponentNameMatcher
 
         @JvmField val BUBBLE = ComponentNameMatcher("", "Bubbles!")
 
+        @JvmField val BUBBLE_TASK_VIEW = ComponentNameMatcher("", "SurfaceView[Bubbles!]")
+
         @JvmField
         val IMAGE_WALLPAPER =
-            ComponentNameMatcher("","com.android.systemui.wallpapers.ImageWallpaper")
+            ComponentNameMatcher("", "com.android.systemui.wallpapers.ImageWallpaper")
+
+        @JvmField
+        val ADD_ITEM_ACTIVITY =
+            ComponentNameMatcher(
+                "com.google.android.apps.nexuslauncher",
+                "com.android.launcher3.QuickstepAddItemActivity",
+            )
+
+        @JvmField
+        val SETTINGS_NETWORK_ACTIVITY =
+            ComponentNameMatcher(
+                "com.android.settings",
+                "com.android.settings.Settings\$NetworkDashboardActivity",
+            )
+
+        @JvmField
+        val SHARE_CHOOSER_ACTIVITY =
+            ComponentNameMatcher(
+                "com.android.intentresolver",
+                "com.android.intentresolver.ChooserActivityLauncher",
+            )
+
+        @JvmField
+        val PERMISSION_DIALOG_ACTIVITY =
+            ComponentNameMatcher(
+                "com.google.android.permissioncontroller",
+                "com.android.permissioncontroller.permission.ui.GrantPermissionsActivity",
+            )
+
+        @JvmField
+        val QUICK_SHARE_DIALOG_ACTIVITY =
+            ComponentNameMatcher(
+                "com.google.android.gms",
+                "com.google.android.gms.nearby.sharing.main.MainActivity",
+            )
 
         /**
          * Creates a component matcher from a window or layer name.

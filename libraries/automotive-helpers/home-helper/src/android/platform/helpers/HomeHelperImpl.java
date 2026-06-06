@@ -124,6 +124,7 @@ public class HomeHelperImpl extends AbstractStandardAppHelper implements IAutoHo
     public boolean hasMediaWidget() {
         BySelector mediaWidgetSelector =
                 getUiElementFromConfig(AutomotiveConfigConstants.HOME_BOTTOM_CARD);
+        getSpectatioUiUtil().waitForUiObject(mediaWidgetSelector, WAIT_MS);
         return (getSpectatioUiUtil().hasUiElement(mediaWidgetSelector));
     }
 
@@ -192,6 +193,31 @@ public class HomeHelperImpl extends AbstractStandardAppHelper implements IAutoHo
                 .validateUiObject(
                         profileButtonLink, AutomotiveConfigConstants.HOME_PROFILE_ICON_BUTTON);
         getSpectatioUiUtil().clickAndWait(profileButtonLink);
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public void closeStatusBarProfiles() {
+        BySelector closeWidgetSelector =
+                getUiElementFromConfig(AutomotiveConfigConstants.CLOSE_PROFILES_MENU_BUTTON);
+        UiObject2 closeButton = getSpectatioUiUtil().findUiObject(closeWidgetSelector);
+        getSpectatioUiUtil()
+                .validateUiObject(
+                        closeButton, AutomotiveConfigConstants.CLOSE_PROFILES_MENU_BUTTON);
+        getSpectatioUiUtil().clickAndWait(closeButton);
+    }
+
+    @Override
+    public List<String> getProfileNamesFromQuickControls() {
+        List<String> profileNamesText = new ArrayList<>();
+        BySelector profileNamesSelector =
+                getUiElementFromConfig(AutomotiveConfigConstants.HOME_PROFILE_NAMES);
+        List<UiObject2> profileNames = getSpectatioUiUtil().findUiObjects(profileNamesSelector);
+        for (UiObject2 profileName : profileNames) {
+            String name = profileName.getText();
+            profileNamesText.add(name);
+        }
+        return profileNamesText;
     }
 
     private String getDriverIconText() {
@@ -320,5 +346,42 @@ public class HomeHelperImpl extends AbstractStandardAppHelper implements IAutoHo
     public boolean isHVACOpen() {
         BySelector hvacPanelSelector = getUiElementFromConfig(AutomotiveConfigConstants.HVAC_PANEL);
         return getSpectatioUiUtil().hasUiElement(hvacPanelSelector);
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public void clickMapsAppOnDock() {
+        BySelector mapsAppSelector =
+                getUiElementFromConfig(AutomotiveConfigConstants.MAPS_APP_ON_DOCK);
+        UiObject2 mapsAppObjectOnDock = getSpectatioUiUtil().findUiObject(mapsAppSelector);
+        getSpectatioUiUtil()
+                .validateUiObject(mapsAppObjectOnDock, AutomotiveConfigConstants.MAPS_APP_ON_DOCK);
+        getSpectatioUiUtil().clickAndWaitUntilNewWindowAppears(mapsAppObjectOnDock);
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public void clickBluetoothAudioAppOnDock() {
+        BySelector bluetoothAppSelector =
+                getUiElementFromConfig(AutomotiveConfigConstants.BLUETOOTH_APP_ON_DOCK);
+        UiObject2 bluetoothAppObjectOnDock =
+                getSpectatioUiUtil().findUiObject(bluetoothAppSelector);
+        getSpectatioUiUtil()
+                .validateUiObject(
+                        bluetoothAppObjectOnDock, AutomotiveConfigConstants.BLUETOOTH_APP_ON_DOCK);
+        getSpectatioUiUtil().clickAndWaitUntilNewWindowAppears(bluetoothAppObjectOnDock);
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public void clickPlaystoreAppOnDock() {
+        BySelector playStoreAppSelector =
+                getUiElementFromConfig(AutomotiveConfigConstants.PLAY_STORE_APP_ON_DOCK);
+        UiObject2 playStoreAppObjectOnDock =
+                getSpectatioUiUtil().findUiObject(playStoreAppSelector);
+        getSpectatioUiUtil()
+                .validateUiObject(
+                        playStoreAppObjectOnDock, AutomotiveConfigConstants.PLAY_STORE_APP_ON_DOCK);
+        getSpectatioUiUtil().clickAndWaitUntilNewWindowAppears(playStoreAppObjectOnDock);
     }
 }

@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2024 Google LLC.
+ * Copyright (C) 2026 The Android Open Source Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -30,7 +30,11 @@ namespace igt {
 namespace {
 enum class TestResult { kPass, kFail, kSkip, kUnknown };
 
-std::optional<std::string> runCommand(const std::string &cmd) {
+std::optional<std::string> runCommand(std::string cmd,
+                                      bool add_vkms_env = false) {
+  if (add_vkms_env)
+    cmd = "IGT_FORCE_DRIVER=vkms " + cmd;
+
   // Gtest runs from root /, so the command should start from there.
   std::unique_ptr<FILE, decltype(&pclose)> pipe(popen(cmd.c_str(), "r"),
                                                 pclose);
@@ -74,14 +78,35 @@ TestResult getSubtestTestResultFromLog(const std::string &log,
 }
 
 TestResult getTestResultFromLog(std::string &log) {
-  std::for_each(log.begin(), log.end(), [](char &c) { c = ::tolower(c); });
+  std::string lowerLog = log;
+  std::for_each(lowerLog.begin(), lowerLog.end(), [](char &c) { c = ::tolower(c); });
 
-  if (log.find("fail") != std::string::npos) {
+  if (lowerLog.find("fail") != std::string::npos) {
     return TestResult::kFail;
-  } else if (log.find("skip") != std::string::npos) {
-    return TestResult::kSkip;
-  } else if (log.find("success") != std::string::npos) {
+  }
+
+  // Count occurrences of "success" and "skip" to provide better info.
+  int successCount = 0;
+  size_t pos = 0;
+  while ((pos = lowerLog.find("success", pos)) != std::string::npos) {
+    successCount++;
+    pos += 7;
+  }
+
+  int skipCount = 0;
+  pos = 0;
+  while ((pos = lowerLog.find("skip", pos)) != std::string::npos) {
+    skipCount++;
+    pos += 4;
+  }
+
+  LOG(INFO) << "IGT Binary Execution Summary: Successes=" << successCount
+            << ", Skips=" << skipCount;
+
+  if (successCount > 0) {
     return TestResult::kPass;
+  } else if (skipCount > 0) {
+    return TestResult::kSkip;
   } else {
     return TestResult::kUnknown;
   }
@@ -123,17 +148,26 @@ void presentTestResult(TestResult result, const std::string &log,
 }
 } // namespace
 
+IgtTestHelper::IgtTestHelper(const std::string test_name)
+    : test_name_("/data/igt_tests/" + test_name + "64") {
+  DCHECK(test_name.length());
+  auto product_name = runCommand("getprop ro.product.name");
+  is_avd_ = (product_name && product_name->find("cf_") != std::string::npos);
+}
+
 // static
 std::string IgtTestHelper::generateGTestName(
     const ::testing::TestParamInfo<IgtSubtestParams> &info) {
   std::string dashedName(info.param.name);
 
-  // Many subtest names include * which is not a valid GTest name.
-  size_t pos = dashedName.find("*");
-  while (pos != std::string::npos) {
-    dashedName.erase(pos, 1);
-    pos = dashedName.find("*", pos);
+  // Sanitize the name by keeping only alphanumeric characters and the '-' separator.
+  std::string sanitized;
+  for (char c : dashedName) {
+    if (std::isalnum(static_cast<unsigned char>(c)) || c == '-') {
+      sanitized += c;
+    }
   }
+  dashedName = sanitized;
 
   // convert test-name to PascalCase
   std::stringstream ss(dashedName);
@@ -147,13 +181,18 @@ std::string IgtTestHelper::generateGTestName(
     }
   }
 
+  // GTest requires a non-empty alphanumeric name.
+  if (pascalCaseName.empty()) {
+    return "Subtest" + std::to_string(info.index);
+  }
+
   return pascalCaseName;
 }
 
 void IgtTestHelper::runSubTest(const IgtSubtestParams &subtest) {
   CHECK(test_name_.size());
   std::optional<std::string> log =
-      runCommand(test_name_ + " --run-subtest " + subtest.name);
+      runCommand(test_name_ + " --run-subtest " + subtest.name, is_avd_);
   if (!log.has_value())
     return;
 
@@ -165,7 +204,7 @@ void IgtTestHelper::runTest(const std::string &desc,
                             const std::string &rationale) {
   CHECK(test_name_.size());
 
-  std::optional<std::string> log = runCommand(test_name_);
+  std::optional<std::string> log = runCommand(test_name_, is_avd_);
   if (!log.has_value())
     return;
 

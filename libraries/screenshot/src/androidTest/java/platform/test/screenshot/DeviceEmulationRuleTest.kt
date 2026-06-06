@@ -41,8 +41,8 @@ class DeviceEmulationRuleTest {
             display =
                 DisplaySpec(
                     name = "test_display",
-                    width = 400,
-                    height = 500,
+                    naturalWidth = 400,
+                    naturalHeight = 500,
                     densityDpi = 90,
                 ),
 

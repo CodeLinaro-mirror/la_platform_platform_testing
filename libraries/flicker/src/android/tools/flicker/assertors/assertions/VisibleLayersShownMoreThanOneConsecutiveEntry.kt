@@ -20,14 +20,14 @@ import android.tools.flicker.ScenarioInstance
 import android.tools.flicker.assertions.FlickerChecker
 import android.tools.flicker.assertors.AssertionTemplate
 import android.tools.flicker.subject.layers.LayersTraceSubject.Companion.VISIBLE_FOR_MORE_THAN_ONE_ENTRY_IGNORE_LAYERS
-import android.tools.traces.component.IComponentMatcher
+import android.tools.traces.component.ILayerMatcher
 
 /**
  * Checks that all layers that are visible on the trace, are visible for at least 2 consecutive
  * entries.
  */
 class VisibleLayersShownMoreThanOneConsecutiveEntry(
-    private val ignore: List<IComponentMatcher> = listOf()
+    private val ignore: List<ILayerMatcher> = listOf()
 ) : AssertionTemplate() {
     /** {@inheritDoc} */
     override fun doEvaluate(scenarioInstance: ScenarioInstance, flicker: FlickerChecker) {

@@ -16,17 +16,25 @@
 
 package android.platform.systemui_tapl.ui
 
+import android.Manifest
+import android.content.Context
 import android.graphics.Point
 import android.graphics.PointF
 import android.graphics.Rect
+import android.hardware.display.DisplayManager
 import android.os.RemoteException
 import android.os.SystemClock
 import android.platform.helpers.ShadeUtils
 import android.platform.systemui_tapl.controller.LockscreenController
 import android.platform.systemui_tapl.controller.NotificationIdentity
+import android.platform.systemui_tapl.controller.VolumeController
 import android.platform.systemui_tapl.ui.ExpandedBubbleStack.Companion.BUBBLE_EXPANDED_VIEW
 import android.platform.systemui_tapl.ui.NotificationShade.Companion.waitForShadeToClose
+import android.platform.systemui_tapl.ui.quicksettings.BrightnessSlider
+import android.platform.systemui_tapl.ui.quicksettings.PowerPanel
+import android.platform.systemui_tapl.ui.quicksettings.QuickSettings
 import android.platform.systemui_tapl.utils.DeviceUtils.LONG_WAIT
+import android.platform.systemui_tapl.utils.DeviceUtils.SHORT_WAIT
 import android.platform.systemui_tapl.utils.DeviceUtils.sysuiResSelector
 import android.platform.systemui_tapl.utils.LAUNCHER_PACKAGE
 import android.platform.uiautomatorhelpers.BetterSwipe
@@ -35,9 +43,9 @@ import android.platform.uiautomatorhelpers.DeviceHelpers.assertInvisible
 import android.platform.uiautomatorhelpers.DeviceHelpers.assertVisible
 import android.platform.uiautomatorhelpers.DeviceHelpers.betterSwipe
 import android.platform.uiautomatorhelpers.DeviceHelpers.uiDevice
-import android.platform.uiautomatorhelpers.DeviceHelpers.waitForNullableObj
 import android.platform.uiautomatorhelpers.DeviceHelpers.waitForObj
 import android.platform.uiautomatorhelpers.FailedEnsureException
+import android.util.Log
 import android.view.Display.DEFAULT_DISPLAY
 import android.view.InputDevice
 import android.view.InputEvent
@@ -45,19 +53,21 @@ import android.view.KeyCharacterMap
 import android.view.KeyEvent
 import android.view.WindowInsets
 import android.view.WindowManager
+import android.view.WindowManager.LayoutParams.TYPE_APPLICATION
 import android.view.WindowMetrics
+import androidx.annotation.RequiresPermission
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
+import androidx.test.uiautomator.BySelector
 import androidx.test.uiautomator.UiSelector
 import androidx.test.uiautomator.Until
 import com.android.app.tracing.traceSection
 import com.android.launcher3.tapl.LauncherInstrumentation
-import com.android.launcher3.tapl.Workspace
 import com.android.systemui.Flags
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
-import org.junit.Assert.assertThrows
 import java.time.Duration
+import org.junit.Assert.assertThrows
 
 /**
  * The root class for System UI test automation objects. All System UI test automation objects are
@@ -66,6 +76,18 @@ import java.time.Duration
  * @param displayId The ID of the display to interact with.
  */
 class Root private constructor(val displayId: Int = DEFAULT_DISPLAY) {
+
+    /** Context containing the configuration for the current display. */
+    val displayContext: Context by lazy {
+        if (displayId == DEFAULT_DISPLAY) return@lazy DeviceHelpers.context
+
+        // Create a new window context to get the correct configuration for the display.
+        val displayManager =
+            DeviceHelpers.context.getSystemService(DisplayManager::class.java)
+                ?: error("Couldn't get DisplayManager")
+        val display = displayManager.getDisplay(displayId)
+        return@lazy DeviceHelpers.context.createWindowContext(display, TYPE_APPLICATION, null)
+    }
 
     /**
      * Opens the notification shade. Use this if there is no need to assert the way of opening it.
@@ -78,9 +100,137 @@ class Root private constructor(val displayId: Int = DEFAULT_DISPLAY) {
         if (Flags.sceneContainer()) {
             uiDevice.executeShellCommand("cmd statusbar expand-notifications-instant")
             waitForShadeToOpen()
-            return NotificationShade(displayId)
+            return NotificationShade(displayId, displayContext)
         } else {
             return openNotificationShadeViaGlobalAction()
+        }
+    }
+
+    /**
+     * Executes a given block of code and retries if it fails with an exception.
+     *
+     * @param description Describe the operation for logging.
+     * @param resetAction Optional logic to run if an exception occurs (e.g., clearing a cache or
+     *   resetting a connection). Defaults to empty.
+     * @param block The main operation to execute.
+     */
+    private fun <T> executeWithRetry(
+        description: String,
+        resetAction: () -> Unit = {},
+        block: () -> T,
+    ): T {
+        var lastException: Exception? = null
+        for (attempt in 1..MAX_RETRY_ATTEMPTS) {
+            try {
+                return block()
+            } catch (e: Exception) {
+                resetAction()
+
+                lastException = e
+                if (attempt < MAX_RETRY_ATTEMPTS) {
+                    Log.w(
+                        TAG,
+                        "Operation '$description' failed. Attempt $attempt/$MAX_RETRY_ATTEMPTS. " +
+                            "Retrying in ${RETRY_TIME_INTERVAL}s...",
+                        e,
+                    )
+
+                    try {
+                        Thread.sleep(RETRY_TIME_INTERVAL)
+                    } catch (interrupted: InterruptedException) {
+                        Thread.currentThread().interrupt()
+                        throw interrupted
+                    }
+                }
+            }
+        }
+
+        throw IllegalStateException(
+            "Failed to $description after $MAX_RETRY_ATTEMPTS attempts.",
+            lastException,
+        )
+    }
+
+    private fun openNotificationShadeWithRetryInternal(
+        executeShadeExpand: () -> Unit
+    ): NotificationShade {
+        return executeWithRetry(description = "open notification shade on display $displayId") {
+            if (Flags.sceneContainer()) {
+                executeShadeExpand()
+                waitForNotificationStackScroller()
+                NotificationShade(displayId, displayContext)
+            } else {
+                openNotificationShadeViaGlobalAction()
+            }
+        }
+    }
+
+    /**
+     * Opens the notification shade with retrying on failure. Use this for opening the notification
+     * shade instantly.
+     *
+     * This function can be used on the desktop environment.
+     *
+     * @return A [NotificationShade] instance representing the opened shade.
+     * @throws IllegalStateException if the shade fails to open after all retry attempts.
+     */
+    fun openNotificationShadeWithRetry(): NotificationShade {
+        return openNotificationShadeWithRetryInternal {
+            uiDevice.executeShellCommand("cmd statusbar expand-notifications-instant")
+        }
+    }
+
+    /** Opens the notification shade by tapping the status bar icon, with retry logic. */
+    fun openNotificationShadeViaTap() {
+        return executeWithRetry(
+            description = "Open notification shade by tap on display $displayId"
+        ) {
+            statusBar.notificationIconContainer.click()
+            waitForNotificationStackScroller()
+        }
+    }
+
+    /** Closes the notification shade by tapping the status bar icon, with retry logic. */
+    fun closeNotificationShadeViaTap() {
+        return executeWithRetry(
+            description = "Close notification shade by tap on display $displayId"
+        ) {
+            statusBar.notificationIconContainer.click()
+            waitForShadeToClose(displayId)
+        }
+    }
+
+    /**
+     * Opens the notification shade via swipe with retrying on failure. Use this for opening the
+     * notification shade using a swipe gesture.
+     *
+     * This function can be used on the desktop environment.
+     *
+     * @param swipeDuration amount of time the swipe will last from start to finish.
+     * @param heightFraction fraction of the height of the display to start from.
+     * @return A [NotificationShade] instance representing the opened shade.
+     * @throws IllegalStateException if the shade fails to open after all retry attempts.
+     */
+    @JvmOverloads
+    fun openNotificationShadeViaSwipeWithRetry(
+        swipeDuration: Duration = Duration.ofMillis(500),
+        heightFraction: Float = 0.1F,
+    ): NotificationShade {
+        return openNotificationShadeWithRetryInternal {
+            openNotificationShadeViaSwipe(swipeDuration, heightFraction)
+        }
+    }
+
+    private val notificationStackScrollerSelector =
+        sysuiResSelector("notification_stack_scroller", displayId)
+
+    private fun waitForNotificationStackScroller() {
+        assert(Flags.sceneContainer())
+        traceSection("waitForNotificationStackScrollerToShow") {
+            notificationStackScrollerSelector.assertVisible(
+                timeout = NOTIFICATION_STACK_SCROLLER_OPEN_TIMEOUT,
+                errorProvider = { "Notification stack scroller didn't show on display $displayId" },
+            )
         }
     }
 
@@ -89,7 +239,7 @@ class Root private constructor(val displayId: Int = DEFAULT_DISPLAY) {
         traceSection("Opening shade via global action") {
             uiDevice.openNotification()
             waitForShadeToOpen()
-            return NotificationShade(displayId)
+            return NotificationShade(displayId, displayContext)
         }
     }
 
@@ -133,7 +283,7 @@ class Root private constructor(val displayId: Int = DEFAULT_DISPLAY) {
                 displayId = displayId,
             )
             waitForShadeToOpen()
-            return NotificationShade(displayId)
+            return NotificationShade(displayId, displayContext)
         }
     }
 
@@ -149,7 +299,7 @@ class Root private constructor(val displayId: Int = DEFAULT_DISPLAY) {
             displayId = displayId,
         )
         waitForShadeToOpen()
-        return NotificationShade(displayId)
+        return NotificationShade(displayId, displayContext)
     }
 
     /** Opens the notification shade via swipe. */
@@ -163,7 +313,7 @@ class Root private constructor(val displayId: Int = DEFAULT_DISPLAY) {
         val steps = swipeDuration.toMillisPart() / 5
         val resId = "com.google.android.apps.nexuslauncher:id/workspace"
         // Wait is only available for UiObject2
-        DeviceHelpers.waitForObj(By.res(resId))
+        waitForObj(By.res(resId))
         val obj = device.findObject(UiSelector().resourceId(resId))
         obj.performTwoPointerGesture(
             Point(width / 3, 0),
@@ -173,7 +323,7 @@ class Root private constructor(val displayId: Int = DEFAULT_DISPLAY) {
             steps,
         )
         waitForShadeToOpen()
-        return NotificationShade()
+        return NotificationShade(displayId, displayContext)
     }
 
     /** Opens notification shade via 3-finger swipe on trackpad */
@@ -194,7 +344,14 @@ class Root private constructor(val displayId: Int = DEFAULT_DISPLAY) {
         )
 
         waitForShadeToOpen()
-        return NotificationShade(displayId)
+        return NotificationShade(displayId, displayContext)
+    }
+
+    /** Opens notification shade via keyboard shortcut (Meta + N) */
+    fun openNotificationShadeViaKeyboardShortcut(): NotificationShade {
+        uiDevice.pressKeyCode(KeyEvent.KEYCODE_N, KeyEvent.META_META_ON)
+        waitForShadeToOpen()
+        return NotificationShade(displayId, displayContext)
     }
 
     private val qsSelector = sysuiResSelector("quick_settings_panel", displayId)
@@ -266,9 +423,33 @@ class Root private constructor(val displayId: Int = DEFAULT_DISPLAY) {
         return QuickSettings(displayId)
     }
 
+    /** Opens the Quick Settings shade by clicking the status icon container, with retry logic. */
+    fun openQuickSettingsByTapWithRetry() {
+        executeWithRetry(description = "Open quick settings shade by mouse on display $displayId") {
+            statusBar.statusIconContainer.click()
+            waitForQuickSettingsToOpen()
+        }
+    }
+
+    /** Closes the Quick Settings shade by clicking the status icon container, with retry logic. */
+    fun closeQuickSettingsByTapWithRetry() {
+        executeWithRetry(
+            description = "Close quick settings shade by mouse on display $displayId"
+        ) {
+            statusBar.statusIconContainer.click()
+            waitForShadeToClose(displayId)
+        }
+    }
+
+    fun openQuickSettingsWithRetry(): QuickSettings {
+        return executeWithRetry(description = "Open quick settings shade on display $displayId") {
+            openQuickSettings()
+        }
+    }
+
     /** Opens quick settings with a swipe gesture that depends on form factor. */
     fun openQuickSettingsWithSwipe(): QuickSettings {
-        if (ShadeUtils.isDualShadeConfig()) {
+        if (ShadeUtils.isDualShadeConfig(displayContext)) {
             BetterSwipe.swipe(
                 PointF(qsSwipeX, 1f),
                 PointF(qsSwipeX, uiDevice.getDisplayHeight(displayId).toFloat() - 2f),
@@ -303,6 +484,67 @@ class Root private constructor(val displayId: Int = DEFAULT_DISPLAY) {
             uiDevice.executeShellCommand("cmd statusbar collapse")
         }
         waitForShadeToClose(displayId)
+    }
+
+    /**
+     * Simulates a brightness up key press event and verifying that the brightness slider appears on
+     * screen. The brightness is reset to its original level if the action fails.
+     */
+    @RequiresPermission(Manifest.permission.CONTROL_DISPLAY_BRIGHTNESS)
+    fun increaseBrightnessByKeyAndVerifySlider(
+        displayManager: DisplayManager
+    ): BrightnessDialogSlider {
+        val brightnessBefore = displayManager.getBrightness(displayId)
+
+        return executeWithRetry(
+            description = "Press brightness up key and verify slider visibility",
+            resetAction = { displayManager.setBrightness(displayId, brightnessBefore) },
+        ) {
+            val result = uiDevice.pressKeyCode(KeyEvent.KEYCODE_BRIGHTNESS_UP)
+            if (!result) {
+                throw IllegalStateException("Failed to inject BRIGHTNESS_UP key event.")
+            }
+
+            BrightnessDialogSlider()
+        }
+    }
+
+    /**
+     * Simulates a volume up key press event and verifying that the volume slider appears on screen.
+     * The volume is reset to its original level if the action fails.
+     */
+    fun increaseVolumeByKey(volumeController: VolumeController) {
+        val volumeBefore = volumeController.volume
+        executeWithRetry(
+            description = "Press volume up key and verify slider visibility",
+            resetAction = { volumeController.volume = volumeBefore },
+        ) {
+            val result = uiDevice.pressKeyCode(KeyEvent.KEYCODE_VOLUME_UP)
+            if (!result) {
+                throw IllegalStateException("Failed to inject VOLUME_UP key event.")
+            }
+
+            volumeSliderContainerSelector.assertVisible(timeout = SHORT_WAIT)
+        }
+    }
+
+    /**
+     * Mutes the volume by pressing the mute key and verifies that the volume slider appears on
+     * screen. The volume is reset to its original level if the action fails.
+     */
+    fun muteVolumeByKey(volumeController: VolumeController) {
+        val volumeBefore = volumeController.volume
+        executeWithRetry(
+            description = "Press mute key and verify slider visibility",
+            resetAction = { volumeController.volume = volumeBefore },
+        ) {
+            val result = uiDevice.pressKeyCode(KeyEvent.KEYCODE_VOLUME_MUTE)
+            if (!result) {
+                throw IllegalStateException("Failed to inject VOLUME_MUTE key event.")
+            }
+
+            volumeSliderContainerSelector.assertVisible(timeout = SHORT_WAIT)
+        }
     }
 
     /** Gets status bar. */
@@ -381,33 +623,6 @@ class Root private constructor(val displayId: Int = DEFAULT_DISPLAY) {
     val bubbleBarFlyout: BubbleBarFlyout
         get() = BubbleBarFlyout()
 
-    /**
-     * Try to expand the bubble bar by either clicking on the [BubbleBar] itself, or if it is not
-     * shown, try to click on [StashedBubbleBar] handle.
-     */
-    fun expandBubbleBar(): ExpandedBubbleBar {
-        // Perform a quick check for bubble bar and handle so we don't have to wait for them to show
-        try {
-            if (uiDevice.hasObject(BubbleBar.BUBBLE_BAR_VIEW)) {
-                return bubbleBar.expand()
-            }
-        } catch (e: FailedEnsureException) {
-            // Bubble bar may have been animating to handle. By the time we try to click, it may be
-            // gone, ignore the failure and try to click on the handle.
-        }
-        if (uiDevice.hasObject(StashedBubbleBar.HANDLE_VIEW)) {
-            return stashedBubbleBar.click()
-        }
-        // Wait for bubble bar or handle to show
-        waitForNullableObj(BubbleBar.BUBBLE_BAR_VIEW)?.let {
-            return bubbleBar.expand()
-        }
-        waitForNullableObj(StashedBubbleBar.HANDLE_VIEW)?.let {
-            return stashedBubbleBar.click()
-        }
-        throw AssertionError("Could not expand bubble bar as bar or handle is not visible")
-    }
-
     /** Verifies that the bubble bar is hidden. */
     fun verifyBubbleBarIsHidden() {
         BubbleBar.BUBBLE_BAR_VIEW.assertInvisible(LONG_WAIT)
@@ -465,17 +680,11 @@ class Root private constructor(val displayId: Int = DEFAULT_DISPLAY) {
      * LauncherInstrumentation.goHome because LauncherInstrumentation.goHome expects all prior
      * animations to settle before it's used, which is true for Launcher tests that use it, but not
      * necessarily true for SysUI tests.
-     *
-     * @return the Workspace object.
      */
-    fun goHomeViaKeycode(): Workspace {
+    fun goHomeViaKeycode() {
         uiDevice.pressHome()
-        // getWorkspace will check `expectedRotation` and fail if it doesn't match the one from
-        // the device. However, if the test has an Orientation annotation, the orientation won't
-        // be fixed back until after this is run, possibly failing the test.
-        val instrumentation = LauncherInstrumentation()
-        instrumentation.setExpectedRotation(uiDevice.displayRotation)
-        return instrumentation.getWorkspace()
+        // Not waiting for any UI may cause race conditions.
+        uiDevice.waitForIdle()
     }
 
     private fun wakeUp() {
@@ -489,6 +698,9 @@ class Root private constructor(val displayId: Int = DEFAULT_DISPLAY) {
     /** Returns the volume dialog or fails if it's invisible. */
     val volumeDialog: VolumeDialog
         get() = VolumeDialog()
+
+    val volumeSliderContainerSelector: BySelector
+        get() = sysuiResSelector("volume_dialog_main_slider_container", displayId)
 
     /** Asserts that the volume dialog is not visible. */
     fun assertVolumeDialogNotVisible() {
@@ -511,6 +723,12 @@ class Root private constructor(val displayId: Int = DEFAULT_DISPLAY) {
         By.displayId(displayId).pkg(LAUNCHER_PACKAGE).assertVisible()
     }
 
+    // TODO (b/277105514): Determine whether this is an idiomatic method of determining visibility.
+    /** Asserts that launcher is visible. */
+    fun assertLauncherNotVisible() {
+        By.displayId(displayId).pkg(LAUNCHER_PACKAGE).assertInvisible()
+    }
+
     val keyboardBacklightIndicatorDialog: KeyboardBacklightIndicatorDialog
         get() = KeyboardBacklightIndicatorDialog()
 
@@ -523,24 +741,44 @@ class Root private constructor(val displayId: Int = DEFAULT_DISPLAY) {
     }
 
     private val qsHeaderSelector =
-        if (com.android.systemui.Flags.sceneContainer()) {
+        if (Flags.sceneContainer()) {
             sysuiResSelector("shade_header_root", displayId)
         } else {
             sysuiResSelector("split_shade_status_bar", displayId)
         }
 
+    fun assertQuickSettingsNotVisible() {
+        sysuiResSelector("quick_settings_panel", displayId).assertInvisible()
+    }
+
+    /**
+     * Verifies that shade is open. The success condition is the visibility of the Quick Settings
+     * (QS) header.
+     *
+     * NOTE: This function should not be used for desktop, as the QS header does not exist.
+     *
+     * @throws FailedEnsureException if the QS header does not become visible within the specified
+     *   timeout.
+     */
     fun waitForShadeToOpen() {
-        // Note that this duplicates the tracing done by assertVisible, but with a better name.
         traceSection("waitForShadeToOpen") {
-            qsHeaderSelector.assertVisible(
-                timeout = NOTIFICATION_SHADE_OPEN_TIMEOUT,
-                errorProvider = { "Shade didn't open on display $displayId" },
-            )
+            if (Flags.sceneContainer()) {
+                waitForNotificationStackScroller()
+            } else {
+                qsHeaderSelector.assertVisible(
+                    timeout = NOTIFICATION_SHADE_OPEN_TIMEOUT,
+                    errorProvider = { "Shade didn't open on display $displayId" },
+                )
+            }
         }
     }
 
     private fun waitForQuickSettingsToOpen() {
         waitForObj(sysuiResSelector("quick_settings_panel", displayId))
+    }
+
+    fun assertBouncerNotVisible() {
+        assertThrows(IllegalStateException::class.java) { primaryBouncer }
     }
 
     fun pressBackOnDisplay() {
@@ -617,11 +855,9 @@ class Root private constructor(val displayId: Int = DEFAULT_DISPLAY) {
 
     /** Opens the tutorial by swiping. */
     fun openTutorialViaSwipe(): OneHandModeTutorial {
-        NotificationShade.waitForShadeToClose(displayId)
+        waitForShadeToClose(displayId)
         val windowMetrics: WindowMetrics =
-            DeviceHelpers.context
-                .getSystemService(WindowManager::class.java)!!
-                .getCurrentWindowMetrics()
+            DeviceHelpers.context.getSystemService(WindowManager::class.java)!!.currentWindowMetrics
         val insets: WindowInsets = windowMetrics.getWindowInsets()
         val displayBounds: Rect = windowMetrics.getBounds()
         val bottomMandatoryGestureHeight: Int =
@@ -630,14 +866,14 @@ class Root private constructor(val displayId: Int = DEFAULT_DISPLAY) {
                     WindowInsets.Type.navigationBars() or WindowInsets.Type.displayCutout()
                 )
                 .bottom
-        NotificationShade.waitForShadeToClose(displayId)
+        waitForShadeToClose(displayId)
         uiDevice.betterSwipe(
             displayBounds.width() / 2,
             displayBounds.height() - Math.round(bottomMandatoryGestureHeight * 2.5f),
             displayBounds.width() / 2,
             displayBounds.height(),
         )
-        NotificationShade.waitForShadeToClose(displayId)
+        waitForShadeToClose(displayId)
         return OneHandModeTutorial()
     }
 
@@ -657,9 +893,13 @@ class Root private constructor(val displayId: Int = DEFAULT_DISPLAY) {
 
     companion object {
         private val NOTIFICATION_SHADE_OPEN_TIMEOUT = Duration.ofSeconds(20)
+        private val NOTIFICATION_STACK_SCROLLER_OPEN_TIMEOUT = Duration.ofSeconds(5)
+        private const val MAX_RETRY_ATTEMPTS = 5
+        private val RETRY_TIME_INTERVAL = Duration.ofSeconds(1)
         private const val LONG_TIMEOUT: Long = 2000
         private const val SHORT_TIMEOUT: Long = 500
         private const val SCREENSHOT_POST_TIMEOUT_MSEC: Long = 20000
+        private const val TAG = "systemui_tapl.ui.Root"
         private const val TOUCHPAD_POINTER_SPACING = 50
         private val GLOBAL_SCREENSHOT_SELECTOR = sysuiResSelector("screenshot_actions")
 

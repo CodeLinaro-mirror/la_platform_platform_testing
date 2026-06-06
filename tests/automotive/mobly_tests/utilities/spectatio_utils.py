@@ -103,6 +103,11 @@ class CallUtils:
         logging.info("Open call history")
         self.device.mbs.openCallHistory()
 
+    def open_recents(self):
+        """Open recents"""
+        logging.info("Opening recents")
+        self.device.mbs.openDialerRecentsTab()
+
     def open_contacts(self):
         """Open contacts"""
         logging.info("Opening contacts")
@@ -214,6 +219,16 @@ class CallUtils:
             timeout=20,
         )
 
+    def scroll_down_one_page(self):
+        """Scroll down one page"""
+        logging.info("Scroll down one page")
+        self.device.mbs.scrollContactsDownOnePage()
+
+    def scroll_up_one_page(self):
+        """Scroll up one page"""
+        logging.info("Scroll up one page")
+        self.device.mbs.scrollContactsUpOnePage()
+
     def validate_three_preference_buttons(self, bluetooth_enabled):
         """Checks each of the three preference buttons (bluetooth, phone, audio).
 
@@ -242,7 +257,7 @@ class CallUtils:
 
         return True
 
-    def upload_vcf_contacts_to_device(self, device_target, path_to_contacts_file):
+    def upload_vcf_contacts_to_device(self, device_target):
         """Upload contacts do device"""
         self.import_contacts_from_vcf_file(device_target)
         device_target.mbs.pressDevice()
@@ -647,7 +662,6 @@ class CallUtils:
 
     def end_call_using_adb_command(self, device_target):
         self.execute_shell_on_device(device_target, 'input keyevent KEYCODE_ENDCALL')
-        self.execute_shell_on_device(device_target, 'input keyevent KEYCODE_POWER')
 
     def call_most_recent_call_history(self):
         logging.info('Calling most recent call in history')

@@ -33,6 +33,7 @@ import android.tools.traces.DeviceStateDump
 import android.tools.traces.component.ComponentNameMatcher
 import android.tools.traces.component.IComponentName
 import android.tools.traces.parsers.WindowManagerStateHelper
+import android.tools.traces.surfaceflinger.CornerRadii
 import android.tools.traces.surfaceflinger.HwcCompositionType
 import android.tools.traces.surfaceflinger.Layer
 import android.tools.traces.surfaceflinger.LayerTraceEntryBuilder
@@ -66,9 +67,10 @@ class WindowManagerStateHelperTest {
         WindowManagerStateHelper(
             InstrumentationRegistry.getInstrumentation(),
             clearCacheAfterParsing = false,
-            deviceDumpSupplier,
-            numRetries,
-            retryIntervalMs,
+            ignoreLayersInVirtualDisplay = true,
+            deviceDumpSupplier = deviceDumpSupplier,
+            numRetries = numRetries,
+            retryIntervalMs = retryIntervalMs,
         ) {
         var wmState: WindowManagerState = _wmState
             private set
@@ -102,18 +104,17 @@ class WindowManagerStateHelperTest {
                 /* bottom */ index.toFloat() + 1,
             )
         return Layer.from(
-            name,
-            id,
-            parentId,
+            name = name,
+            id = id,
+            parentId = parentId,
             z = 0,
             visibleRegion = Region(rect.toRect()),
             activeBuffer = ActiveBuffer.from(1, 1, 1, 1),
             flags = 0,
             bounds = rect,
             color = defaultColor(),
-            isOpaque = true,
             shadowRadius = 0f,
-            cornerRadius = 0f,
+            cornerRadii = CornerRadii.EMPTY,
             screenBounds = rect,
             transform = transform,
             currFrame = 0,
@@ -125,19 +126,19 @@ class WindowManagerStateHelperTest {
             isRelativeOf = false,
             zOrderRelativeOfId = -1,
             stackId = 0,
-            excludesCompositionState = false,
+            isVisible = true,
         )
     }
 
     private fun createImaginaryVisibleLayers(names: List<IComponentName>): Collection<Layer> {
-        val root = createImaginaryLayer("root", -1, id = "root".hashCode(), parentId = -1)
+        val root = createImaginaryLayer("root", -1, "root".hashCode(), parentId = -1)
         val layers = mutableListOf(root)
         names.forEachIndexed { index, name ->
             layers.add(
                 createImaginaryLayer(
-                    name.toLayerName(),
-                    index,
-                    id = name.hashCode(),
+                    name = name.toLayerName(),
+                    index = index,
+                    id = index + 1,
                     parentId = root.id,
                 )
             )
@@ -152,7 +153,7 @@ class WindowManagerStateHelperTest {
     /**
      * Creates a device state dump provider based on the WM trace
      *
-     * Alongside the SF trac,e this function creates an imaginary SF trace with visible Status and
+     * Alongside the SF trace, this function creates an imaginary SF trace with visible Status and
      * NavBar, as well as all visible non-system windows (those with name containing /)
      */
     private fun WindowManagerTrace.asSupplier(startingTimestamp: Long = 0): () -> DeviceStateDump {
@@ -179,7 +180,7 @@ class WindowManagerStateHelperTest {
                 }
                 val layerTraceEntry =
                     LayerTraceEntryBuilder()
-                        .setElapsedTimestamp(0)
+                        .setBootTimestamp(0)
                         .setDisplays(emptyList())
                         .setLayers(createImaginaryVisibleLayers(layerList))
                         .setVSyncId(-1)
@@ -191,9 +192,47 @@ class WindowManagerStateHelperTest {
         }
     }
 
+    private fun getFullscreenAppState(): WindowManagerState {
+        val reader = getWmTraceReaderFromAsset("wm_trace_open_app_cold")
+        val trace = reader.readWmTrace() ?: error("Unable to read WM trace")
+        val supplier = trace.asSupplier()
+        val setupHelper =
+            TestWindowManagerStateHelper(
+                trace.entries.first(),
+                supplier,
+                numRetries = trace.entries.size,
+                retryIntervalMs = 1,
+            )
+        setupHelper.StateSyncBuilder().withFullScreenApp(simpleAppComponentName).waitFor()
+        return setupHelper.wmState
+    }
+
+    private fun createHelperWithStaticState(
+        wmState: WindowManagerState
+    ): TestWindowManagerStateHelper {
+        // Create a supplier that always returns this state, with a dummy layer state.
+        // The layer state is not important here as we only check WM state.
+        val layerTraceEntry =
+            LayerTraceEntryBuilder()
+                .setBootTimestamp(0)
+                .setDisplays(emptyList())
+                .setLayers(emptyList())
+                .setVSyncId(-1)
+                .build()
+        val deviceStateDump = DeviceStateDump(wmState, layerTraceEntry)
+        val staticSupplier = { deviceStateDump }
+
+        return TestWindowManagerStateHelper(
+            wmState,
+            staticSupplier,
+            numRetries = 1,
+            retryIntervalMs = 1
+        )
+    }
+
     @Test
     fun canWaitForIme() {
-        val reader = getWmTraceReaderFromAsset("wm_trace_ime", legacyTrace = true)
+        val reader = getWmTraceReaderFromAsset("wm_trace_ime")
         val trace = reader.readWmTrace() ?: error("Unable to read WM trace")
         val supplier = trace.asSupplier()
         val helper =
@@ -214,7 +253,7 @@ class WindowManagerStateHelperTest {
 
     @Test
     fun canFailImeNotShown() {
-        val reader = getWmTraceReaderFromAsset("wm_trace_ime", legacyTrace = true)
+        val reader = getWmTraceReaderFromAsset("wm_trace_ime")
         val trace = reader.readWmTrace() ?: error("Unable to read WM trace")
         val supplier = trace.asSupplier()
         val helper =
@@ -235,7 +274,7 @@ class WindowManagerStateHelperTest {
 
     @Test
     fun canWaitForWindow() {
-        val reader = getWmTraceReaderFromAsset("wm_trace_open_app_cold", legacyTrace = true)
+        val reader = getWmTraceReaderFromAsset("wm_trace_open_app_cold")
         val trace = reader.readWmTrace() ?: error("Unable to read WM trace")
         val supplier = trace.asSupplier()
         val helper =
@@ -259,7 +298,7 @@ class WindowManagerStateHelperTest {
 
     @Test
     fun canFailWindowNotShown() {
-        val reader = getWmTraceReaderFromAsset("wm_trace_open_app_cold", legacyTrace = true)
+        val reader = getWmTraceReaderFromAsset("wm_trace_open_app_cold")
         val trace = reader.readWmTrace() ?: error("Unable to read WM trace")
         val supplier = trace.asSupplier()
         val helper =
@@ -280,7 +319,7 @@ class WindowManagerStateHelperTest {
 
     @Test
     fun canDetectHomeActivityVisibility() {
-        val reader = getWmTraceReaderFromAsset("wm_trace_open_and_close_chrome", legacyTrace = true)
+        val reader = getWmTraceReaderFromAsset("wm_trace_open_and_close_chrome")
         val trace = reader.readWmTrace() ?: error("Unable to read WM trace")
         val supplier = trace.asSupplier()
         val helper =
@@ -305,7 +344,7 @@ class WindowManagerStateHelperTest {
 
     @Test
     fun canWaitActivityRemoved() {
-        val reader = getWmTraceReaderFromAsset("wm_trace_open_and_close_chrome", legacyTrace = true)
+        val reader = getWmTraceReaderFromAsset("wm_trace_open_and_close_chrome")
         val trace = reader.readWmTrace() ?: error("Unable to read WM trace")
         val supplier = trace.asSupplier()
         val helper =
@@ -331,7 +370,7 @@ class WindowManagerStateHelperTest {
 
     @Test
     fun canWaitAppStateIdle() {
-        val reader = getWmTraceReaderFromAsset("wm_trace_open_and_close_chrome", legacyTrace = true)
+        val reader = getWmTraceReaderFromAsset("wm_trace_open_and_close_chrome")
         val trace = reader.readWmTrace() ?: error("Unable to read WM trace")
         val initialTimestamp = 69443918698679
         val supplier = trace.asSupplier(startingTimestamp = initialTimestamp)
@@ -351,7 +390,7 @@ class WindowManagerStateHelperTest {
 
     @Test
     fun canWaitForRotation() {
-        val reader = getWmTraceReaderFromAsset("wm_trace_rotation", legacyTrace = true)
+        val reader = getWmTraceReaderFromAsset("wm_trace_rotation")
         val trace = reader.readWmTrace() ?: error("Unable to read WM trace")
         val supplier = trace.asSupplier()
         val helper =
@@ -387,7 +426,7 @@ class WindowManagerStateHelperTest {
     @FlakyTest
     @Test
     fun canWaitForRecents() {
-        val reader = getWmTraceReaderFromAsset("wm_trace_open_recents", legacyTrace = true)
+        val reader = getWmTraceReaderFromAsset("wm_trace_open_recents")
         val trace = reader.readWmTrace() ?: error("Unable to read WM trace")
         val supplier = trace.asSupplier()
         val helper =
@@ -404,6 +443,62 @@ class WindowManagerStateHelperTest {
         Truth.assertWithMessage("Recents activity is visible")
             .that(helper.wmState.isRecentsActivityVisible)
             .isTrue()
+    }
+
+    @Test
+    fun withFullScreenAppCondition_filtersByDisplay() {
+        val wmStateWithApp = getFullscreenAppState()
+        val testHelper = createHelperWithStaticState(wmStateWithApp)
+
+        // The condition for the app on its actual display (0) should be met.
+        // withFullScreenAppCondition is a helper for withFullScreenApp, which waits for an app
+        // to be in a steady fullscreen state. Since we provide a static state that already
+        // meets the condition, the wait should succeed immediately.
+        var success =
+            testHelper
+                .StateSyncBuilder()
+                .withFullScreenAppCondition(simpleAppComponentName, displayId = 0)
+                .waitFor()
+        Truth.assertWithMessage("Condition should be met for app on default display")
+            .that(success)
+            .isTrue()
+
+        // The condition for the app on another display (1) should not be met.
+        // The wait should fail because no such window exists on display 1.
+        success =
+            testHelper
+                .StateSyncBuilder()
+                .withFullScreenAppCondition(simpleAppComponentName, displayId = 1)
+                .waitFor()
+        Truth.assertWithMessage("Condition should not be met for app on another display")
+            .that(success)
+            .isFalse()
+    }
+
+    @Test
+    fun withFreeformAppCondition_filtersByDisplay() {
+        val wmStateWithApp = getFullscreenAppState()
+        val testHelper = createHelperWithStaticState(wmStateWithApp)
+
+        // The condition for display 0 should fail because the app is not in freeform mode.
+        var success =
+            testHelper
+                .StateSyncBuilder()
+                .withFreeformAppCondition(simpleAppComponentName, displayId = 0)
+                .waitFor()
+        Truth.assertWithMessage("Condition should not be met for fullscreen app")
+            .that(success)
+            .isFalse()
+
+        // The condition for display 1 should also fail because the app is not on that display.
+        success =
+            testHelper
+                .StateSyncBuilder()
+                .withFreeformAppCondition(simpleAppComponentName, displayId = 1)
+                .waitFor()
+        Truth.assertWithMessage("Condition should not be met for app on another display")
+            .that(success)
+            .isFalse()
     }
 
     companion object {

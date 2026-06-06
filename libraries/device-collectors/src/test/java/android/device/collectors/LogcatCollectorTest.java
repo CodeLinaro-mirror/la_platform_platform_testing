@@ -120,7 +120,7 @@ public final class LogcatCollectorTest {
 
         Bundle resultBundle = new Bundle();
         listener.instrumentationRunFinished(System.out, resultBundle, new Result());
-        assertEquals(0, resultBundle.size());
+        assertEquals(2, resultBundle.size());
 
         ArgumentCaptor<Bundle> capture = ArgumentCaptor.forClass(Bundle.class);
         Mockito.verify(mMockInstrumentation, Mockito.times(2))
@@ -131,9 +131,10 @@ public final class LogcatCollectorTest {
 
         Bundle check1 = capturedBundle.get(0);
         // Ensure we received the file
-        assertEquals(1, check1.size());
+        assertEquals(3, check1.size());
         // The only key is ours
         for (String key : check1.keySet()) {
+            if (key.startsWith("cb_health_")) continue;
             assertTrue(
                     key.contains(
                             String.join(
@@ -147,9 +148,10 @@ public final class LogcatCollectorTest {
 
         Bundle check2 = capturedBundle.get(1);
         // Ensure we received the file
-        assertEquals(1, check2.size());
+        assertEquals(3, check2.size());
         // The only key is ours
         for (String key : check2.keySet()) {
+            if (key.startsWith("cb_health_")) continue;
             assertTrue(
                     key.contains(
                             String.join(
@@ -192,7 +194,7 @@ public final class LogcatCollectorTest {
 
         Bundle resultBundle = new Bundle();
         listener.instrumentationRunFinished(System.out, resultBundle, new Result());
-        assertEquals(0, resultBundle.size());
+        assertEquals(2, resultBundle.size());
 
         ArgumentCaptor<Bundle> capture = ArgumentCaptor.forClass(Bundle.class);
         Mockito.verify(mMockInstrumentation)
@@ -236,17 +238,19 @@ public final class LogcatCollectorTest {
         // Results available in run metrics.
         Bundle resultBundle = new Bundle();
         listener.instrumentationRunFinished(System.out, resultBundle, new Result());
-        assertEquals(1, resultBundle.size());
+        assertEquals(3, resultBundle.size());
 
         // The only key is ours
         for (String key : resultBundle.keySet()) {
+            if (key.startsWith("cb_health_")) continue;
             assertTrue(key.contains(RUN_METRIC_KEY));
         }
 
         ArgumentCaptor<Bundle> capture = ArgumentCaptor.forClass(Bundle.class);
-        Mockito.verify(mMockInstrumentation, Mockito.times(0))
-                .sendStatus(Mockito.eq(
-                        SendToInstrumentation.INST_STATUS_IN_PROGRESS), capture.capture());
+        Mockito.verify(mMockInstrumentation, Mockito.times(2))
+                .sendStatus(
+                        Mockito.eq(SendToInstrumentation.INST_STATUS_IN_PROGRESS),
+                        capture.capture());
     }
 
     @Test
@@ -276,19 +280,21 @@ public final class LogcatCollectorTest {
         // AJUR runner is then gonna call instrumentationRunFinished
         Bundle resultBundle = new Bundle();
         listener.instrumentationRunFinished(System.out, resultBundle, new Result());
-        assertEquals(0, resultBundle.size());
+        assertEquals(2, resultBundle.size());
 
         ArgumentCaptor<Bundle> capture = ArgumentCaptor.forClass(Bundle.class);
-        Mockito.verify(mMockInstrumentation)
-                .sendStatus(Mockito.eq(
-                        SendToInstrumentation.INST_STATUS_IN_PROGRESS), capture.capture());
+        Mockito.verify(mMockInstrumentation, Mockito.times(2))
+                .sendStatus(
+                        Mockito.eq(SendToInstrumentation.INST_STATUS_IN_PROGRESS),
+                        capture.capture());
         List<Bundle> capturedBundle = capture.getAllValues();
-        assertEquals(1, capturedBundle.size());
-        Bundle check = capturedBundle.get(0);
+        assertEquals(2, capturedBundle.size());
+        Bundle check = capturedBundle.get(1);
         // Ensure we received the file
-        assertEquals(1, check.size());
+        assertEquals(4, check.size());
         // The only key is ours
         for (String key: check.keySet()) {
+            if (key.startsWith("cb_health_")) continue;
             assertTrue(
                     key.contains(
                             String.join(
@@ -322,7 +328,7 @@ public final class LogcatCollectorTest {
         // AJUR runner is then gonna call instrumentationRunFinished
         Bundle resultBundle = new Bundle();
         listener.instrumentationRunFinished(System.out, resultBundle, new Result());
-        assertEquals(0, resultBundle.size());
+        assertEquals(2, resultBundle.size());
 
         ArgumentCaptor<Bundle> capture = ArgumentCaptor.forClass(Bundle.class);
         Mockito.verify(mMockInstrumentation)
@@ -333,7 +339,7 @@ public final class LogcatCollectorTest {
         assertEquals(1, capturedBundle.size());
         Bundle check = capturedBundle.get(0);
         // Ensure we received the file
-        assertEquals(1, check.size());
+        assertEquals(3, check.size());
         String logPath = null;
         for (String key : check.keySet()) {
             if (key.contains("run.test_logcat")) {
@@ -478,7 +484,7 @@ public final class LogcatCollectorTest {
         // AJUR runner is then gonna call instrumentationRunFinished
         Bundle resultBundle = new Bundle();
         listener.instrumentationRunFinished(System.out, resultBundle, new Result());
-        assertEquals(0, resultBundle.size());
+        assertEquals(2, resultBundle.size());
 
         ArgumentCaptor<Bundle> capture = ArgumentCaptor.forClass(Bundle.class);
         Mockito.verify(mMockInstrumentation, Mockito.times(3))
@@ -491,7 +497,7 @@ public final class LogcatCollectorTest {
 
         // The first bundle should have the first logcat file, for the first iteration.
         Bundle check1 = capturedBundles.get(0);
-        assertEquals(1, check1.size());
+        assertEquals(4, check1.size());
         String expectedKey1 =
                 String.join(
                         "",
@@ -500,13 +506,14 @@ public final class LogcatCollectorTest {
                                 + LogcatCollector.FILENAME_SUFFIX,
                         "-logcat.txt");
         for (String key : check1.keySet()) {
+            if (key.startsWith("cb_health_")) continue;
             // The first iteration should not have an iteration number.
             assertTrue(key.contains(expectedKey1));
         }
 
         // The second bundle should have the second logcat file, for the second iteration.
         Bundle check2 = capturedBundles.get(1);
-        assertEquals(1, check2.size());
+        assertEquals(3, check2.size());
         String expectedKey2 =
                 String.join(
                         "",
@@ -515,13 +522,14 @@ public final class LogcatCollectorTest {
                                 + LogcatCollector.FILENAME_SUFFIX,
                         "-logcat.txt");
         for (String key : check2.keySet()) {
+            if (key.startsWith("cb_health_")) continue;
             // The third iteration should have an iteration number, 3.
             assertTrue(key.contains(expectedKey2));
         }
 
         // The second bundle should have the second logcat file, for the third iteration.
         Bundle check3 = capturedBundles.get(2);
-        assertEquals(1, check3.size());
+        assertEquals(4, check3.size());
         String expectedKey3 =
                 String.join(
                         "",
@@ -530,6 +538,7 @@ public final class LogcatCollectorTest {
                                 + LogcatCollector.FILENAME_SUFFIX,
                         "-logcat.txt");
         for (String key : check3.keySet()) {
+            if (key.startsWith("cb_health_")) continue;
             // The third iteration should have an iteration number, 3.
             assertTrue(key.contains(expectedKey3));
         }

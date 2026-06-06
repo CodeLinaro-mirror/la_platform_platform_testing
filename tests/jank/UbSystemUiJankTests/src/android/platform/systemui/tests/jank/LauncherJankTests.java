@@ -68,7 +68,7 @@ public class LauncherJankTests extends JankTestBase {
             throw new RuntimeException("failed to freeze device orientaion", e);
         }
         mLauncherStrategy = LauncherStrategyFactory.getInstance(mDevice).getLauncherStrategy();
-        mLauncher = new LauncherInstrumentation(getInstrumentation());
+        mLauncher = new LauncherInstrumentation();
         mDevice.executeShellCommand("pm disable com.google.android.music");
         mDevice.pressHome();
     }

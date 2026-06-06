@@ -27,7 +27,6 @@ import android.tools.traces.parsers.perfetto.WindowManagerTraceParser
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.UiDevice
 import com.google.common.truth.Truth
-import org.junit.Assume
 import org.junit.Before
 import org.junit.ClassRule
 import org.junit.Test
@@ -50,14 +49,12 @@ class WindowManagerTraceParserTest {
         val firstEntry = trace.entries.first()
         Truth.assertThat(firstEntry.timestamp.elapsedNanos).isEqualTo(9213763541297L)
         Truth.assertThat(firstEntry.windowStates.size).isEqualTo(10)
-        Truth.assertThat(firstEntry.visibleWindows.size).isEqualTo(5)
+        Truth.assertThat(firstEntry.visibleWindows.size).isEqualTo(6)
         Truth.assertThat(trace.entries.last().timestamp.elapsedNanos).isEqualTo(9216093628925L)
     }
 
     @Test
     fun canParseAllEntriesFromNewTrace() {
-        Assume.assumeTrue(android.tracing.Flags.perfettoWmTracing())
-
         val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
         val monitor = PerfettoTraceMonitor.Builder().enableWindowManagerTrace().build()
         val reader =

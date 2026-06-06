@@ -174,6 +174,27 @@ public interface IAutoMediaHelper extends IAppHelper, Scrollable {
     void openTestMediaAppSettings();
 
     /**
+     * Setup expectations: Media app is open.
+     *
+     * <p>Opens Test Meida Search
+     */
+    void openTestMediaAppSearch();
+
+    /**
+     * Setup expectations: Media app search is open.
+     *
+     * <p>Validates Media apps search restricted message is displayed
+     */
+    boolean isMediaSearchRestrictedMessagedDisplayed();
+
+    /**
+     * Setup expectations: Media app search is open.
+     *
+     * <p>Validates Test Media App search is taking input
+     */
+    boolean isSearchBarTakingInput();
+
+    /**
      * Setup expectations: Media app is open. Account not logged in.
      *
      * @return Error message for no user login
@@ -213,6 +234,13 @@ public interface IAutoMediaHelper extends IAppHelper, Scrollable {
     void minimizeNowPlaying();
 
     /**
+     * Setup expectations: media test app is open.
+     *
+     * <p>check if the settings button is displayed on media app
+     */
+    boolean isTestMediaAppSettingsDisplayed();
+
+    /**
      * Setup expectations: media test app is open and Minimize control bar present.
      *
      * <p>This method is used to maximize the play back screen.
@@ -225,6 +253,13 @@ public interface IAutoMediaHelper extends IAppHelper, Scrollable {
      * <p>This method is return is Bluetooth Audio disconnected label visible.
      */
     boolean isBluetoothAudioDisconnectedLabelVisible();
+
+    /**
+     * Setup expectations: Bluetooth Audio page opened.
+     *
+     * <p>This method wait for is Bluetooth Audio disconnected label visible to be gone.
+     */
+    void waitForBluetoothAudioDisconnectedLabelToDisappear();
 
     /**
      * Setup expectations: Bluetooth Audio page opened.
@@ -268,13 +303,57 @@ public interface IAutoMediaHelper extends IAppHelper, Scrollable {
      */
     void scrollPlayListDown();
 
-
     /**
      * Setup expectations: Bluetooth Audio page opened.
      *
-     * <p>This method is used to select song from playlist.
+     * <p>This method is used to select song from playlist with index.
      */
-    void clickOnSongFromPlaylist();
+    void clickOnSongFromPlaylist(int index);
+
+    /**
+     * Setup expectations: Media Card opened.
+     *
+     * <p>This method is used to select song from playlist with index.
+     */
+    void clickOnSongFromMediaCardPlaylist(int index);
+
+    /**
+     * Setup expectations: Media card is open and playing any song.
+     *
+     * @return get current playing song author name
+     */
+    String getMediaCardSongAuthorName();
+
+    /**
+     * Setup expectations: Media card is open and playing any song.
+     *
+     * <p>This method validates media card previous button is displaying
+     */
+    boolean isMediaCardPreviousButtonDisplaying();
+
+    /** This method waits until the given element is present */
+    void waitUntilTheElementPresent(String elementText);
+
+    /**
+     * Setup expectations: Media card is open and playing any song.
+     *
+     * <p>This method validates media card pause button is displaying
+     */
+    boolean isMediaCardPauseButtonDisplaying();
+
+    /**
+     * Setup expectations: Media card is open and playing any song.
+     *
+     * <p>This method validates media card next button is displaying
+     */
+    boolean isMediaCardNextButtonDisplaying();
+
+    /**
+     * Setup expectations: Media card is open and playing any song.
+     *
+     * <p>This method closes media card play list
+     */
+    void closeMediaCardPlayList();
 
     /**
      * Setup expectations: Media app is open and maximized now playing.
@@ -289,6 +368,13 @@ public interface IAutoMediaHelper extends IAppHelper, Scrollable {
      * @return get current album tile
      */
     String getAlbumTitle();
+
+    /**
+     * Setup expectations: Media app is open and maximized now playing.
+     *
+     * <p>validates album thumbnail is displaying or not
+     */
+    boolean isAlbumThumbnailDisplaying();
 
     /**
      * Setup expectations: Media app is open and maximized now playing.
@@ -338,4 +424,237 @@ public interface IAutoMediaHelper extends IAppHelper, Scrollable {
      * <p>This method verifies if the Radio app is Open
      */
     boolean isRadioAppLaunched();
+
+    /**
+     * Setup expectations: Radio is open
+     *
+     * <p>This method returns the Radio station name
+     */
+    String getRadioStationName();
+
+    /**
+     * Setup expectations: on home screen.
+     *
+     * <p>This method is used to open the Test Media App via App Grid using partial text matching
+     * to handle UI artifacts (e.g., '❄❄ Te❄t❄ Media A...') on physical devices.
+     */
+    void openUsingAppGrid();
+
+    /**
+     * Setup expectations: on home screen.
+     *
+     * <p>This method is used to open the Test Media App.
+     */
+    void openTestMediaAppCommand();
+
+    /**
+     * Setup expectations: on home screen.
+     *
+     * <p>This method is used to open Test Media screen.
+     */
+    void openTestMediaApp();
+
+    /**
+     * Setup expectations: Media app is open
+     *
+     * <p>This method is used to navigate through different media categories
+     */
+    void navigateMediaAppCategories(String automotiveconfig);
+
+    /**
+     * Setup expectations: Media app is open
+     *
+     * <p>This method is used to navigate through different media categories and play song
+     */
+    boolean checkPlayingTrackFromMediaAppCategories(String automotiveconfig, String track);
+
+    /**
+     * Setup expectations: Media card is open
+     *
+     * <p>This method is used to click Media card thumbnail
+     */
+    void clickMediaCardThumbnail();
+
+    /**
+     * Setup expectations: Media card is present
+     *
+     * <p>This method checks Media App opens after Media card thumbnail is clicked
+     */
+    boolean isMediaAppOpenAndTrackPlaying(String track);
+
+    /**
+     * Setup expectations: on home screen.
+     *
+     * <p>This method opens Radio app and play a Radio station
+     */
+    void openRadioAppAndPlayGivenStation(String media);
+
+    /**
+     * Setup expectations: Media app is open
+     *
+     * <p>This method verifies if the Scroll up option is visible
+     */
+    boolean isPlaylistScrollUpVisible();
+
+    /**
+     * Setup expectations: Media app is open
+     *
+     * <p>This method clicks on Continue button on allow contacts pop up
+     */
+    void clickContactsContinueButton();
+
+    /**
+     * Setup expectations: Media app is open
+     *
+     * <p>This method verifies if the Scroll Down option is visible
+     */
+    boolean isPlaylistScrollDownVisible();
+
+    /**
+     * Setup expectations: Media card is playing any media
+     *
+     * <p>This method click on play list button from media button
+     */
+    void openMediaCardPlayList();
+
+    /**
+     * Setup expectations: Media card queue list is opened
+     *
+     * <p>This method validates queue list on media is opened
+     */
+    boolean isQueueListDisplayed();
+
+    /**
+     * Setup expectations: Media card queue list is opened
+     *
+     * <p>This method plays a song from playlist in media card and returns selected song
+     */
+    String getPlayingSongInMediaCard();
+
+    /**
+     * Setup expectations: News test app is open.
+     *
+     * <p>This method is used to menuOptions click the track.
+     *
+     * <p>openMenuWith(Folder,mediafilename,trackName);
+     *
+     * @param menuOptions used to pass multiple level of menu options in one go.
+     */
+    void selectNewsTrack(String... menuOptions);
+
+    /**
+     * Setup expectations: on home screen.
+     *
+     * <p>This method is used to open Media Source on Media Card Widget.
+     */
+    void openMediaSource();
+
+    /**
+     * Setup expectations: on home screen.
+     *
+     * <p>This method is used to close Media Source on Media Card Widget.
+     */
+    void closeMediaSource();
+
+    /**
+     * Setup expectations: on Media card
+     *
+     * <p>This method is used to open News from Media Source/ History folder on Media Card Widget.
+     */
+    void openNewsAppFromMediaSource();
+
+    /**
+     * Setup expectations: on Media card
+     *
+     * <p>This method is used to verify News displayed in Media Source history folder on Media Card
+     * Widget.
+     */
+    boolean isRadioDisplayedInMediaSourceHistory();
+
+    /**
+     * Setup expectations: on Media card
+     *
+     * <p>This method is used to get the text of News channel displayed in Media Source history
+     * folder on Media Card Widget.
+     */
+    String getRadioChannelNameFromMediaSourceHistory();
+
+    /**
+     * Setup expectations: on Media card
+     *
+     * <p>This method is used to verify Test Media app displayed in Media Source history folder on
+     * Media Card Widget.
+     */
+    boolean isTestMediaAppDisplayedInMediaSourceHistory();
+
+    /**
+     * Setup expectations: on Media card
+     *
+     * <p>This method is used to get the text of song displayed in Media Source history folder on
+     * Media Card Widget.
+     */
+    String getTestMediaAppSongNameFromMediaSourceHistory();
+
+    /**
+     * Setup expectations: on Media card
+     *
+     * <p>This method is used to click on Song from Media Source/ History folder on Media Card
+     * Widget.
+     */
+    void clickOnTestMediaAppSongFromMediaSource();
+
+    /**
+     * Setup expectations: on Media card
+     *
+     * <p>This method is used to verify the Song playing on Media Card Widget.
+     *
+     * @param defaultSongName is a song name played in Media Player App
+     */
+    boolean isTestMediaAppSongNameDisplayedOnMediaCard(String defaultSongName);
+
+    /**
+     * Setup expectations: Media app is open
+     *
+     * <p>This method is used to play song from media app
+     */
+    void openMediaAppAndPlayGivenSong(String appName, String media);
+
+    /**
+     * Setup expectations: News app is open
+     *
+     * <p>This method is used to play a news channel
+     */
+    void openNewsAppAndPlayGivenChannel(String media);
+
+    /**
+     * Setup expectations: on Media card
+     *
+     * <p>This method is used to click on overflow/three dot button on Media Card Widget.
+     */
+    void clickOnThreeDotButtonMediaCard();
+
+    /**
+     * Setup expectations: on Media card
+     *
+     * <p>This method is used to click on extended menu close button on Media Card Widget.
+     */
+    void closeExtendedMenu();
+
+    /**
+     * Setup expectations: on Media card
+     *
+     * <p>This method is used to verify the extended menu is opened on Media Card Widget.
+     */
+    boolean isExtendedMenuDisplayedOnMediaCard();
+
+    /** This method stops opened Media app. */
+    void stopMediaApp();
+
+    /**
+     * Setup expectations: on Media card
+     *
+     * <p>This method is used to verify the extended menu close button is displayed on Media Card
+     * Widget.
+     */
+    boolean isExtendedMenuCloseButtonDisplayed();
 }

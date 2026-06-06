@@ -135,6 +135,9 @@ public class DrivingOptimizedAppsTest {
                         .checkPackageInForeground(AutomotiveConfigConstants.CONTACTS_PACKAGE));
         Log.i(LOG_TAG, "Act: Disable Driving Mode");
         disableDrivingMode();
+        assertTrue(
+                "The heads-up notification should no longer be visible.",
+                mNotificationHelper.get().checkHeadsUpNotificationIsGone(NOTIFICATION_TITLE));
         Log.i(LOG_TAG, "Act: Open Notifications");
         mFacetBarHelper.get().clickOnFacetIcon(IAutoFacetBarHelper.FACET_BAR.NOTIFICATION);
         Log.i(LOG_TAG, "Assert: Recent Permission is notified");

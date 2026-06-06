@@ -18,13 +18,20 @@ package android.tools.flicker.subject.wm
 
 import android.tools.PlatformConsts
 import android.tools.Rotation
-import android.tools.traces.component.IComponentMatcher
+import android.tools.traces.component.IWindowMatcher
 import android.tools.traces.wm.Activity
 import android.tools.traces.wm.DisplayContent
 import android.tools.traces.wm.WindowState
 
 /** Base interface for WM trace and state assertions */
 interface IWindowManagerSubject<WMSubjectType, RegionSubjectType> {
+    /**
+     * Scopes subsequent assertions to a specific display.
+     *
+     * @param displayId The ID of the display to target.
+     */
+    fun onDisplay(displayId: Int): WMSubjectType
+
     /** Asserts the current WindowManager state doesn't contain [WindowState]s */
     fun isEmpty(): WMSubjectType
 
@@ -36,21 +43,21 @@ interface IWindowManagerSubject<WMSubjectType, RegionSubjectType> {
      *
      * @param componentMatcher Components to search
      */
-    fun visibleRegion(componentMatcher: IComponentMatcher? = null): RegionSubjectType
+    fun visibleRegion(componentMatcher: IWindowMatcher? = null): RegionSubjectType
 
     /**
      * Asserts the state contains a [WindowState] matching [componentMatcher] above the app windows
      *
      * @param componentMatcher Component to search
      */
-    fun containsAboveAppWindow(componentMatcher: IComponentMatcher): WMSubjectType
+    fun containsAboveAppWindow(componentMatcher: IWindowMatcher): WMSubjectType
 
     /**
      * Asserts the state contains a [WindowState] matching [componentMatcher] below the app windows
      *
      * @param componentMatcher Component to search
      */
-    fun containsBelowAppWindow(componentMatcher: IComponentMatcher): WMSubjectType
+    fun containsBelowAppWindow(componentMatcher: IWindowMatcher): WMSubjectType
 
     /**
      * Asserts the state contains [WindowState]s matching [aboveWindowComponentMatcher] and
@@ -64,8 +71,8 @@ interface IWindowManagerSubject<WMSubjectType, RegionSubjectType> {
      * @param belowWindowComponentMatcher name of the window that should be below
      */
     fun isAboveWindow(
-        aboveWindowComponentMatcher: IComponentMatcher,
-        belowWindowComponentMatcher: IComponentMatcher,
+        aboveWindowComponentMatcher: IWindowMatcher,
+        belowWindowComponentMatcher: IWindowMatcher,
     ): WMSubjectType
 
     /**
@@ -73,35 +80,35 @@ interface IWindowManagerSubject<WMSubjectType, RegionSubjectType> {
      *
      * @param componentMatcher Component to search
      */
-    fun containsNonAppWindow(componentMatcher: IComponentMatcher): WMSubjectType
+    fun containsNonAppWindow(componentMatcher: IWindowMatcher): WMSubjectType
 
     /**
      * Asserts the top visible app window in the state matches [componentMatcher]
      *
      * @param componentMatcher Component to search
      */
-    fun isAppWindowOnTop(componentMatcher: IComponentMatcher): WMSubjectType
+    fun isAppWindowOnTop(componentMatcher: IWindowMatcher): WMSubjectType
 
     /**
      * Asserts the top visible app window in the state doesn't match [componentMatcher]
      *
      * @param componentMatcher Component to search
      */
-    fun isAppWindowNotOnTop(componentMatcher: IComponentMatcher): WMSubjectType
+    fun isAppWindowNotOnTop(componentMatcher: IWindowMatcher): WMSubjectType
 
     /**
      * Asserts the bounds of the [WindowState] matching [componentMatcher] don't overlap.
      *
      * @param componentMatcher Component to search
      */
-    fun doNotOverlap(vararg componentMatcher: IComponentMatcher): WMSubjectType
+    fun doNotOverlap(vararg componentMatcher: IWindowMatcher): WMSubjectType
 
     /**
      * Asserts the state contains an app [WindowState] matching [componentMatcher]
      *
      * @param componentMatcher Component to search
      */
-    fun containsAppWindow(componentMatcher: IComponentMatcher): WMSubjectType
+    fun containsAppWindow(componentMatcher: IWindowMatcher): WMSubjectType
 
     /**
      * Asserts the display with id [displayId] has rotation [rotation]
@@ -119,7 +126,7 @@ interface IWindowManagerSubject<WMSubjectType, RegionSubjectType> {
      *
      * @param componentMatcher Components to search
      */
-    fun contains(componentMatcher: IComponentMatcher): WMSubjectType
+    fun contains(componentMatcher: IWindowMatcher): WMSubjectType
 
     /**
      * Asserts the state doesn't contain a [WindowState] nor an [Activity] matching
@@ -127,14 +134,14 @@ interface IWindowManagerSubject<WMSubjectType, RegionSubjectType> {
      *
      * @param componentMatcher Components to search
      */
-    fun notContainsAppWindow(componentMatcher: IComponentMatcher): WMSubjectType
+    fun notContainsAppWindow(componentMatcher: IWindowMatcher): WMSubjectType
 
     /**
      * Asserts the state doesn't contain a [WindowState] matching [componentMatcher].
      *
      * @param componentMatcher Components to search
      */
-    fun notContains(componentMatcher: IComponentMatcher): WMSubjectType
+    fun notContains(componentMatcher: IWindowMatcher): WMSubjectType
 
     fun isRecentsActivityVisible(): WMSubjectType
 
@@ -158,7 +165,7 @@ interface IWindowManagerSubject<WMSubjectType, RegionSubjectType> {
      *
      * @param componentMatcher Components to search
      */
-    fun isNonAppWindowVisible(componentMatcher: IComponentMatcher): WMSubjectType
+    fun isNonAppWindowVisible(componentMatcher: IWindowMatcher): WMSubjectType
 
     /**
      * Asserts the state contains a visible [WindowState] matching [componentMatcher].
@@ -168,7 +175,7 @@ interface IWindowManagerSubject<WMSubjectType, RegionSubjectType> {
      *
      * @param componentMatcher Components to search
      */
-    fun isAppWindowVisible(componentMatcher: IComponentMatcher): WMSubjectType
+    fun isAppWindowVisible(componentMatcher: IWindowMatcher): WMSubjectType
 
     /** Asserts the state contains no visible app windows. */
     fun hasNoVisibleAppWindow(): WMSubjectType
@@ -177,7 +184,7 @@ interface IWindowManagerSubject<WMSubjectType, RegionSubjectType> {
     fun isKeyguardShowing(): WMSubjectType
 
     /** Manual overload for java compatibility */
-    fun isAppWindowInvisible(componentMatcher: IComponentMatcher): WMSubjectType =
+    fun isAppWindowInvisible(componentMatcher: IWindowMatcher): WMSubjectType =
         isAppWindowInvisible(componentMatcher, mustExist = false)
 
     /**
@@ -190,10 +197,10 @@ interface IWindowManagerSubject<WMSubjectType, RegionSubjectType> {
      * @param mustExist when true, the test will fail if the component doesn't exist. Otherwise, the
      *   test will automatically pass when the component is not found
      */
-    fun isAppWindowInvisible(componentMatcher: IComponentMatcher, mustExist: Boolean): WMSubjectType
+    fun isAppWindowInvisible(componentMatcher: IWindowMatcher, mustExist: Boolean): WMSubjectType
 
     /** Manual overload for java compatibility */
-    fun isNonAppWindowInvisible(componentMatcher: IComponentMatcher): WMSubjectType =
+    fun isNonAppWindowInvisible(componentMatcher: IWindowMatcher): WMSubjectType =
         isNonAppWindowInvisible(componentMatcher, mustExist = false)
 
     /**
@@ -207,7 +214,7 @@ interface IWindowManagerSubject<WMSubjectType, RegionSubjectType> {
      *   test will automatically pass when the component is not found
      */
     fun isNonAppWindowInvisible(
-        componentMatcher: IComponentMatcher,
+        componentMatcher: IWindowMatcher,
         mustExist: Boolean,
     ): WMSubjectType
 
@@ -236,14 +243,21 @@ interface IWindowManagerSubject<WMSubjectType, RegionSubjectType> {
      *
      * @param componentMatcher Components to search
      */
-    fun isPinned(componentMatcher: IComponentMatcher): WMSubjectType
+    fun isPinned(componentMatcher: IWindowMatcher): WMSubjectType
 
     /**
      * Asserts that [componentMatcher] exists and is not pinned (not in PIP mode)
      *
      * @param componentMatcher Components to search
      */
-    fun isNotPinned(componentMatcher: IComponentMatcher): WMSubjectType
+    fun isNotPinned(componentMatcher: IWindowMatcher): WMSubjectType
+
+    /**
+     * Asserts that [componentMatcher] exists and is fullscreen
+     *
+     * @param componentMatcher Components to search
+     */
+    fun isFullscreen(componentMatcher: IWindowMatcher): WMSubjectType
 
     /**
      * Checks if the activity with matching [componentMatcher] is visible
@@ -255,7 +269,7 @@ interface IWindowManagerSubject<WMSubjectType, RegionSubjectType> {
      *
      * @param componentMatcher Component to search
      */
-    fun isAppSnapshotStartingWindowVisibleFor(componentMatcher: IComponentMatcher): WMSubjectType
+    fun isAppSnapshotStartingWindowVisibleFor(componentMatcher: IWindowMatcher): WMSubjectType
 
     /**
      * Checks if the non-app window matching [componentMatcher] exists above the app windows and is
@@ -263,7 +277,7 @@ interface IWindowManagerSubject<WMSubjectType, RegionSubjectType> {
      *
      * @param componentMatcher Components to search
      */
-    fun isAboveAppWindowVisible(componentMatcher: IComponentMatcher): WMSubjectType
+    fun isAboveAppWindowVisible(componentMatcher: IWindowMatcher): WMSubjectType
 
     /**
      * Checks if the non-app window matching [componentMatcher] exists above the app windows and is
@@ -271,7 +285,7 @@ interface IWindowManagerSubject<WMSubjectType, RegionSubjectType> {
      *
      * @param componentMatcher Components to search
      */
-    fun isAboveAppWindowInvisible(componentMatcher: IComponentMatcher): WMSubjectType
+    fun isAboveAppWindowInvisible(componentMatcher: IWindowMatcher): WMSubjectType
 
     /**
      * Checks if the non-app window matching [componentMatcher] exists below the app windows and is
@@ -279,7 +293,7 @@ interface IWindowManagerSubject<WMSubjectType, RegionSubjectType> {
      *
      * @param componentMatcher Components to search
      */
-    fun isBelowAppWindowVisible(componentMatcher: IComponentMatcher): WMSubjectType
+    fun isBelowAppWindowVisible(componentMatcher: IWindowMatcher): WMSubjectType
 
     /**
      * Checks if the non-app window matching [componentMatcher] exists below the app windows and is
@@ -287,7 +301,7 @@ interface IWindowManagerSubject<WMSubjectType, RegionSubjectType> {
      *
      * @param componentMatcher Components to search
      */
-    fun isBelowAppWindowInvisible(componentMatcher: IComponentMatcher): WMSubjectType
+    fun isBelowAppWindowInvisible(componentMatcher: IWindowMatcher): WMSubjectType
 
     /** Checks if the state contains at least one [DisplayContent] */
     fun containsAtLeastOneDisplay(): WMSubjectType

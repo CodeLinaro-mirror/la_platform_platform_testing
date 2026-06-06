@@ -32,6 +32,7 @@ REBOOT = 'reboot'
 DIALER_THREE_DIGIT_NUMBER = "511"
 INFORMATION_THREE_DIGIT_NUMBER = "411"
 DIALER_LARGE_DIGIT_NUMBER="8007770133"
+EXPECTED_THREE_DIGIT_CONTACT_FULL_NAME ="Adam Allen"
 EXPECTED_CONTACT_FULL_NAME = "John Smith"
 EXPECTED_CONTACT_FIRST_NAME = "John"
 EXPECTED_CONTACT_LAST_NAME = "Smith"
@@ -109,7 +110,7 @@ IMPOST_CONTACTS_SHELL_COMAND = (
 SCREEN_RECORDING_COMMAND = 'screenrecord --time-limit 1800'
 RECORDED_VIDEO_FILE_LOCATION = '/sdcard/'
 RECORDED_VIDEO_FILE_OUTPUT_FILE = '_screenrecord_output_mp4_'
-STOP_VIDEO_RECORDING = f'pkill -SIGINT {SCREEN_RECORDING_COMMAND}'
+STOP_VIDEO_RECORDING = 'pkill -2 screenrecord || true'
 DELETE_SCREEN_RECORDING = f'rm -f '
 
 ONE_SEC = 1
@@ -123,7 +124,8 @@ KEYCODE_MEDIA_PAUSE = 'input keyevent KEYCODE_MEDIA_PAUSE'
 KEYCODE_MEDIA_PLAY = 'input keyevent KEYCODE_MEDIA_PLAY'
 KEYCODE_MEDIA_STOP = 'input keyevent KEYCODE_MEDIA_STOP'
 KEYCODE_WAKEUP = 'input keyevent KEYCODE_WAKEUP'
-DUMPSYS_POWER= 'dumpsys power|grep mWakefulness'
+DUMPSYS_POWER = 'dumpsys power|grep mWakefulness'
+DISMISS_KEYGUARD = 'wm dismiss-keyguard'
 
 # YouTube Media
 YOUTUBE_MUSIC_PACKAGE = 'com.google.android.apps.youtube.music'
@@ -132,7 +134,7 @@ STOP_YOUTUBE_MEDIA_SHELL = 'am force-stop ' + YOUTUBE_MUSIC_PACKAGE
 GET_MEDIA_DUMPSYS_METADATA = 'dumpsys media_session'
 GET_DUMPSYS_METADATA = 'dumpsys bluetooth_manager'
 SONG_METADATA_PATTERN = r"description=.[^\n]+"
-DEFAULT_YOUTUBE_MUSIC_PLAYLIST = 'am start -a android.intent.action.VIEW -d https://music.youtube.com/watch?v=nkBJzfHpq_A'
+DEFAULT_YOUTUBE_MUSIC_PLAYLIST = 'am start -a android.intent.action.VIEW -d https://music.youtube.com/watch?v=dJqxQzxLbHM'
 BLUETOOTH_AUDIO_APP = "Bluetooth Audio"
 YOUTUBE_MUSIC_APP = "YouTube Music"
 BLUETOOTH_PLAYER = "Bluetooth Player"

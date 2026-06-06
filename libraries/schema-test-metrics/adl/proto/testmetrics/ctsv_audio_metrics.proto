@@ -1,0 +1,881 @@
+//
+// Copyright (C) 2026 The Android Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//
+
+// LINT: LEGACY_NAMES
+edition = "2024";
+
+package android.testmetrics.adl.proto;
+
+import "adl/proto/annotations/field_annotation.proto";
+
+option features.enforce_naming_style = STYLE_LEGACY;
+option features.utf8_validation = NONE;
+option java_package = "com.google.android.testmetrics.adl.proto";
+option java_outer_classname = "CtsVerifierAudioTestCasesProto";
+
+// Test metrics collected from CTS-Verifier gts module.
+// Next Id: 41
+message CtsVerifierAudioTestCases {
+  // Status of a test or a sub-test.
+  // Next Id: 7
+  enum TestStatus {
+    // Unspecified status.
+    TEST_STATUS_UNSPECIFIED = 0;
+
+    // The test passed.
+    TEST_STATUS_PASSED = 1;
+
+    // The test failed.
+    TEST_STATUS_FAILED = 2;
+
+    // The test was skipped.
+    TEST_STATUS_SKIPPED = 3;
+
+    // The test was not run.
+    TEST_STATUS_NOT_RUN = 4;
+
+    // Deprecated. Use SkipReason instead.
+    // The test was skipped because the device does not meet the requirements
+    // (e.g., not handheld, lacks peripheral support, or is an emulator).
+    TEST_STATUS_SKIPPED_UNSUPPORTED_DEVICE = 5 [deprecated = true];
+
+    // Indicates that the test encountered a failure, but the failure is ignored
+    // because the test requirement is not yet strictly mandated.
+    // This acts as a "soft fail" — it allows the test to pass
+    // (aligning with FAILED_NOT_YET_MANDATED in ITS or ASSUMPTION_FAILURE in
+    // CTS), while still recording the failure details for future tracking.
+    TEST_STATUS_PASSED_ON_COMPLETION = 6;
+  }
+
+  // Common information across all test types.
+  // Next Id: 7
+  message AudioTestInfo {
+    // Reason for skipping a test.
+    // Next Id: 15
+    enum SkipReason {
+      HDMI_UNSUPPORTED = 0;
+      PRO_AUDIO_UNSUPPORTED = 1;
+      DEVICE_NOT_HANDHELD = 2;
+      DEVICE_IS_EMULATOR = 3;
+      BELOW_REQUIRED_MPC = 4;
+      LOW_LATENCY_AUDIO_UNSUPPORTED = 5;
+      MIDI_UNSUPPORTED = 6;
+      USB_HOST_UNSUPPORTED = 7;
+      USB_PERIPHERAL_UNSUPPORTED = 8;
+      AEC_UNSUPPORTED = 9;
+      MMAP_OFFLOAD_UNSUPPORTED = 10;
+      MULTICHANNEL_UNSUPPORTED = 11;
+      HEAD_TRACKING_UNSUPPORTED = 12;
+      ANALOG_HEADSET_UNSUPPORTED = 13;
+      MICROPHONE_UNSUPPORTED = 14;
+    }
+
+    // The test harness used to execute the test.
+    // Next Id: 3
+    enum AudioTestHarness {
+      UNSPECIFIED = 0;
+      MANUAL = 1;
+      AUDIO_RTS_RIG_V1 = 2;
+    }
+
+    // Name of the test.
+    string test_name = 1;
+    // Display mode of the device. (folded or unfolded)
+    string display_mode = 2;
+
+    // The test harness used to execute the test.
+    AudioTestHarness test_harness = 3;
+
+    // Status of the test.
+    TestStatus test_status = 4;
+
+    // If the test was skipped, this field indicates the reason.
+    // Optional since not all tests are skipped.
+    SkipReason skip_reason = 5 [(optional_field) = true];
+
+    // Custom string details about the test status, such as the reason for
+    // failure or additional information about the test results.
+    string test_detail = 6 [(optional_field) = true];
+  }
+
+  // Next Id: 40
+  message AudioMetricsRecord {
+    AudioTestInfo test_info = 1;
+
+    oneof metrics_record {
+      // format [repeated | optional] proto-buf-name json-section-name = id
+      AudioLoopbackLatencyActivity audio_loopback_latency_activity = 2 [
+        (cdd) = "5.10/C-1-2",
+        (cdd) = "5.10/C-1-5",
+        (cdd) = "5.6/H-1-2",
+        (cdd) = "5.6/H-1-3"
+      ];
+      ProAudioActivity pro_audio_activity = 3
+          [(cdd) = "5.10/C-1-1", (cdd) = "5.10/C-1-3", (cdd) = "5.10/C-1-4"];
+      AnalogHeadsetAudioActivity analog_headset_activity = 4 [
+        (cdd) = "7.8.2.1/C-1-1",
+        (cdd) = "7.8.2.1/C-1-2",
+        (cdd) = "7.8.2.1/C-1-3",
+        (cdd) = "7.8.2.1/C-1-4",
+        (cdd) = "7.8.2.1/C-2-1"
+      ];
+      AECActivity aec_activity = 5;
+      InColdLatency in_coldlatency_activity = 6 [(cdd) = "5.6/C-3-2"];
+      OutColdLatency out_coldlatency_activity = 7 [(cdd) = "5.6/C-1-2"];
+      InDeviceNotifications input_device_notifications = 8;
+      OutDeviceNotifications output_device_notifications = 9;
+      TapToToneLatency tap_to_tone_latency = 10 [(cdd) = "5.6/H-1-1"];
+      ImmersiveAudioLatency immersive_audio_latency = 11;
+      AudioFrequencyLine audio_frequency_line = 12;
+      AudioFrequencyMic audio_frequency_mic = 13;
+      AudioFrequencySpeaker audio_frequency_speaker = 14;
+      AudioFrequencyUnprocessed audio_frequency_unprocessed = 15 [
+        (cdd) = "5.11/C-1-1",
+        (cdd) = "5.11/C-1-2",
+        (cdd) = "5.11/C-1-3",
+        (cdd) = "5.11/C-1-4",
+        (cdd) = "5.11/C-1-5"
+      ];
+      AudioFrequencyVoiceRecognition audio_frequency_voice_recognition = 16;
+      DataPathList data_paths_analog = 17;
+      DataPathList data_paths_speaker_mic = 18;
+      DataPathList data_paths_usb_headset = 19;
+      DataPathList data_paths_usb_interface = 20;
+      AudioDescriptorsActivity audio_descriptors_activity = 21;
+      AudioWorkloadTest audio_workload_test = 22 [(cdd) = "5.6/H-3-1"];
+      AudioInputDeviceNotificationsTest audio_input_device_notifications_test =
+          23;
+      AudioOutputDeviceNotificationsTest
+          audio_output_device_notifications_test = 24;
+      AudioInputDeviceRoutingNotificationsTest
+          audio_input_device_routing_notifications_test = 25;
+      AudioOutputDeviceRoutingNotificationsTest
+          audio_output_device_routing_notifications_test = 26;
+      UsbMidiAudioTest usb_midi_audio_test = 27 [
+        (cdd) = "5.9/C-1-2",
+        (cdd) = "5.9/C-1-3",
+        (cdd) = "7.8.2/C-1-1",
+        (cdd) = "7.8.2/C-1-2"
+      ];
+      UsbAudioPeripheralNotificationsActivity
+          usb_audio_peripheral_notifications_activity = 28 [
+            (cdd) = "7.8.2.2/H-2-1",
+            (cdd) = "7.8.2.2/H-3-1",
+            (cdd) = "7.8.2.2/H-4-2",
+            (cdd) = "7.8.2.2/H-4-3",
+            (cdd) = "7.8.2.2/H-4-4",
+            (cdd) = "7.8.2.2/H-4-5"
+          ];
+      AudioDisconnectActivity audio_disconnect_activity = 29;
+      AudioMultiChannelMixdown audio_multi_channel_mixdown = 30;
+      AudioPreferredMixerAttributes audio_preferred_mixer_attributes = 31;
+      RingerModeActivity ringer_mode_activity = 32;
+      MidiActivity midi_java = 33 [(cdd) = "5.9/C-1-4", (cdd) = "5.9/C-1-2"];
+      MidiActivity midi_native = 34 [(cdd) = "5.9/C-1-3", (cdd) = "5.9/C-1-2"];
+      HiFiUltrasoundTest hifi_ultrasound_test = 35;
+      HiFiUltrasoundSpeakerTest hifi_ultrasound_speaker_test = 36
+          [(cdd) = "7.8.3/C-1-1", (cdd) = "7.8.3/C-1-2", (cdd) = "7.8.3/C-2-1"];
+      UsbAudioPeripheralButtons usb_audio_peripheral_buttons = 37;
+      AudioCommunicationLatencyActivity audio_communication_latency_activity =
+          38;
+      PlaybackParamsActivity playback_params_activity = 39 [(cdd) = "5.5.5"];
+    }
+  }
+
+  // Wrapper message to ensure the report log stream root is a JSON Object.
+  // Next Id: 2
+  message AudioMetricsReport {
+    repeated AudioMetricsRecord audio_metrics_records = 1;
+  }
+
+  // Next Id: 32
+  message AudioLoopbackLatencyActivity {
+    float latency = 1;  // in milliseconds
+    float confidence = 2;
+    int32 sample_rate = 3;
+    bool is_low_latency = 4;  // for output stream
+    bool is_peripheral_attached = 5 [deprecated = true];
+
+    bool is_pro_audio = 6;
+    int32 test_peripheral = 7 [deprecated = true];
+
+    string input_peripheral = 8 [deprecated = true];
+
+    string output_peripheral = 9 [deprecated = true];
+
+    int32 level = 10;
+    int32 buffer_size_in_frames = 11 [deprecated = true];
+
+    bool supports_mmap = 12;
+    bool supports_mmap_exclusive = 13;
+    float mean_absolute_deviation = 14;
+    int32 route_index = 15;
+    string test_peripheral_name = 16;
+    bool has_24_bit_hardware_support = 17;
+    float timestamp_latency = 18;  // in milliseconds
+    repeated AudioLoopbackLatencyActivityPath paths = 19;
+    int32 hardware_format = 20;  // aaudio_format_t
+    int32 version_code = 21;
+
+    // New fields added in ag/30290705
+    int32 product_first_api_level = 22;
+    int32 board_first_api_level = 23;
+    bool overall_pass = 24;
+    bool input_is_low_latency = 25;
+    int32 output_burst_frames = 26;
+    int32 input_burst_frames = 27;
+    int32 output_capacity_frames = 28;
+    int32 input_capacity_frames = 29;
+    bool output_is_mmap_stream = 30;
+    bool input_is_mmap_stream = 31;
+  }
+
+  // Next Id: 18
+  message AudioLoopbackLatencyActivityPath {
+    float latency = 1;  // in milliseconds
+    float confidence = 2;
+    int32 sample_rate = 3;
+    bool is_low_latency = 4;  // for output stream
+    float mean_absolute_deviation = 5;
+    int32 route_index = 6;
+    string test_peripheral_name = 7;
+    bool has_24_bit_hardware_support = 8;
+    float timestamp_latency = 9;  // in milliseconds
+    int32 hardware_format = 10;
+
+    // New fields added in ag/30290705
+    bool input_is_low_latency = 11;
+    int32 output_burst_frames = 12;
+    int32 input_burst_frames = 13;
+    int32 output_capacity_frames = 14;
+    int32 input_capacity_frames = 15;
+    bool output_is_mmap_stream = 16;
+    bool input_is_mmap_stream = 17;
+  }
+
+  // Next Id: 7
+  message ProAudioActivity {
+    bool claims_pro_audio = 1;
+    bool claims_low_latency_audio = 2;
+    bool claims_midi = 3;
+    bool claims_usb_host = 4;
+    bool claims_usb_peripheral = 5;
+    bool claims_hdmi = 6 [deprecated = true];
+  }
+
+  // Next Id: 8
+  message AnalogHeadsetAudioActivity {
+    int32 headset_connected = 1;
+    int32 intent_received_state = 2;
+    int32 has_headset_port = 3;
+    int32 claims_headset_port = 4;
+    int32 keycode_volume_up = 5;
+    int32 keycode_headset_hook = 6;
+    int32 keycode_volume_down = 7;
+  }
+
+  // Next Id: 10
+  message AECActivity {
+    bool aec_mandatory = 1;
+    float max_with_aec = 2;
+    float max_without_aec = 3;
+    bool result = 4;              // true if passed
+    bool aec_supported = 5;       // true if device supports AEC effect
+    int32 result_code = 6;        // 0=OK, 1=FAILED, >=2 for test issues
+    bool ns_supported = 7;        // true if device supports NS effect
+    bool ns_enabled_default = 8;  // true if NS effect is enabled by default
+    bool ns_enabled_after = 9;    // true if NS effect is enabled after test
+  }
+
+  // Next Id: 5
+  message InColdLatency {
+    int32 audio_api = 1;
+    float open_ms = 2;
+    float start_ms = 3;
+    float latency_ms = 4;
+  }
+
+  // Next Id: 5
+  message OutColdLatency {
+    int32 audio_api = 1;
+    float open_ms = 2;
+    float start_ms = 3;
+    float latency_ms = 4;
+  }
+
+  // Next Id: 3
+  message InDeviceNotifications {
+    string connect_device = 1;
+    int32 wired_port_supported = 2;
+  }
+
+  // Next Id: 3
+  message OutDeviceNotifications {
+    string connect_device = 1;
+    int32 wired_port_supported = 2;
+  }
+
+  // Next Id: 17
+  message TapToToneLatency {
+    float latency_min_0 = 1;
+    float latency_max_0 = 2;
+    float latency_ave_0 = 3;
+    float latency_mean_absolute_deviation_0 = 10;
+    float latency_threshold_0 = 13;
+    int32 latency_num_measurements_0 = 4;
+    int32 num_average_filter_used_0 = 15;
+    float latency_min_1 = 5;
+    float latency_max_1 = 6;
+    float latency_ave_1 = 7;
+    float latency_mean_absolute_deviation_1 = 11;
+    float latency_threshold_1 = 14;
+    int32 latency_num_measurements_1 = 8;
+    int32 num_average_filter_used_1 = 16;
+    int32 version_code = 9;
+    // Deprecated. Use TestInfo.test_status instead.
+    TestStatus status = 12 [deprecated = true];
+  }
+
+  // Deprecated. Use DataPath instead since it is not a repeated field.
+  // Next Id: 17
+  message DataPaths {
+    int32 test_api = 1;
+    int32 test_step = 2;
+    string test_description = 3;
+    string out_device_name = 4;
+    int32 out_device_type = 5;
+    int32 out_device_rate = 6;
+    int32 out_device_chans = 7;
+    string in_device_name = 8;
+    int32 in_device_type = 9;
+    int32 in_device_rate = 10;
+    int32 in_device_chans = 11;
+    int32 in_preset = 12;
+    float magnitude = 13;
+    float max_magnitude = 14;
+    float phase = 15;
+    float phase_jitter = 16;
+  }
+
+  // Next Id: 19
+  message DataPath {
+    int32 test_api = 1;
+    int32 test_step = 2;
+    string test_description = 3;
+    string out_device_name = 4;
+    int32 out_device_type = 5;
+    int32 out_device_rate = 6;
+    int32 out_device_chans = 7;
+    string in_device_name = 8;
+    int32 in_device_type = 9;
+    int32 in_device_rate = 10;
+    int32 in_device_chans = 11;
+    int32 in_preset = 12;
+    float magnitude = 13;
+    float max_magnitude = 14;
+    float phase = 15;
+    float phase_jitter = 16;
+    float criteria_magnitude = 17;
+    float criteria_jitter = 18;
+  }
+
+  // Next Id: 3
+  message DataPathList {
+    repeated DataPath data_paths = 1 [(optional_field) = true];
+
+    // Deprecated. Use TestInfo.test_status instead.
+    TestStatus status = 2 [deprecated = true];
+  }
+
+  // Next Id: 9
+  message ImmersiveAudioLatency {
+    // This is not a security problem because the version is for a test harness
+    // used by OEMs and not by end users. OEMs have agreed to share this info.
+    int32 version_code = 1;
+
+    // true if device declares feature_spatial_audio_headtracking_low_latency
+    bool feature_low_latency = 2;
+    int32 result = 3;   // 1 = test passed, 0 = untested, <0 = error
+    float latency = 4;  // measured, in milliseconds
+    float reliability = 5;
+    int32 passing_latency = 6;      // maximum allowed
+    int32 passing_reliability = 7;  // minimum allowed
+    int32 passing_range = 8;
+  }
+
+  // Next Id: 4
+  message FrequencyBand {
+    float level = 1;
+    int32 points_in_bound = 2;
+    int32 points_total = 3;
+  }
+
+  message AudioBandSpecs {
+    int32 freq_start = 1;
+    int32 freq_stop = 2;
+    int32 ripple_start_top = 3;
+    int32 ripple_start_bottom = 4;
+    int32 ripple_stop_top = 5;
+    int32 ripple_stop_bottom = 6;
+    float offset = 7;
+  }
+
+  // Next Id: 3
+  message FrequencyPath {
+    repeated FrequencyBand bands = 1;
+    repeated float magnitude_spectrum_log = 2;
+  }
+
+  // Next Id: 5
+  message AudioFrequencyLine {
+    bool user_reported_headset_port = 1;
+    FrequencyPath left = 2;
+    FrequencyPath right = 3;
+    repeated AudioBandSpecs band_specs = 4;
+  }
+
+  // Next Id: 7
+  message AudioFrequencyMic {
+    bool user_reported_ref_mic = 1;
+    FrequencyPath built_in_noise = 2;
+    FrequencyPath usb_background = 3;
+    FrequencyPath usb_noise = 4;
+    repeated AudioBandSpecs band_specs = 5;
+    repeated AudioBandSpecs base_band_specs = 6;
+  }
+
+  // Next Id: 7
+  message AudioFrequencySpeaker {
+    bool user_reported_ref_mic = 1;
+    FrequencyPath base = 2;
+    FrequencyPath left = 3;
+    FrequencyPath right = 4;
+    repeated AudioBandSpecs band_specs = 5;
+    repeated AudioBandSpecs base_band_specs = 6;
+  }
+
+  // Next Id: 9
+  message AudioFrequencyUnprocessed {
+    bool user_reported_ref_mic = 1;
+    FrequencyPath tone_response = 2;
+    FrequencyPath mic_response = 3;
+    FrequencyPath background_response = 4;
+    bool supports_unprocessed = 5;
+    repeated AudioBandSpecs mic_response_band_specs = 6;
+    repeated AudioBandSpecs tone_response_band_specs = 7;
+    repeated AudioBandSpecs background_response_band_specs = 8;
+  }
+
+  // Next Id: 8
+  message AudioFrequencyVoiceRecognition {
+    bool user_reported_ref_mic = 1;
+    FrequencyPath tone_response = 2;
+    FrequencyPath mic_response = 3;
+    FrequencyPath background_response = 4;
+    repeated AudioBandSpecs band_specs_tone = 5;
+    repeated AudioBandSpecs band_specs_mic = 6;
+    repeated AudioBandSpecs band_specs_back = 7;
+  }
+
+  // Next Id: 4
+  message AudioDescriptorsActivity {
+    bool claims_hdmi = 1;
+    string audio_hal_version = 2;
+
+    string audio_descriptor = 3;
+  }
+
+  // Next Id: 20
+  message AudioWorkloadTest {
+    int32 target_duration_ms = 1;
+    int32 num_bursts = 2;
+    int32 num_voices = 3;
+    int32 alternate_num_voices = 4;
+    int32 alternating_period_ms = 5;
+    bool enable_adpf = 6;
+    bool enable_adpf_workload_increase = 7;
+    bool hear_workload = 8;
+    int32 cpu_affinity_mask = 9;
+    int32 xrun_count_threshold = 10;
+    int32 media_performance_class = 11;
+    int32 final_xrun_count = 12;
+    int32 test_duration_ms = 13;
+    int32 alternate_num_voices_threshold = 14;
+    int32 alternate_num_voices_increment = 15;
+    int32 default_alternate_num_voices = 16;
+    int32 best_alternate_num_voices = 17;
+    int32 best_final_xrun_count = 18;
+    int32 best_test_duration_ms = 19;
+  }
+
+  // Next Id: 5
+  message AudioInputDeviceNotificationsTest {
+    bool wired_port_supported = 1;
+    string connected_peripheral = 2;
+    bool notification_received_for_connect = 3;
+    bool notification_received_for_disconnect = 4;
+  }
+
+  // Next Id: 4
+  message AudioInputDeviceRoutingNotificationsTest {
+    bool wired_port_supported = 1;
+    string routing_connected_peripheral = 2;
+    bool routing_notification_received = 3;
+  }
+
+  // Next Id: 5
+  message AudioOutputDeviceNotificationsTest {
+    bool wired_port_supported = 1;
+    string connected_peripheral = 2;
+    bool notification_received_for_connect = 3;
+    bool notification_received_for_disconnect = 4;
+  }
+
+  // Next Id: 4
+  message AudioOutputDeviceRoutingNotificationsTest {
+    bool wired_port_supported = 1;
+    string routing_connected_peripheral = 2;
+    bool routing_notification_received = 3;
+  }
+
+  // Next Id: 8
+  message UsbMidiAudioTest {
+    bool has_midi = 1;
+    bool claims_host_mode = 2;
+    bool has_audio_finished_playing = 3;
+    string usb_midi_loopback_input = 4;
+    string usb_midi_loopback_output = 5;
+    string usb_audio_playback_peripheral = 6;
+    string usb_audio_playback_peripheral_profile = 7 [deprecated = true];
+  }
+
+  // Next Id: 5
+  message UsbAudioPeripheralNotificationsActivity {
+    bool headset_in_received = 1;
+    bool headset_out_received = 2;
+    bool device_in_received = 3;
+    bool device_out_received = 4;
+  }
+
+  // Next Id: 9
+  message AudioDisconnectTest {
+    string config_name = 1;
+    string start_result = 2;
+    string insert_plug_result = 3;
+    string insert_stream_disconnect_result = 4;
+    string insert_stream_oboe_disconnect_result = 5;
+    string removal_plug_result = 6;
+    string removal_stream_disconnect_result = 7;
+    string removal_stream_oboe_disconnect_result = 8;
+  }
+
+  // Next Id: 2
+  message AudioDisconnectActivity {
+    repeated AudioDisconnectTest test_configurations = 1
+        [(optional_field) =
+             true]; /* optional since it is not always collected */
+  }
+
+  // Next Id: 10
+  message AudioMixdownTestPhase {
+    int32 phase_index = 1;
+    string description = 2;
+    int32 output_mask = 3;
+    int32 output_channel = 4;
+    bool pass_test = 5;
+    float left_magnitude = 6;
+    float right_magnitude = 7;
+    float left_jitter = 8;
+    float right_jitter = 9;
+  }
+
+  // Next Id: 15
+  message AudioMultiChannelMixdown {
+    repeated AudioMixdownTestPhase test_phases = 1
+        [(optional_field) =
+             true]; /* optional since it is not always collected */
+
+    bool speakermic_run = 2;
+    bool analogjack_run = 3;
+    bool usbinterface_run = 4;
+    bool usbheadset_run = 5;
+  }
+
+  // Next Id: 5
+  message UsbDeviceInfo {
+    string device_name = 1;
+    int32 device_id = 2;
+    bool is_sink = 3;
+    bool is_source = 4;
+  }
+
+  // Next Id: 11
+  message AudioPreferredMixerAttributes {
+    string failure_message = 1
+        [(optional_field) =
+             true]; /* optional since it is not always collected */
+
+    string failing_device_name = 2
+        [(optional_field) =
+             true]; /* optional since it is not always collected */
+
+    int32 failing_device_id = 3
+        [(optional_field) =
+             true]; /* optional since it is not always collected */
+
+    bool usb_device_detected = 4;
+    int32 num_usb_devices = 5;
+    repeated UsbDeviceInfo usb_devices_info = 6
+        [(optional_field) =
+             true]; /* optional since it is not always collected */
+  }
+
+  // Next Id: 9
+  message RingerModeActivity {
+    bool has_vibrator = 1;
+    bool use_fixed_volume = 2;
+    bool is_television = 3;
+    bool is_single_volume = 4;
+    bool is_watch = 5;
+    bool skip_ringer_tests = 6;
+    bool skip_touch_sound_tests = 7;
+    bool is_music_playing_before_test = 8;
+  }
+
+  // Next Id: 5
+  message MidiStream {
+    string device_type = 1;
+    string test_status = 2;
+    string input_name = 3;
+    string output_name = 4;
+  }
+
+  // Next Id: 3
+  message MidiActivity {
+    bool has_midi = 1;
+    repeated MidiStream streams = 2;  // optional: not always collected
+  }
+
+  // Next Id: 9
+  message HiFiUltrasoundTest {
+    bool mic_support = 1;
+    bool speaker_support = 2;
+    double record_threshold = 3;
+    repeated double record_db_values = 4;
+    repeated double record_noise_db_values = 5;
+    int32 test_result = 6;
+    double recording_silence_threshold = 7;
+    int32 recording_sample_rate = 8;
+  }
+
+  // Next Id: 8
+  message HiFiUltrasoundSpeakerTest {
+    bool mic_support = 1;
+    bool speaker_support = 2;
+    string audio_track_stream_type = 3;
+    int32 audio_track_sample_rate = 4;
+    string audio_track_channel_config = 5;
+    string audio_track_audio_format = 6;
+    int32 audio_track_buffer_size = 7;
+  }
+
+  // Next Id: 6
+  message UsbAudioPeripheralButtons {
+    bool claims_host_mode = 1;
+    bool button_play_pause = 2;
+    bool button_volume_up = 3;
+    bool button_volume_down = 4;
+    string device_name = 5;
+  }
+
+  // Next Id: 10
+  message CommunicationDeviceLatencyResult {
+    string device_name = 1;
+
+    // Corresponds to android.media.AudioDeviceInfo.TYPE_*
+    int32 device_type = 2;
+    int32 num_test_runs = 3;
+    // Deprecated. Use TestInfo.test_status instead.
+    TestStatus test_status = 4 [deprecated = true];
+
+    // The following latency metrics are only logged when test_status is
+    // PASSED or FAILED.
+    float latency_average_ms = 5 [(optional_field) = true];
+
+    float latency_min_ms = 6 [(optional_field) = true];
+
+    float latency_max_ms = 7 [(optional_field) = true];
+
+    float latency_std_dev_ms = 8 [(optional_field) = true];
+
+    float latency_average_ms_threshold = 9 [(optional_field) = true];
+  }
+
+  // Metrics collected from the CtsVerifier AudioCommunicationLatencyActivity.
+  // Next Id: 3
+  message AudioCommunicationLatencyActivity {
+    repeated CommunicationDeviceLatencyResult latency_results = 1;
+    // Deprecated. Use TestInfo.test_status instead.
+    TestStatus overall_status = 2 [deprecated = true];
+  }
+
+  // Metrics collected from the CtsVerifier AudioPlaybackParametersActivity.
+  // Next Id: 4
+  message PlaybackParamsActivity {
+    int32 result_code = 1;
+    float correlation = 2;
+    float correlation_offload = 3;
+  }
+
+  // ===========================================================================
+  // Deprecated fields (Old Format - Android 17 and earlier).
+  //
+  // Legacy reports stored each test activity as a single top-level field:
+  // {
+  //   "audio_loopback_latency_activity": { "latency": 14.78, ... },
+  //   "pro_audio_activity": { "claims_pro_audio": true, ... }
+  // }
+  // This prevented logging multiple runs (e.g., folded vs. unfolded states).
+  // For devices after Android 17, use audio_metrics_report instead.
+  // ===========================================================================
+  // format [repeated | optional] proto-buf-name json-section-name = id
+  AudioLoopbackLatencyActivity audio_loopback_latency_activity = 1 [
+    (cdd) = "5.10/C-1-2",
+    (cdd) = "5.10/C-1-5",
+    (cdd) = "5.6/H-1-2",
+    (cdd) = "5.6/H-1-3",
+    deprecated = true
+  ];
+  ProAudioActivity pro_audio_activity = 2 [
+    (cdd) = "5.10/C-1-1",
+    (cdd) = "5.10/C-1-3",
+    (cdd) = "5.10/C-1-4",
+    deprecated = true
+  ];
+  AnalogHeadsetAudioActivity analog_headset_activity = 3 [
+    (cdd) = "7.8.2.1/C-1-1",
+    (cdd) = "7.8.2.1/C-1-2",
+    (cdd) = "7.8.2.1/C-1-3",
+    (cdd) = "7.8.2.1/C-1-4",
+    (cdd) = "7.8.2.1/C-2-1",
+    deprecated = true
+  ];
+  AECActivity aec_activity = 4 [deprecated = true];
+  InColdLatency in_coldlatency_activity = 5
+      [(cdd) = "5.6/C-3-2", deprecated = true];
+  OutColdLatency out_coldlatency_activity = 6
+      [(cdd) = "5.6/C-1-2", deprecated = true];
+  InDeviceNotifications input_device_notifications = 7 [deprecated = true];
+  OutDeviceNotifications output_device_notifications = 8 [deprecated = true];
+  TapToToneLatency tap_to_tone_latency = 9
+      [(cdd) = "5.6/H-1-1", deprecated = true];
+
+  // Deprecated. Use data_paths_analog, data_paths_speaker_mic,
+  // data_paths_usb_headset, and data_paths_usb_interface instead.
+  DataPaths audio_datapaths = 10 [deprecated = true];
+
+  ImmersiveAudioLatency immersive_audio_latency = 11 [deprecated = true];
+  AudioFrequencyLine audio_frequency_line = 12 [deprecated = true];
+  AudioFrequencyMic audio_frequency_mic = 13 [deprecated = true];
+  AudioFrequencySpeaker audio_frequency_speaker = 14 [deprecated = true];
+  AudioFrequencyUnprocessed audio_frequency_unprocessed = 15 [
+    (cdd) = "5.11/C-1-1",
+    (cdd) = "5.11/C-1-2",
+    (cdd) = "5.11/C-1-3",
+    (cdd) = "5.11/C-1-4",
+    (cdd) = "5.11/C-1-5",
+    deprecated = true
+  ];
+  AudioFrequencyVoiceRecognition audio_frequency_voice_recognition = 16
+      [deprecated = true];
+  DataPathList data_paths_analog = 17 [deprecated = true];
+  DataPathList data_paths_speaker_mic = 18 [deprecated = true];
+  DataPathList data_paths_usb_headset = 19 [deprecated = true];
+  DataPathList data_paths_usb_interface = 20 [deprecated = true];
+  AudioDescriptorsActivity audio_descriptors_activity = 21 [deprecated = true];
+  AudioWorkloadTest audio_workload_test = 22
+      [(cdd) = "5.6/H-3-1", deprecated = true];
+  AudioInputDeviceNotificationsTest audio_input_device_notifications_test = 23
+      [deprecated = true];
+  AudioOutputDeviceNotificationsTest audio_output_device_notifications_test = 24
+      [deprecated = true];
+  AudioInputDeviceRoutingNotificationsTest
+      audio_input_device_routing_notifications_test = 25 [deprecated = true];
+  AudioOutputDeviceRoutingNotificationsTest
+      audio_output_device_routing_notifications_test = 26 [deprecated = true];
+  UsbMidiAudioTest usb_midi_audio_test = 27 [
+    (cdd) = "5.9/C-1-2",
+    (cdd) = "5.9/C-1-3",
+    (cdd) = "7.8.2/C-1-1",
+    (cdd) = "7.8.2/C-1-2",
+    deprecated = true
+  ];
+  UsbAudioPeripheralNotificationsActivity
+      usb_audio_peripheral_notifications_activity = 28 [
+        (cdd) = "7.8.2.2/H-2-1",
+        (cdd) = "7.8.2.2/H-3-1",
+        (cdd) = "7.8.2.2/H-4-2",
+        (cdd) = "7.8.2.2/H-4-3",
+        (cdd) = "7.8.2.2/H-4-4",
+        (cdd) = "7.8.2.2/H-4-5",
+        deprecated = true
+      ];
+  AudioDisconnectActivity audio_disconnect_activity = 29 [deprecated = true];
+  AudioMultiChannelMixdown audio_multi_channel_mixdown = 30 [deprecated = true];
+  AudioPreferredMixerAttributes audio_preferred_mixer_attributes = 31
+      [deprecated = true];
+  RingerModeActivity ringer_mode_activity = 32 [deprecated = true];
+  MidiActivity midi_java = 33
+      [(cdd) = "5.9/C-1-4", (cdd) = "5.9/C-1-2", deprecated = true];
+  MidiActivity midi_native = 34
+      [(cdd) = "5.9/C-1-3", (cdd) = "5.9/C-1-2", deprecated = true];
+  HiFiUltrasoundTest hifi_ultrasound_test = 35 [deprecated = true];
+  HiFiUltrasoundSpeakerTest hifi_ultrasound_speaker_test = 36 [
+    (cdd) = "7.8.3/C-1-1",
+    (cdd) = "7.8.3/C-1-2",
+    (cdd) = "7.8.3/C-2-1",
+    deprecated = true
+  ];
+  UsbAudioPeripheralButtons usb_audio_peripheral_buttons = 37
+      [deprecated = true];
+  AudioCommunicationLatencyActivity audio_communication_latency_activity = 38
+      [deprecated = true];
+  PlaybackParamsActivity playback_params_activity = 39
+      [(cdd) = "5.5.5", deprecated = true];
+
+  // ===========================================================================
+  // Unified array of all audio test metrics (After Android 17).
+  //
+  // Supports multiple executions across different device states (e.g., folded
+  // vs. unfolded) by pairing each metric record with standardized test
+  // test_info.
+  // {
+  //   "audio_metrics_report": {
+  //     "audio_metrics_records": [
+  //       {
+  //         "test_info": { "display_mode": "unfolded", ... },
+  //         "audio_loopback_latency_activity": { "latency": 14.78, ... }
+  //       },
+  //       {
+  //         "test_info": { "display_mode": "folded", ... },
+  //         "audio_loopback_latency_activity": { "latency": 18.12, ... }
+  //       }
+  //     ]
+  //   }
+  // }
+  // ===========================================================================
+  AudioMetricsReport audio_metrics_report = 40;
+}

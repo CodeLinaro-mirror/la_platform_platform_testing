@@ -101,6 +101,13 @@ public interface IAutoDialHelper extends IAppHelper, Scrollable {
     void deleteDialedNumber();
 
     /**
+     * Performs a scroll on the current pane.
+     *
+     * @param isDown true to scroll down, false to scroll up.
+     */
+    void performPaneScroll(boolean isDown);
+
+    /**
      * Setup expectations: The app is open and in Dialpad
      *
      * <p>This method is used to get the number entered on dialing screen.
@@ -394,6 +401,14 @@ public interface IAutoDialHelper extends IAppHelper, Scrollable {
      * <p>This method is used to check if Recents tab is present in dialer page
      */
     boolean verifyDialerRecentsTab();
+
+    /**
+     * Setup expectations: The dialer page is open
+     *
+     * <p>This method opens Recents tab on dialer page
+     */
+    void openDialerRecentsTab();
+
     /**
      * Setup expectations: The dialer page is open
      *

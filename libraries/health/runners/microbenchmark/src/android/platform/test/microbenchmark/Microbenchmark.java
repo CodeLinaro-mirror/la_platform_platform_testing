@@ -19,6 +19,7 @@ import static android.content.Context.BATTERY_SERVICE;
 import static android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY;
 import static android.os.BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER;
 
+import android.device.collectors.BaseMetricListener;
 import android.device.collectors.BaseMetricListener.IterationMetadata;
 import android.os.BatteryManager;
 import android.os.Bundle;
@@ -32,10 +33,14 @@ import android.util.Log;
 import androidx.annotation.VisibleForTesting;
 import androidx.test.InstrumentationRegistry;
 
+import org.junit.After;
+import org.junit.Before;
+import org.junit.ClassRule;
 import org.junit.Rule;
 import org.junit.internal.AssumptionViolatedException;
 import org.junit.internal.runners.model.EachTestNotifier;
 import org.junit.internal.runners.model.ReflectiveCallable;
+import org.junit.rules.MethodRule;
 import org.junit.rules.RunRules;
 import org.junit.rules.TestRule;
 import org.junit.runner.Description;
@@ -53,6 +58,7 @@ import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -127,6 +133,9 @@ public class Microbenchmark extends BlockJUnit4ClassRunner {
     @VisibleForTesting static final String DYNAMIC_OUTER_TEST_RULES_OPTION = "outer-test-rules";
     @VisibleForTesting static final String DYNAMIC_INNER_TEST_RULES_OPTION = "inner-test-rules";
 
+    @VisibleForTesting
+    static final String DYNAMIC_NO_METRIC_TEST_RULES_OPTION = "no-metric-test-rules";
+
     // Renames repeated test methods as <description><separator><iteration> (if set to true).
     public static final String RENAME_ITERATION_OPTION = "rename-iterations";
     @VisibleForTesting static final String ITERATION_SEP_OPTION = "iteration-separator";
@@ -146,9 +155,12 @@ public class Microbenchmark extends BlockJUnit4ClassRunner {
     private static final String ALIGN_WITH_CHARGE_COUNTER_OPTION = "align-with-charge-counter";
     private static final String COUNTER_DECREMENT_TIMEOUT_OPTION = "counter-decrement-timeout_ms";
 
+    private static final int INST_STATUS_IN_PROGRESS = 2;
+
     private final String mIterationSep;
     private final Bundle mArguments;
     private final boolean mRenameIterations;
+    private final boolean mAdditionalArtifactIteration;
     private final int mMinBatteryLevel;
     private final int mMaxBatteryDrain;
     private final int mCounterDecrementTimeoutMs;
@@ -173,6 +185,9 @@ public class Microbenchmark extends BlockJUnit4ClassRunner {
         mArguments = arguments;
         // Parse out additional options.
         mRenameIterations = Boolean.parseBoolean(arguments.getString(RENAME_ITERATION_OPTION));
+        String enabledStr =
+                arguments.getString(BaseMetricListener.ADDITIONAL_ARTIFACT_ITERATION_OPTION);
+        mAdditionalArtifactIteration = enabledStr != null && Boolean.parseBoolean(enabledStr);
         mIterationSep =
                 arguments.containsKey(ITERATION_SEP_OPTION)
                         ? arguments.getString(ITERATION_SEP_OPTION)
@@ -231,16 +246,72 @@ public class Microbenchmark extends BlockJUnit4ClassRunner {
      */
     @Override
     protected Statement methodInvoker(FrameworkMethod method, Object test) {
-        Statement start = super.methodInvoker(method, test);
+        final Statement baseStatement = super.methodInvoker(method, test);
+        Statement start =
+                new Statement() {
+                    @Override
+                    public void evaluate() throws Throwable {
+                        long startTime = SystemClock.uptimeMillis();
+                        try {
+                            baseStatement.evaluate();
+                        } finally {
+                            long duration = SystemClock.uptimeMillis() - startTime;
+                            Map<String, Long> metrics = new HashMap<>();
+                            String methodName = describeChild(method).getMethodName();
+                            if (methodName != null) {
+                                methodName = methodName.replace("$", "_");
+                            } else {
+                                methodName = method.getName();
+                            }
+                            metrics.put(
+                                    "cb_health_atTest_" + methodName + "_duration_ms", duration);
+                            collectTestRuleCounts(test, metrics);
+                            reportMetrics(metrics);
+                        }
+                    }
+                };
         // Wrap the multiple-iteration test method with trace points.
         start = getTracePointRule().apply(start, describeChild(method));
         // Invoke special @TightMethodRules that wrap @Test methods.
         List<TestRule> tightMethodRules =
                 getTestClass().getAnnotatedFieldValues(test, TightMethodRule.class, TestRule.class);
         for (TestRule tightMethodRule : tightMethodRules) {
-            start = tightMethodRule.apply(start, describeChild(method));
+            TestRule wrappedRule = new MetricTrackingRule(tightMethodRule, "atTightRule");
+            start = wrappedRule.apply(start, describeChild(method));
         }
         return start;
+    }
+
+    private void collectTestRuleCounts(Object test, Map<String, Long> counts) {
+        // Rules (TestRule)
+        List<TestRule> rules =
+                getTestClass().getAnnotatedFieldValues(test, Rule.class, TestRule.class);
+        rules.addAll(getTestClass().getAnnotatedMethodValues(test, Rule.class, TestRule.class));
+        for (TestRule rule : rules) {
+            String name = "rule_" + rule.getClass().getSimpleName() + "_count";
+            counts.put(name, counts.getOrDefault(name, 0L) + 1L);
+        }
+
+        // Rules (MethodRule)
+        List<MethodRule> methodRules =
+                getTestClass().getAnnotatedFieldValues(test, Rule.class, MethodRule.class);
+        methodRules.addAll(
+                getTestClass().getAnnotatedMethodValues(test, Rule.class, MethodRule.class));
+        for (MethodRule rule : methodRules) {
+            String name = "rule_" + rule.getClass().getSimpleName() + "_count";
+            counts.put(name, counts.getOrDefault(name, 0L) + 1L);
+        }
+
+        // TightMethodRules
+        List<TestRule> tightRules =
+                getTestClass().getAnnotatedFieldValues(test, TightMethodRule.class, TestRule.class);
+        tightRules.addAll(
+                getTestClass()
+                        .getAnnotatedMethodValues(test, TightMethodRule.class, TestRule.class));
+        for (TestRule rule : tightRules) {
+            String name = "tight_rule_" + rule.getClass().getSimpleName() + "_count";
+            counts.put(name, counts.getOrDefault(name, 0L) + 1L);
+        }
     }
 
     @VisibleForTesting
@@ -253,7 +324,21 @@ public class Microbenchmark extends BlockJUnit4ClassRunner {
      */
     @Override
     protected List<FrameworkMethod> getChildren() {
-       return new Iterate<FrameworkMethod>().apply(mArguments, super.getChildren());
+        return new Iterate<FrameworkMethod>()
+                .apply(getArgumentsWithAdditionalIteration(), super.getChildren());
+    }
+
+    private Bundle getArgumentsWithAdditionalIteration() {
+        Bundle iteratedArgs = new Bundle(mArguments);
+        // If additional artifact iteration is enabled, we want to run one extra
+        // iteration. We increment the "iterations" argument by 1 so that the Iterate
+        // helper duplicates the methods correctly. We only do this if "iterations"
+        // is explicitly set to avoid setting a default if it wasn't provided.
+        if (mAdditionalArtifactIteration && mArguments.containsKey("iterations")) {
+            int iterations = Integer.parseInt(mArguments.getString("iterations"));
+            iteratedArgs.putString("iterations", String.valueOf(iterations + 1));
+        }
+        return iteratedArgs;
     }
 
     /**
@@ -286,9 +371,6 @@ public class Microbenchmark extends BlockJUnit4ClassRunner {
      * A temporary annotation that acts like the {@code @Before} but is excluded from metric
      * collection.
      *
-     * <p>This should be removed as soon as possible. Do not use this unless explicitly instructed
-     * to do so. You'll regret it!
-     *
      * <p>Note that all {@code TestOption}s must be instantiated as {@code @ClassRule}s to work
      * inside these annotations.
      */
@@ -319,20 +401,21 @@ public class Microbenchmark extends BlockJUnit4ClassRunner {
     @Override
     protected Description describeChild(FrameworkMethod method) {
         Description original = super.describeChild(method);
-        if (!mRenameIterations) {
-            return original;
-        }
+        boolean isAdditional = isCurrentIterationAdditional(method);
 
         final int iteration = mIterations.getOrDefault(original, 0);
         final List<Annotation> annotations = new ArrayList<>(original.getAnnotations());
-        annotations.add(new IterationMetadata(iteration));
+        annotations.add(new IterationMetadata(iteration, isAdditional));
+
+        String methodName = original.getMethodName();
+        if (mRenameIterations) {
+            String suffix = isAdditional ? "additional" : String.valueOf(iteration);
+            methodName = String.join(mIterationSep, methodName, suffix);
+        }
 
         return Description.createTestDescription(
                 original.getTestClass(),
-                String.join(
-                        mIterationSep,
-                        original.getMethodName(),
-                        String.valueOf(iteration)),
+                methodName,
                 annotations.toArray(Annotation[]::new));
     }
 
@@ -344,6 +427,12 @@ public class Microbenchmark extends BlockJUnit4ClassRunner {
         testRules.add(new DynamicRuleChain(DYNAMIC_INNER_TEST_RULES_OPTION, mArguments));
         testRules.addAll(getTestRules(target));
         testRules.add(new DynamicRuleChain(DYNAMIC_OUTER_TEST_RULES_OPTION, mArguments));
+
+        List<TestRule> metricTrackingTestRules = new ArrayList<>();
+        for (TestRule rule : testRules) {
+            metricTrackingTestRules.add(new MetricTrackingRule(rule, "atRule"));
+        }
+
         // Apply legacy MethodRules, if they don't overlap with TestRules.
         for (org.junit.rules.MethodRule each : rules(target)) {
             if (!testRules.contains(each)) {
@@ -351,7 +440,7 @@ public class Microbenchmark extends BlockJUnit4ClassRunner {
             }
         }
         // Apply modern, method-level TestRules in outer statements.
-        result = new RunRules(result, testRules, describeChild(method));
+        result = new RunRules(result, metricTrackingTestRules, describeChild(method));
         return result;
     }
 
@@ -364,6 +453,7 @@ public class Microbenchmark extends BlockJUnit4ClassRunner {
         final List<TestRule> result = new ArrayList<>();
         final MemberValueConsumer<TestRule> collector = (member, value) -> result.add(value);
 
+        result.add(new DynamicRuleChain(DYNAMIC_NO_METRIC_TEST_RULES_OPTION, mArguments));
         getTestClass().collectAnnotatedMethodValues(target, NoMetricRule.class, TestRule.class,
                 collector);
         getTestClass().collectAnnotatedFieldValues(target, NoMetricRule.class, TestRule.class,
@@ -381,7 +471,13 @@ public class Microbenchmark extends BlockJUnit4ClassRunner {
         classRules.add(new DynamicRuleChain(DYNAMIC_INNER_CLASS_RULES_OPTION, mArguments));
         classRules.addAll(super.classRules());
         classRules.add(new DynamicRuleChain(DYNAMIC_OUTER_CLASS_RULES_OPTION, mArguments));
-        return classRules;
+
+        List<TestRule> metricTrackingClassRules = new ArrayList<>();
+        for (TestRule rule : classRules) {
+            metricTrackingClassRules.add(new MetricTrackingRule(rule, "atClassRule"));
+        }
+
+        return metricTrackingClassRules;
     }
 
     /**
@@ -399,12 +495,7 @@ public class Microbenchmark extends BlockJUnit4ClassRunner {
             throw new TerminateEarlyException("the battery drain is above the threshold.");
         }
 
-        // Update the number of iterations this method has been run.
-        if (mRenameIterations) {
-            Description original = super.describeChild(method);
-            mIterations.computeIfPresent(original, (k, v) -> v + 1);
-            mIterations.computeIfAbsent(original, k -> 1);
-        }
+        updateIterations(method);
 
         Description description = describeChild(method);
         if (isIgnored(method)) {
@@ -422,12 +513,17 @@ public class Microbenchmark extends BlockJUnit4ClassRunner {
                                 return createTest();
                             }
                         }.run();
+            } catch (AssumptionViolatedException e) {
+                eachNotifier.fireTestStarted();
+                eachNotifier.addFailedAssumption(e);
+                eachNotifier.fireTestFinished();
+                return;
             } catch (Throwable e) {
                 eachNotifier.fireTestStarted();
                 eachNotifier.addFailure(e);
                 eachNotifier.fireTestFinished();
                 if (mTerminateOnTestFailure) {
-                    throw new TerminateEarlyException("test failed.");
+                    throw new TerminateEarlyException("test creation failed.");
                 }
                 return;
             }
@@ -460,16 +556,94 @@ public class Microbenchmark extends BlockJUnit4ClassRunner {
         }
     }
 
+    /**
+     * Handles class-level @Before/@Afters or rules failures.
+     *
+     * <p>To ensure a test output that looks correctly to TF, we need to properly notify 'notifier'
+     * repeatedly about all test methods.
+     */
+    @Override
+    protected Statement classBlock(RunNotifier notifier) {
+        return new Statement() {
+            @Override
+            public void evaluate() throws Throwable {
+                try {
+                    Microbenchmark.super.classBlock(notifier).evaluate();
+                } catch (Throwable e) {
+                    final List<FrameworkMethod> methods = getChildren();
+                    if (methods.isEmpty()) {
+                        // If there are no test methods, just rethrow.
+                        throw e;
+                    }
+
+                    for (FrameworkMethod method : methods) {
+                        updateIterations(method);
+                        Functional.notifyTestStartFailFinish(notifier, describeChild(method), e);
+                    }
+                } finally {
+                    reportClassRuleCounts();
+                }
+            }
+        };
+    }
+
+    // Always track iterations even when rename-iterations is false, because
+    // isCurrentIterationAdditional() depends on the iteration count.
+    private void updateIterations(FrameworkMethod method) {
+        Description original = super.describeChild(method);
+        mIterations.computeIfPresent(original, (k, v) -> v + 1);
+        mIterations.computeIfAbsent(original, k -> 1);
+    }
+
+    private boolean isAdditionalArtifactIteration(int currentIteration) {
+        if (!mAdditionalArtifactIteration || !mArguments.containsKey("iterations")) {
+            return false;
+        }
+        try {
+            int targetIterations = Integer.parseInt(mArguments.getString("iterations"));
+            return currentIteration == targetIterations + 1;
+        } catch (NumberFormatException e) {
+            return false;
+        }
+    }
+
+    private boolean isCurrentIterationAdditional(FrameworkMethod method) {
+        Description original = super.describeChild(method);
+        int currentIteration = mIterations.getOrDefault(original, 0);
+        return isAdditionalArtifactIteration(currentIteration);
+    }
+
     private Statement withNoMetricsBefores(EachTestNotifier eachNotifier, Object test,
             Statement next) {
         return new Statement() {
             @Override
             public void evaluate() throws Throwable {
                 try {
-                    for (FrameworkMethod noMetricBefore :
-                            getTestClass().getAnnotatedMethods(NoMetricBefore.class)) {
-                        noMetricBefore.invokeExplosively(test);
+                    // To ensure parent class's @NoMetricBefore is run before subclass's
+                    // @NoMetricBefore, reverse the order (the methods are returned in order from
+                    // subclass to superclass).
+                    List<FrameworkMethod> noMetricBefores =
+                            new ArrayList<>(
+                                    getTestClass().getAnnotatedMethods(NoMetricBefore.class));
+                    Collections.reverse(noMetricBefores);
+                    for (FrameworkMethod noMetricBefore : noMetricBefores) {
+                        long startTime = SystemClock.uptimeMillis();
+                        try {
+                            noMetricBefore.invokeExplosively(test);
+                        } finally {
+                            long duration = SystemClock.uptimeMillis() - startTime;
+                            reportMetric(
+                                    "cb_health_atNoMetricBefore_"
+                                            + noMetricBefore.getName()
+                                            + "_duration_ms",
+                                    duration);
+                        }
                     }
+                } catch (AssumptionViolatedException e) {
+                    eachNotifier.fireTestStarted();
+                    eachNotifier.addFailedAssumption(e);
+                    eachNotifier.fireTestFinished();
+                    throw e;
                 } catch (Throwable e) {
                     eachNotifier.fireTestStarted();
                     eachNotifier.addFailure(e);
@@ -482,10 +656,28 @@ public class Microbenchmark extends BlockJUnit4ClassRunner {
         };
     }
 
-    private Statement withNoMetricsAfters(EachTestNotifier eachNotifier, Object test,
-            Statement next) {
-        final List<FrameworkMethod> afters = getTestClass()
-                .getAnnotatedMethods(NoMetricAfter.class);
+    private void reportMetric(String key, long value) {
+        Map<String, Long> metrics = new HashMap<>();
+        metrics.put(key, value);
+        reportMetrics(metrics);
+    }
+
+    private void reportMetrics(Map<String, Long> metrics) {
+        if (metrics.isEmpty()) {
+            return;
+        }
+
+        Bundle b = new Bundle();
+        for (Map.Entry<String, Long> entry : metrics.entrySet()) {
+            b.putLong(entry.getKey(), entry.getValue());
+        }
+        InstrumentationRegistry.getInstrumentation().sendStatus(INST_STATUS_IN_PROGRESS, b);
+    }
+
+    private Statement withNoMetricsAfters(
+            EachTestNotifier eachNotifier, Object test, Statement next) {
+        final List<FrameworkMethod> afters =
+                getTestClass().getAnnotatedMethods(NoMetricAfter.class);
         return new Statement() {
             @Override
             public void evaluate() throws Throwable {
@@ -497,7 +689,19 @@ public class Microbenchmark extends BlockJUnit4ClassRunner {
                 } finally {
                     for (FrameworkMethod each : afters) {
                         try {
-                            each.invokeExplosively(test);
+                            long startTime = SystemClock.uptimeMillis();
+                            try {
+                                each.invokeExplosively(test);
+                            } finally {
+                                // We need an extra finally block because addFailedAssumption and
+                                // addFailure trigger listener behaviors.
+                                long duration = SystemClock.uptimeMillis() - startTime;
+                                reportMetric(
+                                        "cb_health_atNoMetricAfter_"
+                                                + each.getName()
+                                                + "_duration_ms",
+                                        duration);
+                            }
                         } catch (AssumptionViolatedException e) {
                             eachNotifier.addFailedAssumption(e);
                             errors.add(e);
@@ -510,6 +714,78 @@ public class Microbenchmark extends BlockJUnit4ClassRunner {
                 MultipleFailureException.assertEmpty(errors);
             }
         };
+    }
+
+    @Override
+    protected Statement withBefores(FrameworkMethod method, Object target, Statement statement) {
+        List<FrameworkMethod> befores = getTestClass().getAnnotatedMethods(Before.class);
+        if (befores.isEmpty()) {
+            return statement;
+        }
+        return new Statement() {
+            @Override
+            public void evaluate() throws Throwable {
+                for (FrameworkMethod before : befores) {
+                    long startTime = SystemClock.uptimeMillis();
+                    try {
+                        before.invokeExplosively(target);
+                    } finally {
+                        long duration = SystemClock.uptimeMillis() - startTime;
+                        reportMetric(
+                                "cb_health_atBefore_" + before.getName() + "_duration_ms",
+                                duration);
+                    }
+                }
+                statement.evaluate();
+            }
+        };
+    }
+
+    @Override
+    protected Statement withAfters(FrameworkMethod method, Object target, Statement statement) {
+        List<FrameworkMethod> afters = getTestClass().getAnnotatedMethods(After.class);
+        if (afters.isEmpty()) {
+            return statement;
+        }
+        return new Statement() {
+            @Override
+            public void evaluate() throws Throwable {
+                List<Throwable> errors = new ArrayList<Throwable>();
+                try {
+                    statement.evaluate();
+                } catch (Throwable e) {
+                    errors.add(e);
+                } finally {
+                    for (FrameworkMethod after : afters) {
+                        long startTime = SystemClock.uptimeMillis();
+                        try {
+                            after.invokeExplosively(target);
+                        } catch (Throwable e) {
+                            errors.add(e);
+                        } finally {
+                            long duration = SystemClock.uptimeMillis() - startTime;
+                            reportMetric(
+                                    "cb_health_atAfter_" + after.getName() + "_duration_ms",
+                                    duration);
+                        }
+                    }
+                }
+                MultipleFailureException.assertEmpty(errors);
+            }
+        };
+    }
+
+    private void reportClassRuleCounts() {
+        Map<String, Long> metrics = new HashMap<>();
+        List<TestRule> classRules =
+                getTestClass().getAnnotatedFieldValues(null, ClassRule.class, TestRule.class);
+        classRules.addAll(
+                getTestClass().getAnnotatedMethodValues(null, ClassRule.class, TestRule.class));
+        for (TestRule rule : classRules) {
+            String name = "class_rule_" + rule.getClass().getSimpleName() + "_count";
+            metrics.put(name, metrics.getOrDefault(name, 0L) + 1L);
+        }
+        reportMetrics(metrics);
     }
 
     private Statement withTestEventsNotifier(EachTestNotifier eachNotifier, Statement next) {

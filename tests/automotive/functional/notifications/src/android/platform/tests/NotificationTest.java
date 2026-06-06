@@ -45,7 +45,6 @@ public class NotificationTest {
         mNotificationMockingHelper = new HelperAccessor<>(IAutoNotificationMockingHelper.class);
     }
 
-
     @Before
     public void clearAllNotification() {
         Log.i(LOG_TAG, "Act: Clear all notifications from Notification menu");
@@ -81,9 +80,7 @@ public class NotificationTest {
         Log.i(LOG_TAG, "Assert: Notification is cleared");
         assertFalse(
                 "Notifications were not cleared.",
-                mNotificationHelper
-                        .get()
-                        .isNotificationDisplayedInCenterWithTitle(NOTIFICATION_TITLE));
+                mNotificationHelper.get().checkNotificationExists(NOTIFICATION_TITLE));
     }
 
     @Test
@@ -111,9 +108,15 @@ public class NotificationTest {
         Log.i(LOG_TAG, "Act: Posted notification from removed Notification menu");
         assertFalse(
                 "Notifications were not cleared.",
-                mNotificationHelper
-                        .get()
-                        .isNotificationDisplayedInCenterWithTitle(NOTIFICATION_TITLE));
+                mNotificationHelper.get().checkNotificationExists(NOTIFICATION_TITLE));
+    }
+
+    @Test
+    public void testSwipeDownNotification() {
+        Log.i(LOG_TAG, "Act: Swipe down to open notification menu");
+        mNotificationHelper.get().openNotificationUsingSwipeDown();
+        Log.i(LOG_TAG, "Assert: Notification menu is open");
+        assertTrue("Notification menu is not open", mNotificationHelper.get().isAppInForeground());
     }
 
     @Test

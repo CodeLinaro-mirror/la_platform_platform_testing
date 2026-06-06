@@ -21,11 +21,13 @@ import androidx.test.ext.junit.rules.ActivityScenarioRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
 import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.ClassRule
 import org.junit.Ignore
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import platform.test.motion.MotionTestRule
+import platform.test.motion.golden.feature
 import platform.test.motion.testing.SampleScene
 import platform.test.motion.testing.createGoldenPathManager
 import platform.test.motion.tests.R
@@ -35,6 +37,7 @@ import platform.test.motion.view.ViewRecordingSpec.Companion.captureWithoutScree
 import platform.test.screenshot.DeviceEmulationRule
 import platform.test.screenshot.DeviceEmulationSpec
 import platform.test.screenshot.DisplaySpec
+import platform.test.screenshot.ResetDeviceEmulationRule
 import platform.test.screenshot.ScreenshotActivity
 import platform.test.screenshot.ScreenshotTestRule
 
@@ -65,7 +68,7 @@ class ViewToolkitTest {
             motionRule.record(
                 animator,
                 sceneRoot.capture(evenlySampled(10)) {
-                    onViewWithId(R.id.test_box) { feature(ViewFeatureCaptures.x, "box_x") }
+                    onViewWithId(R.id.test_box) { feature("box_x", ViewFeatureCaptures.x) }
                 },
             )
 
@@ -81,7 +84,7 @@ class ViewToolkitTest {
             motionRule.record(
                 animator,
                 sceneRoot.captureWithoutScreenshot(evenlySampled(10)) {
-                    onViewWithId(R.id.test_box) { feature(ViewFeatureCaptures.x, "box_x") }
+                    onViewWithId(R.id.test_box) { feature("box_x", ViewFeatureCaptures.x) }
                 },
             )
 
@@ -111,8 +114,11 @@ class ViewToolkitTest {
     }
 
     companion object {
+        @JvmField @ClassRule val cleanupRule = ResetDeviceEmulationRule()
 
         private val emulationSpec =
-            DeviceEmulationSpec(DisplaySpec("phone", width = 320, height = 690, densityDpi = 160))
+            DeviceEmulationSpec(
+                DisplaySpec("phone", naturalWidth = 320, naturalHeight = 690, densityDpi = 160)
+            )
     }
 }

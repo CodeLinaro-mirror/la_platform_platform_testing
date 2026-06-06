@@ -19,7 +19,7 @@ package {
 
 cc_test {
     name: "Vkms5WithConfig_VtsHalGraphicsComposer3",
-    defaults: ["atester_wrapper_defaults"],
+    defaults: ["hcct_vkms_test_defaults"],
     data_bins: [
         "//hardware/interfaces/graphics/composer/aidl/vts:VtsHalGraphicsComposer3_TargetTest",
     ],

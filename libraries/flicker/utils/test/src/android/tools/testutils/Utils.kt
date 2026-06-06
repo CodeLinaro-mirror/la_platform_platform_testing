@@ -23,6 +23,7 @@ import android.tools.Timestamps
 import android.tools.io.Reader
 import android.tools.io.ResultArtifactDescriptor
 import android.tools.io.RunStatus
+import android.tools.io.TraceType
 import android.tools.rules.StopAllTracesRule
 import android.tools.testrules.CacheCleanupRule
 import android.tools.testrules.InitializeCrossPlatformRule
@@ -31,11 +32,10 @@ import android.tools.traces.io.ResultWriter
 import android.tools.traces.parsers.perfetto.LayersTraceParser
 import android.tools.traces.parsers.perfetto.TraceProcessorSession
 import android.tools.traces.parsers.perfetto.WindowManagerTraceParser
-import android.tools.traces.parsers.wm.LegacyWindowManagerTraceParser
 import android.tools.traces.wm.ConfigurationContainerImpl
+import android.tools.traces.wm.KeyguardControllerState
 import android.tools.traces.wm.RootWindowContainer
 import android.tools.traces.wm.WindowContainerImpl
-import android.tools.traces.wm.WindowManagerTrace
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.UiDevice
 import com.google.common.io.ByteStreams
@@ -136,12 +136,10 @@ fun getWmTraceReaderFromAsset(
     relativePathWithoutExtension: String,
     from: Long = Long.MIN_VALUE,
     to: Long = Long.MAX_VALUE,
-    addInitialEntry: Boolean = true,
-    legacyTrace: Boolean = false,
 ): Reader {
-    fun parseTrace(): WindowManagerTrace {
-        val traceData = readAsset("$relativePathWithoutExtension.perfetto-trace")
-        return TraceProcessorSession.loadPerfettoTrace(traceData) { session ->
+    val traceData = readAsset("$relativePathWithoutExtension.perfetto-trace")
+    val trace =
+        TraceProcessorSession.loadPerfettoTrace(traceData) { session ->
             WindowManagerTraceParser()
                 .parse(
                     session,
@@ -149,31 +147,6 @@ fun getWmTraceReaderFromAsset(
                     Timestamps.from(elapsedNanos = to),
                 )
         }
-    }
-
-    fun parseLegacyTrace(): WindowManagerTrace {
-        val traceData =
-            runCatching { readAsset("$relativePathWithoutExtension.pb") }.getOrNull()
-                ?: runCatching { readAsset("$relativePathWithoutExtension.winscope") }.getOrNull()
-                ?: error("Can't find legacy trace file $relativePathWithoutExtension")
-
-        return LegacyWindowManagerTraceParser(legacyTrace)
-            .parse(
-                traceData,
-                Timestamps.from(elapsedNanos = from),
-                Timestamps.from(elapsedNanos = to),
-                addInitialEntry,
-                clearCache = false,
-            )
-    }
-
-    val trace =
-        if (android.tracing.Flags.perfettoWmTracing()) {
-            parseTrace()
-        } else {
-            parseLegacyTrace()
-        }
-
     return ParsedTracesReader(
         artifacts = arrayOf(TestArtifact(relativePathWithoutExtension)),
         wmTrace = trace,
@@ -255,7 +228,11 @@ fun createDefaultArtifactBuilder(
     testIdentifier: String,
     status: RunStatus,
     outputDir: File = createTempDirectory().toFile(),
-    files: Map<ResultArtifactDescriptor, File> = emptyMap(),
+    files: Map<ResultArtifactDescriptor, File> =
+        mapOf(
+            ResultArtifactDescriptor(TraceType.WM) to File.createTempFile("test", ""),
+            ResultArtifactDescriptor(TraceType.EVENT_LOG) to File.createTempFile("test", ""),
+        ),
 ) =
     ArtifactBuilder()
         .withName(testIdentifier)
@@ -268,14 +245,22 @@ fun getLauncherPackageName() =
 
 fun newEmptyRootContainer(orientation: Int = 0, layerId: Int = 0) =
     RootWindowContainer(
-        WindowContainerImpl(
-            title = "root",
-            token = "",
-            orientation = orientation,
-            layerId = layerId,
-            _isVisible = true,
-            _children = emptyList(),
-            configurationContainer = ConfigurationContainerImpl.EMPTY,
-            computedZ = 0,
-        )
+        isHomeRecentsComponent = false,
+        pendingActivities = listOf<String>(),
+        keyguardController =
+            KeyguardControllerState.from(
+                isAodShowing = false,
+                isKeyguardShowing = false,
+                keyguardOccludedStates = mapOf(),
+            ),
+        windowContainer =
+            WindowContainerImpl(
+                title = "root",
+                token = "",
+                orientation = orientation,
+                layerId = layerId,
+                isVisible = true,
+                parentToken = null,
+                configurationContainer = ConfigurationContainerImpl.EMPTY,
+            ),
     )

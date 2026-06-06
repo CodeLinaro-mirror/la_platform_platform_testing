@@ -84,12 +84,11 @@ public final class DeviceFlagsValueProviderTest {
     @Test
     public void getBoolean_fromLegacyNonBooleanFlag_throwException() {
         assertThrows(
-                FlagReadException.class,
-                () -> mFlagsValueProvider.getBoolean("my_namespace/flag2"));
+                FlagReadException.class, () -> mFlagsValueProvider.getBoolean("testing/flag2"));
     }
 
     @Test
     public void getBoolean_fromLegacyBooleanFlag() throws Exception {
-        assertTrue(mFlagsValueProvider.getBoolean("my_namespace/flag1"));
+        assertTrue(mFlagsValueProvider.getBoolean("testing/flag1"));
     }
 }

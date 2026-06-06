@@ -1,0 +1,234 @@
+// Copyright (C) 2026 The Android Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+package {
+    default_team: "trendy_team_aaos_framework",
+    default_applicable_licenses: ["Android-Apache-2.0"],
+}
+
+filegroup {
+    name: "rtl_golden_images",
+    srcs: [
+        "golden_images/**/*.png",
+    ],
+}
+
+python_library_host {
+    name: "rtl_golden_images_lib",
+    pkg_path: "rtl_golden_images",
+    data: [
+        ":rtl_golden_images",
+    ],
+}
+
+python_test_host {
+    name: "RTLTestForRightToLeft",
+    main: "test_rtl_right_to_left.py",
+    srcs: [
+        "rtl_common.py",
+        "test_rtl_right_to_left.py",
+    ],
+    libs: [
+        "functional_test_library",
+        "mobly",
+        "utilities",
+    ],
+    test_suites: [
+        "catbox",
+    ],
+    test_options: {
+        unit_test: false,
+    },
+    defaults: [
+        "spectatio_host_tf_defaults",
+    ],
+    device_common_data: [
+        // Package the snippet with the mobly test
+        ":AutomotiveSnippet",
+        "rtl_config.yaml",
+    ],
+}
+
+python_test_host {
+    name: "RTLTestForLeftToRight",
+    main: "test_rtl_left_to_right.py",
+    srcs: [
+        "rtl_common.py",
+        "test_rtl_left_to_right.py",
+    ],
+    libs: [
+        "functional_test_library",
+        "mobly",
+        "utilities",
+    ],
+    test_suites: [
+        "catbox",
+    ],
+    test_options: {
+        unit_test: false,
+    },
+    defaults: [
+        "spectatio_host_tf_defaults",
+    ],
+    device_common_data: [
+        // Package the snippet with the mobly test
+        ":AutomotiveSnippet",
+        "rtl_config.yaml",
+    ],
+}
+
+python_test_host {
+    name: "RTLTestForMediaCenter",
+    main: "test_rtl_media_center.py",
+    srcs: [
+        "rtl_common.py",
+        "test_rtl_media_center.py",
+    ],
+    libs: [
+        "rtl_golden_images_lib",
+        "functional_test_library",
+        "mobly",
+        "utilities",
+    ],
+    test_suites: [
+        "catbox",
+    ],
+    test_options: {
+        unit_test: false,
+    },
+    defaults: [
+        "spectatio_host_tf_defaults",
+    ],
+    device_common_data: [
+        // Package the snippet with the mobly test
+        ":AutomotiveSnippet",
+        "rtl_config.yaml",
+    ],
+}
+
+python_test_host {
+    name: "RTLTestForMediaSong",
+    main: "test_rtl_media_song.py",
+    srcs: [
+        "rtl_common.py",
+        "test_rtl_media_song.py",
+    ],
+    libs: [
+        "rtl_golden_images_lib",
+        "functional_test_library",
+        "mobly",
+        "utilities",
+    ],
+    test_suites: [
+        "catbox",
+    ],
+    test_options: {
+        unit_test: false,
+    },
+    defaults: [
+        "spectatio_host_tf_defaults",
+    ],
+    device_common_data: [
+        // Package the snippet with the mobly test
+        ":AutomotiveSnippet",
+        "rtl_config.yaml",
+    ],
+}
+
+python_test_host {
+    name: "RTLTestForStatusBar",
+    main: "test_rtl_network_time_location_order.py",
+    srcs: [
+        "rtl_common.py",
+        "test_rtl_network_time_location_order.py",
+    ],
+    libs: [
+        "rtl_golden_images_lib",
+        "functional_test_library",
+        "mobly",
+        "utilities",
+    ],
+    test_suites: [
+        "catbox",
+    ],
+    test_options: {
+        unit_test: false,
+    },
+    defaults: [
+        "spectatio_host_tf_defaults",
+    ],
+    device_common_data: [
+        // Package the snippet with the mobly test
+        ":AutomotiveSnippet",
+        "rtl_config.yaml",
+    ],
+}
+
+python_test_host {
+    name: "RTLTestForSubSettings",
+    main: "test_rtl_all_settings_pages.py",
+    srcs: [
+        "rtl_common.py",
+        "test_rtl_all_settings_pages.py",
+    ],
+    libs: [
+        "rtl_golden_images_lib",
+        "functional_test_library",
+        "mobly",
+        "utilities",
+    ],
+    test_suites: [
+        "catbox",
+    ],
+    test_options: {
+        unit_test: false,
+    },
+    defaults: [
+        "spectatio_host_tf_defaults",
+    ],
+    device_common_data: [
+        // Package the snippet with the mobly test
+        ":AutomotiveSnippet",
+        "rtl_config.yaml",
+    ],
+}
+
+python_test_host {
+    name: "RTLTestForHeadsUpNotification",
+    main: "test_rtl_heads_up_notification.py",
+    srcs: [
+        "rtl_common.py",
+        "test_rtl_heads_up_notification.py",
+    ],
+    libs: [
+        "rtl_golden_images_lib",
+        "functional_test_library",
+        "mobly",
+        "utilities",
+    ],
+    test_suites: [
+        "catbox",
+    ],
+    test_options: {
+        unit_test: false,
+    },
+    defaults: [
+        "spectatio_host_tf_defaults",
+    ],
+    device_common_data: [
+        // Package the snippet with the mobly test
+        ":AutomotiveSnippet",
+        "rtl_config.yaml",
+    ],
+}

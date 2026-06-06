@@ -33,7 +33,12 @@ class RunStatusTest {
                     .withName(TEST_SCENARIO_KEY)
                     .withOutputDir(createTempDirectory().toFile())
                     .withStatus(status)
-                    .withFiles(emptyMap())
+                    .withFiles(
+                        mapOf(
+                            ResultArtifactDescriptor(TraceType.WM) to
+                                java.io.File.createTempFile("test", "")
+                        )
+                    )
                     .build()
             val statusFromFile = RunStatus.fromFileName(artifact.file.name)
             Truth.assertThat(statusFromFile).isEqualTo(status)

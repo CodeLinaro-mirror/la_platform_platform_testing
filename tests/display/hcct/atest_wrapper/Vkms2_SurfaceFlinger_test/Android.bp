@@ -19,7 +19,7 @@ package {
 
 cc_test {
     name: "Vkms2_SurfaceFlingerTest",
-    defaults: ["atester_wrapper_defaults"],
+    defaults: ["hcct_vkms_test_defaults"],
     data_bins: [
         "//frameworks/native/services/surfaceflinger/tests:SurfaceFlinger_test",
     ],

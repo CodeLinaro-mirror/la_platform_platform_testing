@@ -54,43 +54,42 @@ fun <T> TimeSeriesCaptureScope<SemanticsNodeInteractionsProvider>.animatedVisibi
 ) {
     on({
         try {
-            it.onNode(matcher).fetchSemanticsNode().config[transitionValueKey.semanticsPropertyKey]
+            it.fetchSemanticsNodeMaybeCached(matcher)
+                .config[transitionValueKey.semanticsPropertyKey]
         } catch (e: AssertionError) {
             null
         }
     }) {
-        feature(
-            FeatureCapture(name) { rootTransition ->
-                DataPoint.of(
-                    buildMap {
-                        val enterExitTransitions =
-                            rootTransition.transitions.filterEnterExitTransitions()
+        feature(name) { rootTransition ->
+            DataPoint.of(
+                buildMap {
+                    val enterExitTransitions =
+                        rootTransition.transitions.filterEnterExitTransitions()
 
-                        enterExitTransitions
-                            .filterByDirection(
-                                source = EnterExitState.PreEnter,
-                                target = EnterExitState.Visible,
-                            )
-                            .forEachIndexed { index, transition ->
-                                val transitionLabel = "${getTransitionLabel(index)}::Enter"
+                    enterExitTransitions
+                        .filterByDirection(
+                            source = EnterExitState.PreEnter,
+                            target = EnterExitState.Visible,
+                        )
+                        .forEachIndexed { index, transition ->
+                            val transitionLabel = "${getTransitionLabel(index)}::Enter"
 
-                                put(transitionLabel, animatedVisibility.capture(transition))
-                            }
-                        enterExitTransitions
-                            .filterByDirection(
-                                source = EnterExitState.Visible,
-                                target = EnterExitState.PostExit,
-                            )
-                            .forEachIndexed { index, transition ->
-                                val transitionLabel = "${getTransitionLabel(index)}::Exit"
+                            put(transitionLabel, animatedVisibility.capture(transition))
+                        }
+                    enterExitTransitions
+                        .filterByDirection(
+                            source = EnterExitState.Visible,
+                            target = EnterExitState.PostExit,
+                        )
+                        .forEachIndexed { index, transition ->
+                            val transitionLabel = "${getTransitionLabel(index)}::Exit"
 
-                                put(transitionLabel, animatedVisibility.capture(transition))
-                            }
-                    },
-                    animatedVisibilityTransitions,
-                )
-            }
-        )
+                            put(transitionLabel, animatedVisibility.capture(transition))
+                        }
+                },
+                animatedVisibilityTransitions,
+            )
+        }
     }
 }
 
@@ -136,7 +135,7 @@ internal data class AnimatedVisibilityValues(
 
 internal object TransitionFeatureCapture {
     val animatedVisibilityTransitions: DataPointType<AnimatedVisibilityTransitions> =
-        DataPointType(
+        DataPointType.create(
             "animatedVisibilityTransitions",
             jsonToValue = {
                 with(it as? JSONObject ?: throw UnknownTypeException()) {
@@ -153,7 +152,7 @@ internal object TransitionFeatureCapture {
         )
 
     val animatedVisibilityValues: DataPointType<AnimatedVisibilityValues> =
-        DataPointType(
+        DataPointType.create(
             "animatedVisibilityValues",
             jsonToValue = { json ->
                 with(json as? JSONObject ?: throw UnknownTypeException()) {
@@ -193,7 +192,8 @@ internal object TransitionFeatureCapture {
 
     val animatedVisibility =
         FeatureCapture<Transition<EnterExitState>, AnimatedVisibilityValues>(
-            "Animated Visibility"
+            "Animated Visibility",
+            animatedVisibilityValues,
         ) { transition ->
             var alpha = DataPoint.notFound<Float>()
             var slide = DataPoint.notFound<IntOffset>()
@@ -213,10 +213,7 @@ internal object TransitionFeatureCapture {
                 }
             }
 
-            DataPoint.of(
-                AnimatedVisibilityValues(alpha, slide, scale, size),
-                animatedVisibilityValues,
-            )
+            AnimatedVisibilityValues(alpha, slide, scale, size)
         }
 
     private const val alphaProperty = "alpha"

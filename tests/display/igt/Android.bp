@@ -25,38 +25,18 @@ cc_defaults {
     srcs: [
         "src/igt_test_helper.cpp",
     ],
-    data_bins: [
-        "//platform_testing/tests/display/hcct/atest_wrapper:setup_vkms_connectors_for_atest",
-        "//platform_testing/tests/display/hcct/atest_wrapper:teardown_vkms",
-    ],
     test_suites: [
         "device-tests",
         "general-tests",
         "dts",
     ],
     test_config_template: "igt_config_template.xml",
-}
-
-cc_test {
-    name: "IgtCoreAuthTestCases",
-    defaults: ["platform_igt_gpu_tools_default"],
-    srcs: [
-        "src/core_auth.cpp",
-    ],
-    data_bins: [
-        "//external/igt-gpu-tools:core_auth",
-    ],
-}
-
-cc_test {
-    name: "IgtDrmMmTestCases",
-    defaults: ["platform_igt_gpu_tools_default"],
-    srcs: [
-        "src/drm_mm.cpp",
-    ],
-    data_bins: [
-        "//external/igt-gpu-tools:drm_mm",
-    ],
+    // igt-gpu-tools is not currently built for riscv64.
+    arch: {
+        riscv64: {
+            enabled: false,
+        },
+    },
 }
 
 cc_test {
@@ -93,6 +73,17 @@ cc_test {
 }
 
 cc_test {
+    name: "IgtKmsAtomicTransitionTestCases",
+    defaults: ["platform_igt_gpu_tools_default"],
+    srcs: [
+        "src/kms_atomic_transition.cpp",
+    ],
+    data_bins: [
+        "//external/igt-gpu-tools:kms_atomic_transition",
+    ],
+}
+
+cc_test {
     name: "IgtKmsBwTestCases",
     defaults: ["platform_igt_gpu_tools_default"],
     srcs: [
@@ -115,6 +106,17 @@ cc_test {
 }
 
 cc_test {
+    name: "IgtKmsColorOpTestCases",
+    defaults: ["platform_igt_gpu_tools_default"],
+    srcs: [
+        "src/kms_colorop.cpp",
+    ],
+    data_bins: [
+        "//external/igt-gpu-tools:kms_colorop",
+    ],
+}
+
+cc_test {
     name: "IgtKmsConcurrentTestCases",
     defaults: ["platform_igt_gpu_tools_default"],
     srcs: [
@@ -122,6 +124,17 @@ cc_test {
     ],
     data_bins: [
         "//external/igt-gpu-tools:kms_concurrent",
+    ],
+}
+
+cc_test {
+    name: "IgtKmsCursorCrcTestCases",
+    defaults: ["platform_igt_gpu_tools_default"],
+    srcs: [
+        "src/kms_cursor_crc.cpp",
+    ],
+    data_bins: [
+        "//external/igt-gpu-tools:kms_cursor_crc",
     ],
 }
 
@@ -159,13 +172,13 @@ cc_test {
 }
 
 cc_test {
-    name: "IgtKmsHdmiInjectTestCases",
+    name: "IgtKmsExplicitFenceTestCases",
     defaults: ["platform_igt_gpu_tools_default"],
     srcs: [
-        "src/kms_hdmi_inject.cpp",
+        "src/kms_explicit_fence.cpp",
     ],
     data_bins: [
-        "//external/igt-gpu-tools:kms_hdmi_inject",
+        "//external/igt-gpu-tools:kms_explicit_fence",
     ],
 }
 
@@ -331,6 +344,17 @@ cc_test {
     ],
     data_bins: [
         "//external/igt-gpu-tools:kms_tiled_display",
+    ],
+}
+
+cc_test {
+    name: "IgtKmsUniversalPlaneTestCases",
+    defaults: ["platform_igt_gpu_tools_default"],
+    srcs: [
+        "src/kms_universal_plane.cpp",
+    ],
+    data_bins: [
+        "//external/igt-gpu-tools:kms_universal_plane",
     ],
 }
 

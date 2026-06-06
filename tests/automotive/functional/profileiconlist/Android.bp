@@ -36,11 +36,11 @@ android_test {
         "platform-test-rules",
         "platform-test-options",
         "multi-user-helper",
-        "microbenchmark-device-lib",
         "longevity-device-lib",
     ],
     srcs: ["src/**/*.java"],
     certificate: "platform",
     test_suites: ["catbox"],
     privileged: true,
+    manifest: "AndroidManifest.xml",
 }

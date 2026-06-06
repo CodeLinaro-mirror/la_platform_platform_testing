@@ -98,6 +98,30 @@ public class BaseMetricListener extends InstrumentationRunListener {
     public static final String ARGUMENT_DISABLE_METRIC_COLLECTION = "disable";
     // Collect metric every nth iteration of a test with the same name.
     public static final String COLLECT_ITERATION_INTERVAL = "collect_iteration_interval";
+    /**
+     * Enables an additional artifact-only iteration at the end of the test run.
+     *
+     * <p>During this final iteration, standard performance metric collectors are skipped to prevent
+     * jank noise, while specific artifact collectors (e.g. screen recording) defined in {@link
+     * #ADDITIONAL_ITERATION_COLLECTORS_OPTION} will run.
+     *
+     * <p>To protect the math of mean-across-iterations calculations in downstream metric utilities,
+     * this final iteration uses a non-numeric suffix (e.g. {@code $additional} instead of {@code
+     * $11}) when renamed. This prevents Tradefed from grouping this extra run under the main test ID.
+     */
+    public static final String ADDITIONAL_ARTIFACT_ITERATION_OPTION =
+            "additional-artifact-iteration";
+
+    /**
+     * Specifies a comma-separated list of collector class names or aliases that should run during
+     * the additional iteration.
+     *
+     * <p>Only the collectors explicitly listed here will execute during the final iteration enabled
+     * by {@link #ADDITIONAL_ARTIFACT_ITERATION_OPTION}. All other collectors will automatically
+     * skip it.
+     */
+    public static final String ADDITIONAL_ITERATION_COLLECTORS_OPTION =
+            "additional-iteration-collectors";
     // Create output directory in temporary rather than external storage.
     public static final String ARGUMENT_USE_TEMPORARY_STORAGE = "use-temporary-storage";
 
@@ -120,6 +144,7 @@ public class BaseMetricListener extends InstrumentationRunListener {
     private int mCollectIterationInterval = 1;
     private int mSkipMetricUntilIteration = 0;
     private boolean mUseTemporaryStorage = false;
+    private boolean mIsTestIgnored = false;
 
     // Whether to report the results as instrumentation results. Used by metric collector rules,
     // which do not have the information to invoke InstrumentationRunFinished() to report metrics.
@@ -142,27 +167,34 @@ public class BaseMetricListener extends InstrumentationRunListener {
 
     @Override
     public final void testRunStarted(Description description) throws Exception {
+        long startTime = System.currentTimeMillis();
         Trace.beginSection(this.getClass().getSimpleName() + ":testRunStarted");
         setUp();
         if (!mDisableMetricCollection) {
             try {
-                mRunData = createDataRecord();
-                onTestRunStart(mRunData, description);
+                onTestRunStart(getRunData(), description);
             } catch (RuntimeException e) {
                 // Prevent exception from reporting events.
                 Log.e(getTag(), "Exception during onTestRunStart.", e);
             }
         }
         super.testRunStarted(description);
+        getRunData()
+                .addStringMetric(
+                        String.format(
+                                "cb_health_%s_testRunStarted_duration_ms",
+                                this.getClass().getSimpleName()),
+                        String.valueOf(System.currentTimeMillis() - startTime));
         Trace.endSection();
     }
 
     @Override
     public final void testRunFinished(Result result) throws Exception {
+        long startTime = System.currentTimeMillis();
         Trace.beginSection(this.getClass().getSimpleName() + ":testRunFinished");
         if (!mDisableMetricCollection) {
             try {
-                onTestRunEnd(mRunData, result);
+                onTestRunEnd(getRunData(), result);
             } catch (RuntimeException e) {
                 // Prevent exception from reporting events.
                 Log.e(getTag(), "Exception during onTestRunEnd.", e);
@@ -170,62 +202,121 @@ public class BaseMetricListener extends InstrumentationRunListener {
         }
         cleanUp();
         super.testRunFinished(result);
+        getRunData()
+                .addStringMetric(
+                        String.format(
+                                "cb_health_%s_testRunFinished_duration_ms",
+                                this.getClass().getSimpleName()),
+                        String.valueOf(System.currentTimeMillis() - startTime));
         Trace.endSection();
+    }
+
+    /**
+     * Called when a test fails because of an unsatisfied assumption.
+     * For example, when using {@code org.junit.Assume}. These tests are considered ignored,
+     * so we set {@code mIsTestIgnored} to true to prevent metric collection in {@code testFinished}.
+     *
+     * <p>This method is invoked by the JUnit runner when an assumption failure occurs during a test.
+     * An assumption failure typically means the test environment or preconditions are not met,
+     * and thus the test should be skipped rather than marked as a failure.
+     */
+    @Override
+    public void testAssumptionFailure(Failure failure) {
+        mIsTestIgnored = true;
+    }
+
+    /**
+     * Called when a test is ignored, typically via the {@code @Ignore} annotation.
+     * We set {@code mIsTestIgnored} to true to prevent metric collection in {@code testFinished}.
+     */
+    @Override
+    public void testIgnored(Description description) throws Exception {
+        mIsTestIgnored = true;
+        super.testIgnored(description);
     }
 
     @Override
     public final void testStarted(Description description) throws Exception {
+        long startTime = System.currentTimeMillis();
+        mIsTestIgnored = false;
         Trace.beginSection(this.getClass().getSimpleName() + ":testStarted");
         // Update the current invocation before proceeding with metric collection.
         // mTestIdInvocationCount uses 1 indexing.
-        mTestIdInvocationCount.compute(description.toString(),
-                (key, value) -> (value == null) ? 1 : value + 1);
+        mTestIdInvocationCount.compute(
+                description.toString(), (key, value) -> (value == null) ? 1 : value + 1);
+
+        if (mTestData != null) {
+            mTestData.clear();
+        }
 
         if (shouldRun(description)) {
             try {
-                mTestData = createDataRecord();
-                onTestStart(mTestData, description);
+                onTestStart(getTestData(), description);
             } catch (RuntimeException e) {
                 // Prevent exception from reporting events.
                 Log.e(getTag(), "Exception during onTestStart.", e);
             }
         }
         super.testStarted(description);
+        getTestData()
+                .addStringMetric(
+                        String.format(
+                                "cb_health_%s_testStarted_duration_ms",
+                                this.getClass().getSimpleName()),
+                        String.valueOf(System.currentTimeMillis() - startTime));
         Trace.endSection();
     }
 
     @Override
     public final void testFailure(Failure failure) throws Exception {
+        long startTime = System.currentTimeMillis();
+        Trace.beginSection(this.getClass().getSimpleName() + ":testFailure");
         Description description = failure.getDescription();
         if (shouldRun(description)) {
             try {
-                onTestFail(mTestData, description, failure);
+                onTestFail(getTestData(), description, failure);
             } catch (RuntimeException e) {
                 // Prevent exception from reporting events.
                 Log.e(getTag(), "Exception during onTestFail.", e);
             }
         }
         super.testFailure(failure);
+        getTestData()
+                .addStringMetric(
+                        String.format(
+                                "cb_health_%s_testFailure_duration_ms",
+                                this.getClass().getSimpleName()),
+                        String.valueOf(System.currentTimeMillis() - startTime));
+        Trace.endSection();
     }
 
     @Override
     public final void testFinished(Description description) throws Exception {
+        long startTime = System.currentTimeMillis();
         Trace.beginSection(this.getClass().getSimpleName() + ":testFinished");
         if (shouldRun(description)) {
             try {
-                onTestEnd(mTestData, description);
+                onTestEnd(getTestData(), description);
             } catch (RuntimeException e) {
                 // Prevent exception from reporting events.
                 Log.e(getTag(), "Exception during onTestEnd.", e);
             }
-            if (mTestData.hasMetrics()) {
+            getTestData()
+                    .addStringMetric(
+                            String.format(
+                                    "cb_health_%s_testFinished_duration_ms",
+                                    this.getClass().getSimpleName()),
+                            String.valueOf(System.currentTimeMillis() - startTime));
+            // For ignored tests, we still run onTestEnd for clean up, but we do not report
+            // metrics.
+            if (!mIsTestIgnored && getTestData().hasMetrics()) {
                 // Only send the status progress if there are metrics
                 if (mReportAsInstrumentationResults) {
                     getInstrumentation().addResults(mTestData.createBundleFromMetrics());
                 } else {
-                SendToInstrumentation.sendBundle(getInstrumentation(),
-                        mTestData.createBundleFromMetrics());
-            }
+                    SendToInstrumentation.sendBundle(
+                            getInstrumentation(), mTestData.createBundleFromMetrics());
+                }
             }
         }
         super.testFinished(description);
@@ -263,9 +354,7 @@ public class BaseMetricListener extends InstrumentationRunListener {
         onCleanUp();
     }
 
-    /**
-     * Create a {@link DataRecord}. Exposed for testing.
-     */
+    /** Create a {@link DataRecord}. Exposed for testing. */
     @VisibleForTesting
     DataRecord createDataRecord() {
         return new DataRecord();
@@ -350,11 +439,12 @@ public class BaseMetricListener extends InstrumentationRunListener {
      * @return byte array of execution result
      */
     public byte[] executeCommandBlocking(String command) {
-        try (
-                InputStream is = new ParcelFileDescriptor.AutoCloseInputStream(
-                        getInstrumentation().getUiAutomation().executeShellCommand(command));
-                ByteArrayOutputStream out = new ByteArrayOutputStream()
-        ) {
+        try (InputStream is =
+                        new ParcelFileDescriptor.AutoCloseInputStream(
+                                getInstrumentation()
+                                        .getUiAutomation()
+                                        .executeShellCommand(command));
+                ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             byte[] buf = new byte[BUFFER_SIZE];
             int length;
             while ((length = is.read(buf)) >= 0) {
@@ -416,8 +506,9 @@ public class BaseMetricListener extends InstrumentationRunListener {
     /**
      * Get an OutputStream to a file using the shell.
      *
-     * This allows tests to write to files without requiring storage permissions, which is in
+     * <p>This allows tests to write to files without requiring storage permissions, which is in
      * particular useful when testing apps that should not have the permission.
+     *
      * @param file The file where the OutputStream should write to. Will be deleted if existing.
      * @return A stream to write to the file.
      */
@@ -427,8 +518,8 @@ public class BaseMetricListener extends InstrumentationRunListener {
             recursiveDelete(file);
         }
 
-        final ParcelFileDescriptor[] fds = getInstrumentation().getUiAutomation()
-            .executeShellCommandRw("sh");
+        final ParcelFileDescriptor[] fds =
+                getInstrumentation().getUiAutomation().executeShellCommandRw("sh");
 
         fds[0].close();
         final ParcelFileDescriptor stdin = fds[1];
@@ -456,16 +547,26 @@ public class BaseMetricListener extends InstrumentationRunListener {
         mReportAsInstrumentationResults = enabled;
     }
 
-    /**
-     * Returns the name of the current class to be used as a logging tag.
-     */
+    public final DataRecord getRunData() {
+        if (mRunData == null) {
+            mRunData = createDataRecord();
+        }
+        return mRunData;
+    }
+
+    public final DataRecord getTestData() {
+        if (mTestData == null) {
+            mTestData = createDataRecord();
+        }
+        return mTestData;
+    }
+
+    /** Returns the name of the current class to be used as a logging tag. */
     String getTag() {
         return this.getClass().getName();
     }
 
-    /**
-     * Returns the bundle containing the instrumentation arguments.
-     */
+    /** Returns the bundle containing the instrumentation arguments. */
     protected final Bundle getArgsBundle() {
         if (mArgsBundle == null) {
             mArgsBundle = InstrumentationRegistry.getArguments();
@@ -486,14 +587,22 @@ public class BaseMetricListener extends InstrumentationRunListener {
         if (excludeGroup != null) {
             mExcludeFilters.addAll(Arrays.asList(excludeGroup.split(",")));
         }
-        mCollectIterationInterval = Integer.parseInt(args.getString(
-                COLLECT_ITERATION_INTERVAL, String.valueOf(DEFAULT_COLLECT_INTERVAL)));
-        mSkipMetricUntilIteration = Integer.parseInt(args.getString(
-                SKIP_METRIC_UNTIL_ITERATION, String.valueOf(SKIP_UNTIL_DEFAULT_ITERATION)));
+        mCollectIterationInterval =
+                Integer.parseInt(
+                        args.getString(
+                                COLLECT_ITERATION_INTERVAL,
+                                String.valueOf(DEFAULT_COLLECT_INTERVAL)));
+        mSkipMetricUntilIteration =
+                Integer.parseInt(
+                        args.getString(
+                                SKIP_METRIC_UNTIL_ITERATION,
+                                String.valueOf(SKIP_UNTIL_DEFAULT_ITERATION)));
 
         if (mCollectIterationInterval < 1) {
-            Log.i(getTag(), "Metric collection iteration interval cannot be less than 1."
-                    + "Switching to collect for all the iterations.");
+            Log.i(
+                    getTag(),
+                    "Metric collection iteration interval cannot be less than 1."
+                            + "Switching to collect for all the iterations.");
             // Reset to collect for all the iterations.
             mCollectIterationInterval = 1;
         }
@@ -516,8 +625,8 @@ public class BaseMetricListener extends InstrumentationRunListener {
 
     /**
      * Filter the alias-ed options from the bundle, each implementation of BaseMetricListener will
-     * have its own list of arguments.
-     * TODO: Split the filtering logic outside the collector class in a utility/helper.
+     * have its own list of arguments. TODO: Split the filtering logic outside the collector class
+     * in a utility/helper.
      */
     private void filterAlias(Bundle bundle) {
         Set<String> keySet = new HashSet<>(bundle.keySet());
@@ -557,6 +666,10 @@ public class BaseMetricListener extends InstrumentationRunListener {
      * @return True if the collector should run.
      */
     private boolean shouldRun(Description desc) {
+        if (isAdditionalArtifactIteration(desc)) {
+            return isCollectorEnabledForAdditionalIteration();
+        }
+
         if (mDisableMetricCollection) {
             return false;
         }
@@ -591,10 +704,13 @@ public class BaseMetricListener extends InstrumentationRunListener {
         // mTestIdInvocationCount uses 1 indexing.
         if (mTestIdInvocationCount.containsKey(desc.toString())
                 && mTestIdInvocationCount.get(desc.toString()) <= mSkipMetricUntilIteration) {
-            Log.i(getTag(), String.format("Skipping metric collection. Current iteration is %d."
-                    + "Requested to skip metric until %d",
-                    mTestIdInvocationCount.get(desc.toString()),
-                    mSkipMetricUntilIteration));
+            Log.i(
+                    getTag(),
+                    String.format(
+                            "Skipping metric collection. Current iteration is %d."
+                                    + "Requested to skip metric until %d",
+                            mTestIdInvocationCount.get(desc.toString()),
+                            mSkipMetricUntilIteration));
             return false;
         }
 
@@ -607,8 +723,52 @@ public class BaseMetricListener extends InstrumentationRunListener {
     }
 
     /**
-     * Returns iteration number for the test or 0 if the test hasn't started executing yet
+     * Checks if the current iteration is the additional artifact-only iteration.
+     *
+     * <p>The additional iteration runs after all target iterations have completed (i.e. as iteration
+     * {@code targetIterations + 1}) and is enabled via {@link #ADDITIONAL_ARTIFACT_ITERATION_OPTION}.
+     *
+     * <p><strong>Deduplication Suffix Note:</strong> When iteration renaming is enabled, the
+     * additional iteration is named with a non-numeric suffix (e.g. {@code testMethod$additional}
+     * instead of {@code testMethod$11}). This prevents Tradefed's {@code MetricUtility} from
+     * stripping the iteration suffix and grouping the extra run under the main test case, which
+     * would otherwise incorrectly increment the divisor count and corrupt the mean-across-iterations
+     * calculations for performance metrics.
      */
+
+    private boolean isAdditionalArtifactIteration(Description desc) {
+        for (Annotation annotation : desc.getAnnotations()) {
+            if (annotation instanceof IterationMetadata) {
+                return ((IterationMetadata) annotation).isAdditional();
+            }
+        }
+        return false;
+    }
+
+    private boolean isCollectorEnabledForAdditionalIteration() {
+        Bundle args = getArgsBundle();
+        String collectorsStr = args.getString(ADDITIONAL_ITERATION_COLLECTORS_OPTION, "");
+        if (collectorsStr.isEmpty()) {
+            return false;
+        }
+        List<String> collectors = Arrays.asList(collectorsStr.split(","));
+
+        String simpleName = this.getClass().getSimpleName();
+        String fullName = this.getClass().getName();
+
+        if (collectors.contains(simpleName) || collectors.contains(fullName)) {
+            return true;
+        }
+
+        OptionClass optionClass = this.getClass().getAnnotation(OptionClass.class);
+        if (optionClass != null && collectors.contains(optionClass.alias())) {
+            return true;
+        }
+
+        return false;
+    }
+
+    /** Returns iteration number for the test or 0 if the test hasn't started executing yet */
     protected int getIteration(Description description) {
         for (Annotation annotation : description.getAnnotations()) {
             // If IterationMetadata annotation is present, return the iteration number from it
@@ -621,20 +781,30 @@ public class BaseMetricListener extends InstrumentationRunListener {
     }
 
     /**
-     * Special metadata annotation object that could indicate the original iteration number.
-     * It could be useful to retrieve the iteration number for a test if the test was renamed
-     * to include iteration number in the name.
+     * Special metadata annotation object that could indicate the original iteration number. It
+     * could be useful to retrieve the iteration number for a test if the test was renamed to
+     * include iteration number in the name.
      */
     public static class IterationMetadata implements Annotation {
 
         private final int mIteration;
+        private final boolean mIsAdditional;
 
         public IterationMetadata(int iteration) {
+            this(iteration, false);
+        }
+
+        public IterationMetadata(int iteration, boolean isAdditional) {
             mIteration = iteration;
+            mIsAdditional = isAdditional;
         }
 
         public int getIteration() {
             return mIteration;
+        }
+
+        public boolean isAdditional() {
+            return mIsAdditional;
         }
 
         @Override
@@ -645,12 +815,12 @@ public class BaseMetricListener extends InstrumentationRunListener {
         @Override
         public boolean equals(Object o) {
             if (!(o instanceof IterationMetadata that)) return false;
-            return mIteration == that.mIteration;
+            return mIteration == that.mIteration && mIsAdditional == that.mIsAdditional;
         }
 
         @Override
         public int hashCode() {
-            return Objects.hashCode(mIteration);
+            return Objects.hash(mIteration, mIsAdditional);
         }
     }
 }

@@ -20,6 +20,7 @@ import android.graphics.Rect
 import android.platform.systemui_tapl.controller.NotificationIdentity
 import android.platform.systemui_tapl.controller.NotificationIdentity.Type.BIG_PICTURE
 import android.platform.systemui_tapl.controller.NotificationIdentity.Type.BIG_TEXT
+import android.platform.systemui_tapl.controller.NotificationIdentity.Type.BY_ALT_TITLE
 import android.platform.systemui_tapl.controller.NotificationIdentity.Type.BY_TEXT
 import android.platform.systemui_tapl.controller.NotificationIdentity.Type.BY_TITLE
 import android.platform.systemui_tapl.controller.NotificationIdentity.Type.CALL
@@ -47,6 +48,7 @@ import android.platform.uiautomatorhelpers.DeviceHelpers.waitForObj
 import android.platform.uiautomatorhelpers.WaitUtils.ensureThat
 import android.platform.uiautomatorhelpers.WaitUtils.retryIfStale
 import android.platform.uiautomatorhelpers.WaitUtils.waitFor
+import android.view.Display.DEFAULT_DISPLAY
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
 import androidx.test.uiautomator.Direction
@@ -64,15 +66,34 @@ import org.junit.Assert.assertTrue
  * - Lockscreen ([LockscreenNotificationShade])
  * - Notification shade ([NotificationShade]), pulled-down from the top of the screen.
  */
-open class NotificationStack internal constructor(val fromLockscreen: Boolean) {
+open class NotificationStack
+internal constructor(val fromLockscreen: Boolean, val displayId: Int = DEFAULT_DISPLAY) {
+
+    private val notificationShelfSelector: BySelector
+        get() =
+            sysuiResSelector(SHELF_ID, displayId)
+                .maxDepth(NotificationShade.NOTIFICATION_MAX_HIERARCHY_DEPTH)
+
+    private val notificationShelfBgSelector: BySelector
+        get() =
+            sysuiResSelector(SHELF_BG_ID, displayId)
+                .maxDepth(NotificationShade.NOTIFICATION_MAX_HIERARCHY_DEPTH)
+
+    private val notificationStackScrollerSelector: BySelector
+        get() = sysuiResSelector("notification_stack_scroller", displayId)
+
+    private val notificationRowSelector: BySelector
+        get() = sysuiResSelector(NotificationShade.EXPANDABLE_NOTIFICATION_ROW, displayId)
 
     init {
-        NOTIFICATION_STACK_SCROLLER.assertVisible { "Notification stack scroller didn't appear" }
+        sysuiResSelector("notification_stack_scroller", displayId).assertVisible {
+            "Notification stack scroller didn't appear"
+        }
     }
 
     /** Fails when shelf visibility doesn't match [visible] within a timeout. */
     fun assertShelfVisibility(visible: Boolean) {
-        uiDevice.assertVisibility(NOTIFICATION_SHELF_SELECTOR, visible) {
+        uiDevice.assertVisibility(notificationShelfSelector, visible) {
             "Notification shelf is ${if (visible) { "invisible" } else {"visible"}}"
         }
     }
@@ -103,7 +124,8 @@ open class NotificationStack internal constructor(val fromLockscreen: Boolean) {
     val notifications: List<Notification>
         get() =
             waitForValueToSettle(/* errorMessage= */ { "visibleNotifications didn't settle." }) {
-                visibleNotifications.map { uiObject ->
+                (uiDevice.waitForNullableObjects(notificationRowSelector) ?: emptyList()).map {
+                    uiObject ->
                     Notification(uiObject, fromLockscreen, isHeadsUpNotification = false)
                 }
             }
@@ -126,28 +148,27 @@ open class NotificationStack internal constructor(val fromLockscreen: Boolean) {
 
     /** @return the bounds of the notification shade. */
     fun getShadeBounds(): Rect {
-        val stack = waitForObj(NOTIFICATION_STACK_SCROLLER)
+        val stack = waitForObj(notificationStackScrollerSelector)
         return Rect().apply { stack.children.forEach { child -> union(child.visibleBounds) } }
     }
 
     fun getShelfBounds(): Rect {
-        return waitForObj(NOTIFICATION_SHELF_SELECTOR).visibleBounds
+        return waitForObj(notificationShelfSelector).visibleBounds
     }
 
     fun getShelfBackgroundBounds(): Rect {
-        val shelf = waitForObj(NOTIFICATION_SHELF_SELECTOR)
-        return waitFor("$NOTIFICATION_SHELF_BG_SELECTOR not found") {
-                shelf.findObject(NOTIFICATION_SHELF_BG_SELECTOR)
+        val shelf = waitForObj(notificationShelfSelector)
+        return waitFor("$notificationShelfBgSelector not found") {
+                shelf.findObject(notificationShelfBgSelector)
             }
             .visibleBounds
     }
 
     /** Returns the [NotificationShelf] if visible, otherwise [null]. */
     fun tryGetNotificationShelf(): NotificationShelf? {
-        return retryIfStale(description = "tryGetNotificationShelf", times = 3) {
-            return@retryIfStale waitForValueToSettle(
-                /* errorMessage= */ { "Notification shelf didn't settle." }) {
-                notificationShelfObject?.let { NotificationShelf(rect = it.visibleBounds) }
+        return waitForValueToSettle(/* errorMessage= */ { "Notification shelf didn't settle." }) {
+            uiDevice.waitForNullableObj(notificationShelfSelector)?.let {
+                NotificationShelf(rect = it.visibleBounds)
             }
         }
     }
@@ -170,6 +191,7 @@ open class NotificationStack internal constructor(val fromLockscreen: Boolean) {
             isHeadsUpNotification = false,
             scroll = false,
             waitTimeout = waitTimeout,
+            displayId = displayId,
         )
 
     /**
@@ -190,6 +212,7 @@ open class NotificationStack internal constructor(val fromLockscreen: Boolean) {
             isHeadsUpNotification = false,
             scroll = true,
             waitTimeout = waitTimeout,
+            displayId = displayId,
         )
 
     companion object {
@@ -215,6 +238,7 @@ open class NotificationStack internal constructor(val fromLockscreen: Boolean) {
             assertIsHunState: Boolean = true,
             assertIsPromotedOngoingState: Boolean = false,
             waitTimeout: Duration = LONG_WAIT,
+            displayId: Int = DEFAULT_DISPLAY,
         ): Notification {
             val notification =
                 findNotificationInternal(
@@ -223,6 +247,7 @@ open class NotificationStack internal constructor(val fromLockscreen: Boolean) {
                     isHeadsUpNotification = true,
                     scroll = false,
                     waitTimeout = waitTimeout,
+                    displayId = displayId,
                 )
             if (assertIsPromotedOngoingState) {
                 notification.verifyIsPromotedOngoingState()
@@ -260,6 +285,7 @@ open class NotificationStack internal constructor(val fromLockscreen: Boolean) {
             isHeadsUpNotification: Boolean,
             scroll: Boolean,
             waitTimeout: Duration,
+            displayId: Int = DEFAULT_DISPLAY,
         ): Notification {
 
             // Generate the selector for the expanded notification.
@@ -268,48 +294,59 @@ open class NotificationStack internal constructor(val fromLockscreen: Boolean) {
                     GROUP,
                     GROUP_AUTO_GENERATED,
                     GROUP_MINIMIZED -> null
-                    BIG_TEXT -> By.text(identity.textWhenExpanded!!)
-                    BIG_PICTURE -> BIG_PICTURE_SELECTOR
-                    CUSTOM -> CUSTOM_NOTIFICATION_SELECTOR
+                    BIG_TEXT -> By.displayId(displayId).text(identity.textWhenExpanded!!)
+                    BIG_PICTURE -> androidResSelector("big_picture", displayId)
+                    CUSTOM -> customNotificationSelector(displayId)
                     CALL,
                     MEDIA,
                     INBOX,
-                    BY_TEXT -> By.text(identity.text!!)
+                    BY_TEXT -> By.displayId(displayId).text(identity.text!!)
                     MESSAGING_STYLE,
-                    CONVERSATION -> MESSAGE_ICON_CONTAINER_SELECTOR
-                    BY_TITLE -> notificationByTitleSelector(identity.title!!)
+                    CONVERSATION -> androidResSelector("message_icon_container", displayId)
+                    BY_TITLE -> notificationByTitleSelector(identity.title!!, displayId)
+                    BY_ALT_TITLE -> notificationByAltTitleSelector(identity.title!!, displayId)
                 }
 
             // Generate the selector for the notification
             val selector =
                 when (identity.type) {
-                    GROUP -> groupBySummarySelector(identity.summary!!)
-                    GROUP_MINIMIZED -> minimizedGroupBySummarySelector(identity.title!!)
-                    GROUP_AUTO_GENERATED -> autoGeneratedGroupByAppNameSelector(identity.summary!!)
+                    GROUP -> groupBySummarySelector(identity.summary!!, displayId)
+                    GROUP_MINIMIZED -> minimizedGroupBySummarySelector(identity.title!!, displayId)
+                    GROUP_AUTO_GENERATED ->
+                        autoGeneratedGroupByAppNameSelector(identity.summary!!, displayId)
                     CALL,
                     MEDIA,
                     INBOX,
                     MESSAGING_STYLE,
                     CONVERSATION,
-                    BY_TEXT -> notificationByTextSelector(identity.text!!)
-                    BIG_TEXT -> notificationByTitleSelector(identity.title!!)
-                    CUSTOM -> CUSTOM_NOTIFICATION_SELECTOR
-                    BY_TITLE -> notificationByTitleSelector(identity.title!!)
-                    else -> notificationByTitleSelector(identity.text!!)
+                    BY_TEXT -> notificationByTextSelector(identity.text!!, displayId)
+                    BIG_TEXT -> notificationByTitleSelector(identity.title!!, displayId)
+                    CUSTOM -> customNotificationSelector(displayId)
+                    BY_TITLE -> notificationByTitleSelector(identity.title!!, displayId)
+                    BY_ALT_TITLE -> notificationByAltTitleSelector(identity.title!!, displayId)
+                    else -> notificationByTitleSelector(identity.text!!, displayId)
                 }
 
             // If scrolling is enabled, scroll to the notification using the selector,
             // otherwise, just wait for it.
             val notification =
                 if (scroll) {
-                    scrollToNotificationBySelector(selector)
+                    scrollToNotificationBySelector(selector, displayId)
                 } else {
                     waitForObj(selector, waitTimeout)
                 }
 
             // Notification groups should have at least 2 children
             if (identity.type == GROUP || identity.type == GROUP_AUTO_GENERATED) {
-                val childCount = notification.findObjects(NOTIFICATION_ROW_SELECTOR).size
+                val childCount =
+                    notification
+                        .findObjects(
+                            sysuiResSelector(
+                                NotificationShade.EXPANDABLE_NOTIFICATION_ROW,
+                                displayId,
+                            )
+                        )
+                        .size
                 assertTrue(
                     "Wanted at least 2 children, but found only $childCount.",
                     childCount >= 2,
@@ -339,72 +376,104 @@ open class NotificationStack internal constructor(val fromLockscreen: Boolean) {
             }
         }
 
-        private fun groupBySummarySelector(summary: String): BySelector {
-            return By.copy(NOTIFICATION_ROW_SELECTOR)
-                .hasDescendant(androidResSelector("header_text").text(summary))
-                .hasDescendant(NOTIFICATION_ROW_SELECTOR)
+        private fun groupBySummarySelector(summary: String, displayId: Int): BySelector {
+            val rowSelector =
+                sysuiResSelector(NotificationShade.EXPANDABLE_NOTIFICATION_ROW, displayId)
+            return By.copy(rowSelector)
+                .hasDescendant(androidResSelector("header_text", displayId).text(summary))
+                .hasDescendant(rowSelector)
         }
 
-        private fun minimizedGroupBySummarySelector(summary: String): BySelector {
-            return By.copy(NOTIFICATION_ROW_SELECTOR)
-                .hasDescendant(androidResSelector("header_text").text(summary))
-                .hasDescendant(NOTIFICATION_HEADER_EXPAND_BUTTON_SELECTOR)
+        private fun minimizedGroupBySummarySelector(summary: String, displayId: Int): BySelector {
+            val rowSelector =
+                sysuiResSelector(NotificationShade.EXPANDABLE_NOTIFICATION_ROW, displayId)
+            return By.copy(rowSelector)
+                .hasDescendant(androidResSelector("header_text", displayId).text(summary))
+                .hasDescendant(
+                    androidResSelector(NotificationShade.HEADER_EXPAND_BUTTON, displayId)
+                )
         }
 
-        private fun autoGeneratedGroupByAppNameSelector(appName: String): BySelector {
-            return By.copy(NOTIFICATION_ROW_SELECTOR)
-                .hasDescendant(androidResSelector("app_name_text").text(appName))
-                .hasDescendant(NOTIFICATION_ROW_SELECTOR)
+        private fun autoGeneratedGroupByAppNameSelector(
+            appName: String,
+            displayId: Int,
+        ): BySelector {
+            val rowSelector =
+                sysuiResSelector(NotificationShade.EXPANDABLE_NOTIFICATION_ROW, displayId)
+            return By.copy(rowSelector)
+                .hasDescendant(androidResSelector("app_name_text", displayId).text(appName))
+                .hasDescendant(rowSelector)
         }
 
-        private fun notificationByTitleSelector(title: String) =
-            By.copy(NOTIFICATION_ROW_SELECTOR)
-                .hasDescendant(androidResSelector("title").text(title))
+        private fun notificationByTitleSelector(title: String, displayId: Int) =
+            By.copy(sysuiResSelector(NotificationShade.EXPANDABLE_NOTIFICATION_ROW, displayId))
+                .hasDescendant(androidResSelector("title", displayId).text(title))
 
-        internal fun notificationByTextSelector(text: String) =
-            By.copy(NOTIFICATION_ROW_SELECTOR).hasDescendant(By.text(text))
+        private fun notificationByAltTitleSelector(title: String, displayId: Int) =
+            By.copy(sysuiResSelector(NotificationShade.EXPANDABLE_NOTIFICATION_ROW, displayId))
+                .hasDescendant(androidResSelector("alt_title", displayId).text(title))
 
-        internal fun getNotificationCountByIdentityText(identity: NotificationIdentity): Int {
+        internal fun notificationByTextSelector(text: String, displayId: Int = DEFAULT_DISPLAY) =
+            By.copy(sysuiResSelector(NotificationShade.EXPANDABLE_NOTIFICATION_ROW, displayId))
+                .hasDescendant(By.displayId(displayId).text(text))
+
+        internal fun getNotificationCountByIdentityText(
+            identity: NotificationIdentity,
+            displayId: Int = DEFAULT_DISPLAY,
+        ): Int {
             val notifications: Collection<UiObject2> =
                 uiDevice.wait(
-                    Until.findObjects(notificationByTextSelector(identity.text!!)),
+                    Until.findObjects(notificationByTextSelector(identity.text!!, displayId)),
                     LONG_WAIT.toMillis(),
                 ) ?: throw AssertionError("Cannot find notifications with text '${identity.text}'")
             return notifications.size
         }
 
-        private fun scrollToNotificationBySelector(selector: BySelector): UiObject2 {
+        private fun scrollToNotificationBySelector(
+            selector: BySelector,
+            displayId: Int,
+        ): UiObject2 {
             // fail if the device doesn't become idle
             uiDevice.waitForIdle(LONG_WAIT.toMillis())
             // wait for the first element longer, maybe our notifications are not posted yet
             var found = waitForNullableObj(selector, LONG_WAIT)
+            // TODO: b/410901649 - Make isShowingBottomOfShade display-aware
             var scrolledToBottom = NotificationShade.isShowingBottomOfShade
             var retries = 0
             while (
                 retries++ < MAX_FIND_NOTIFICATION_ATTEMPTS && !scrolledToBottom && found == null
             ) {
-                scrollNotificationListOnce(Direction.DOWN)
+                scrollNotificationListOnce(Direction.DOWN, displayId)
                 scrolledToBottom = NotificationShade.isShowingBottomOfShade
 
                 found =
                     waitForNullableObj(selector)?.takeIf {
                         // only take this object, if it is entirely scrolled above the shelf
-                        scrolledToBottom || isAboveShelf(it)
+                        scrolledToBottom || isAboveShelf(it, displayId)
                     }
             }
 
             return checkNotNull(found) { "Did not find notification matching $selector" }
         }
 
-        private fun isAboveShelf(notification: UiObject2): Boolean {
+        private fun isAboveShelf(notification: UiObject2, displayId: Int): Boolean {
+            // TODO: b/410901649 - Make notificationsStack display-aware
             val stack: UiObject2 =
                 NotificationShade.notificationsStack ?: error("Notification stack is not visible")
-            val shelf = stack.findObject(NOTIFICATION_SHELF_SELECTOR) ?: return true
+            val shelf =
+                stack.findObject(
+                    sysuiResSelector(SHELF_ID, displayId)
+                        .maxDepth(NotificationShade.NOTIFICATION_MAX_HIERARCHY_DEPTH)
+                ) ?: return true
             return notification.visibleBounds.bottom < shelf.visibleBounds.top
         }
 
         /** Performs one swipe to scroll notification list. */
-        internal fun scrollNotificationListOnce(direction: Direction) {
+        internal fun scrollNotificationListOnce(
+            direction: Direction,
+            displayId: Int = DEFAULT_DISPLAY,
+        ) {
+            // TODO: b/410901649 - Make notificationsStack display-aware
             val notificationListObject2: UiObject2 =
                 NotificationShade.notificationsStack ?: error("Notification stack is not visible")
             val notificationList = TaplUiObject(notificationListObject2, "Notification stack")
@@ -413,28 +482,12 @@ open class NotificationStack internal constructor(val fromLockscreen: Boolean) {
             notificationList.scroll(direction, 1.0f)
         }
 
-        private val notificationShelfObject: UiObject2?
-            get() = uiDevice.waitForNullableObj(NOTIFICATION_SHELF_SELECTOR)
-
-        private val visibleNotifications: List<UiObject2>
-            get() = uiDevice.waitForNullableObjects(NOTIFICATION_ROW_SELECTOR) ?: emptyList()
-
         private const val MAX_FIND_NOTIFICATION_ATTEMPTS = 15
-        private val NOTIFICATION_SHELF_SELECTOR =
-            sysuiResSelector(SHELF_ID).maxDepth(NotificationShade.NOTIFICATION_MAX_HIERARCHY_DEPTH)
-        private val NOTIFICATION_SHELF_BG_SELECTOR =
-            sysuiResSelector(SHELF_BG_ID)
-                .maxDepth(NotificationShade.NOTIFICATION_MAX_HIERARCHY_DEPTH)
-        private val NOTIFICATION_STACK_SCROLLER = sysuiResSelector("notification_stack_scroller")
-        private val BIG_PICTURE_SELECTOR = androidResSelector("big_picture")
-        private val MESSAGE_ICON_CONTAINER_SELECTOR = androidResSelector("message_icon_container")
-        private val CUSTOM_NOTIFICATION_SELECTOR =
-            By.text(Pattern.compile("Example text|Example Text"))
+
+        private fun customNotificationSelector(displayId: Int): BySelector =
+            By.displayId(displayId).text(Pattern.compile("Example text|Example Text"))
 
         internal val NOTIFICATION_ROW_SELECTOR =
             sysuiResSelector(NotificationShade.EXPANDABLE_NOTIFICATION_ROW)
-
-        internal val NOTIFICATION_HEADER_EXPAND_BUTTON_SELECTOR =
-            androidResSelector(NotificationShade.HEADER_EXPAND_BUTTON)
     }
 }

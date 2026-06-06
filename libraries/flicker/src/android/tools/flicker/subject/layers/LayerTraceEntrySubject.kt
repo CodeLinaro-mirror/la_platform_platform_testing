@@ -31,7 +31,7 @@ import android.tools.function.AssertionPredicate
 import android.tools.io.Reader
 import android.tools.traces.component.ComponentNameMatcher
 import android.tools.traces.component.ComponentSplashScreenMatcher
-import android.tools.traces.component.IComponentMatcher
+import android.tools.traces.component.ILayerMatcher
 import android.tools.traces.component.IComponentNameMatcher
 import android.tools.traces.surfaceflinger.Layer
 import android.tools.traces.surfaceflinger.LayerTraceEntry
@@ -69,10 +69,23 @@ constructor(
     val entry: LayerTraceEntry,
     override val reader: Reader? = null,
     val trace: LayersTrace? = null,
+    val displayId: Int? = null,
 ) : FlickerSubject(), ILayerSubject<LayerTraceEntrySubject, RegionSubject> {
     override val timestamp = entry.timestamp
 
-    val subjects by lazy { entry.flattenedLayers.map { LayerSubject(timestamp, it, reader) } }
+    val subjects by lazy {
+        entry.getLayersForDisplay(displayId).map { LayerSubject(timestamp, it, reader) }
+    }
+
+    /** {@inheritDoc} */
+    override fun onDisplay(displayId: Int): LayerTraceEntrySubject =
+        LayerTraceEntrySubject(entry, reader, trace, displayId)
+
+    private fun errorMsgBuilder(): ExceptionMessageBuilder {
+        val builder = ExceptionMessageBuilder().forSubject(this)
+        displayId?.let { builder.addExtraDescription("Display", it.toString()) }
+        return builder
+    }
 
     /** Executes a custom [assertion] on the current subject */
     operator fun invoke(assertion: AssertionPredicate<LayerTraceEntry>): LayerTraceEntrySubject =
@@ -82,12 +95,14 @@ constructor(
 
     /** {@inheritDoc} */
     override fun isEmpty(): LayerTraceEntrySubject = apply {
-        check { "SF state size" }.that(entry.flattenedLayers.size).isEqual(0)
+        val layers = entry.getLayersForDisplay(displayId)
+        check { "SF state size" }.that(layers.size).isEqual(0)
     }
 
     /** {@inheritDoc} */
     override fun isNotEmpty(): LayerTraceEntrySubject = apply {
-        check { "SF state size" }.that(entry.flattenedLayers.size).isGreater(0)
+        val layers = entry.getLayersForDisplay(displayId)
+        check { "SF state size" }.that(layers.size).isGreater(0)
     }
 
     /** See [visibleRegion] */
@@ -95,12 +110,12 @@ constructor(
         visibleRegion(componentMatcher = null, useCompositionEngineRegionOnly = true)
 
     /** See [visibleRegion] */
-    fun visibleRegion(componentMatcher: IComponentMatcher): RegionSubject =
+    fun visibleRegion(componentMatcher: ILayerMatcher): RegionSubject =
         visibleRegion(componentMatcher, useCompositionEngineRegionOnly = true)
 
     /** {@inheritDoc} */
     override fun visibleRegion(
-        componentMatcher: IComponentMatcher?,
+        componentMatcher: ILayerMatcher?,
         useCompositionEngineRegionOnly: Boolean,
     ): RegionSubject {
         val selectedLayers =
@@ -115,8 +130,7 @@ constructor(
 
         if (selectedLayers.isEmpty()) {
             val errorMsgBuilder =
-                ExceptionMessageBuilder()
-                    .forSubject(this)
+                errorMsgBuilder()
                     .forInvalidElement(
                         componentMatcher?.toLayerIdentifier() ?: "<any>",
                         expectElementExists = true,
@@ -138,11 +152,11 @@ constructor(
     }
 
     /** {@inheritDoc} */
-    override fun contains(componentMatcher: IComponentMatcher): LayerTraceEntrySubject = apply {
-        if (!componentMatcher.layerMatchesAnyOf(entry.flattenedLayers)) {
+    override fun contains(componentMatcher: ILayerMatcher): LayerTraceEntrySubject = apply {
+        val layers = entry.getLayersForDisplay(displayId)
+        if (!componentMatcher.layerMatchesAnyOf(layers)) {
             val errorMsgBuilder =
-                ExceptionMessageBuilder()
-                    .forSubject(this)
+                errorMsgBuilder()
                     .forInvalidElement(
                         componentMatcher.toLayerIdentifier(),
                         expectElementExists = true,
@@ -152,50 +166,66 @@ constructor(
     }
 
     /** {@inheritDoc} */
-    override fun notContains(componentMatcher: IComponentMatcher): LayerTraceEntrySubject = apply {
+    override fun notContains(componentMatcher: ILayerMatcher): LayerTraceEntrySubject = apply {
         val layers = subjects.map { it.layer }
         val foundElements = componentMatcher.filterLayers(layers)
 
         if (foundElements.isNotEmpty()) {
             val errorMsgBuilder =
-                ExceptionMessageBuilder()
-                    .forSubject(this)
+                errorMsgBuilder()
                     .forInvalidElement(
                         componentMatcher.toLayerIdentifier(),
                         expectElementExists = false,
                     )
-                    .setActual(foundElements.map { Fact("Found", it) })
+                    .setActual(foundElements.map { Fact("Found", it.debugName) })
             throw InvalidElementException(errorMsgBuilder)
         }
     }
 
     /** {@inheritDoc} */
-    override fun isVisible(componentMatcher: IComponentMatcher): LayerTraceEntrySubject = apply {
+    override fun isVisible(componentMatcher: ILayerMatcher): LayerTraceEntrySubject = apply {
         contains(componentMatcher)
         val layers = subjects.map { it.layer }
         val matchedLayers = componentMatcher.filterLayers(layers)
         val visibleLayers = matchedLayers.filter { it.isVisible }
 
         if (visibleLayers.isEmpty()) {
+            val lastVisibleTimestamp = trace?.getLastVisibleTimestamp(componentMatcher, timestamp)
+            val lastVisibleTimestampStr = lastVisibleTimestamp?.toString() ?: "never"
+
             val failedEntries =
                 matchedLayers
                     .filterNot { it.isVisible }
-                    .map { Fact(it.name, it.visibilityReason.joinToString()) }
+                    .filterNot { it.isAnimationLeash }
+                    .map {
+                        "${it.debugName} (${it.visibilityReason.joinToString()}) " +
+                            "Last visible at: $lastVisibleTimestampStr"
+                    }
+
+            val actuallyVisible =
+                subjects
+                    .map { it.layer }
+                    .filter { it.isVisible && !componentMatcher.layerMatchesAnyOf(it) }
+                    .map { it.debugName }
+
             val errorMsgBuilder =
-                ExceptionMessageBuilder()
-                    .forSubject(this)
+                errorMsgBuilder()
                     .forIncorrectVisibility(
                         componentMatcher.toLayerIdentifier(),
                         expectElementVisible = true,
                     )
-                    .setActual(failedEntries)
+                    .addSection(
+                        "Occurrences of ${componentMatcher.toLayerIdentifier()}",
+                        failedEntries,
+                    )
+                    .addSection("Actually visible", actuallyVisible)
             throw IncorrectVisibilityException(errorMsgBuilder)
         }
     }
 
     /** {@inheritDoc} */
     override fun isInvisible(
-        componentMatcher: IComponentMatcher,
+        componentMatcher: ILayerMatcher,
         mustExist: Boolean,
     ): LayerTraceEntrySubject = apply {
         if (mustExist) {
@@ -213,17 +243,60 @@ constructor(
             return@apply
         }
 
+        val lastInvisibleTimestamp = trace?.getLastInvisibleTimestamp(componentMatcher, timestamp)
+        val lastInvisibleTimestampStr = lastInvisibleTimestamp?.toString() ?: "never"
+
         val failedEntries =
             componentMatcher
                 .filterLayers(layers)
                 .filter { it.isVisible }
-                .map { Fact("Is visible", it.name) }
+                .filterNot { it.isAnimationLeash }
+                .map {
+                    "${it.debugName} (${it.visibilityReason.joinToString()}) " +
+                        "Last invisible at: $lastInvisibleTimestampStr"
+                }
+
+        val actuallyVisible =
+            layers
+                .filter { it.isVisible && !componentMatcher.layerMatchesAnyOf(it) }
+                .map { it.debugName }
+
         val errorMsgBuilder =
-            ExceptionMessageBuilder()
-                .forSubject(this)
+            errorMsgBuilder()
                 .forIncorrectVisibility(
                     componentMatcher.toLayerIdentifier(),
                     expectElementVisible = false,
+                )
+                .addSection("Occurrences of ${componentMatcher.toLayerIdentifier()}", failedEntries)
+                .addSection("Actually visible", actuallyVisible)
+        throw IncorrectVisibilityException(errorMsgBuilder)
+    }
+
+    /** {@inheritDoc} */
+    override fun isOccluded(componentMatcher: ILayerMatcher): LayerTraceEntrySubject = apply {
+        contains(componentMatcher)
+        val layers = subjects.map { it.layer }
+        val hasOccludedComponent =
+            componentMatcher.check(layers) { componentLayers ->
+                componentLayers.all { layer ->
+                    subjects.first { subject -> subject.layer == layer }.isOccluded
+                }
+            }
+
+        if (hasOccludedComponent) {
+            return@apply
+        }
+
+        val failedEntries =
+            componentMatcher
+                .filterLayers(layers)
+                .filterNot { it.isAnimationLeash }
+                .map { it.debugName }
+        val errorMsgBuilder =
+            errorMsgBuilder()
+                .forIncorrectOcclusion(
+                    componentMatcher.toLayerIdentifier(),
+                    expectElementOccluded = true,
                 )
                 .setActual(failedEntries)
         throw IncorrectVisibilityException(errorMsgBuilder)
@@ -237,7 +310,7 @@ constructor(
         val matchingSubjects = subjects.filter { splashScreenMatcher.layerMatchesAnyOf(it.layer) }
         val hasVisibleMatchingSubject = matchingSubjects.any { it.isVisible }
 
-        val errorMsgBuilder = ExceptionMessageBuilder().forSubject(this)
+        val errorMsgBuilder = errorMsgBuilder()
         if (!hasVisibleMatchingSubject) {
             if (matchingSubjects.isEmpty()) {
                 errorMsgBuilder.forInvalidElement(
@@ -245,6 +318,9 @@ constructor(
                     expectElementExists = true,
                 )
             } else {
+                val lastVisibleTimestamp =
+                    trace?.getLastVisibleTimestamp(splashScreenMatcher, timestamp)
+                val lastVisibleTimestampStr = lastVisibleTimestamp?.toString() ?: "never"
                 errorMsgBuilder
                     .forIncorrectVisibility(
                         "Splash screen for ${componentMatcher.toLayerIdentifier()}",
@@ -253,7 +329,14 @@ constructor(
                     .setActual(
                         matchingSubjects
                             .filter { it.isInvisible }
-                            .map { Fact(it.name, it.visibilityReason.joinToString()) }
+                            .filterNot { it.layer.isAnimationLeash }
+                            .map {
+                                Fact(
+                                    it.layer.debugName,
+                                    "${it.visibilityReason.joinToString()} " +
+                                        "Last visible at: $lastVisibleTimestampStr",
+                                )
+                            }
                     )
             }
 
@@ -262,7 +345,7 @@ constructor(
     }
 
     /** {@inheritDoc} */
-    override fun hasColor(componentMatcher: IComponentMatcher): LayerTraceEntrySubject = apply {
+    override fun hasColor(componentMatcher: ILayerMatcher): LayerTraceEntrySubject = apply {
         contains(componentMatcher)
 
         val targets = componentMatcher.filterLayers(subjects.map { it.layer })
@@ -270,50 +353,53 @@ constructor(
 
         if (!hasLayerColor) {
             val errorMsgBuilder =
-                ExceptionMessageBuilder()
-                    .forSubject(this)
+                errorMsgBuilder()
                     .forInvalidProperty("Color")
                     .setExpected("Not empty")
-                    .setActual(targets.map { Fact(it.name, it.color) })
+                    .setActual(targets.map { Fact(it.debugName, it.color) })
             throw InvalidPropertyException(errorMsgBuilder)
         }
     }
 
     /** {@inheritDoc} */
-    override fun hasNoColor(componentMatcher: IComponentMatcher): LayerTraceEntrySubject = apply {
+    override fun hasNoColor(componentMatcher: ILayerMatcher): LayerTraceEntrySubject = apply {
         val targets = componentMatcher.filterLayers(subjects.map { it.layer })
         val hasNoLayerColor = targets.all { it.color.isEmpty() }
 
         if (!hasNoLayerColor) {
             val errorMsgBuilder =
-                ExceptionMessageBuilder()
-                    .forSubject(this)
+                errorMsgBuilder()
                     .forInvalidProperty("Color")
                     .setExpected(emptyColor().toString())
-                    .setActual(targets.map { Fact(it.name, it.color) })
+                    .setActual(targets.map { Fact(it.debugName, it.color) })
             throw InvalidPropertyException(errorMsgBuilder)
         }
     }
 
     /** {@inheritDoc} */
     override fun containsAtLeastOneDisplay(): LayerTraceEntrySubject = apply {
-        check { "Displays" }.that(entry.displays.size).isGreater(0)
+        if (displayId != null) {
+            check { "Displays" }
+                .that(entry.displays.any { it.layerStackId == displayId })
+                .isEqual(true)
+        } else {
+            check { "Displays" }.that(entry.displays.size).isGreater(0)
+        }
     }
 
     /** {@inheritDoc} */
-    override fun hasRoundedCorners(componentMatcher: IComponentMatcher): LayerTraceEntrySubject =
+    override fun hasRoundedCorners(componentMatcher: ILayerMatcher): LayerTraceEntrySubject =
         apply {
             contains(componentMatcher)
 
             val hasRoundedCornersLayer =
                 componentMatcher.check(subjects.map { it.layer }) {
-                    it.all { layer -> layer.cornerRadius > 0 }
+                    it.all { layer -> layer.hasRoundedCorners }
                 }
 
             if (!hasRoundedCornersLayer) {
                 val errorMsgBuilder =
-                    ExceptionMessageBuilder()
-                        .forSubject(this)
+                    errorMsgBuilder()
                         .forInvalidProperty("RoundedCorners")
                         .setExpected("Not 0")
                         .setActual("0")
@@ -323,19 +409,18 @@ constructor(
         }
 
     /** {@inheritDoc} */
-    override fun hasNoRoundedCorners(componentMatcher: IComponentMatcher): LayerTraceEntrySubject =
+    override fun hasNoRoundedCorners(componentMatcher: ILayerMatcher): LayerTraceEntrySubject =
         apply {
             contains(componentMatcher)
 
             val hasNoRoundedCornersLayer =
                 componentMatcher.check(subjects.map { it.layer }) {
-                    it.all { layer -> layer.cornerRadius == 0f }
+                    it.all { layer -> !layer.hasRoundedCorners }
                 }
 
             if (!hasNoRoundedCornersLayer) {
                 val errorMsgBuilder =
-                    ExceptionMessageBuilder()
-                        .forSubject(this)
+                    errorMsgBuilder()
                         .forInvalidProperty("RoundedCorners")
                         .setExpected("0")
                         .setActual("Not 0")
@@ -345,7 +430,7 @@ constructor(
         }
 
     /** See [layer] */
-    fun layer(componentMatcher: IComponentMatcher): LayerSubject? {
+    fun layer(componentMatcher: ILayerMatcher): LayerSubject? {
         return layer { componentMatcher.layerMatchesAnyOf(it) }
     }
 
@@ -363,6 +448,29 @@ constructor(
      */
     fun layer(predicate: Predicate<Layer>): LayerSubject? =
         subjects.firstOrNull { predicate.test(it.layer) }
+
+    /**
+     * Finds the ancestor layer of the [LayerSubject] with [componentMatcher] by [predicate]. If the
+     * ancestor layer is not found, returns `null`.
+     *
+     * @param componentMatcher the child of the [LayerSubject] that start to find
+     * @param predicate to find the ancestor layer
+     * @return ancestor [LayerSubject] that matches the [predicate] or `null` if not found
+     */
+    fun findAncestorLayer(
+        componentMatcher: ILayerMatcher,
+        predicate: Predicate<Layer>,
+    ): LayerSubject? {
+        val layerSubject = layer(componentMatcher) ?: return null
+        var ancestorLayer = layerSubject.layer.parent
+        while (ancestorLayer != null) {
+            if (predicate.test(ancestorLayer)) {
+                return layer { it == ancestorLayer }
+            }
+            ancestorLayer = ancestorLayer.parent
+        }
+        return null
+    }
 
     override fun toString(): String {
         return "LayerTraceEntrySubject($entry)"

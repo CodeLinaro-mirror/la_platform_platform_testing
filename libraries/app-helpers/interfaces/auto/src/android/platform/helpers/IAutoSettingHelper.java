@@ -77,6 +77,13 @@ public interface IAutoSettingHelper extends IAppHelper {
     void openSetting(String setting);
 
     /**
+     * Setup expectations: The app is open and the settings facet is open
+     *
+     * @param settingName to open.
+     */
+    void openSettingWithName(String settingName);
+
+    /**
      * Setup expectations: The app is open
      *
      * <p>Open full settings page
@@ -141,6 +148,34 @@ public interface IAutoSettingHelper extends IAppHelper {
      * Force stops the settings application
      */
     void stopSettingsApplication();
+
+    /**
+     * Setup expectation: System setting is open.
+     *
+     * <p>Set display language.
+     *
+     * @param language - input language,
+     * @param subLanguage - specific type.
+     */
+    void setLanguage(String language, String subLanguage);
+
+    /**
+     * Setup expectation: System setting is open.
+     *
+     * <p>Open Languages & input menu.
+     *
+     * @param isRtl - provide true for RTL and false for LTR,
+     */
+    void openLanguagesInputForRTL(boolean isRtl);
+
+    /**
+     * Setup expectation: System setting is open.
+     *
+     * <p>Open Languages menu.
+     *
+     * @param isRtl - provide true for RTL and false for LTR,
+     */
+    void openLanguageMenuForRTL(boolean isRtl);
 
     /**
      * Setup expectations: settings app is open.
@@ -259,7 +294,7 @@ public interface IAutoSettingHelper extends IAppHelper {
      * @param targetPercentage Where on the brightness seekbar to tap
      * @return The brightness value as reported by the service
      */
-    int setBrightness(float targetPercentage);
+    int setBrightness(double targetPercentage);
 
     /**
      * Setup expectation: None
@@ -274,6 +309,13 @@ public interface IAutoSettingHelper extends IAppHelper {
      * <p>This method presses settings back
      */
     void pressSettingsBackNavIcon();
+
+    /**
+     * Setup expectation: Settings app is open
+     *
+     * <p>This method checks if navigation back button is present on settings app
+     */
+    boolean isSettingsBackNavIconDisplayed();
 
     /**
      * Setup expectation: Soft keyboard is open.
@@ -302,4 +344,27 @@ public interface IAutoSettingHelper extends IAppHelper {
      * <p>This method verifies setting search is empty upon open first time
      */
     void settingSearchEmptyDefault();
+
+    /**
+     * Setup expectation: Decrease the Media sound from Sound Palette.
+     *
+     * <p>This method checks decrease the Media sound from Sound Palette.
+     */
+    int setMediaSoundLevelLow();
+
+    /**
+     * Setup expectation: Increase the Media sound from Sound Palette.
+     *
+     * <p>This method checks increse the Media sound from Sound Palette.
+     */
+    int setMediaSoundLevelHigh();
+
+    /**
+     * Setup expectation: Sound Palette is open.
+     *
+     * <p>This method sets the In call volume level from the Sound Palette.
+     *
+     * @param level The desired sound level.
+     */
+    int setSoundLevel(double level);
 }

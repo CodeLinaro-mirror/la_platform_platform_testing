@@ -23,16 +23,25 @@ class TransactionsTrace(override val entries: Collection<TransactionsTraceEntry>
     Trace<TransactionsTraceEntry> {
 
     init {
-        val alwaysIncreasing =
-            entries
+        val entriesList = entries.toList()
+        val failIndex =
+            entriesList
                 .zipWithNext { prev, next ->
-                    prev.timestamp.elapsedNanos < next.timestamp.elapsedNanos
+                    prev.timestamp.elapsedNanos <= next.timestamp.elapsedNanos
                 }
-                .all { it }
+                .indexOfFirst { !it }
 
-        require(alwaysIncreasing) {
-            "Transaction timestamp not always increasing: " +
-                "[${entries.joinToString { it.timestamp.toString() }}]"
+        require(failIndex == -1) {
+            val failEntry = entriesList[failIndex]
+            val nextEntry = entriesList[failIndex + 1]
+
+            val start = if (failIndex - 5 < 0) 0 else failIndex - 5
+            val end = if (failIndex + 5 >= entriesList.size) entriesList.size - 1 else failIndex + 5
+            val window = entriesList.subList(start, end + 1)
+
+            "Transaction timestamp not always increasing at timestamp ${failEntry.timestamp} " +
+                "(next is ${nextEntry.timestamp}). " +
+                "Window: [${window.joinToString { it.timestamp.toString() }}]"
         }
     }
 

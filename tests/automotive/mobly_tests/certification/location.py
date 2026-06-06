@@ -43,7 +43,7 @@ class GPSLocationValidationTest(base_test.BaseTestClass):
             bool: True if the location is enabled for the user, False otherwise.
         """
         try:
-            status_output_bytes = self.android_devices[0].adb.shell('dumpsys location -a | grep "location \[u10\]"')
+            status_output_bytes = self.android_devices[0].adb.shell(r'dumpsys location -a | grep "location \[u10\]"')
         except Exception as e:
             logging.warning("Received an AdbError: %s", e)
             # You can inspect e.stdout and e.stderr for more details if needed

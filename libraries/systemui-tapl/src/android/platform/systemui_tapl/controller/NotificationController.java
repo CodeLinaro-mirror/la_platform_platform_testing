@@ -16,7 +16,6 @@
 
 package android.platform.systemui_tapl.controller;
 
-import static android.app.Flags.FLAG_API_RICH_ONGOING;
 import static android.app.Notification.CATEGORY_SYSTEM;
 import static android.app.NotificationManager.IMPORTANCE_DEFAULT;
 import static android.app.NotificationManager.IMPORTANCE_HIGH;
@@ -30,9 +29,6 @@ import static android.platform.uiautomatorhelpers.DeviceHelpers.getUiDevice;
 
 import static androidx.test.platform.app.InstrumentationRegistry.getInstrumentation;
 
-import android.R;
-import android.annotation.FlaggedApi;
-import android.app.Flags;
 import android.app.Notification;
 import android.app.Notification.Builder;
 import android.app.Notification.MessagingStyle;
@@ -44,6 +40,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ShortcutInfo;
 import android.content.pm.ShortcutManager;
+import android.content.res.Resources;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
@@ -55,6 +52,8 @@ import android.widget.RemoteViews;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+
+import com.android.systemui.Flags;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -197,11 +196,11 @@ public class NotificationController {
         // Checks the notification has the lifetime extended flag.
         waitUntilNotificationUpdatedWithFlag(
                 id, Notification.FLAG_LIFETIME_EXTENDED_BY_DIRECT_REPLY);
-        // Sends the cancelation signal.
+        // Sends the cancellation signal.
         NOTIFICATION_MANAGER.cancel(id);
-        // The cancelation should be refused.
+        // The cancellation should be refused.
         waitForCondition(
-                () -> "Notification is gone when cancelation should have been prevented",
+                () -> "Notification is gone when cancellation should have been prevented",
                 () -> hasNotification(id));
     }
 
@@ -215,21 +214,12 @@ public class NotificationController {
     }
 
     /**
-     * Sends a cancellation signal; does not confirm the notification is canceled.
-     *
-     * @param id notification id
-     */
-    public void sendCancellation(int id) {
-        NOTIFICATION_MANAGER.cancel(id);
-    }
-
-    /**
      * Posts a number of notifications to the device with a package to launch. Successive calls to
      * this should post new notifications in addition to those previously posted. Note that this may
      * fail if the helper has surpassed the system-defined limit for per-package notifications.
      *
      * @param count The number of notifications to post.
-     * @param isMessaging If notification should be a messagingstyle notification
+     * @param isMessaging If notification should be a messaging-style notification.
      */
     public void postNotifications(int count, boolean isMessaging) {
         postNotifications(count, null, isMessaging);
@@ -278,7 +268,7 @@ public class NotificationController {
         Person namedPerson = new Person.Builder().setName("Named Person").build();
         postNotificationSync(
                 getNextNotificationId(),
-                getBuilder(pkg)
+                getBuilder(pkg, Importance.HIGH)
                         .setStyle(
                                 Notification.CallStyle.forOngoingCall(
                                         namedPerson, getLaunchIntent(pkg)))
@@ -341,7 +331,7 @@ public class NotificationController {
      * Posts a notification with a custom layout.
      *
      * @param pkg App to launch, when clicking on notification.
-     * @param decorated whether the custom notification should have the standard view wrapper
+     * @param decorated whether the custom notification should have the standard view wrapper.
      */
     @NonNull
     public NotificationIdentity postCustomNotification(@Nullable String pkg, boolean decorated) {
@@ -367,6 +357,7 @@ public class NotificationController {
      * Posts a no style promoted ongoing notification.
      *
      * <p>Returns the new notification's [StatusBarNotification.getKey()].
+     * TODO (b/430633086): Remove this method once the rich ongoing improvements are launched.
      */
     @NonNull
     public NotificationIdentity postNoStyleRON(
@@ -392,14 +383,38 @@ public class NotificationController {
                 /* key= */ key);
     }
 
+    /**
+     * Posts a no style promoted ongoing notification.
+     *
+     * <p>Returns the new notification's [StatusBarNotification.getKey()].
+     */
+    @NonNull
+    public NotificationIdentity postNoStyleRONWithAltTitle(
+            @Nullable String pkg, @Nullable String title, @Nullable String shortCriticalText) {
+        final Bitmap bitmap = Bitmap.createBitmap(400, 400, Bitmap.Config.ARGB_8888);
+        new Canvas(bitmap).drawColor(Color.BLUE);
+        final Builder builder = makePromotedOngoing(getBuilder(pkg));
+        builder.setLargeIcon(bitmap);
+        builder.setContentTitle(title);
+        builder.setShortCriticalText(shortCriticalText);
+        int id = getNextNotificationId();
+        postNotificationSync(id, builder);
+        String key = getStatusBarNotificationKey(id);
+        return new NotificationIdentity(
+                NotificationIdentity.Type.BY_ALT_TITLE,
+                /* title= */ title,
+                /* text= */ null,
+                /* summary= */ null,
+                /* textWhenExpanded= */ null,
+                /* contentIsVisibleInCollapsedState= */ true,
+                /* pkg= */ null,
+                /* hasAction= */ false,
+                /* key= */ key);
+    }
     @NonNull
     private Builder makePromotedOngoing(@NonNull Builder builder) {
         builder.setOngoing(true);
-        if (Flags.uiRichOngoing()) {
-            builder.setRequestPromotedOngoing(true);
-        } else {
-            builder.setColorized(true).setColor(Color.GREEN);
-        }
+        builder.setRequestPromotedOngoing(true);
         return builder;
     }
 
@@ -433,7 +448,6 @@ public class NotificationController {
      * @param pkg App to launch, when clicking on notification.
      */
     @NonNull
-    @FlaggedApi(FLAG_API_RICH_ONGOING)
     public NotificationIdentity postProgressStyleNotification(@Nullable String pkg) {
         final Bitmap bitmap = Bitmap.createBitmap(400, 400, Bitmap.Config.ARGB_8888);
         new Canvas(bitmap).drawColor(Color.BLUE);
@@ -444,9 +458,11 @@ public class NotificationController {
                                 new Notification.ProgressStyle()
                                         .setProgress(50)
                                         .setProgressStartIcon(
-                                                Icon.createWithResource("", R.drawable.btn_star))
+                                                Icon.createWithResource(
+                                                        "", android.R.drawable.btn_star))
                                         .setProgressEndIcon(
-                                                Icon.createWithResource("", R.drawable.btn_minus))
+                                                Icon.createWithResource(
+                                                        "", android.R.drawable.btn_minus))
                                         .addProgressPoint(
                                                 new Notification.ProgressStyle.Point(10)
                                                         .setColor(Color.RED))
@@ -467,7 +483,7 @@ public class NotificationController {
                                                         .setColor(Color.BLUE))
                                         .setProgressTrackerIcon(
                                                 Icon.createWithResource(
-                                                        "", R.drawable.ic_menu_send)))
+                                                        "", android.R.drawable.ic_menu_send)))
                         .setContentText(NOTIFICATION_CONTENT_TEXT)
                         .setLargeIcon(bitmap));
 
@@ -539,7 +555,7 @@ public class NotificationController {
     }
 
     /**
-     * Posts a number of notifications while the shade is closed with custom prioruty. Successive
+     * Posts a number of notifications while the shade is closed with custom priority. Successive
      * calls to this should post new notifications in addition to those previously posted. Note that
      * this may fail if the helper has surpassed the system-defined limit for per-package
      * notifications.
@@ -663,6 +679,51 @@ public class NotificationController {
                 /* pkg= */ null);
     }
 
+    /**
+     * Posts a Notification.MetricStyle.
+     *
+     * @param pkg The application that will be launched by notifications.
+     * @param metrics to be shown in the Notification content.
+     */
+    public NotificationIdentity postMetricStyleNotification(
+            String pkg, String title, List<Notification.Metric> metrics, boolean isLiveUpdate) {
+        return postMetricStyleNotification(pkg, title,
+                metrics, isLiveUpdate, /* allowAutogrouping= */ false);
+    }
+
+    /**
+     * Posts a Notification.MetricStyle.
+     *
+     * @param pkg The application that will be launched by notifications.
+     * @param title Notification Title
+     * @param metrics to be shown in the Notification content.
+     * @param isLiveUpdate if notification is promoted or not.
+     * @param allowAutogrouping Whether to allow autogrouping of the notification.
+     */
+    public NotificationIdentity postMetricStyleNotification(
+            String pkg, String title,
+            List<Notification.Metric> metrics, boolean isLiveUpdate, boolean allowAutogrouping) {
+        final Builder builder = getBuilder(pkg);
+        builder.setContentTitle(title).setStyle(new Notification.MetricStyle().setMetrics(metrics));
+        builder.setOngoing(isLiveUpdate);
+        builder.setRequestPromotedOngoing(isLiveUpdate);
+
+        if (allowAutogrouping) {
+            postNotificationSync(getNextNotificationId(), builder, null);
+        } else {
+            postNotificationSync(getNextNotificationId(), builder);
+        }
+
+        return new NotificationIdentity(
+                /* type= */ NotificationIdentity.Type.BY_ALT_TITLE,
+                /* title= */ title,
+                /* text= */ null,
+                /* summary= */ null,
+                /* textWhenExpanded= */ null,
+                /* contentIsVisibleInCollapsedState= */ true,
+                /* pkg= */ null);
+    }
+
     /***
      * Posts a number of BigTextStyle Notifications and group them. Note that this may fail if the
      * helper has surpassed the system-defined limit for per-package notifications.
@@ -758,7 +819,7 @@ public class NotificationController {
 
     public Notification.Action.Builder getDefaultActionBuilder() {
         return new Notification.Action.Builder(
-                Icon.createWithResource("", R.drawable.btn_star),
+                Icon.createWithResource("", android.R.drawable.btn_star),
                 DEFAULT_ACTION_TEXT,
                 PendingIntent.getActivity(
                         getContext(),
@@ -862,11 +923,7 @@ public class NotificationController {
         return identities;
     }
 
-    /**
-     * Posts Standard Silent Notification
-     *
-     * @param pkg
-     */
+    /** Posts Standard Silent Notification. */
     public NotificationIdentity postStandardSilentNotification(String pkg) {
         postNotificationSync(
                 getNextNotificationId(),
@@ -878,24 +935,6 @@ public class NotificationController {
                 /* summary= */ null,
                 /* textWhenExpanded= */ null,
                 /* contentIsVisibleInCollapsedState= */ true,
-                /* pkg= */ pkg);
-    }
-
-    /**
-     * Posts a Standard Notification.
-     *
-     * @param pkg App to launch, when clicking on notification.
-     */
-    public NotificationIdentity postStandardStyleNotification(String pkg) {
-        postNotificationSync(getNextNotificationId(), getBuilder(pkg));
-
-        return new NotificationIdentity(
-                /* type= */ NotificationIdentity.Type.BY_TITLE,
-                /* title= */ NOTIFICATION_TITLE_TEXT,
-                /* text= */ null,
-                /* summary= */ null,
-                /* textWhenExpanded= */ null,
-                /* contentIsVisibleInCollapsedState= */ false,
                 /* pkg= */ pkg);
     }
 
@@ -1418,7 +1457,7 @@ public class NotificationController {
      */
     public void setCooldownSettingDisabled(boolean disabledForTest) {
         StringBuilder sb = new StringBuilder();
-        StringBuilder command = new StringBuilder("");
+        StringBuilder command = new StringBuilder();
         if (disabledForTest) {
             command.append("settings put system notification_cooldown_enabled 0");
         } else {
@@ -1450,7 +1489,7 @@ public class NotificationController {
      * Set up or clear the debug filter; restricting notifications to the provided packages, or
      * resetting if none are provided.
      *
-     * @param allowedPackages package names allowed to show notifications
+     * @param allowedPackages package names allowed to show notifications.
      */
     private void setDebugNotificationFilter(@Nullable List<String> allowedPackages) {
         StringBuilder sb = new StringBuilder();
@@ -1472,10 +1511,30 @@ public class NotificationController {
      * Set up or clear the debug filter; restricting notifications to the test package, or resetting
      * if false is provided.
      *
-     * @param enabled whether to enable the debug filter
+     * @param enabled whether to enable the debug filter.
      */
     public void setDebugNotificationFilter(boolean enabled) {
         setDebugNotificationFilter(enabled ? List.of(PACKAGE_NAME) : null);
+    }
+
+    /** Returns true if every HUN is expanded by default based on flags and config. */
+    public boolean isEveryHunExpandedByDefault() {
+        if (!Flags.defaultHunExpansion()) {
+            return false;
+        }
+
+        final Context context = getInstrumentation().getContext();
+        boolean configEnabled = false;
+        try {
+            final Resources res =
+                    context.getPackageManager().getResourcesForApplication("com.android.systemui");
+            final int resId =
+                    res.getIdentifier("config_enableHUNExpansion", "bool", "com.android.systemui");
+            configEnabled = resId != 0 && res.getBoolean(resId);
+        } catch (android.content.pm.PackageManager.NameNotFoundException e) {
+            throw new RuntimeException(e);
+        }
+        return configEnabled;
     }
 
     /**
@@ -1484,7 +1543,7 @@ public class NotificationController {
      */
     public static class GroupNotificationIdentities {
         public NotificationIdentity summary = null;
-        public List<NotificationIdentity> children = new ArrayList<NotificationIdentity>();
+        public List<NotificationIdentity> children = new ArrayList<>();
     }
 
     /**

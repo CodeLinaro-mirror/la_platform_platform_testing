@@ -62,4 +62,16 @@ public class ContactDetailsSnippet implements Snippet {
     public void closeDetailsPage() {
         mContactsDetailsHelper.get().closeDetailsPage();
     }
+
+    /** Open contacts app */
+    @Rpc(description = "Open contacts app")
+    public void openContactsAppForRTL() {
+        mContactsDetailsHelper.get().openContactsAppForRTL();
+    }
+
+    /** Dismiss contacts app dialog */
+    @Rpc(description = "Close contact details page.")
+    public void dismissInitialDialogs() {
+        mContactsDetailsHelper.get().dismissInitialDialogs();
+    }
 }

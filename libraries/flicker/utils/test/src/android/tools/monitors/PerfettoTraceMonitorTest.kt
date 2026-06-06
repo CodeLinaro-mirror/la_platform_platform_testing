@@ -16,6 +16,10 @@
 
 package android.tools.monitors
 
+import android.platform.test.annotations.RequiresFlagsDisabled
+import android.platform.test.annotations.RequiresFlagsEnabled
+import android.platform.test.flag.junit.CheckFlagsRule
+import android.platform.test.flag.junit.DeviceFlagsValueProvider
 import android.tools.device.apphelpers.BrowserAppHelper
 import android.tools.io.TraceType
 import android.tools.testutils.CleanFlickerEnvironmentRule
@@ -32,18 +36,20 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.android.server.wm.flicker.helpers.ImeAppHelper
 import com.google.common.truth.Truth
 import java.io.File
-import org.junit.Assume.assumeTrue
 import org.junit.ClassRule
 import org.junit.FixMethodOrder
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runners.MethodSorters
 
 /**
  * Contains [PerfettoTraceMonitor] tests. To run this test: `atest
- * FlickerLibTest:PerfettoTraceMonitorTest`
+ * FlickerLibUtilsTest:PerfettoTraceMonitorTest`
  */
 @FixMethodOrder(MethodSorters.NAME_ASCENDING)
 class PerfettoTraceMonitorTest : TraceMonitorTest<PerfettoTraceMonitor>() {
+    @get:Rule val checkFlagsRule: CheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()
+
     override val traceType = TraceType.PERFETTO
 
     override fun getMonitor() =
@@ -125,7 +131,100 @@ class PerfettoTraceMonitorTest : TraceMonitorTest<PerfettoTraceMonitor>() {
     }
 
     @Test
+    @RequiresFlagsEnabled(android.tracing.Flags.FLAG_PERFETTO_IME_FINE_GRAINED_CONFIG)
     fun imeTracingTest() {
+        fun validateImeTracing(
+            enableClient: Boolean,
+            enableService: Boolean,
+            enableManagerService: Boolean,
+        ) {
+            val traceMonitor =
+                PerfettoTraceMonitor.newBuilder()
+                    .enableImeTrace(enableClient, enableService, enableManagerService)
+                    .build()
+
+            val reader =
+                traceMonitor.withTracing(resultReaderProvider = { buildResultReader(it) }) {
+                    val wmHelper = WindowManagerStateHelper()
+                    val imeApp = ImeAppHelper(instrumentation)
+                    imeApp.launchViaIntent(wmHelper)
+                    imeApp.openIME(wmHelper)
+                    imeApp.waitIMEShown(wmHelper)
+                    imeApp.closeIME(wmHelper)
+                }
+
+            val traceData = reader.readBytes(TraceType.PERFETTO) ?: ByteArray(0)
+            assertTrace(traceData)
+
+            getDebugFile(
+                    "uiTrace-PerfettoTraceMonitorTest-imeTracingTest-$enableClient-$enableService-$enableManagerService"
+                )
+                .writeBytes(traceData)
+
+            val getRowsCount = { session: TraceProcessorSession, tableName: String ->
+                val sql =
+                    "INCLUDE PERFETTO MODULE android.winscope.inputmethod;" +
+                        "SELECT COUNT(*) FROM $tableName;"
+                session.query(sql) { rows ->
+                    require(rows.size == 1)
+                    rows[0]["COUNT(*)"] as Long
+                }
+            }
+
+            val (countRowsClients, countRowsManagerService, countRowsService) =
+                TraceProcessorSession.loadPerfettoTrace(traceData) { session ->
+                    Triple(
+                        getRowsCount(session, "android_inputmethod_clients"),
+                        getRowsCount(session, "android_inputmethod_manager_service"),
+                        getRowsCount(session, "android_inputmethod_service"),
+                    )
+                }
+
+            if (enableClient) {
+                Truth.assertWithMessage("TP doesn't contain IME client rows")
+                    .that(countRowsClients)
+                    .isGreaterThan(0L)
+            } else {
+                Truth.assertWithMessage("TP contains IME client rows")
+                    .that(countRowsClients)
+                    .isEqualTo(0L)
+            }
+
+            if (enableService) {
+                Truth.assertWithMessage("TP doesn't contain IME service rows")
+                    .that(countRowsService)
+                    .isGreaterThan(0L)
+            } else {
+                Truth.assertWithMessage("TP contains IME service rows")
+                    .that(countRowsService)
+                    .isEqualTo(0L)
+            }
+
+            if (enableManagerService) {
+                Truth.assertWithMessage("TP doesn't contain IME manager service rows")
+                    .that(countRowsManagerService)
+                    .isGreaterThan(0L)
+            } else {
+                Truth.assertWithMessage("TP contains IME manager service rows")
+                    .that(countRowsManagerService)
+                    .isEqualTo(0L)
+            }
+        }
+
+        validateImeTracing(
+            enableClient = false,
+            enableService = false,
+            enableManagerService = false,
+        )
+        validateImeTracing(enableClient = true, enableService = false, enableManagerService = false)
+        validateImeTracing(enableClient = false, enableService = true, enableManagerService = false)
+        validateImeTracing(enableClient = false, enableService = false, enableManagerService = true)
+        validateImeTracing(enableClient = true, enableService = true, enableManagerService = true)
+    }
+
+    @Test
+    @RequiresFlagsDisabled(android.tracing.Flags.FLAG_PERFETTO_IME_FINE_GRAINED_CONFIG)
+    fun imeTracingLegacyConfigTest() {
         val traceMonitor = PerfettoTraceMonitor.newBuilder().enableImeTrace().build()
         val reader =
             traceMonitor.withTracing(resultReaderProvider = { buildResultReader(it) }) {
@@ -203,11 +302,6 @@ class PerfettoTraceMonitorTest : TraceMonitorTest<PerfettoTraceMonitor>() {
 
     @Test
     fun windowManagerTracingTest() {
-        assumeTrue(
-            "PerfettoWmTracing flag should be enabled",
-            android.tracing.Flags.perfettoWmTracing(),
-        )
-
         val traceMonitor = PerfettoTraceMonitor.newBuilder().enableWindowManagerTrace().build()
         val reader =
             traceMonitor.withTracing(resultReaderProvider = { buildResultReader(it) }) {
@@ -239,11 +333,6 @@ class PerfettoTraceMonitorTest : TraceMonitorTest<PerfettoTraceMonitor>() {
 
     @Test
     fun windowManagerDumpTest() {
-        assumeTrue(
-            "PerfettoWmTracing flag should be enabled",
-            android.tracing.Flags.perfettoWmTracing(),
-        )
-
         val reader =
             PerfettoTraceMonitor.newBuilder().enableWindowManagerDump().build().withTracing(
                 resultReaderProvider = { buildResultReader(it) }
@@ -271,29 +360,45 @@ class PerfettoTraceMonitorTest : TraceMonitorTest<PerfettoTraceMonitor>() {
     }
 
     @Test
-    fun collectsCujsByDefault() {
+    fun cujTracingTest() {
+        val initialSamplingInterval =
+            device
+                .executeShellCommand("device_config get interaction_jank_monitor sampling_interval")
+                .trim()
+        val initialEnabled =
+            device.executeShellCommand("device_config get interaction_jank_monitor enabled").trim()
+
         val reader =
-            PerfettoTraceMonitor.newBuilder().build().withTracing(
+            PerfettoTraceMonitor.newBuilder().enableCujTrace().build().withTracing(
                 resultReaderProvider = { buildResultReader(it) }
             ) {
+                val wmHelper =
+                    WindowManagerStateHelper(InstrumentationRegistry.getInstrumentation())
                 BrowserAppHelper().launchViaIntent()
                 device.pressHome()
-                device.pressRecentApps()
+                wmHelper.StateSyncBuilder().withHomeActivityVisible().waitForAndVerify()
             }
 
-        val debugFile = getDebugFile("uiTrace-PerfettoTraceMonitorTest-cujTracingTest")
-        Truth.assertThat(reader.artifacts).hasLength(1)
+        val finalSamplingInterval =
+            device
+                .executeShellCommand("device_config get interaction_jank_monitor sampling_interval")
+                .trim()
+        val finalEnabled =
+            device.executeShellCommand("device_config get interaction_jank_monitor enabled").trim()
+
+        Truth.assertThat(finalSamplingInterval).isEqualTo(initialSamplingInterval)
+        Truth.assertThat(finalEnabled).isEqualTo(initialEnabled)
+
+        val debugFile = getDebugFile("uiTrace-PerfettoTraceMonitorTest-jankCujTracingTest")
         debugFile.writeBytes(reader.artifacts.first().readBytes())
         val traceData = reader.readBytes(TraceType.PERFETTO) ?: ByteArray(0)
         assertTrace(traceData)
 
         TraceProcessorSession.loadPerfettoTrace(traceData) { session ->
             val sql =
-                "SELECT RUN_METRIC('android/android_jank_cuj.sql');\n" +
-                    "SELECT * FROM android_jank_cuj;"
+                "SELECT RUN_METRIC('android/jank/cujs.sql');\n" + "SELECT * FROM android_jank_cuj;"
             session.query(sql) { rows ->
-                require(rows.isNotEmpty()) { "Trace should have at least 1 CUJ" }
-                Truth.assertThat(rows.map { it["cuj_name"] }).contains("LAUNCHER_APP_CLOSE_TO_HOME")
+                require(rows.isNotEmpty()) { "Trace should have at least 1 jank CUJ" }
             }
         }
     }

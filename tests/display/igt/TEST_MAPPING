@@ -4,22 +4,19 @@
       "name": "IgtKmsAddfbBasicTestCases"
     },
     {
-      "name": "IgtKmsAtomicTestCases"
+      "name": "IgtKmsCursorCrcTestCases"
     },
     {
-      "name": "IgtKmsBwTestCases"
-    },
-    {
-      "name": "IgtKmsColorTestCases"
-    },
-    {
-      "name": "IgtKmsContentProtectionTestCases"
+      "name": "IgtKmsCursorEdgeWalkTestCases"
     },
     {
       "name": "IgtKmsDisplayModesTestCases"
     },
     {
-      "name": "IgtKmsHdrTestCases"
+      "name": "IgtKmsExplicitFenceTestCases"
+    },
+    {
+      "name": "IgtKmsInvalidModeTestCases"
     },
     {
       "name": "IgtKmsPipeCrcBasicTestCases"
@@ -31,48 +28,54 @@
       "name": "IgtKmsPlaneLowresTestCases"
     },
     {
-      "name": "IgtKmsPlaneMultipleTestCases"
-    },
-    {
       "name": "IgtKmsPlaneScalingTestCases"
     },
     {
       "name": "IgtKmsPlaneTestCases"
     },
     {
+      "name": "IgtKmsPropBlobTestCases"
+    },
+    {
       "name": "IgtKmsPropertiesTestCases"
     },
     {
-      "name": "IgtKmsSysfsEdidTimingTestCases"
+      "name": "IgtKmsRotationCrcTestCases"
+    },
+    {
+      "name": "IgtKmsScalingModesTestCases"
+    },
+    {
+      "name": "IgtKmsSetmodeTestCases"
     },
     {
       "name": "IgtKmsTiledDisplayTestCases"
     },
     {
-      "name": "IgtKmsVBlankTestCases"
+      "name": "IgtKmsUniversalPlaneTestCases"
     },
     {
-      "name": "IgtKmsVrrTestCases"
+      "name": "IgtKmsVBlankTestCases"
     }
   ],
   "DtsIgtKms": [
     {
-      "name": "IgtCoreAuthTestCases"
-    },
-    {
-      "name": "IgtDrmMmTestCases"
-    },
-    {
       "name": "IgtKmsAddfbBasicTestCases"
-    },
-    {
-      "name": "IgtKmsAtomicTestCases"
     },
     {
       "name": "IgtKmsAtomicInterruptibleTestCases"
     },
     {
+      "name": "IgtKmsAtomicTestCases"
+    },
+    {
+      "name": "IgtKmsAtomicTransitionTestCases"
+    },
+    {
       "name": "IgtKmsBwTestCases"
+    },
+    {
+      "name": "IgtKmsColorOpTestCases"
     },
     {
       "name": "IgtKmsColorTestCases"
@@ -84,13 +87,16 @@
       "name": "IgtKmsContentProtectionTestCases"
     },
     {
+      "name": "IgtKmsCursorCrcTestCases"
+    },
+    {
       "name": "IgtKmsCursorEdgeWalkTestCases"
     },
     {
       "name": "IgtKmsDisplayModesTestCases"
     },
     {
-      "name": "IgtKmsHdmiInjectTestCases"
+      "name": "IgtKmsExplicitFenceTestCases"
     },
     {
       "name": "IgtKmsHdrTestCases"
@@ -117,6 +123,9 @@
       "name": "IgtKmsPlaneTestCases"
     },
     {
+      "name": "IgtKmsPropBlobTestCases"
+    },
+    {
       "name": "IgtKmsPropertiesTestCases"
     },
     {
@@ -133,6 +142,9 @@
     },
     {
       "name": "IgtKmsTiledDisplayTestCases"
+    },
+    {
+      "name": "IgtKmsUniversalPlaneTestCases"
     },
     {
       "name": "IgtKmsVBlankTestCases"

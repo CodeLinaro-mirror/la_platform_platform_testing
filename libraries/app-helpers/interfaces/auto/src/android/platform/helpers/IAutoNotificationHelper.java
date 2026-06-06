@@ -39,6 +39,14 @@ public interface IAutoNotificationHelper extends Scrollable, IAppHelper {
     boolean checkNotificationExists(String title);
 
     /**
+     * Checks that a Heads-up notification is not present, waiting for it to disappear if it is
+     * currently visible.
+     *
+     * @param title of the notification to be gone.
+     */
+    boolean checkHeadsUpNotificationIsGone(String title);
+
+    /**
      * Setup expectations: Notification app is open and scrolled to the bottom.
      *
      * <p>Tap clear all button if present.
@@ -71,6 +79,13 @@ public interface IAutoNotificationHelper extends Scrollable, IAppHelper {
      * @param title of the notification.
      */
     String getNotificationContent(String title);
+
+    /**
+     * Setup expectations: None.
+     *
+     * <p>Swipe down from status bar to open notifications.
+     */
+    void openNotificationUsingSwipeDown();
 
     /**
      * Setup expectations: A notification is received.
@@ -141,4 +156,12 @@ public interface IAutoNotificationHelper extends Scrollable, IAppHelper {
      * @param title of the notification.
      */
     String getSmsNotificationContent(String title);
+
+    /**
+     * Scroll multiple pages in the notification list.
+     *
+     * @param pages Number of pages to scroll.
+     * @param forward True to scroll down, False to scroll up.
+     */
+    void scrollMultiplePages(int pages, boolean forward);
 }

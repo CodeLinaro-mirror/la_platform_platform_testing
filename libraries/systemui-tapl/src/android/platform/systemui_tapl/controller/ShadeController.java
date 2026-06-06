@@ -16,23 +16,35 @@
 
 package android.platform.systemui_tapl.controller;
 
-import android.platform.helpers.CommonUtils;
+import android.content.Context;
+import android.platform.helpers.ShadeUtils;
+import android.platform.systemui_tapl.ui.Root;
+import android.view.Display;
 
-/** Controller for retrieving shade state and controlling it */
+/** Controller for retrieving shade state and controlling it. */
 public class ShadeController {
 
-    private ShadeController() {}
+    private final int mDisplayId;
+
+    private ShadeController(int displayId) {
+        mDisplayId = displayId;
+    }
 
     public static ShadeController get() {
-        return new ShadeController();
+        return get(Display.DEFAULT_DISPLAY);
+    }
+
+    public static ShadeController get(int displayId) {
+        return new ShadeController(displayId);
     }
 
     /**
-     * Checks the state of the split shade
+     * Checks the state of the split shade.
      *
-     * @return true if the shade is split
+     * @return true if the shade is split.
      */
     public boolean isSplitShade() {
-        return CommonUtils.isSplitShade();
+        Context context = Root.get(mDisplayId).getDisplayContext();
+        return ShadeUtils.isSplitShadeConfig(context);
     }
 }

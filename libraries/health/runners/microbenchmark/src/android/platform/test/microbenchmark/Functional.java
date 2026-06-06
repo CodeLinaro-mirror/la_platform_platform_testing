@@ -37,6 +37,7 @@ import org.junit.runners.model.Statement;
 import org.junit.runners.model.TestClass;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -135,28 +136,41 @@ public class Functional extends BlockJUnit4ClassRunner {
 
     @Override
     protected Statement withBefores(FrameworkMethod method, Object target, Statement s) {
-        s = super.withBefores(method, target, s);
+        final Statement withStandardBefores = super.withBefores(method, target, s);
 
         // Add @NoMetricBefore's
-        List<FrameworkMethod> befores =
-                getTestClass().getAnnotatedMethods(Microbenchmark.NoMetricBefore.class);
-        final Statement statement = befores.isEmpty() ? s : new RunBefores(s, befores, target);
+        // To ensure parent class's @NoMetricBefore is run before subclass's @NoMetricBefore,
+        // reverse the order (the methods are returned in order from subclass to superclass).
+        List<FrameworkMethod> noMetricBefores =
+                new ArrayList<>(
+                        getTestClass().getAnnotatedMethods(Microbenchmark.NoMetricBefore.class));
+        Collections.reverse(noMetricBefores);
+        final Statement withNoMetricBefores =
+                noMetricBefores.isEmpty()
+                        ? withStandardBefores
+                        // Statements wrap inner to outer, so first add Before, then NoMetricBefore
+                        : new RunBefores(withStandardBefores, noMetricBefores, target);
         // Error artifact saver for exceptions thrown in test-befores and the test method, before
         // test-afters and the exit part of test rules are executed.
-        return withTrace("Befores", artifactSaver(statement, Stream.of(method)));
+        return withTrace("Befores", artifactSaver(withNoMetricBefores, Stream.of(method)));
     }
 
     @Override
     protected Statement withAfters(FrameworkMethod method, Object target, Statement s) {
-        // Add @NoMetricAfter's
-        List<FrameworkMethod> afters =
-                getTestClass().getAnnotatedMethods(Microbenchmark.NoMetricAfter.class);
-        s = afters.isEmpty() ? s : new RunAfters(s, afters, target);
+        final Statement withStandardAfters = super.withAfters(method, target, s);
 
-        final Statement statement = super.withAfters(method, target, s);
+        // Add @NoMetricAfter's
+        List<FrameworkMethod> noMetricAfters =
+                getTestClass().getAnnotatedMethods(Microbenchmark.NoMetricAfter.class);
+        final Statement withNoMetricAfters =
+                noMetricAfters.isEmpty()
+                        ? withStandardAfters
+                        // Statements wrap inner to outer, so first add After, then NoMetricAfter
+                        : new RunAfters(withStandardAfters, noMetricAfters, target);
+
         // Error artifact saver for exceptions thrown in "method-afters", i.e. outside the method
         // and method-befores, but before the finalizing the rules.
-        return withTrace("Afters", artifactSaver(statement, Stream.of(method)));
+        return withTrace("Afters", artifactSaver(withNoMetricAfters, Stream.of(method)));
     }
 
     @Override
@@ -242,17 +256,22 @@ public class Functional extends BlockJUnit4ClassRunner {
                     }
 
                     for (FrameworkMethod testMethod : children) {
-                        final Description description = describeChild(testMethod);
-                        notifier.fireTestStarted(description);
-                        if (e instanceof AssumptionViolatedException) {
-                            notifier.fireTestAssumptionFailed(new Failure(description, e));
-                        } else {
-                            notifier.fireTestFailure(new Failure(description, e));
-                        }
-                        notifier.fireTestFinished(description);
+                        notifyTestStartFailFinish(notifier, describeChild(testMethod), e);
                     }
                 }
             }
         };
+    }
+
+    /** Reports a test start, fail, and finish. */
+    public static void notifyTestStartFailFinish(
+            RunNotifier notifier, Description description, Throwable e) {
+        notifier.fireTestStarted(description);
+        if (e instanceof AssumptionViolatedException) {
+            notifier.fireTestAssumptionFailed(new Failure(description, e));
+        } else {
+            notifier.fireTestFailure(new Failure(description, e));
+        }
+        notifier.fireTestFinished(description);
     }
 }

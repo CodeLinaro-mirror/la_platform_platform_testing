@@ -96,12 +96,16 @@ open class ResultWriter {
             val otherTraces = files.filter { it.key.traceType != TraceType.SCREEN_RECORDING }
 
             val winscopeArtifact =
-                ArtifactBuilder()
-                    .withName(testIdentifier)
-                    .withOutputDir(outputDir)
-                    .withStatus(runStatus)
-                    .withFiles(otherTraces)
-                    .build()
+                if (otherTraces.isEmpty()) {
+                    null
+                } else {
+                    ArtifactBuilder()
+                        .withName(testIdentifier)
+                        .withOutputDir(outputDir)
+                        .withStatus(runStatus)
+                        .withFiles(otherTraces)
+                        .build()
+                }
 
             require(screenRecordings.size <= 1) { "Screen recording should be a single file" }
             val screenRecording =

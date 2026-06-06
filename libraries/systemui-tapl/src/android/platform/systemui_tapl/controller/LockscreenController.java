@@ -22,42 +22,40 @@ import static android.platform.helpers.LockscreenUtils.LockscreenType.PASSWORD;
 import static android.platform.helpers.LockscreenUtils.LockscreenType.PATTERN;
 import static android.platform.helpers.LockscreenUtils.LockscreenType.PIN;
 import static android.platform.helpers.LockscreenUtils.LockscreenType.SWIPE;
-import static android.platform.test.util.HealthTestingUtils.waitForCondition;
 import static android.platform.uiautomatorhelpers.DeviceHelpers.getContext;
 import static android.platform.uiautomatorhelpers.DeviceHelpers.getUiDevice;
-import static android.platform.uiautomatorhelpers.DeviceHelpers.isScreenOnSettled;
-import static android.platform.uiautomatorhelpers.WaitUtils.ensureThat;
+import static android.platform.uiautomatorhelpers.WaitUtils.waitForValueToSettle;
 
 import static com.google.common.truth.Truth.assertThat;
 
 import android.app.KeyguardManager;
 import android.content.ContentResolver;
 import android.hardware.display.AmbientDisplayConfiguration;
+import android.hardware.display.DisplayManager;
 import android.os.RemoteException;
-import android.os.SystemClock;
 import android.os.Trace;
 import android.platform.helpers.LockscreenUtils;
 import android.provider.Settings;
+import android.view.Display;
 
 import org.junit.Assume;
 
 import java.io.IOException;
+import java.time.Duration;
 
 /** Controller for manipulating lockscreen states. */
 public class LockscreenController {
     private static final int SLEEP_INTERVAL_MS = 500;
 
+    // Both commands below make sure that broadcast receiver will receive the action if the current
+    // user is different than System.
     private static final String FACE_WAKE_FAKE_COMMAND =
-            "am broadcast -a "
-                    + "com.android.systemui.latency.ACTION_FACE_WAKE"
-                    + " --user 0"; // Making sure broadcast receiver will receive the action
-    // if current user is different than System.
+            "am broadcast -a com.android.systemui.latency.ACTION_FACE_WAKE --user 0";
     private static final String FINGERPRINT_WAKE_FAKE_COMMAND =
-            "am broadcast -a "
-                    + "com.android.systemui.latency.ACTION_FINGERPRINT_WAKE"
-                    + " --user 0"; // Making sure broadcast receiver will receive the action
+            "am broadcast -a com.android.systemui.latency.ACTION_FINGERPRINT_WAKE --user 0";
 
-    // if current user is different than System.
+    private final DisplayManager mDisplayManager =
+            getContext().getSystemService(DisplayManager.class);
 
     /** Returns an instance of LockscreenController. */
     public static LockscreenController get() {
@@ -66,25 +64,29 @@ public class LockscreenController {
 
     private LockscreenController() {}
 
-    /** Enables unlocking via swipe */
-    public void setUnlockSwipe() {
-        LockscreenUtils.setLockscreen(
+    /**
+     * Enables unlocking via swipe (if supported by this device).
+     *
+     * @return whether the given Swipe lock type is supported by this device.
+     */
+    public boolean setUnlockSwipe() {
+        return LockscreenUtils.setLockscreen(
                 /* lockscreenType= */ SWIPE, /* lockscreenCode= */ "", /* expectedResult= */ false);
     }
 
-    /** Enables no-lockscreen mode */
+    /** Enables no-lockscreen mode. */
     public void setNoLockScreenMode() {
         LockscreenUtils.setLockscreen(
                 /* lockscreenType= */ NONE, /* lockscreenCode= */ "", /* expectedResult= */ false);
     }
 
-    /** Enables pin unlock */
+    /** Enables pin unlock. */
     public void setLockscreenPin(String pin) {
         LockscreenUtils.setLockscreen(
                 /* lockscreenType= */ PIN, /* lockscreenCode= */ pin, /* expectedResult= */ true);
     }
 
-    /** Enables password unlock */
+    /** Enables password unlock. */
     public void setLockscreenPassword(String password) {
         LockscreenUtils.setLockscreen(
                 /* lockscreenType= */ PASSWORD,
@@ -92,7 +94,7 @@ public class LockscreenController {
                 /* expectedResult= */ true);
     }
 
-    /** Enables pattern unlock */
+    /** Enables pattern unlock. */
     public void setLockscreenPattern(String pattern) {
         LockscreenUtils.setLockscreen(
                 /* lockscreenType= */ PATTERN,
@@ -112,7 +114,7 @@ public class LockscreenController {
     }
 
     /**
-     * Enables or disables glanceale hub.
+     * Enables or disables glanceable hub.
      *
      * @param enableHub Whether to enable glanceable hub?
      * @return whether the hub was previously enabled before calling this method.
@@ -123,17 +125,21 @@ public class LockscreenController {
     }
 
     private boolean setSecureSetting(String key, boolean value, boolean defaultValue) {
+        final int previousValue = setSecureIntSetting(key, value ? 1 : 0, defaultValue ? 1 : 0);
+        return previousValue == 1;
+    }
+
+    /** Sets lock screen lock after timeout setting in secure settings. */
+    public int setLockScreenTimeout(int timeoutMs) {
+        return setSecureIntSetting(Settings.Secure.LOCK_SCREEN_LOCK_AFTER_TIMEOUT, timeoutMs, 5000);
+    }
+
+    private int setSecureIntSetting(String key, int value, int defaultValue) {
         final ContentResolver contentResolver = getContext().getContentResolver();
-        final boolean previousValue =
-                Settings.Secure.getInt(contentResolver, key, defaultValue ? 1 : 0) == 1;
+        final int previousValue = Settings.Secure.getInt(contentResolver, key, defaultValue);
 
         if (value != previousValue) {
-            assertThat(
-                            Settings.Secure.putInt(
-                                    contentResolver,
-                                    key,
-                                    value ? 1 : 0))
-                    .isTrue();
+            assertThat(Settings.Secure.putInt(contentResolver, key, value)).isTrue();
         }
 
         return previousValue;
@@ -141,15 +147,19 @@ public class LockscreenController {
 
     /** Turns screen off by going to sleep. */
     public void turnScreenOff() {
+        Trace.beginSection("LockscreenController#turnScreenOff");
         try {
             getUiDevice().sleep();
-
-            if (getUiDevice().isScreenOn()) {
-                SystemClock.sleep(SLEEP_INTERVAL_MS * 4);
-                waitForCondition(() -> "Screen didn't turn off", () -> !getUiDevice().isScreenOn());
+            if (isScreenOn()) {
+                waitForValueToSettle(
+                        "Screen didn't turn off",
+                        Duration.ofMillis(SLEEP_INTERVAL_MS),
+                        () -> !isScreenOn());
             }
         } catch (RemoteException e) {
             throw new RuntimeException(e);
+        } finally {
+            Trace.endSection();
         }
     }
 
@@ -159,10 +169,11 @@ public class LockscreenController {
         try {
             try {
                 getUiDevice().wakeUp();
-
-                if (!getUiDevice().isScreenOn()) {
-                    SystemClock.sleep(SLEEP_INTERVAL_MS * 4);
-                    ensureThat("Screen is on", () -> isScreenOnSettled(getUiDevice()));
+                if (!isScreenOn()) {
+                    waitForValueToSettle(
+                            "Screen is not on",
+                            Duration.ofMillis(SLEEP_INTERVAL_MS),
+                            () -> isScreenOn());
                 }
             } catch (RemoteException e) {
                 throw new RuntimeException(e);
@@ -172,7 +183,21 @@ public class LockscreenController {
         }
     }
 
-    /** Goes to the Locked screen page */
+    private boolean isScreenOn() {
+        Display defaultDisplay = mDisplayManager.getDisplay(Display.DEFAULT_DISPLAY);
+        int state = defaultDisplay.getCommittedState();
+        if (state == Display.STATE_UNKNOWN) {
+            try {
+                return getUiDevice().isScreenOn();
+            } catch (RemoteException e) {
+                throw new RuntimeException(e);
+            }
+        } else {
+            return state == Display.STATE_ON || state == Display.STATE_ON_SUSPEND;
+        }
+    }
+
+    /** Goes to the Locked screen page. */
     public void lockScreen() {
         LockscreenUtils.goToLockScreen();
     }
@@ -218,14 +243,14 @@ public class LockscreenController {
 
     /**
      * Returns whether the device is currently locked and requires a PIN, pattern or password to
-     * unlock. see [KeyguardManager.isDeviceLocked].
+     * unlock. See [KeyguardManager.isDeviceLocked].
      */
     public boolean isDeviceLocked() {
         return getKeyguardManager().isDeviceLocked();
     }
 
     /**
-     * Returns whether the device is currently secured by a PIN, pattern or password. see
+     * Returns whether the device is currently secured by a PIN, pattern or password. See
      * [KeyguardManager.isDeviceSecure].
      */
     public boolean isDeviceSecure() {

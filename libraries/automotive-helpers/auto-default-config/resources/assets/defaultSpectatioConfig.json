@@ -12,7 +12,8 @@
     "MEDIA_CENTER_PACKAGE": "com.android.car.media",
     "CONTACTS_PACKAGE": "com.android.contacts",
     "RADIO_PACKAGE": "com.android.car.radio",
-    "SMS_PACKAGE":"com.android.car.messenger"
+    "SMS_PACKAGE":"com.android.car.messenger",
+    "PLAY_STORE_PACKAGE": "com.android.vending"
   },
   "ACTIONS": {
     "CONTACT_LIST_SCROLL_ACTION": "USE_GESTURE",
@@ -22,7 +23,7 @@
     "CONTACT_DETAILS_SCROLL_ACTION": "USE_GESTURE",
     "CONTACT_DETAILS_SCROLL_DIRECTION": "VERTICAL",
     "APP_LIST_SCROLL_ACTION": "USE_GESTURE",
-    "APP_LIST_SCROLL_DIRECTION": "HORIZONTAL",
+    "APP_LIST_SCROLL_DIRECTION": "VERTICAL",
     "SECURITY_SETTINGS_SCROLL_ACTION": "USE_BUTTON",
     "SECURITY_SETTINGS_SCROLL_DIRECTION": "VERTICAL",
     "NOTIFICATION_LIST_SCROLL_ACTION": "USE_GESTURE",
@@ -62,7 +63,8 @@
     "SETTINGS_SUB_SETTING_SCROLL_DIRECTION": "VERTICAL",
     "MEDIA_APP_SCROLL_ACTION": "USE_GESTURE",
     "MEDIA_APP_SCROLL_DIRECTION": "VERTICAL",
-    "RECENT_APPS_TIMESTAMP_TEXT": "min. ago"
+    "RECENT_APPS_TIMESTAMP_TEXT": "min. ago",
+    "TEST_MEDIA_APP_NAME": "Media App"
   },
   "COMMANDS": {
     "OPEN_DIAL_PAD_COMMAND": "am start -a android.intent.action.DIAL",
@@ -73,6 +75,7 @@
     "STOP_SETTING_APP_COMMAND": "am force-stop com.android.car.settings",
     "OPEN_SETTINGS_COMMAND": "am start --user $user_id -a android.settings.SETTINGS",
     "MEDIA_LAUNCH_BLUETOOTH_AUDIO_COMMAND": "am start -a android.car.intent.action.MEDIA_TEMPLATE -e android.car.intent.extra.MEDIA_COMPONENT com.google.android.bluetooth/com.android.bluetooth.avrcpcontroller.BluetoothMediaBrowserService",
+    "TEST_MEDIA_APP_LAUNCH_COMMAND": "am start -a android.car.intent.action.MEDIA_TEMPLATE -e android.car.intent.extra.MEDIA_COMPONENT com.android.car.media.testmediaapp/com.android.car.media.testmediaapp.media1.TmaBrowser1",
     "NIGHT_MODE_COMMAND": "dumpsys activity service com.android.car/.CarService day-night-mode  night",
     "DAY_MODE_COMMAND": "dumpsys activity service com.android.car/.CarService day-night-mode  day",
     "OPEN_SYSTEM_UI": "am crash com.android.systemui",
@@ -80,7 +83,10 @@
     "DATE_COMMAND": "date",
     "ADAPTIVE_BRIGHTNESS_COMMAND": "settings get system screen_brightness_mode",
     "LOCK_SCREEN_COMMAND": "input text %s",
-    "LOCATION_ENABLE_COMMAND": "cmd location set-location-enabled true"
+    "LOCATION_ENABLE_COMMAND": "cmd location set-location-enabled true",
+    "LOCK_SCREEN_PIN": "cmd lock_settings set-pin --user %s 1013",
+    "CLEAR_SET_LOCK": "cmd lock_settings clear --old 1013",
+    "SET_LOCK_SCREEN": "input text %s"
   },
   "UI_ELEMENTS": {
     "MAKE_CALL": {
@@ -515,8 +521,8 @@
       "PACKAGE": "android"
     },
     "HOME_MAPS_WIDGET": {
-      "TYPE": "TEXT",
-      "VALUE": "Open Maps"
+      "TYPE": "TEXT_CONTAINS",
+      "VALUE": "Maps"
     },
     "HOME_PROFILE_ICON_BUTTON": {
       "TYPE": "RESOURCE_ID",
@@ -548,6 +554,11 @@
       "VALUE": "connectivity_panel_button",
       "PACKAGE": "com.android.systemui"
     },
+    "HOME_PROFILE_NAMES": {
+      "TYPE": "RESOURCE_ID",
+      "VALUE": "qc_title",
+      "PACKAGE": "com.android.systemui"
+    },
     "HOME_PROFILE_GUEST_ICON": {
       "TYPE": "RESOURCE_ID",
       "VALUE": "user_name_text",
@@ -568,6 +579,130 @@
       "VALUE": "hvac_temperature_text",
       "PACKAGE": "com.android.systemui"
     },
+    "HVAC_TEMPERATURE_BAR": {
+      "TYPE": "RESOURCE_ID",
+      "VALUE": "hvac_temperature_bar"
+    },
+    "HVAC_AC_TOGGLE": {
+      "TYPE": "RESOURCE_ID",
+      "VALUE": "ac_button"
+    },
+    "HVAC_AUTO_MODE_TOGGLE": {
+      "TYPE": "RESOURCE_ID",
+      "VALUE": "auto_button"
+    },
+    "HVAC_RECIRCULATION_TOGGLE": {
+      "TYPE": "RESOURCE_ID",
+      "VALUE": "recycle_air_button"
+    },
+    "HVAC_FRONT_DEFROST_TOGGLE": {
+      "TYPE": "RESOURCE_ID",
+      "VALUE": "defroster_button"
+    },
+    "HVAC_REAR_DEFROST_TOGGLE": {
+      "TYPE": "RESOURCE_ID",
+      "VALUE": "rear_defroster_button"
+    },
+    "DRIVER_HVAC_INCREASE_BUTTON": {
+      "TYPE": "MULTIPLE",
+      "SPECIFIERS": [
+        {
+          "TYPE": "RESOURCE_ID",
+          "VALUE": "hvac_increase_button"
+        },
+        {
+          "TYPE": "HAS_ANCESTOR",
+          "MAX_DEPTH": 2,
+          "ANCESTOR": {
+            "TYPE": "RESOURCE_ID",
+            "VALUE": "driver_hvac"
+          }
+        }
+      ]
+    },
+    "DRIVER_HVAC_DECREASE_BUTTON": {
+      "TYPE": "MULTIPLE",
+      "SPECIFIERS": [
+        {
+          "TYPE": "RESOURCE_ID",
+          "VALUE": "hvac_decrease_button"
+        },
+        {
+          "TYPE": "HAS_ANCESTOR",
+          "MAX_DEPTH": 2,
+          "ANCESTOR": {
+            "TYPE": "RESOURCE_ID",
+            "VALUE": "driver_hvac"
+          }
+        }
+      ]
+    },
+    "PASSENGER_HVAC_INCREASE_BUTTON": {
+      "TYPE": "MULTIPLE",
+      "SPECIFIERS": [
+        {
+          "TYPE": "RESOURCE_ID",
+          "VALUE": "hvac_increase_button"
+        },
+        {
+          "TYPE": "HAS_ANCESTOR",
+          "MAX_DEPTH": 2,
+          "ANCESTOR": {
+            "TYPE": "RESOURCE_ID",
+            "VALUE": "passenger_hvac"
+          }
+        }
+      ]
+    },
+    "PASSENGER_HVAC_DECREASE_BUTTON": {
+      "TYPE": "MULTIPLE",
+      "SPECIFIERS": [
+        {
+          "TYPE": "RESOURCE_ID",
+          "VALUE": "hvac_decrease_button"
+        },
+        {
+          "TYPE": "HAS_ANCESTOR",
+          "MAX_DEPTH": 2,
+          "ANCESTOR": {
+            "TYPE": "RESOURCE_ID",
+            "VALUE": "passenger_hvac"
+          }
+        }
+      ]
+    },
+    "DRIVER_SEAT_TEMPERATURE_BUTTON": {
+      "TYPE": "RESOURCE_ID",
+      "VALUE": "seat_heat_level_button_left"
+    },
+    "PASSENGER_SEAT_TEMPERATURE_BUTTON": {
+      "TYPE": "RESOURCE_ID",
+      "VALUE": "seat_heat_level_button_right"
+    },
+    "HVAC_FAN_OFF": {
+      "TYPE": "RESOURCE_ID",
+      "VALUE": "fan_off"
+    },
+    "HVAC_FAN_1": {
+      "TYPE": "RESOURCE_ID",
+      "VALUE": "fan_speed_1"
+    },
+    "HVAC_FAN_2": {
+      "TYPE": "RESOURCE_ID",
+      "VALUE": "fan_speed_2"
+    },
+    "HVAC_FAN_3": {
+      "TYPE": "RESOURCE_ID",
+      "VALUE": "fan_speed_3"
+    },
+    "HVAC_FAN_4": {
+      "TYPE": "RESOURCE_ID",
+      "VALUE": "fan_speed_4"
+    },
+    "HVAC_FAN_MAX": {
+      "TYPE": "RESOURCE_ID",
+      "VALUE": "fan_max"
+    },
     "PHONE_FACET_BUTTON": {
       "TYPE": "RESOURCE_ID",
       "VALUE": "phone_nav",
@@ -580,7 +715,7 @@
     },
     "HVAC_FACET_BUTTON": {
       "TYPE": "RESOURCE_ID",
-      "VALUE": "hvac",
+      "VALUE": "driver_hvac",
       "PACKAGE": "com.android.systemui"
     },
     "HVAC_PANEL": {
@@ -856,6 +991,19 @@
       "VALUE": "key_enter",
       "PACKAGE": "com.android.systemui"
     },
+    "LOCK_SCREEN_PROFILE_EDIT": {
+      "TYPE": "MULTIPLE",
+      "SPECIFIERS": [
+        {
+          "TYPE": "CLASS",
+          "VALUE": "android.widget.EditText"
+        },
+        {
+              "TYPE": "DESCRIPTION",
+              "VALUE": "PIN area"
+        }
+      ]
+    },
     "LOCK_TYPE_PASSWORD": {
       "TYPE": "TEXT",
       "VALUE": "Password"
@@ -865,6 +1013,10 @@
       "VALUE": "PIN"
     },
     "LOCK_SCREEN_CONTINUE_BUTTON": {
+      "TYPE": "TEXT",
+      "VALUE": "Continue"
+    },
+    "CONTACTS_ALLOW_CONTINUE_BUTTON": {
       "TYPE": "TEXT",
       "VALUE": "Continue"
     },
@@ -899,6 +1051,15 @@
       "TYPE": "RESOURCE_ID",
       "VALUE": "notification_body_icon",
       "PACKAGE": "com.android.systemui"
+    },
+    "NOTIFICATION_SMALL_ICON": {
+      "TYPE": "RESOURCE_ID",
+      "VALUE": "notification_body_small_icon",
+      "PACKAGE": "com.android.systemui"
+    },
+    "NOTIFICATION_TITLE_ICON": {
+      "TYPE": "RESOURCE_ID",
+      "VALUE": "notification_body_title_icon"
     },
     "NOTIFICATION_BODY": {
       "TYPE": "RESOURCE_ID",
@@ -987,6 +1148,11 @@
     "LANGUAGES_AND_INPUT_MENU": {
       "TYPE": "TEXT",
       "VALUE": "Languages & input",
+      "PACKAGE": "com.android.car.settings"
+    },
+    "LANGUAGES_AND_INPUT_MENU_RTL": {
+      "TYPE": "TEXT",
+      "VALUE": "اللغات والإدخال",
       "PACKAGE": "com.android.car.settings"
     },
     "STATUS_BAR_BLUETOOTH_BUTTON": {
@@ -1083,6 +1249,11 @@
       "VALUE": "Languages",
       "PACKAGE": "com.android.car.settings"
     },
+    "LANGUAGES_MENU_RTL": {
+      "TYPE": "TEXT",
+      "VALUE": "اللغات",
+      "PACKAGE": "com.android.car.settings"
+    },
     "LANGUAGES_MENU_IN_SELECTED_LANGUAGE": {
       "TYPE": "TEXT",
       "VALUE": "Idiomas",
@@ -1152,7 +1323,7 @@
     },
     "SYSTEM_SETTINGS_SCROLL_ELEMENT": {
       "TYPE": "RESOURCE_ID",
-      "VALUE": "fragment_container",
+      "VALUE": "car_ui_recycler_view",
       "PACKAGE": "com.android.car.settings"
     },
     "RECENT_NOTIFICATIONS": {
@@ -1206,6 +1377,26 @@
       "TYPE": "DESCRIPTION",
       "VALUE": "Save"
     },
+    "SOUND_SEEKBAR": {
+      "TYPE": "MULTIPLE",
+      "SPECIFIERS": [
+        {
+          "TYPE": "CLASS",
+          "VALUE": "android.widget.SeekBar"
+        },
+        {
+          "TYPE": "HAS_ANCESTOR",
+          "MAX_DEPTH": 2,
+          "ANCESTOR": {
+            "TYPE": "HAS_DESCENDANT",
+            "DESCENDANT": {
+              "TYPE": "TEXT",
+              "VALUE": "In-call volume"
+            }
+          }
+        }
+      ]
+    },
     "BRIGHTNESS_SEEKBAR": {
       "TYPE": "MULTIPLE",
       "SPECIFIERS": [
@@ -1221,6 +1412,26 @@
             "DESCENDANT": {
               "TYPE": "TEXT",
               "VALUE": "Brightness level"
+            }
+          }
+        }
+      ]
+    },
+    "MEDIA_SOUND_SEEKBAR": {
+      "TYPE": "MULTIPLE",
+      "SPECIFIERS": [
+        {
+          "TYPE": "CLASS",
+          "VALUE": "android.widget.SeekBar"
+        },
+        {
+          "TYPE": "HAS_ANCESTOR",
+          "MAX_DEPTH": 2,
+          "ANCESTOR": {
+            "TYPE": "HAS_DESCENDANT",
+            "DESCENDANT": {
+              "TYPE": "TEXT",
+              "VALUE": "Media volume"
             }
           }
         }
@@ -1538,30 +1749,141 @@
       "VALUE": "minimized_control_bar_layout",
       "PACKAGE": "com.android.car.media"
     },
+    "MEDIA_CARD_SONG_AUTHOR_NAME": {
+      "TYPE": "RESOURCE_ID",
+      "VALUE": "subtitle"
+    },
+    "MEDIA_CARD_PREVIOUS_BUTTON": {
+      "TYPE": "RESOURCE_ID",
+      "VALUE": "playback_action_id1"
+    },
+    "MEDIA_CARD_PAUSE_BUTTON": {
+      "TYPE": "RESOURCE_ID",
+      "VALUE": "play_pause_button"
+    },
+    "MEDIA_CARD_NEXT_BUTTON": {
+      "TYPE": "RESOURCE_ID",
+      "VALUE": "playback_action_id2"
+    },
+    "MEDIA_CARD_THREE_DOT_BUTTON": {
+      "TYPE": "RESOURCE_ID",
+      "VALUE": "overflow_button"
+    },
+    "MEDIA_CARD_EXTENDED_MENU": {
+      "TYPE": "RESOURCE_ID",
+      "VALUE": "view_pager"
+    },
+    "MEDIA_CARD_EXTENDED_MENU_CLOSE_BUTTON": {
+      "TYPE": "RESOURCE_ID",
+      "VALUE": "media_card_panel_handlebar"
+    },
+    "CLOSE_PROFILES_MENU_BUTTON": {
+      "TYPE": "RESOURCE_ID",
+      "VALUE": "user_name_text",
+      "PACKAGE": "com.android.systemui"
+    },
+    "PLAYS_LIST_SLIDER": {
+      "TYPE": "RESOURCE_ID",
+      "VALUE": "media_card_panel_handlebar"
+    },
     "ARTIST_TITLE": {
       "TYPE": "RESOURCE_ID",
-      "VALUE": "subtitle",
-      "PACKAGE": "com.android.car.media"
+      "VALUE": "subtitle"
     },
     "ALBUM_TITLE": {
       "TYPE": "RESOURCE_ID",
-      "VALUE": "album_title",
-      "PACKAGE": "com.android.car.media"
+      "VALUE": "album_title"
+    },
+    "RADIO_STATION_NAME": {
+      "TYPE": "RESOURCE_ID",
+      "VALUE": "station_name",
+      "PACKAGE": "com.android.car.radio"
+    },
+    "BROWSE_RADIO_CATEGORY": {
+      "TYPE": "MULTIPLE",
+      "SPECIFIERS": [
+        {
+          "TYPE": "TEXT",
+          "VALUE": "Browse"
+        },
+        {
+          "TYPE": "RESOURCE_ID",
+          "VALUE": "car_ui_toolbar_tab_item_text",
+          "PACKAGE": "com.android.car.radio"
+        }
+      ]
+    },
+    "ALBUM_THUMBNAIL": {
+      "TYPE": "RESOURCE_ID",
+      "VALUE": "album_art"
+    },
+    "BASIC_SONGS_CATEGORY": {
+      "TYPE": "MULTIPLE",
+      "SPECIFIERS": [
+        {
+          "TYPE": "TEXT",
+          "VALUE": "Basic songs"
+        },
+        {
+          "TYPE": "RESOURCE_ID",
+          "VALUE": "car_ui_toolbar_tab_item_text",
+          "PACKAGE": "com.android.car.media"
+        }
+      ]
+    },
+    "ADVANCED_CATEGORY": {
+      "TYPE": "MULTIPLE",
+      "SPECIFIERS": [
+        {
+          "TYPE": "TEXT",
+          "VALUE": "Advanced"
+        },
+        {
+          "TYPE": "RESOURCE_ID",
+          "VALUE": "car_ui_toolbar_tab_item_text",
+          "PACKAGE": "com.android.car.media"
+        }
+      ]
+    },
+    "RABBIT_HOLE_CATEGORY": {
+      "TYPE": "MULTIPLE",
+      "SPECIFIERS": [
+        {
+          "TYPE": "TEXT",
+          "VALUE": "Rabbit hole 2"
+        },
+        {
+          "TYPE": "RESOURCE_ID",
+          "VALUE": "car_ui_toolbar_tab_item_text",
+          "PACKAGE": "com.android.car.media"
+        }
+      ]
+    },
+    "EMPTY_CATEGORY": {
+      "TYPE": "MULTIPLE",
+      "SPECIFIERS": [
+        {
+          "TYPE": "TEXT",
+          "VALUE": "Empty"
+        },
+        {
+          "TYPE": "RESOURCE_ID",
+          "VALUE": "car_ui_toolbar_tab_item_text",
+          "PACKAGE": "com.android.car.media"
+        }
+      ]
     },
     "CURRENT_SONG_TIME": {
       "TYPE": "RESOURCE_ID",
-      "VALUE": "current_time",
-      "PACKAGE": "com.android.car.media"
+      "VALUE": "current_time"
     },
     "MAX_SONG_TIME": {
       "TYPE": "RESOURCE_ID",
-      "VALUE": "max_time",
-      "PACKAGE": "com.android.car.media"
+      "VALUE": "max_time"
     },
     "TRACK_NAME": {
       "TYPE": "RESOURCE_ID",
-      "VALUE": "title",
-      "PACKAGE": "com.android.car.media"
+      "VALUE": "title"
     },
     "TRACK_NAME_MINIMIZED_CONTROL": {
       "TYPE": "RESOURCE_ID",
@@ -1581,6 +1903,18 @@
       "TYPE": "RESOURCE_ID",
       "VALUE": "car_ui_toolbar_logo"
     },
+    "MEDIA_CARD_PLAY_LIST_BUTTON": {
+      "TYPE": "RESOURCE_ID",
+      "VALUE": "queue_button"
+    },
+    "MEDIA_CARD_QUEUE_LIST": {
+      "TYPE": "RESOURCE_ID",
+      "VALUE": "queue_list"
+    },
+    "MEDIA_CARD_SONG": {
+      "TYPE": "RESOURCE_ID",
+      "VALUE": "queue_list_item_title"
+    },
     "MOW_PLAYING_LABEL": {
       "TYPE": "TEXT",
       "VALUE": "Now Playing"
@@ -1589,9 +1923,33 @@
       "TYPE": "RESOURCE_ID",
       "VALUE": "car_ui_toolbar_menu_item_icon"
     },
+    "MEDIA_APP_QUEUE_MENU": {
+      "TYPE": "RESOURCE_ID",
+      "VALUE": "car_ui_toolbar_menu_item_icon"
+    },
+    "MEDIA_APP_QUEUE_SCROLL": {
+      "TYPE": "RESOURCE_ID",
+      "VALUE": "car_ui_scrollbar_track"
+    },
+    "MEDIA_APP_QUEUE_SCROLL_UP": {
+      "TYPE": "RESOURCE_ID",
+      "VALUE": "car_ui_scrollbar_page_up"
+    },
+    "MEDIA_APP_QUEUE_SCROLL_DOWN": {
+      "TYPE": "RESOURCE_ID",
+      "VALUE": "car_ui_scrollbar_page_down"
+    },
     "MEDIA_APP_SETTINGS": {
       "TYPE": "RESOURCE_ID",
       "VALUE": "menu_item_setting"
+    },
+    "MEDIA_APP_SEARCH": {
+      "TYPE": "RESOURCE_ID",
+      "VALUE": "menu_item_search"
+    },
+    "MEDIA_SEARCH_RESTRICTED_MESSAGE": {
+      "TYPE": "TEXT",
+      "VALUE": "Feature not available while driving"
     },
     "MEDIA_APP_NO_LOGIN_MSG": {
       "TYPE": "RESOURCE_ID",
@@ -1602,6 +1960,10 @@
       "TYPE": "RESOURCE_ID",
       "VALUE": "car_ui_toolbar_nav_icon_container"
     },
+    "MEDIA_TEST_APP_THUMBNAIL": {
+      "TYPE": "RESOURCE_ID",
+      "VALUE": "media_widget_app_icon"
+    },
     "MEDIA_APPS_GRID_TITLE": {
       "TYPE": "RESOURCE_ID",
       "VALUE": "app_name",
@@ -1609,13 +1971,11 @@
     },
     "MEDIA_SCROLL_DOWN_BUTTON": {
       "TYPE": "RESOURCE_ID",
-      "VALUE": "car_ui_scrollbar_page_down",
-      "PACKAGE": "com.chassis.car.ui.plugin"
+      "VALUE": "car_ui_scrollbar_page_down"
     },
     "MEDIA_SCROLL_UP_BUTTON": {
       "TYPE": "RESOURCE_ID",
-      "VALUE": "car_ui_scrollbar_page_up",
-      "PACKAGE": "com.android.car.media"
+      "VALUE": "car_ui_scrollbar_page_up"
     },
     "MEDIA_SONG_IN_PLAYLIST": {
       "TYPE": "RESOURCE_ID",
@@ -1624,8 +1984,7 @@
     },
     "MEDIA_PLAYLIST_ICON": {
       "TYPE": "RESOURCE_ID",
-      "VALUE": "car_ui_toolbar_menu_item_icon",
-      "PACKAGE": "com.chassis.car.ui.plugin"
+      "VALUE": "car_ui_toolbar_menu_item_icon"
     },
     "PREVIOUS_BUTTON_HOME_SCREEN": {
       "TYPE": "RESOURCE_ID",
@@ -1657,8 +2016,7 @@
     },
     "MEDIA_APP_SCROLL_ELEMENT": {
       "TYPE": "RESOURCE_ID",
-      "VALUE": "car_ui_internal_recycler_view",
-      "PACKAGE": "com.android.car.ui.sharedlibrary"
+      "VALUE": "car_ui_internal_recycler_view"
     },
     "ACCOUNT_SETTINGS_GOOGLE_SIGN_IN_SCREEN": {
       "TYPE": "TEXT",
@@ -1825,8 +2183,8 @@
       "PACKAGE": "com.android.permissioncontroller"
     },
     "SETTINGS_UI_SUB_SETTING_SCROLL_ELEMENT": {
-      "TYPE": "RESOURCE_ID",
-      "VALUE": "car_ui_internal_recycler_view"
+      "TYPE": "DESCRIPTION",
+      "VALUE": "com.android.car.ui.utils.ROTARY_CONTAINER"
     },
     "SETTINGS_UI_SUB_SETTING_STORAGE_SCROLL_ELEMENT": {
       "TYPE": "RESOURCE_ID",
@@ -1846,6 +2204,10 @@
       "TYPE": "RESOURCE_ID",
       "VALUE": "activity_blocking_content",
       "PACKAGE": "com.android.systemui"
+    },
+    "TEST_MEDIA_APP_SELECTOR": {
+      "TYPE": "TEXT_CONTAINS",
+      "VALUE": "Media App"
     },
     "TEST_MEDIA_ACCOUNT_TYPE": {
       "TYPE": "TEXT",
@@ -1872,6 +2234,127 @@
       "TYPE": "RESOURCE_ID",
       "VALUE": "close_target",
       "PACKAGE": "com.android.car.media.testmediaapp"
+    },
+    "MEDIA_SOURCE_BUTTON": {
+      "TYPE": "MULTIPLE",
+      "SPECIFIERS": [
+        {
+          "TYPE": "CLASS",
+          "VALUE": "android.widget.ImageButton"
+        },
+        {
+          "TYPE": "RESOURCE_ID",
+          "VALUE": "history_button",
+          "PACKAGE": "com.android.car.carlauncher"
+        }
+      ]
+    },
+    "MEDIA_SOURCE_NEWS_BUTTON": {
+      "TYPE": "MULTIPLE",
+      "SPECIFIERS": [
+        {
+          "TYPE": "TEXT_CONTAINS",
+          "VALUE": "News"
+        },
+        {
+          "TYPE": "CLASS",
+          "VALUE": "android.widget.TextView"
+        }
+      ]
+    },
+    "MEDIA_SOURCE_RADIO_BUTTON": {
+      "TYPE": "MULTIPLE",
+      "SPECIFIERS": [
+        {
+          "TYPE": "TEXT_CONTAINS",
+          "VALUE": "Radio"
+        },
+        {
+          "TYPE": "CLASS",
+          "VALUE": "android.widget.TextView"
+        }
+      ]
+    },
+    "MEDIA_SOURCE_TEST_MEDIA_BUTTON": {
+      "TYPE": "MULTIPLE",
+      "SPECIFIERS": [
+        {
+          "TYPE": "TEXT_CONTAINS",
+          "VALUE": "Test Media App"
+        },
+        {
+          "TYPE": "CLASS",
+          "VALUE": "android.widget.TextView"
+        }
+      ]
+    },
+    "MEDIA_CARD_SONG_TITLE": {
+      "TYPE": "MULTIPLE",
+      "SPECIFIERS": [
+        {
+          "TYPE": "RESOURCE_ID",
+          "VALUE": "title",
+          "PACKAGE": "com.android.car.carlauncher"
+        },
+        {
+          "TYPE": "CLASS",
+          "VALUE": "android.widget.TextView"
+        }
+      ]
+    },
+    "MEDIA_SOURCE_HISTORY_NEWS": {
+      "TYPE": "MULTIPLE",
+      "SPECIFIERS": [
+        {
+          "TYPE": "CLASS",
+          "VALUE": "android.view.ViewGroup"
+        },
+        {
+          "TYPE": "HAS_DESCENDANT",
+          "DESCENDANT": {
+            "TYPE": "TEXT",
+            "VALUE": "News"
+          }
+        }]
+    },
+    "MEDIA_SOURCE_HISTORY_RADIO": {
+      "TYPE": "MULTIPLE",
+      "SPECIFIERS": [
+        {
+          "TYPE": "CLASS",
+          "VALUE": "android.view.ViewGroup"
+        },
+        {
+          "TYPE": "HAS_DESCENDANT",
+          "DESCENDANT": {
+            "TYPE": "TEXT",
+            "VALUE": "Radio"
+          }
+        }]
+    },
+    "MEDIA_SOURCE_HISTORY_TEST_MEDIA_APP": {
+      "TYPE": "MULTIPLE",
+      "SPECIFIERS": [
+        {
+          "TYPE": "CLASS",
+          "VALUE": "android.view.ViewGroup"
+        },
+        {
+          "TYPE": "HAS_DESCENDANT",
+          "DESCENDANT": {
+            "TYPE": "TEXT",
+            "VALUE": "Test Media App"
+          }
+        }]
+    },
+    "MEDIA_SOURCE_HISTORY_ACTIVE_TITTLE": {
+      "TYPE": "RESOURCE_ID",
+      "VALUE": "history_card_title_active",
+      "PACKAGE": "com.android.car.carlauncher"
+    },
+    "MEDIA_SOURCE_HISTORY_CARD": {
+      "TYPE": "RESOURCE_ID",
+      "VALUE": "history_card_container_active"
     },
     "CONTACTS_DIALOG_BOX": {
       "TYPE": "RESOURCE_ID",
@@ -2347,7 +2830,7 @@
     },
     "BLUETOOTH_APP_ON_DOCK": {
       "TYPE": "DESCRIPTION",
-      "VALUE": "Bluetooth"
+      "VALUE": "Bluetooth Audio"
     },
     "NETWORK_PALETTE_WIFI": {
       "TYPE": "MULTIPLE",
@@ -2525,6 +3008,10 @@
     "PERMISSION_USED_BY_SYSTEM": {
       "TYPE": "TEXT",
       "VALUE": "Permission used by the system"
+    },
+    "LOCK_SCREEN_ON_PROFILES": {
+      "TYPE": "RESOURCE_ID",
+      "VALUE": "pinEntry"
     }
   },
   "WORKFLOWS": {
@@ -2541,12 +3028,24 @@
         }
       }
     ],
+    "DISMISS_APPS_INITIAL_DIALOGS_RTL": [
+      {
+        "NAME": "Allow Button",
+        "TYPE": "CLICK_IF_EXIST",
+        "CONFIG": {
+          "UI_ELEMENT": {
+            "TYPE": "TEXT",
+            "VALUE": "سماح"
+          }
+        }
+      }
+    ],
     "OPEN_DIALER_WORKFLOW": [
       {
-        "NAME": "Go to Home",
-        "TYPE": "PRESS",
+        "NAME": "Kill dialer by activity",
+        "TYPE": "COMMAND",
         "CONFIG": {
-          "TEXT": "HOME"
+          "TEXT": "am force-stop com.android.car.dialer"
         }
       },
       {
@@ -2630,6 +3129,15 @@
           "EXPECTED": "Search…"
         }
       }
+    ],
+    "KILL_MEDIA_APP": [
+        {
+          "NAME": "Kill media by activity",
+          "TYPE": "COMMAND",
+          "CONFIG": {
+            "TEXT": "am force-stop com.android.car.media"
+          }
+        }
     ],
     "OPEN_LOCATION_SETTINGS_WORKFLOW": [
       {
@@ -2794,6 +3302,42 @@
         }
       }
     ],
+
+    "OPEN_SYSTEM_SETTINGS_RTL_WORKFLOW": [
+      {
+        "NAME": "Go to Home",
+        "TYPE": "PRESS",
+        "CONFIG": {
+          "TEXT": "HOME"
+        }
+      },
+      {
+        "NAME": "Open Settings",
+        "TYPE": "COMMAND",
+        "CONFIG": {
+          "TEXT": "am start -a android.settings.SETTINGS"
+        }
+      },
+      {
+        "NAME": "Open System Settings",
+        "TYPE": "SCROLL_TO_FIND_AND_CLICK",
+        "CONFIG": {
+          "UI_ELEMENT": {
+            "TYPE": "TEXT",
+            "VALUE": "النظام"
+          }
+        },
+        "SCROLL_CONFIG": {
+          "SCROLL_ACTION": "USE_GESTURE",
+          "SCROLL_DIRECTION": "VERTICAL",
+          "SCROLL_ELEMENT": {
+            "TYPE": "RESOURCE_ID",
+            "VALUE": "car_ui_recycler_view"
+          }
+        }
+      }
+    ],
+
     "OPEN_PROFILE_ACCOUNT_SETTINGS_WORKFLOW": [
       {
         "NAME": "Go to Home",

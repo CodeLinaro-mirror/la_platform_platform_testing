@@ -140,12 +140,12 @@ public class BaseMetricListenerInstrumentedTest {
         Bundle check = capturedBundle.get(0);
         assertEquals(TEST_START_VALUE + "method", check.getString(TEST_START_KEY));
         assertEquals(TEST_END_VALUE + "method", check.getString(TEST_END_KEY));
-        assertEquals(2, check.size());
+        assertEquals(4, check.size());
 
         // Check that final bundle contains run results
         assertEquals(RUN_START_VALUE, resultBundle.getString(RUN_START_KEY));
         assertEquals(RUN_END_VALUE, resultBundle.getString(RUN_END_KEY));
-        assertEquals(2, resultBundle.size());
+        assertEquals(4, resultBundle.size());
     }
 
     /**
@@ -187,12 +187,12 @@ public class BaseMetricListenerInstrumentedTest {
         Bundle check = capturedBundle.get(0);
         assertEquals(TEST_START_VALUE + "method", check.getString(TEST_START_KEY));
         assertEquals(TEST_END_VALUE + "method", check.getString(TEST_END_KEY));
-        assertEquals(2, check.size());
+        assertEquals(4, check.size());
         // Got a call from the method3
         Bundle check2 = capturedBundle.get(1);
         assertEquals(TEST_START_VALUE + "method3", check2.getString(TEST_START_KEY));
         assertEquals(TEST_END_VALUE + "method3", check2.getString(TEST_END_KEY));
-        assertEquals(2, check2.size());
+        assertEquals(4, check2.size());
     }
 
     /**
@@ -236,7 +236,7 @@ public class BaseMetricListenerInstrumentedTest {
         // Got call from method2
         assertEquals(TEST_START_VALUE + "method2", check.getString(TEST_START_KEY));
         assertEquals(TEST_END_VALUE + "method2", check.getString(TEST_END_KEY));
-        assertEquals(2, check.size());
+        assertEquals(4, check.size());
     }
 
     /**
@@ -279,7 +279,7 @@ public class BaseMetricListenerInstrumentedTest {
         Bundle check = capturedBundle.get(0);
         assertEquals(TEST_START_VALUE + "method2", check.getString(TEST_START_KEY));
         assertEquals(TEST_END_VALUE + "method2", check.getString(TEST_END_KEY));
-        assertEquals(2, check.size());
+        assertEquals(4, check.size());
     }
 
     /**
@@ -323,7 +323,7 @@ public class BaseMetricListenerInstrumentedTest {
         Bundle check = capturedBundle.get(0);
         assertEquals(TEST_START_VALUE + "method2", check.getString(TEST_START_KEY));
         assertEquals(TEST_END_VALUE + "method2", check.getString(TEST_END_KEY));
-        assertEquals(2, check.size());
+        assertEquals(4, check.size());
     }
 
     /** Test that the parsing of the skip metrics option in setUpAdditionalArgs() is executed. */
@@ -345,11 +345,11 @@ public class BaseMetricListenerInstrumentedTest {
         Bundle resultBundle = new Bundle();
         mListener.instrumentationRunFinished(System.out, resultBundle, new Result());
 
-        Mockito.verify(mMockInstrumentation, Mockito.never())
+        Mockito.verify(mMockInstrumentation, Mockito.times(1))
                 .sendStatus(Mockito.anyInt(), Mockito.any());
 
         // We have skipped reporting metrics, so no run metrics should be in the bundle either.
-        assertEquals(0, resultBundle.size());
+        assertEquals(2, resultBundle.size());
     }
 
     @MetricOption(group = "testGroup")
@@ -398,6 +398,8 @@ public class BaseMetricListenerInstrumentedTest {
                         assertEquals(value, data.getString(arg));
                     }
                 };
+
+        listener.setInstrumentation(mMockInstrumentation);
 
         Description runDescription = Description.createSuiteDescription("run");
         Description test1Description = Description.createTestDescription("class", "method1");
@@ -569,17 +571,17 @@ public class BaseMetricListenerInstrumentedTest {
         Bundle check = capturedBundle.get(0);
         assertEquals(TEST_START_VALUE + "method", check.getString(TEST_START_KEY));
         assertEquals(TEST_END_VALUE + "method", check.getString(TEST_END_KEY));
-        assertEquals(2, check.size());
+        assertEquals(4, check.size());
 
         Bundle check2 = capturedBundle.get(1);
         assertEquals(TEST_START_VALUE + "method", check2.getString(TEST_START_KEY));
         assertEquals(TEST_END_VALUE + "method", check2.getString(TEST_END_KEY));
-        assertEquals(2, check2.size());
+        assertEquals(4, check2.size());
 
         // Check that final bundle contains run results
         assertEquals(RUN_START_VALUE, resultBundle.getString(RUN_START_KEY));
         assertEquals(RUN_END_VALUE, resultBundle.getString(RUN_END_KEY));
-        assertEquals(2, resultBundle.size());
+        assertEquals(4, resultBundle.size());
     }
 
 
@@ -622,17 +624,17 @@ public class BaseMetricListenerInstrumentedTest {
         Bundle check = capturedBundle.get(0);
         assertEquals(TEST_START_VALUE + "method", check.getString(TEST_START_KEY));
         assertEquals(TEST_END_VALUE + "method", check.getString(TEST_END_KEY));
-        assertEquals(2, check.size());
+        assertEquals(4, check.size());
 
         Bundle check2 = capturedBundle.get(1);
         assertEquals(TEST_START_VALUE + "method", check2.getString(TEST_START_KEY));
         assertEquals(TEST_END_VALUE + "method", check2.getString(TEST_END_KEY));
-        assertEquals(2, check2.size());
+        assertEquals(4, check2.size());
 
         // Check that final bundle contains run results
         assertEquals(RUN_START_VALUE, resultBundle.getString(RUN_START_KEY));
         assertEquals(RUN_END_VALUE, resultBundle.getString(RUN_END_KEY));
-        assertEquals(2, resultBundle.size());
+        assertEquals(4, resultBundle.size());
     }
 
     /**
@@ -677,22 +679,22 @@ public class BaseMetricListenerInstrumentedTest {
         Bundle check = capturedBundle.get(0);
         assertEquals(TEST_START_VALUE + "method", check.getString(TEST_START_KEY));
         assertEquals(TEST_END_VALUE + "method", check.getString(TEST_END_KEY));
-        assertEquals(2, check.size());
+        assertEquals(4, check.size());
 
         Bundle check2 = capturedBundle.get(1);
         assertEquals(TEST_START_VALUE + "method", check2.getString(TEST_START_KEY));
         assertEquals(TEST_END_VALUE + "method", check2.getString(TEST_END_KEY));
-        assertEquals(2, check2.size());
+        assertEquals(4, check2.size());
 
         Bundle check3 = capturedBundle.get(2);
         assertEquals(TEST_START_VALUE + "method", check3.getString(TEST_START_KEY));
         assertEquals(TEST_END_VALUE + "method", check3.getString(TEST_END_KEY));
-        assertEquals(2, check2.size());
+        assertEquals(4, check3.size());
 
         // Check that final bundle contains run results
         assertEquals(RUN_START_VALUE, resultBundle.getString(RUN_START_KEY));
         assertEquals(RUN_END_VALUE, resultBundle.getString(RUN_END_KEY));
-        assertEquals(2, resultBundle.size());
+        assertEquals(4, resultBundle.size());
     }
 
     /**
@@ -731,17 +733,17 @@ public class BaseMetricListenerInstrumentedTest {
         Bundle check = capturedBundle.get(0);
         assertEquals(TEST_START_VALUE + "method", check.getString(TEST_START_KEY));
         assertEquals(TEST_END_VALUE + "method", check.getString(TEST_END_KEY));
-        assertEquals(2, check.size());
+        assertEquals(4, check.size());
 
         Bundle check2 = capturedBundle.get(1);
         assertEquals(TEST_START_VALUE + "method", check2.getString(TEST_START_KEY));
         assertEquals(TEST_END_VALUE + "method", check2.getString(TEST_END_KEY));
-        assertEquals(2, check2.size());
+        assertEquals(4, check2.size());
 
         // Check that final bundle contains run results
         assertEquals(RUN_START_VALUE, resultBundle.getString(RUN_START_KEY));
         assertEquals(RUN_END_VALUE, resultBundle.getString(RUN_END_KEY));
-        assertEquals(2, resultBundle.size());
+        assertEquals(4, resultBundle.size());
     }
 
     /** Test that the report as instrumentation result option works. */
@@ -772,5 +774,83 @@ public class BaseMetricListenerInstrumentedTest {
                 .sendStatus(
                         Mockito.eq(SendToInstrumentation.INST_STATUS_IN_PROGRESS),
                         Mockito.any(Bundle.class));
+    }
+
+    public static class MyAdditionalCollector extends BaseMetricListener {
+        public boolean mCalled = false;
+        public MyAdditionalCollector(Bundle b) {
+            super(b);
+        }
+        @Override
+        public void onTestStart(DataRecord testData, Description description) {
+            mCalled = true;
+        }
+    }
+
+    public static class MyDisabledCollector extends BaseMetricListener {
+        public boolean mCalled = false;
+        public MyDisabledCollector(Bundle b) {
+            super(b);
+        }
+        @Override
+        public void onTestStart(DataRecord testData, Description description) {
+            mCalled = true;
+        }
+    }
+
+    @MetricOption(group = "testGroup")
+    @Test
+    public void testAdditionalArtifactIteration_filtering() throws Exception {
+        Bundle args = new Bundle();
+        args.putString(BaseMetricListener.ADDITIONAL_ARTIFACT_ITERATION_OPTION, "true");
+        args.putString("iterations", "2");
+        args.putString(BaseMetricListener.ADDITIONAL_ITERATION_COLLECTORS_OPTION, "MyAdditionalCollector");
+
+        MyAdditionalCollector additionalCollector = new MyAdditionalCollector(args);
+        MyDisabledCollector disabledCollector = new MyDisabledCollector(args);
+
+        Instrumentation mockInstrumentation = Mockito.mock(Instrumentation.class);
+        additionalCollector.setInstrumentation(mockInstrumentation);
+        disabledCollector.setInstrumentation(mockInstrumentation);
+
+        Description runDescription = Description.createSuiteDescription("run");
+        additionalCollector.testRunStarted(runDescription);
+        disabledCollector.testRunStarted(runDescription);
+
+        Description iter1Desc = Description.createTestDescription(
+                "class", "method", new BaseMetricListener.IterationMetadata(1, false));
+        Description iter2Desc = Description.createTestDescription(
+                "class", "method", new BaseMetricListener.IterationMetadata(2, false));
+        Description iter3Desc = Description.createTestDescription(
+                "class", "method", new BaseMetricListener.IterationMetadata(3, true));
+
+        // Iteration 1 (Normal)
+        additionalCollector.testStarted(iter1Desc);
+        disabledCollector.testStarted(iter1Desc);
+        assertTrue(additionalCollector.mCalled);
+        assertTrue(disabledCollector.mCalled);
+        additionalCollector.mCalled = false;
+        disabledCollector.mCalled = false;
+        additionalCollector.testFinished(iter1Desc);
+        disabledCollector.testFinished(iter1Desc);
+
+        // Iteration 2 (Normal)
+        additionalCollector.testStarted(iter2Desc);
+        disabledCollector.testStarted(iter2Desc);
+        assertTrue(additionalCollector.mCalled);
+        assertTrue(disabledCollector.mCalled);
+        additionalCollector.mCalled = false;
+        disabledCollector.mCalled = false;
+        additionalCollector.testFinished(iter2Desc);
+        disabledCollector.testFinished(iter2Desc);
+
+        // Iteration 3 (Additional)
+        additionalCollector.testStarted(iter3Desc);
+        disabledCollector.testStarted(iter3Desc);
+
+        // MyAdditionalCollector is in additional-iteration-collectors, so it runs!
+        assertTrue(additionalCollector.mCalled);
+        // MyDisabledCollector is NOT in the list, so it skips the additional iteration!
+        assertFalse(disabledCollector.mCalled);
     }
 }

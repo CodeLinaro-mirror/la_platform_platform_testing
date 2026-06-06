@@ -27,9 +27,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.ViewConfiguration
-import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
-import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -37,6 +35,7 @@ import kotlin.math.floor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.TestScope
 import org.junit.rules.RuleChain
+import platform.test.compose.createComposeRule
 import platform.test.motion.MotionTestRule
 import platform.test.screenshot.GoldenPathManager
 
@@ -76,10 +75,10 @@ data class FixedConfiguration(
  * the root node. To work around this, dispatch the gestures on a node owned by the composable under
  * test.
  *
- * In addition to the [MotionTestRule], this function also creates a [ComposeContentTestRule], which
- * is run as part of the [MotionTestRule].
+ * In addition to the [MotionTestRule], this function also creates a [ComposeContentTestRule] (using
+ * the new v2 implementation, that relies on the [StandardDispatcher]), which is run as part of the
+ * [MotionTestRule].
  */
-@OptIn(ExperimentalTestApi::class)
 fun createFixedConfigurationComposeMotionTestRule(
     goldenPathManager: GoldenPathManager,
     testScope: TestScope = TestScope(),

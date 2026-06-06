@@ -17,6 +17,7 @@
 package android.tools.flicker.subject.wm
 
 import android.graphics.Region
+import android.tools.PlatformConsts
 import android.tools.Rotation
 import android.tools.flicker.assertions.Fact
 import android.tools.flicker.subject.FlickerSubject
@@ -29,7 +30,7 @@ import android.tools.flicker.subject.region.RegionSubject
 import android.tools.function.AssertionPredicate
 import android.tools.io.Reader
 import android.tools.traces.component.ComponentNameMatcher
-import android.tools.traces.component.IComponentMatcher
+import android.tools.traces.component.IWindowMatcher
 import android.tools.traces.wm.WindowManagerState
 import android.tools.traces.wm.WindowState
 import java.util.function.Predicate
@@ -64,10 +65,15 @@ constructor(
     val wmState: WindowManagerState,
     override val reader: Reader? = null,
     val trace: WindowManagerTraceSubject? = null,
+    val displayId: Int? = null,
 ) : FlickerSubject(), IWindowManagerSubject<WindowManagerStateSubject, RegionSubject> {
     override val timestamp = wmState.timestamp
 
-    val subjects by lazy { wmState.windowStates.map { WindowStateSubject(timestamp, it, reader) } }
+    val subjects by lazy {
+        wmState.windowStates
+            .filter { displayId == null || it.displayId == displayId }
+            .map { WindowStateSubject(timestamp, it, reader) }
+    }
 
     val appWindows: List<WindowStateSubject>
         get() = subjects.filter { wmState.appWindows.contains(it.windowState) }
@@ -87,6 +93,10 @@ constructor(
     val visibleAppWindows: List<WindowStateSubject>
         get() = subjects.filter { wmState.visibleAppWindows.contains(it.windowState) }
 
+    /** {@inheritDoc} */
+    override fun onDisplay(displayId: Int): WindowManagerStateSubject =
+        WindowManagerStateSubject(wmState, reader, trace, displayId)
+
     /** Executes a custom [assertion] on the current subject */
     operator fun invoke(
         assertion: AssertionPredicate<WindowManagerState>
@@ -103,7 +113,7 @@ constructor(
     }
 
     /** {@inheritDoc} */
-    override fun visibleRegion(componentMatcher: IComponentMatcher?): RegionSubject {
+    override fun visibleRegion(componentMatcher: IWindowMatcher?): RegionSubject {
         val selectedWindows =
             if (componentMatcher == null) {
                 // No filters so use all subjects
@@ -130,40 +140,36 @@ constructor(
 
     /** {@inheritDoc} */
     override fun containsAboveAppWindow(
-        componentMatcher: IComponentMatcher
+        componentMatcher: IWindowMatcher
     ): WindowManagerStateSubject = apply {
-        if (!wmState.contains(componentMatcher)) {
-            throw createElementNotFoundException(componentMatcher)
-        }
-        if (!wmState.isAboveAppWindow(componentMatcher)) {
-            throw createElementNotFoundException(componentMatcher)
-        }
+        contains(subjects, componentMatcher)
+        contains(aboveAppWindows, componentMatcher)
     }
 
     /** {@inheritDoc} */
     override fun containsBelowAppWindow(
-        componentMatcher: IComponentMatcher
+        componentMatcher: IWindowMatcher
     ): WindowManagerStateSubject = apply {
-        if (!wmState.contains(componentMatcher)) {
-            throw createElementNotFoundException(componentMatcher)
-        }
-        if (!wmState.isBelowAppWindow(componentMatcher)) {
-            throw createElementNotFoundException(componentMatcher)
-        }
+        contains(subjects, componentMatcher)
+        contains(belowAppWindows, componentMatcher)
     }
 
     /** {@inheritDoc} */
     override fun isAboveWindow(
-        aboveWindowComponentMatcher: IComponentMatcher,
-        belowWindowComponentMatcher: IComponentMatcher,
+        aboveWindowComponentMatcher: IWindowMatcher,
+        belowWindowComponentMatcher: IWindowMatcher,
     ): WindowManagerStateSubject = apply {
         contains(aboveWindowComponentMatcher)
         contains(belowWindowComponentMatcher)
 
         val aboveWindow =
-            wmState.windowStates.first { aboveWindowComponentMatcher.windowMatchesAnyOf(it) }
+            subjects
+                .map { it.windowState }
+                .first { aboveWindowComponentMatcher.windowMatchesAnyOf(it) }
         val belowWindow =
-            wmState.windowStates.first { belowWindowComponentMatcher.windowMatchesAnyOf(it) }
+            subjects
+                .map { it.windowState }
+                .first { belowWindowComponentMatcher.windowMatchesAnyOf(it) }
 
         val errorMsgBuilder =
             ExceptionMessageBuilder()
@@ -179,16 +185,17 @@ constructor(
             errorMsgBuilder
                 .setMessage("Above and below windows should be different")
                 .setActual(aboveWindow.title)
+            displayId?.let { errorMsgBuilder.addExtraDescription("Display", it.toString()) }
             throw SubjectAssertionError(errorMsgBuilder)
         }
 
         // windows are ordered by z-order, from top to bottom
         val aboveZ =
-            wmState.windowStates.indexOfFirst { aboveWindowComponentMatcher.windowMatchesAnyOf(it) }
+            subjects.indexOfFirst { aboveWindowComponentMatcher.windowMatchesAnyOf(it.windowState) }
         val belowZ =
-            wmState.windowStates.indexOfFirst { belowWindowComponentMatcher.windowMatchesAnyOf(it) }
+            subjects.indexOfFirst { belowWindowComponentMatcher.windowMatchesAnyOf(it.windowState) }
         if (aboveZ >= belowZ) {
-            errorMsgBuilder
+            errorMsgBuilder()
                 .setMessage("${aboveWindow.title} should be above ${belowWindow.title}")
                 .setActual("${belowWindow.title} is above")
                 .setExpected("${aboveWindow.title} is below")
@@ -198,23 +205,18 @@ constructor(
 
     /** {@inheritDoc} */
     override fun containsNonAppWindow(
-        componentMatcher: IComponentMatcher
+        componentMatcher: IWindowMatcher
     ): WindowManagerStateSubject = apply {
-        if (!wmState.contains(componentMatcher)) {
-            throw createElementNotFoundException(componentMatcher)
-        }
-        if (!wmState.isNonAppWindow(componentMatcher)) {
-            throw createElementNotFoundException(componentMatcher)
-        }
+        contains(subjects, componentMatcher)
+        contains(nonAppWindows, componentMatcher)
     }
 
     /** {@inheritDoc} */
-    override fun isAppWindowOnTop(componentMatcher: IComponentMatcher): WindowManagerStateSubject =
+    override fun isAppWindowOnTop(componentMatcher: IWindowMatcher): WindowManagerStateSubject =
         apply {
-            if (wmState.visibleAppWindows.isEmpty()) {
+            if (visibleAppWindows.isEmpty()) {
                 val errorMsgBuilder =
-                    ExceptionMessageBuilder()
-                        .forSubject(this)
+                    errorMsgBuilder()
                         .forInvalidElement(
                             componentMatcher.toWindowIdentifier(),
                             expectElementExists = true,
@@ -223,39 +225,49 @@ constructor(
                 throw InvalidElementException(errorMsgBuilder)
             }
 
-            val topVisibleAppWindow = wmState.topVisibleAppWindow
-            val topWindowMatches =
-                topVisibleAppWindow != null &&
-                    componentMatcher.windowMatchesAnyOf(topVisibleAppWindow)
+            val topVisibleAppWindow = visibleAppWindows.first().windowState
+            val topWindowMatches = componentMatcher.windowMatchesAnyOf(topVisibleAppWindow)
 
             if (!topWindowMatches) {
-                isNotEmpty()
+                check { "Subjects is not empty" }.that(subjects.isEmpty()).isEqual(false)
+
+                val occurrences =
+                    appWindows
+                        .filter { componentMatcher.windowMatchesAnyOf(it.windowState) }
+                        .map { "${it.debugName} (isVisible=${it.isVisible})" }
+
+                val actuallyVisible =
+                    visibleAppWindows
+                        .filter { !componentMatcher.windowMatchesAnyOf(it.windowState) }
+                        .map { it.debugName }
 
                 val errorMsgBuilder =
-                    ExceptionMessageBuilder()
-                        .forSubject(this)
+                    errorMsgBuilder()
                         .forInvalidProperty("Top visible app window")
-                        .setActual(topVisibleAppWindow?.name)
                         .setExpected(componentMatcher.toWindowIdentifier())
+                        .addSection(
+                            "Occurrences of ${componentMatcher.toWindowIdentifier()}",
+                            occurrences,
+                        )
+                        .addSection("Actually visible", actuallyVisible)
                 throw InvalidPropertyException(errorMsgBuilder)
             }
         }
 
     /** {@inheritDoc} */
     override fun isAppWindowNotOnTop(
-        componentMatcher: IComponentMatcher
+        componentMatcher: IWindowMatcher
     ): WindowManagerStateSubject = apply {
-        val topVisibleAppWindow = wmState.topVisibleAppWindow
+        val topVisibleAppWindow = visibleAppWindows.firstOrNull()?.windowState
         if (
             topVisibleAppWindow != null && componentMatcher.windowMatchesAnyOf(topVisibleAppWindow)
         ) {
             val topWindow = subjects.first { it.windowState == topVisibleAppWindow }
             val errorMsgBuilder =
-                ExceptionMessageBuilder()
-                    .forSubject(this)
-                    .forInvalidProperty("${topWindow.name} should not be on top")
-                    .setActual(topWindow.name)
+                errorMsgBuilder()
+                    .forInvalidProperty("${topWindow.debugName} should not be on top")
                     .setExpected(componentMatcher.toWindowIdentifier())
+                    .addSection("Actually visible on top", listOf(topWindow.debugName))
                     .addExtraDescription("Type", "App window")
                     .addExtraDescription("Filter", componentMatcher.toWindowIdentifier())
             throw InvalidPropertyException(errorMsgBuilder)
@@ -264,7 +276,7 @@ constructor(
 
     /** {@inheritDoc} */
     override fun doNotOverlap(
-        vararg componentMatcher: IComponentMatcher
+        vararg componentMatcher: IWindowMatcher
     ): WindowManagerStateSubject = apply {
         val componentNames = componentMatcher.joinToString(", ") { it.toWindowIdentifier() }
         if (componentMatcher.size == 1) {
@@ -278,7 +290,7 @@ constructor(
             componentMatcher
                 .toSet()
                 .associateWith { act ->
-                    wmState.windowStates.firstOrNull { act.windowMatchesAnyOf(it) }
+                    subjects.map { it.windowState }.firstOrNull { act.windowMatchesAnyOf(it) }
                 }
                 // keep entries only for windows that we actually found by removing nulls
                 .filterValues { it != null }
@@ -292,8 +304,7 @@ constructor(
                 val overlapRegion = Region(ourRegion)
                 if (overlapRegion.op(otherRegion, Region.Op.INTERSECT)) {
                     val errorMsgBuilder =
-                        ExceptionMessageBuilder()
-                            .forSubject(this)
+                        errorMsgBuilder()
                             .setMessage("$componentNames should not overlap")
                             .setActual("$ourTitle overlaps with $otherTitle")
                             .addExtraDescription("$ourTitle region", ourRegion)
@@ -306,15 +317,14 @@ constructor(
     }
 
     /** {@inheritDoc} */
-    override fun containsAppWindow(componentMatcher: IComponentMatcher): WindowManagerStateSubject =
+    override fun containsAppWindow(componentMatcher: IWindowMatcher): WindowManagerStateSubject =
         apply {
             // Check existence of activity
-            val activity = wmState.getActivitiesForWindow(componentMatcher).firstOrNull()
+            val activity = wmState.getActivitiesForWindow(componentMatcher, displayId).firstOrNull()
 
             if (activity == null) {
                 val errorMsgBuilder =
-                    ExceptionMessageBuilder()
-                        .forSubject(this)
+                    errorMsgBuilder()
                         .forInvalidElement(
                             componentMatcher.toActivityIdentifier(),
                             expectElementExists = true,
@@ -332,20 +342,19 @@ constructor(
         }
 
     /** {@inheritDoc} */
-    override fun contains(componentMatcher: IComponentMatcher): WindowManagerStateSubject = apply {
+    override fun contains(componentMatcher: IWindowMatcher): WindowManagerStateSubject = apply {
         contains(subjects, componentMatcher)
     }
 
     /** {@inheritDoc} */
     override fun notContainsAppWindow(
-        componentMatcher: IComponentMatcher
+        componentMatcher: IWindowMatcher
     ): WindowManagerStateSubject = apply {
         // system components (e.g., NavBar, StatusBar, PipOverlay) don't have a package name
         // nor an activity, ignore them
-        if (wmState.containsActivity(componentMatcher)) {
+        if (wmState.containsActivity(componentMatcher, displayId)) {
             val errorMsgBuilder =
-                ExceptionMessageBuilder()
-                    .forSubject(this)
+                errorMsgBuilder()
                     .forInvalidElement(
                         componentMatcher.toActivityIdentifier(),
                         expectElementExists = false,
@@ -356,12 +365,11 @@ constructor(
     }
 
     /** {@inheritDoc} */
-    override fun notContains(componentMatcher: IComponentMatcher): WindowManagerStateSubject =
+    override fun notContains(componentMatcher: IWindowMatcher): WindowManagerStateSubject =
         apply {
-            if (wmState.containsWindow(componentMatcher)) {
+            if (wmState.containsWindow(componentMatcher, displayId)) {
                 val errorMsgBuilder =
-                    ExceptionMessageBuilder()
-                        .forSubject(this)
+                    errorMsgBuilder()
                         .forInvalidElement(
                             componentMatcher.toWindowIdentifier(),
                             expectElementExists = false,
@@ -372,33 +380,35 @@ constructor(
 
     /** {@inheritDoc} */
     override fun isRecentsActivityVisible(): WindowManagerStateSubject = apply {
-        if (wmState.isHomeRecentsComponent) {
-            isHomeActivityVisible()
-        } else {
-            if (!wmState.isRecentsActivityVisible) {
-                val errorMsgBuilder =
-                    ExceptionMessageBuilder()
-                        .forSubject(this)
-                        .forIncorrectVisibility("Recents activity", expectElementVisible = true)
-                        .setActual(wmState.isRecentsActivityVisible)
-                throw IncorrectVisibilityException(errorMsgBuilder)
-            }
+        val isVisible = wmState.isRecentsActivityVisible(displayId)
+        if (!isVisible) {
+            val lastVisibleTimestamp =
+                trace
+                    ?.trace
+                    ?.entries
+                    ?.filter { it.timestamp < timestamp }
+                    ?.findLast { it.isRecentsActivityVisible(displayId) }
+                    ?.timestamp
+            val lastVisibleTimestampStr = lastVisibleTimestamp?.toString() ?: "never"
+
+            val errorMsgBuilder =
+                errorMsgBuilder()
+                    .forIncorrectVisibility("Recents activity", expectElementVisible = true)
+                    .addExtraDescription("Last visible at", lastVisibleTimestampStr)
+                    .setActual(isVisible)
+            throw IncorrectVisibilityException(errorMsgBuilder)
         }
     }
 
     /** {@inheritDoc} */
     override fun isRecentsActivityInvisible(): WindowManagerStateSubject = apply {
-        if (wmState.isHomeRecentsComponent) {
-            isHomeActivityInvisible()
-        } else {
-            if (wmState.isRecentsActivityVisible) {
-                val errorMsgBuilder =
-                    ExceptionMessageBuilder()
-                        .forSubject(this)
-                        .forIncorrectVisibility("Recents activity", expectElementVisible = false)
-                        .setActual(wmState.isRecentsActivityVisible)
-                throw IncorrectVisibilityException(errorMsgBuilder)
-            }
+        val isVisible = wmState.isRecentsActivityVisible(displayId)
+        if (isVisible) {
+            val errorMsgBuilder =
+                errorMsgBuilder()
+                    .forIncorrectVisibility("Recents activity", expectElementVisible = false)
+                    .setActual(isVisible)
+            throw IncorrectVisibilityException(errorMsgBuilder)
         }
     }
 
@@ -423,51 +433,48 @@ constructor(
 
     /** {@inheritDoc} */
     override fun isNonAppWindowVisible(
-        componentMatcher: IComponentMatcher
+        componentMatcher: IWindowMatcher
     ): WindowManagerStateSubject = apply {
-        if (!wmState.contains(componentMatcher)) {
-            throw createElementNotFoundException(componentMatcher)
-        }
-        if (!wmState.isNonAppWindow(componentMatcher)) {
-            throw createElementNotFoundException(componentMatcher)
-        }
-        if (!wmState.isVisible(componentMatcher)) {
-            throw createIncorrectVisibilityException(componentMatcher, expectElementVisible = true)
+        contains(nonAppWindows, componentMatcher)
+        if (!componentMatcher.windowMatchesAnyOf(visibleWindows.map { it.windowState })) {
+            throw createIncorrectVisibilityException(
+                componentMatcher,
+                expectElementVisible = true,
+                nonAppWindows,
+            )
         }
     }
 
     /** {@inheritDoc} */
     override fun isAppWindowVisible(
-        componentMatcher: IComponentMatcher
+        componentMatcher: IWindowMatcher
     ): WindowManagerStateSubject = apply {
-        if (!wmState.contains(componentMatcher)) {
-            throw createElementNotFoundException(componentMatcher)
-        }
-        if (!wmState.isAppWindow(componentMatcher)) {
-            throw createElementNotFoundException(componentMatcher)
-        }
-        if (!wmState.isVisible(componentMatcher)) {
-            throw createIncorrectVisibilityException(componentMatcher, expectElementVisible = true)
+        contains(appWindows, componentMatcher)
+        if (!componentMatcher.windowMatchesAnyOf(visibleWindows.map { it.windowState })) {
+            throw createIncorrectVisibilityException(
+                componentMatcher,
+                expectElementVisible = true,
+                appWindows,
+            )
         }
     }
 
     /** {@inheritDoc} */
     override fun hasNoVisibleAppWindow(): WindowManagerStateSubject = apply {
         check { "Visible app windows" }
-            .that(visibleAppWindows.joinToString(", ") { it.name })
+            .that(visibleAppWindows.joinToString(", ") { it.debugName })
             .isEqual("")
     }
 
     /** {@inheritDoc} */
     override fun isKeyguardShowing(): WindowManagerStateSubject = apply {
-        check { "Keyguard or AOD showing" }
-            .that(wmState.isKeyguardShowing || wmState.isAodShowing)
-            .isEqual(true)
+        val isShowing = wmState.isKeyguardShowing || wmState.isAodShowing
+        check { "Keyguard or AOD showing" }.that(isShowing).isEqual(true)
     }
 
     /** {@inheritDoc} */
     override fun isAppWindowInvisible(
-        componentMatcher: IComponentMatcher,
+        componentMatcher: IWindowMatcher,
         mustExist: Boolean,
     ): WindowManagerStateSubject = apply {
         if (mustExist) {
@@ -478,7 +485,7 @@ constructor(
 
     /** {@inheritDoc} */
     override fun isNonAppWindowInvisible(
-        componentMatcher: IComponentMatcher,
+        componentMatcher: IWindowMatcher,
         mustExist: Boolean,
     ): WindowManagerStateSubject = apply {
         if (mustExist) {
@@ -489,37 +496,32 @@ constructor(
 
     private fun checkWindowIsInvisible(
         subjectList: List<WindowStateSubject>,
-        componentMatcher: IComponentMatcher,
+        componentMatcher: IWindowMatcher,
     ) {
         val foundWindows =
             subjectList.filter { componentMatcher.windowMatchesAnyOf(it.windowState) }
 
-        val visibleWindows =
-            wmState.visibleWindows.filter { visibleWindow ->
-                foundWindows.any { it.windowState == visibleWindow }
+        val visibleWindowsOnDisplay =
+            visibleWindows.filter { visibleWindow ->
+                foundWindows.any { it.windowState == visibleWindow.windowState }
             }
 
-        if (visibleWindows.isNotEmpty()) {
-            val errorMsgBuilder =
-                ExceptionMessageBuilder()
-                    .forSubject(this)
-                    .forIncorrectVisibility(
-                        componentMatcher.toWindowIdentifier(),
-                        expectElementVisible = false,
-                    )
-                    .setActual(visibleWindows.map { Fact("Is visible", it.name) })
-            throw IncorrectVisibilityException(errorMsgBuilder)
+        if (visibleWindowsOnDisplay.isNotEmpty()) {
+            throw createIncorrectVisibilityException(
+                componentMatcher,
+                expectElementVisible = false,
+                subjectList,
+            )
         }
     }
 
     private fun contains(
         subjectList: List<WindowStateSubject>,
-        componentMatcher: IComponentMatcher,
+        componentMatcher: IWindowMatcher,
     ) {
         if (!componentMatcher.windowMatchesAnyOf(subjectList.map { it.windowState })) {
             val errorMsgBuilder =
-                ExceptionMessageBuilder()
-                    .forSubject(this)
+                errorMsgBuilder()
                     .forInvalidElement(
                         componentMatcher.toWindowIdentifier(),
                         expectElementExists = true,
@@ -529,19 +531,44 @@ constructor(
     }
 
     private fun createIncorrectVisibilityException(
-        componentMatcher: IComponentMatcher,
+        componentMatcher: IWindowMatcher,
         expectElementVisible: Boolean,
-    ) =
-        IncorrectVisibilityException(
-            ExceptionMessageBuilder()
-                .forSubject(this)
-                .forIncorrectVisibility(componentMatcher.toWindowIdentifier(), expectElementVisible)
-        )
+        subjectList: List<WindowStateSubject>,
+    ): IncorrectVisibilityException {
+        val occurrences =
+            subjectList
+                .filter { componentMatcher.windowMatchesAnyOf(it.windowState) }
+                .map {
+                    if (expectElementVisible) {
+                        val lastVisibleTimestamp =
+                            trace?.trace?.getLastVisibleTimestamp(componentMatcher, timestamp)
+                        val lastVisibleTimestampStr = lastVisibleTimestamp?.toString() ?: "never"
+                        "${it.debugName} Last visible at: $lastVisibleTimestampStr"
+                    } else {
+                        val lastInvisibleTimestamp =
+                            trace?.trace?.getLastInvisibleTimestamp(componentMatcher, timestamp)
+                        val lastInvisibleTimestampStr =
+                            lastInvisibleTimestamp?.toString() ?: "never"
+                        "${it.debugName} Last invisible at: $lastInvisibleTimestampStr"
+                    }
+                }
 
-    private fun createElementNotFoundException(componentMatcher: IComponentMatcher) =
+        val actuallyVisible =
+            visibleWindows
+                .filter { !componentMatcher.windowMatchesAnyOf(it.windowState) }
+                .map { it.debugName }
+
+        return IncorrectVisibilityException(
+            errorMsgBuilder()
+                .forIncorrectVisibility(componentMatcher.toWindowIdentifier(), expectElementVisible)
+                .addSection("Occurrences of ${componentMatcher.toWindowIdentifier()}", occurrences)
+                .addSection("Actually visible", actuallyVisible)
+        )
+    }
+
+    private fun createElementNotFoundException(componentMatcher: IWindowMatcher) =
         InvalidElementException(
-            ExceptionMessageBuilder()
-                .forSubject(this)
+            errorMsgBuilder()
                 .forInvalidElement(
                     componentMatcher.toWindowIdentifier(),
                     expectElementExists = true,
@@ -550,22 +577,33 @@ constructor(
 
     /** {@inheritDoc} */
     override fun isHomeActivityVisible(): WindowManagerStateSubject = apply {
-        if (!wmState.isHomeActivityVisible) {
+        val isVisible = wmState.isHomeActivityVisible(displayId)
+
+        if (!isVisible) {
+            val lastVisibleTimestamp =
+                trace
+                    ?.trace
+                    ?.entries
+                    ?.filter { it.timestamp < timestamp }
+                    ?.findLast { it.isHomeActivityVisible(displayId) }
+                    ?.timestamp
+            val lastVisibleTimestampStr = lastVisibleTimestamp?.toString() ?: "never"
+
             val errorMsgBuilder =
-                ExceptionMessageBuilder()
-                    .forSubject(this)
+                errorMsgBuilder()
                     .forIncorrectVisibility("Home activity", expectElementVisible = true)
+                    .addExtraDescription("Last visible at", lastVisibleTimestampStr)
             throw IncorrectVisibilityException(errorMsgBuilder)
         }
     }
 
     /** {@inheritDoc} */
     override fun isHomeActivityInvisible(): WindowManagerStateSubject = apply {
-        val homeIsVisible = wmState.homeActivity?.isVisible ?: false
-        if (homeIsVisible) {
+        val isVisible = wmState.isHomeActivityVisible(displayId)
+
+        if (isVisible) {
             val errorMsgBuilder =
-                ExceptionMessageBuilder()
-                    .forSubject(this)
+                errorMsgBuilder()
                     .forIncorrectVisibility("Home activity", expectElementVisible = false)
             throw IncorrectVisibilityException(errorMsgBuilder)
         }
@@ -573,41 +611,83 @@ constructor(
 
     /** {@inheritDoc} */
     override fun isFocusedApp(app: String): WindowManagerStateSubject = apply {
-        check { "Window is focused app $app" }.that(wmState.focusedApp).isEqual(app)
+        val focusedApp =
+            if (displayId == null) {
+                wmState.focusedApp
+            } else {
+                wmState.getDisplay(displayId)?.focusedApp ?: ""
+            }
+        val checkName =
+            if (displayId == null) "Window is focused app $app"
+            else "Window is focused app $app on display $displayId"
+        check { checkName }.that(focusedApp).isEqual(app)
     }
 
     /** {@inheritDoc} */
     override fun isNotFocusedApp(app: String): WindowManagerStateSubject = apply {
-        check { "Window is not focused app $app" }.that(wmState.focusedApp).isNotEqual(app)
+        val focusedApp =
+            if (displayId == null) {
+                wmState.focusedApp
+            } else {
+                wmState.getDisplay(displayId)?.focusedApp ?: ""
+            }
+        val checkName =
+            if (displayId == null) "Window is not focused app $app"
+            else "Window is not focused app $app on display $displayId"
+        check { checkName }.that(focusedApp).isNotEqual(app)
     }
 
     /** {@inheritDoc} */
-    override fun isPinned(componentMatcher: IComponentMatcher): WindowManagerStateSubject = apply {
-        contains(componentMatcher)
+    override fun isPinned(componentMatcher: IWindowMatcher): WindowManagerStateSubject = apply {
+        contains(subjects, componentMatcher)
+        val pinnedWindows =
+            subjects.filter { it.windowState.windowingMode == PlatformConsts.WINDOWING_MODE_PINNED }
+        val isPinnedOnDisplay =
+            componentMatcher.windowMatchesAnyOf(pinnedWindows.map { it.windowState })
         check { "Window is pinned ${componentMatcher.toWindowIdentifier()}" }
-            .that(wmState.isInPipMode(componentMatcher))
+            .that(isPinnedOnDisplay)
             .isEqual(true)
     }
 
     /** {@inheritDoc} */
-    override fun isNotPinned(componentMatcher: IComponentMatcher): WindowManagerStateSubject =
+    override fun isFullscreen(componentMatcher: IWindowMatcher): WindowManagerStateSubject =
         apply {
-            contains(componentMatcher)
+            contains(subjects, componentMatcher)
+            val fullscreenWindows =
+                subjects.filter {
+                    it.windowState.windowingMode == PlatformConsts.WINDOWING_MODE_FULLSCREEN
+                }
+            val isFullscreenOnDisplay =
+                componentMatcher.windowMatchesAnyOf(fullscreenWindows.map { it.windowState })
+            check { "Window is fullscreen ${componentMatcher.toWindowIdentifier()}" }
+                .that(isFullscreenOnDisplay)
+                .isEqual(true)
+        }
+
+    /** {@inheritDoc} */
+    override fun isNotPinned(componentMatcher: IWindowMatcher): WindowManagerStateSubject =
+        apply {
+            contains(subjects, componentMatcher)
+            val pinnedWindows =
+                subjects.filter {
+                    it.windowState.windowingMode == PlatformConsts.WINDOWING_MODE_PINNED
+                }
+            val isPinnedOnDisplay =
+                componentMatcher.windowMatchesAnyOf(pinnedWindows.map { it.windowState })
             check { "Window is pinned ${componentMatcher.toWindowIdentifier()}" }
-                .that(wmState.isInPipMode(componentMatcher))
+                .that(isPinnedOnDisplay)
                 .isEqual(false)
         }
 
     /** {@inheritDoc} */
     override fun isAppSnapshotStartingWindowVisibleFor(
-        componentMatcher: IComponentMatcher
+        componentMatcher: IWindowMatcher
     ): WindowManagerStateSubject = apply {
-        val activity = wmState.getActivitiesForWindow(componentMatcher).firstOrNull()
+        val activity = wmState.getActivitiesForWindow(componentMatcher, displayId).firstOrNull()
 
         if (activity == null) {
             val errorMsgBuilder =
-                ExceptionMessageBuilder()
-                    .forSubject(this)
+                errorMsgBuilder()
                     .forInvalidElement(
                         componentMatcher.toActivityIdentifier(),
                         expectElementExists = true,
@@ -621,8 +701,7 @@ constructor(
 
         if (snapshotStartingWindow == null) {
             val errorMsgBuilder =
-                ExceptionMessageBuilder()
-                    .forSubject(this)
+                errorMsgBuilder()
                     .forInvalidElement(
                         ComponentNameMatcher.SNAPSHOT.toWindowIdentifier(),
                         expectElementExists = true,
@@ -632,8 +711,7 @@ constructor(
 
         if (!activity.isVisible) {
             val errorMsgBuilder =
-                ExceptionMessageBuilder()
-                    .forSubject(this)
+                errorMsgBuilder()
                     .forIncorrectVisibility(
                         componentMatcher.toActivityIdentifier(),
                         expectElementVisible = true,
@@ -642,44 +720,59 @@ constructor(
         }
 
         if (!snapshotStartingWindow.isVisible) {
+            val lastVisibleTimestamp =
+                trace?.trace?.getLastVisibleTimestamp(ComponentNameMatcher.SNAPSHOT, timestamp)
+            val lastVisibleTimestampStr = lastVisibleTimestamp?.toString() ?: "never"
             val errorMsgBuilder =
-                ExceptionMessageBuilder()
-                    .forSubject(this)
+                errorMsgBuilder()
                     .forIncorrectVisibility(
                         ComponentNameMatcher.SNAPSHOT.toWindowIdentifier(),
                         expectElementVisible = true,
                     )
+                    .addExtraDescription("Last visible at", lastVisibleTimestampStr)
             throw IncorrectVisibilityException(errorMsgBuilder)
         }
     }
 
+    private fun errorMsgBuilder(): ExceptionMessageBuilder {
+        val builder = ExceptionMessageBuilder().forSubject(this)
+        displayId?.let { builder.addExtraDescription("Display", it.toString()) }
+        return builder
+    }
+
     /** {@inheritDoc} */
     override fun isAboveAppWindowVisible(
-        componentMatcher: IComponentMatcher
+        componentMatcher: IWindowMatcher
     ): WindowManagerStateSubject =
         containsAboveAppWindow(componentMatcher).isNonAppWindowVisible(componentMatcher)
 
     /** {@inheritDoc} */
     override fun isAboveAppWindowInvisible(
-        componentMatcher: IComponentMatcher
+        componentMatcher: IWindowMatcher
     ): WindowManagerStateSubject =
         containsAboveAppWindow(componentMatcher).isNonAppWindowInvisible(componentMatcher)
 
     /** {@inheritDoc} */
     override fun isBelowAppWindowVisible(
-        componentMatcher: IComponentMatcher
+        componentMatcher: IWindowMatcher
     ): WindowManagerStateSubject =
         containsBelowAppWindow(componentMatcher).isNonAppWindowVisible(componentMatcher)
 
     /** {@inheritDoc} */
     override fun isBelowAppWindowInvisible(
-        componentMatcher: IComponentMatcher
+        componentMatcher: IWindowMatcher
     ): WindowManagerStateSubject =
         containsBelowAppWindow(componentMatcher).isNonAppWindowInvisible(componentMatcher)
 
     /** {@inheritDoc} */
     override fun containsAtLeastOneDisplay(): WindowManagerStateSubject = apply {
-        check { "Displays" }.that(wmState.displays.size).isGreater(0)
+        if (displayId != null) {
+            check { "Displays" }
+                .that(wmState.displays.any { it.displayId == displayId })
+                .isEqual(true)
+        } else {
+            check { "Displays" }.that(wmState.displays.size).isGreater(0)
+        }
     }
 
     /** Obtains the first subject with [WindowState.title] containing [name]. */

@@ -26,13 +26,14 @@ import android.tools.io.TraceType
 import android.tools.parsers.events.EventLogParser
 import android.tools.traces.events.CujTrace
 import android.tools.traces.events.EventLog
+import android.tools.traces.parsers.perfetto.CujTraceParser
 import android.tools.traces.parsers.perfetto.LayersTraceParser
 import android.tools.traces.parsers.perfetto.ProtoLogTraceParser
+import android.tools.traces.parsers.perfetto.TimestampConverter
 import android.tools.traces.parsers.perfetto.TraceProcessorSession
 import android.tools.traces.parsers.perfetto.TransactionsTraceParser
 import android.tools.traces.parsers.perfetto.TransitionsTraceParser
 import android.tools.traces.parsers.perfetto.WindowManagerTraceParser
-import android.tools.traces.parsers.wm.LegacyWindowManagerTraceParser
 import android.tools.traces.protolog.ProtoLogTrace
 import android.tools.traces.surfaceflinger.LayersTrace
 import android.tools.traces.surfaceflinger.TransactionsTrace
@@ -52,6 +53,46 @@ open class ResultReader(result: IResultData) : Reader {
     @VisibleForTesting
     var result = result
         internal set
+
+    private var timestampConverter: TimestampConverter? = null
+
+    private fun extractTimestampConverterFromSession(session: TraceProcessorSession) {
+        if (timestampConverter == null) {
+            val snapshots =
+                session.query(
+                    """
+                SELECT
+                  snapshot_id,
+                  MAX(CASE WHEN clock_id = $CLOCK_ID_BOOTTIME THEN clock_value ELSE NULL END) as boottime,
+                  MAX(CASE WHEN clock_id = $CLOCK_ID_REALTIME THEN clock_value ELSE NULL END) as realtime,
+                  MAX(CASE WHEN clock_id = $CLOCK_ID_MONOTONIC THEN clock_value ELSE NULL END) as monotonic
+                FROM clock_snapshot
+                GROUP BY snapshot_id
+                """
+                ) { rows ->
+                    rows.map { row ->
+                        TimestampConverter.ClockSnapshot(
+                            snapshotId = row["snapshot_id"]?.toString()?.toLong() ?: 0L,
+                            boottime = row["boottime"]?.toString()?.toLongOrNull(),
+                            realtime = row["realtime"]?.toString()?.toLongOrNull(),
+                            monotonic = row["monotonic"]?.toString()?.toLongOrNull(),
+                        )
+                    }
+                }
+            timestampConverter = TimestampConverter(snapshots)
+        }
+    }
+
+    override fun getTimestampConverter(): TimestampConverter? {
+        if (timestampConverter != null) {
+            return timestampConverter
+        }
+        val traceData = readBytes(ResultArtifactDescriptor(TraceType.PERFETTO)) ?: return null
+        TraceProcessorSession.loadPerfettoTrace(traceData) { session ->
+            extractTimestampConverterFromSession(session)
+        }
+        return timestampConverter
+    }
 
     override val artifacts: Array<Artifact>
         get() = result.artifacts
@@ -89,13 +130,11 @@ open class ResultReader(result: IResultData) : Reader {
     @Throws(IOException::class)
     override fun readWmState(tag: String): WindowManagerTrace? {
         return withTracing("readWmState#$tag") {
-            val descriptor = ResultArtifactDescriptor(TraceType.WM_DUMP, tag)
+            val descriptor = ResultArtifactDescriptor(TraceType.PERFETTO, tag)
             Log.d(FLICKER_IO_TAG, "Reading WM trace descriptor=$descriptor from $result")
             val traceData = readBytes(descriptor)
             traceData?.let {
-                TraceProcessorSession.loadPerfettoTrace(it) { session ->
-                    WindowManagerTraceParser().parse(session)
-                }
+                loadPerfettoTrace(it) { session -> WindowManagerTraceParser().parse(session) }
             }
         }
     }
@@ -108,10 +147,16 @@ open class ResultReader(result: IResultData) : Reader {
     @Throws(IOException::class)
     override fun readWmTrace(): WindowManagerTrace? {
         return withTracing("readWmTrace") {
-            if (android.tracing.Flags.perfettoWmTracing()) {
-                readPerfettoWindowManagerTrace()
-            } else {
-                readLegacyWindowManagerTrace()
+            val traceData = readBytes(ResultArtifactDescriptor(TraceType.PERFETTO))
+            traceData?.let {
+                loadPerfettoTrace(traceData) { session ->
+                    WindowManagerTraceParser()
+                        .parse(
+                            session,
+                            from = transitionTimeRange.start,
+                            to = transitionTimeRange.end,
+                        )
+                }
             }
         }
     }
@@ -126,7 +171,7 @@ open class ResultReader(result: IResultData) : Reader {
         return withTracing("readLayersTrace") {
             val descriptor = ResultArtifactDescriptor(TraceType.PERFETTO)
             readBytes(descriptor)?.let {
-                TraceProcessorSession.loadPerfettoTrace(it) { session ->
+                loadPerfettoTrace(it) { session ->
                     LayersTraceParser()
                         .parse(
                             session,
@@ -150,7 +195,7 @@ open class ResultReader(result: IResultData) : Reader {
         return withTracing("readLayersDump#$tag") {
             val descriptor = ResultArtifactDescriptor(TraceType.PERFETTO, tag)
             readBytes(descriptor)?.let {
-                TraceProcessorSession.loadPerfettoTrace(it) { session ->
+                loadPerfettoTrace(it) { session ->
                     LayersTraceParser().parse(session, clearCache = true)
                 }
             }
@@ -172,7 +217,7 @@ open class ResultReader(result: IResultData) : Reader {
         val traceData = readBytes(ResultArtifactDescriptor(TraceType.PERFETTO))
         return traceData?.let {
             val trace =
-                TraceProcessorSession.loadPerfettoTrace(traceData) { session ->
+                loadPerfettoTrace(traceData) { session ->
                     TransactionsTraceParser().parse(session, from, to, addInitialEntry = true)
                 }
             require(trace.entries.isNotEmpty()) { "Transactions trace cannot be empty" }
@@ -189,7 +234,7 @@ open class ResultReader(result: IResultData) : Reader {
     override fun readTransitionsTrace(): TransitionsTrace? {
         return withTracing("readTransitionsTrace") {
             readBytes(ResultArtifactDescriptor(TraceType.PERFETTO))?.let {
-                TraceProcessorSession.loadPerfettoTrace(it) { session ->
+                loadPerfettoTrace(it) { session ->
                     TransitionsTraceParser()
                         .parse(
                             session,
@@ -212,7 +257,7 @@ open class ResultReader(result: IResultData) : Reader {
             val traceData = readBytes(ResultArtifactDescriptor(TraceType.PERFETTO))
 
             traceData?.let {
-                TraceProcessorSession.loadPerfettoTrace(traceData) { session ->
+                loadPerfettoTrace(traceData) { session ->
                     ProtoLogTraceParser()
                         .parse(
                             session,
@@ -221,32 +266,6 @@ open class ResultReader(result: IResultData) : Reader {
                         )
                 }
             }
-        }
-    }
-
-    private fun readPerfettoWindowManagerTrace(): WindowManagerTrace? {
-        val traceData = readBytes(ResultArtifactDescriptor(TraceType.PERFETTO))
-
-        return traceData?.let {
-            TraceProcessorSession.loadPerfettoTrace(traceData) { session ->
-                WindowManagerTraceParser()
-                    .parse(session, from = transitionTimeRange.start, to = transitionTimeRange.end)
-            }
-        }
-    }
-
-    private fun readLegacyWindowManagerTrace(): WindowManagerTrace? {
-        val traceData = readBytes(ResultArtifactDescriptor(TraceType.WM))
-
-        return traceData?.let {
-            LegacyWindowManagerTraceParser()
-                .parse(
-                    it,
-                    from = transitionTimeRange.start,
-                    to = transitionTimeRange.end,
-                    addInitialEntry = true,
-                    clearCache = true,
-                )
         }
     }
 
@@ -272,7 +291,22 @@ open class ResultReader(result: IResultData) : Reader {
      * @throws IOException if the artifact file doesn't exist or can't be read
      */
     @Throws(IOException::class)
-    override fun readCujTrace(): CujTrace? = readEventLogTrace()?.cujTrace
+    override fun readCujTrace(): CujTrace? {
+        return withTracing("readCujTrace") {
+            val traceData = readBytes(ResultArtifactDescriptor(TraceType.PERFETTO))
+
+            traceData?.let {
+                loadPerfettoTrace(traceData) { session ->
+                    CujTraceParser()
+                        .parse(
+                            session,
+                            from = transitionTimeRange.start,
+                            to = transitionTimeRange.end,
+                        )
+                }
+            }
+        }
+    }
 
     /** @return an [Reader] for the subsection of the trace we are reading in this reader */
     override fun slice(startTimestamp: Timestamp, endTimestamp: Timestamp): ResultReader {
@@ -289,5 +323,25 @@ open class ResultReader(result: IResultData) : Reader {
     fun hasTraceFile(traceType: TraceType, tag: String = Tag.ALL): Boolean {
         val descriptor = ResultArtifactDescriptor(traceType, tag)
         return result.artifacts.any { it.hasTrace(descriptor) }
+    }
+
+    private fun <T> loadPerfettoTrace(
+        traceData: ByteArray,
+        block: (TraceProcessorSession) -> T,
+    ): T {
+        return TraceProcessorSession.loadPerfettoTrace(traceData) { session ->
+            if (timestampConverter == null) {
+                extractTimestampConverterFromSession(session)
+            }
+            block(session)
+        }
+    }
+
+    companion object {
+        // These clock ids are defined in the perfetto repo, see
+        // protos/perfetto/common/builtin_clock.proto
+        @VisibleForTesting const val CLOCK_ID_REALTIME = 1
+        @VisibleForTesting const val CLOCK_ID_MONOTONIC = 3
+        @VisibleForTesting const val CLOCK_ID_BOOTTIME = 6
     }
 }

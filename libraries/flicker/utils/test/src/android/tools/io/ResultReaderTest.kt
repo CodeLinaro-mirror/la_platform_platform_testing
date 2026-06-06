@@ -26,6 +26,7 @@ import android.tools.traces.deleteIfExists
 import android.tools.traces.io.ResultData
 import android.tools.traces.io.ResultReader
 import com.google.common.truth.Truth
+import com.google.common.truth.TruthJUnit.assume
 import java.io.FileNotFoundException
 import kotlin.io.path.createTempDirectory
 import org.junit.Before
@@ -45,7 +46,10 @@ class ResultReaderTest {
 
     @Test
     fun failFileNotFound() {
-        val data = newTestResultWriter().write()
+        val data =
+            newTestResultWriter()
+                .addTraceResult(TraceType.PERFETTO, java.io.File.createTempFile("test", ""))
+                .write()
         data.artifacts.forEach { it.deleteIfExists() }
         val reader = ResultReader(data)
         assertThrows<FileNotFoundException> {
@@ -69,10 +73,13 @@ class ResultReaderTest {
 
     @Test
     fun canReadFromMultipleArtifacts() {
+        // If this flag is toggled then we should only be supporting Perfetto traces in Flicker
+        assume().that(android.tracing.Flags.nativeProtoLogging()).isFalse()
+
         val writer1 =
             newTestResultWriter()
                 .withOutputDir(createTempDirectory().toFile())
-                .addTraceResult(TraceType.EVENT_LOG, TestTraces.EventLog.FILE)
+                .addTraceResult(TraceType.PERFETTO, TestTraces.EventLog.FILE)
         val result1 = writer1.write()
 
         val writer2 =
@@ -96,11 +103,17 @@ class ResultReaderTest {
     @Test
     fun updateStatusOnAllArtifacts() {
         val writer1 =
-            newTestResultWriter().withOutputDir(createTempDirectory().toFile()).setRunComplete()
+            newTestResultWriter()
+                .withOutputDir(createTempDirectory().toFile())
+                .addTraceResult(TraceType.WM, java.io.File.createTempFile("test", ""))
+                .setRunComplete()
         val result1 = writer1.write()
 
         val writer2 =
-            newTestResultWriter().withOutputDir(createTempDirectory().toFile()).setRunComplete()
+            newTestResultWriter()
+                .withOutputDir(createTempDirectory().toFile())
+                .addTraceResult(TraceType.EVENT_LOG, java.io.File.createTempFile("test", ""))
+                .setRunComplete()
         val result2 = writer2.write()
 
         val combinedArtifacts = result1.artifacts + result2.artifacts
@@ -116,7 +129,11 @@ class ResultReaderTest {
 
     @Test
     fun slicedResultKeepsStatusInSync() {
-        val data = newTestResultWriter().setRunComplete().write()
+        val data =
+            newTestResultWriter()
+                .addTraceResult(TraceType.WM, java.io.File.createTempFile("test", ""))
+                .setRunComplete()
+                .write()
         val reader = ResultReader(data)
         val slicedReader = reader.slice(Timestamps.min(), Timestamps.max())
         reader.result.updateStatus(RunStatus.ASSERTION_SUCCESS)
@@ -132,6 +149,42 @@ class ResultReaderTest {
         for (i in reader.result.artifacts.indices) {
             Truth.assertThat(reader.result.artifacts[i].absolutePath)
                 .isEqualTo(slicedReader.result.artifacts[i].absolutePath)
+        }
+    }
+
+    @Test
+    fun validatesClockIdsMatchPerfettoNames() {
+        assume().that(android.tracing.Flags.nativeProtoLogging()).isFalse()
+
+        val writer =
+            newTestResultWriter()
+                .withOutputDir(createTempDirectory().toFile())
+                .addTraceResult(TraceType.PERFETTO, TestTraces.LayerTrace.FILE)
+        val result = writer.write()
+        val reader = ResultReader(result)
+
+        val traceData = reader.readBytes(TraceType.PERFETTO)
+        requireNotNull(traceData)
+
+        android.tools.traces.parsers.perfetto.TraceProcessorSession.loadPerfettoTrace(traceData) {
+            session ->
+            val snapshots =
+                session.query(
+                    "SELECT clock_id, clock_name FROM clock_snapshot GROUP BY clock_id, clock_name"
+                ) { rows ->
+                    rows.map {
+                        Pair(it["clock_id"].toString().toInt(), it["clock_name"].toString())
+                    }
+                }
+
+            val nameMap = snapshots.filter { it.second.isNotEmpty() }.toMap()
+
+            // Check mapping if names were exposed in the Perfetto trace SQL table
+            if (nameMap.isNotEmpty()) {
+                Truth.assertThat(nameMap[ResultReader.CLOCK_ID_BOOTTIME]).contains("BOOTTIME")
+                Truth.assertThat(nameMap[ResultReader.CLOCK_ID_REALTIME]).contains("REALTIME")
+                Truth.assertThat(nameMap[ResultReader.CLOCK_ID_MONOTONIC]).contains("MONOTONIC")
+            }
         }
     }
 

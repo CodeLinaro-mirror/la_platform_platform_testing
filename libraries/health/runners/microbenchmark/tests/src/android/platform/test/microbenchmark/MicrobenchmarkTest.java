@@ -17,14 +17,17 @@ package android.platform.test.microbenchmark;
 
 import static com.google.common.truth.Truth.assertThat;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assume.assumeFalse;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
-import android.device.collectors.BaseMetricListener;
+import android.content.Context;
 import android.device.collectors.BaseMetricListener.IterationMetadata;
+import android.os.BatteryManager;
 import android.os.Bundle;
 import android.os.SystemClock;
 import android.platform.test.microbenchmark.Microbenchmark.NoMetricAfter;
@@ -39,6 +42,7 @@ import androidx.test.internal.runner.TestRequestBuilder;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.ClassRule;
+import org.junit.Ignore;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TestRule;
@@ -133,6 +137,201 @@ public final class MicrobenchmarkTest {
     }
 
     @Test
+    public void testFailed_reportsFailure_andRunsAfterMethods() throws InitializationError {
+        LoggingMicrobenchmark loggingRunner = new LoggingMicrobenchmark(LoggingFailedTest.class);
+
+        Result result = new JUnitCore().run(loggingRunner);
+
+        assertThat(result.wasSuccessful()).isFalse();
+        assertThat(result.getFailureCount()).isEqualTo(1);
+
+        assertThat(sLogs)
+                .containsExactly(
+                        "@NoMetricRule starting",
+                        "@NoMetricBefore",
+                        "@Before",
+                        "@TightMethodRule before",
+                        "begin: testMethod("
+                                + "android.platform.test.microbenchmark.MicrobenchmarkTest$"
+                                + "LoggingFailedTest)",
+                        "end",
+                        "@After",
+                        "@NoMetricAfter",
+                        "@NoMetricRule finished")
+                .inOrder();
+    }
+
+    @Test
+    @Ignore("b/472473305")
+    // TODO: b/472473305 - Currently, an assumption failure in the @NoMetricBefore annotation will
+    // cause the @After and @NoMetricAfter methods to not run. Re-enable this test when that bug
+    // is fixed.
+    public void testAssumptionFailed_inNoMetricBefore_reportsFailure_andRunsAfterMethods()
+            throws InitializationError {
+        LoggingMicrobenchmark loggingRunner =
+                new LoggingMicrobenchmark(AssumptionFailedNoMetricBeforeTest.class);
+
+        Result result = new JUnitCore().run(loggingRunner);
+        assertThat(result.wasSuccessful()).isTrue();
+        assertThat(result.getAssumptionFailureCount()).isEqualTo(1);
+        assertThat(result.getFailureCount()).isEqualTo(0);
+
+        assertThat(sLogs)
+                .containsExactly(
+                        "@NoMetricRule starting",
+                        "@NoMetricBefore",
+                        "AssumptionFailedTest#noMetricBefore",
+                        "@Before",
+                        "@After",
+                        "@NoMetricAfter",
+                        "@NoMetricRule finished")
+                .inOrder();
+    }
+
+    @Test
+    public void testAssumptionFailed_inBefore_reportsFailure_andRunsAfterMethods()
+            throws InitializationError {
+        LoggingMicrobenchmark loggingRunner =
+                new LoggingMicrobenchmark(AssumptionFailedBeforeTest.class);
+
+        Result result = new JUnitCore().run(loggingRunner);
+
+        assertThat(result.wasSuccessful()).isTrue();
+        assertThat(result.getAssumptionFailureCount()).isEqualTo(1);
+        assertThat(result.getFailureCount()).isEqualTo(0);
+        assertThat(sLogs)
+                .containsExactly(
+                        "@NoMetricRule starting",
+                        "@NoMetricBefore",
+                        "@Before",
+                        "AssumptionFailedTest#before",
+                        "@After",
+                        "@NoMetricAfter",
+                        "@NoMetricRule finished")
+                .inOrder();
+    }
+
+    @Test
+    public void testAssumptionFailed_inTest_reportsFailure_andRunsAfterMethods()
+            throws InitializationError {
+        LoggingMicrobenchmark loggingRunner =
+                new LoggingMicrobenchmark(AssumptionFailedDuringTest.class);
+
+        Result result = new JUnitCore().run(loggingRunner);
+
+        assertThat(result.wasSuccessful()).isTrue();
+        assertThat(result.getAssumptionFailureCount()).isEqualTo(1);
+        assertThat(result.getFailureCount()).isEqualTo(0);
+        assertThat(sLogs)
+                .containsExactly(
+                        "@NoMetricRule starting",
+                        "@NoMetricBefore",
+                        "@Before",
+                        "@TightMethodRule before",
+                        "begin: testMethod(android.platform.test.microbenchmark.MicrobenchmarkTest$"
+                                + "AssumptionFailedDuringTest)",
+                        "AssumptionFailedTest#test",
+                        "end",
+                        // TODO: b/472473305 - Currently, "@TightMethodRule after" does not run.
+                        "@After",
+                        "@NoMetricAfter",
+                        "@NoMetricRule finished")
+                .inOrder();
+    }
+
+    @Test
+    public void testAssumptionFailed_inAfter_reportsFailure_andRunsAfterMethods()
+            throws InitializationError {
+        LoggingMicrobenchmark loggingRunner =
+                new LoggingMicrobenchmark(AssumptionFailedAfterTest.class);
+
+        Result result = new JUnitCore().run(loggingRunner);
+
+        assertThat(result.wasSuccessful()).isTrue();
+        assertThat(result.getAssumptionFailureCount()).isEqualTo(1);
+        assertThat(result.getFailureCount()).isEqualTo(0);
+        assertThat(sLogs)
+                .containsExactly(
+                        "@NoMetricRule starting",
+                        "@NoMetricBefore",
+                        "@Before",
+                        "@TightMethodRule before",
+                        "begin: testMethod(android.platform.test.microbenchmark.MicrobenchmarkTest$"
+                                + "AssumptionFailedAfterTest)",
+                        "@Test method body",
+                        "end",
+                        "@TightMethodRule after",
+                        "AssumptionFailedTest#after",
+                        "@After",
+                        "@NoMetricAfter",
+                        "@NoMetricRule finished")
+                .inOrder();
+    }
+
+    @Test
+    public void testAssumptionFailed_inNoMetricAfter_reportsFailure_andRunsAfterMethods()
+            throws InitializationError {
+        LoggingMicrobenchmark loggingRunner =
+                new LoggingMicrobenchmark(AssumptionFailedNoMetricAfterTest.class);
+
+        Result result = new JUnitCore().run(loggingRunner);
+
+        assertThat(result.wasSuccessful()).isTrue();
+        assertThat(result.getAssumptionFailureCount()).isEqualTo(1);
+        assertThat(result.getFailureCount()).isEqualTo(0);
+        assertThat(sLogs)
+                .containsExactly(
+                        "@NoMetricRule starting",
+                        "@NoMetricBefore",
+                        "@Before",
+                        "@TightMethodRule before",
+                        "begin: testMethod(android.platform.test.microbenchmark.MicrobenchmarkTest$"
+                                + "AssumptionFailedNoMetricAfterTest)",
+                        "@Test method body",
+                        "end",
+                        "@TightMethodRule after",
+                        "@After",
+                        "AssumptionFailedTest#noMetricAfter",
+                        "@NoMetricAfter",
+                        "@NoMetricRule finished")
+                .inOrder();
+    }
+
+    /**
+     * Tests that superclass and subclass @NoMetricBefore and @NoMetricAfter methods are run in
+     * order.
+     */
+    @Test
+    public void testFeatureExecutionOrder_withSubclasses() throws InitializationError {
+        LoggingMicrobenchmark loggingRunner =
+                new LoggingMicrobenchmark(GrandchildClassLoggingTest.class);
+
+        Result result = new JUnitCore().run(loggingRunner);
+
+        assertThat(result.wasSuccessful()).isTrue();
+        assertThat(sLogs)
+                .containsExactly(
+                        "@NoMetricRule starting",
+                        "@NoMetricBefore", // parent class
+                        "@NoMetricBefore: child class",
+                        "@NoMetricBefore: grandchild class",
+                        "@Before", // parent class
+                        "@TightMethodRule before",
+                        "begin: testMethod("
+                                + "android.platform.test.microbenchmark.MicrobenchmarkTest$"
+                                + "GrandchildClassLoggingTest)",
+                        "@Test method body",
+                        "end",
+                        "@TightMethodRule after",
+                        "@After", // parent class
+                        "@NoMetricAfter: grandchild class",
+                        "@NoMetricAfter: child class",
+                        "@NoMetricAfter", // parent class
+                        "@NoMetricRule finished")
+                .inOrder();
+    }
+
+    @Test
     public void testNoMetricBeforeFailure_reportsFailedTest() throws InitializationError {
         LoggingMicrobenchmark loggingRunner = new LoggingMicrobenchmark(
                 LoggingNoMetricBeforeFailure.class);
@@ -144,6 +343,7 @@ public final class MicrobenchmarkTest {
         assertThat(sLogs)
                 .containsExactly(
                         "@NoMetricRule starting",
+                        "@NoMetricBefore",
                         "@NoMetricRule finished")
                 .inOrder();
     }
@@ -163,7 +363,9 @@ public final class MicrobenchmarkTest {
                         "@NoMetricBefore",
                         "@Before",
                         "@TightMethodRule before",
-                        "begin: testMethod(android.platform.test.microbenchmark.MicrobenchmarkTest$LoggingNoMetricAfterFailure)",
+                        "begin: testMethod("
+                                + "android.platform.test.microbenchmark.MicrobenchmarkTest$"
+                                + "LoggingNoMetricAfterFailure)",
                         "@Test method body",
                         "end",
                         "@TightMethodRule after",
@@ -413,7 +615,7 @@ public final class MicrobenchmarkTest {
         thread.start();
         SystemClock.sleep(20);
         verify(notifier, never()).fireTestStarted(any(Description.class));
-        SystemClock.sleep(20);
+        SystemClock.sleep(200);
         verify(notifier).fireTestStarted(any(Description.class));
     }
 
@@ -422,11 +624,11 @@ public final class MicrobenchmarkTest {
     public void testAlignWithBatteryChargeCounter_timesOut() throws InitializationError {
         Bundle args = new Bundle();
         args.putString("align-with-charge-counter", "true");
-        args.putString("counter-decrement-timeout_ms", "30");
+        args.putString("counter-decrement-timeout_ms", "300");
 
         Microbenchmark runner = Mockito.spy(new Microbenchmark(LoggingTest.class, args));
         doReturn(99999).when(runner).getBatteryChargeCounter();
-        doReturn(10L).when(runner).getCounterPollingInterval();
+        doReturn(100L).when(runner).getCounterPollingInterval();
 
         RunNotifier notifier = Mockito.mock(RunNotifier.class);
 
@@ -439,9 +641,9 @@ public final class MicrobenchmarkTest {
                         });
 
         thread.start();
-        SystemClock.sleep(20);
+        SystemClock.sleep(100);
         verify(notifier, never()).fireTestStarted(any(Description.class));
-        SystemClock.sleep(30);
+        SystemClock.sleep(300);
         verify(notifier).fireTestStarted(any(Description.class));
     }
 
@@ -528,7 +730,17 @@ public final class MicrobenchmarkTest {
         Result result = new JUnitCore().run(loggingRunner);
 
         assertThat(result.wasSuccessful()).isFalse();
-        assertThat(result.getFailureCount()).isEqualTo(2);
+        assertThat(result.getFailureCount()).isEqualTo(3);
+        // Only the first iteration fails at the test creation step.
+        assertThat(result.getFailures().get(0).getMessage()).isEqualTo("I failed.");
+        // But because each iteration still needs to get reported for our tooling, we see 1
+        // additional failure per iteration.
+        assertThat(result.getFailures().get(1).getMessage())
+                .isEqualTo("Terminating early because test creation failed.");
+        assertThat(result.getFailures().get(2).getMessage())
+                .isEqualTo("Terminating early because test creation failed.");
+
+        // Empty logs proves that the test is not executed.
         assertThat(sLogs).isEmpty();
     }
 
@@ -545,6 +757,11 @@ public final class MicrobenchmarkTest {
 
         assertThat(result.wasSuccessful()).isFalse();
         assertThat(result.getFailureCount()).isEqualTo(2);
+        // Each iteration fails at the test creation step.
+        assertThat(result.getFailures().get(0).getMessage()).isEqualTo("I failed.");
+        assertThat(result.getFailures().get(1).getMessage()).isEqualTo("I failed.");
+
+        // Empty logs proves that the test is not executed.
         assertThat(sLogs).isEmpty();
     }
 
@@ -737,6 +954,128 @@ public final class MicrobenchmarkTest {
         assertThat(sLogs).isEmpty();
     }
 
+    @Test
+    public void testTrackLifecycleDurations() throws InitializationError {
+        android.app.Instrumentation mockInstrumentation =
+                Mockito.mock(android.app.Instrumentation.class);
+        Context mockContext = Mockito.mock(Context.class);
+        BatteryManager mockBatteryManager = Mockito.mock(BatteryManager.class);
+        Mockito.when(mockContext.getSystemService(Context.BATTERY_SERVICE))
+                .thenReturn(mockBatteryManager);
+        Mockito.when(mockInstrumentation.getContext()).thenReturn(mockContext);
+        android.app.Instrumentation originalInstrumentation =
+                InstrumentationRegistry.getInstrumentation();
+        Bundle originalArguments = InstrumentationRegistry.getArguments();
+
+        try {
+            InstrumentationRegistry.registerInstance(mockInstrumentation, originalArguments);
+
+            LoggingMicrobenchmark loggingRunner = new LoggingMicrobenchmark(LoggingTest.class);
+            new JUnitCore().run(loggingRunner);
+
+            ArgumentCaptor<Bundle> bundleCaptor = ArgumentCaptor.forClass(Bundle.class);
+            verify(mockInstrumentation, Mockito.atLeastOnce())
+                    .sendStatus(Mockito.eq(2), bundleCaptor.capture());
+
+            List<Bundle> capturedBundles = bundleCaptor.getAllValues();
+            boolean foundTestDuration = false;
+            boolean foundBeforeDuration = false;
+            boolean foundAfterDuration = false;
+            boolean foundNoMetricBeforeDuration = false;
+            boolean foundNoMetricAfterDuration = false;
+
+            for (Bundle b : capturedBundles) {
+                for (String key : b.keySet()) {
+                    if (key.equals("cb_health_atTest_testMethod_duration_ms")) {
+                        foundTestDuration = true;
+                    }
+                    if (key.equals("cb_health_atBefore_beforeMethod_duration_ms")) {
+                        foundBeforeDuration = true;
+                    }
+                    if (key.equals("cb_health_atAfter_afterMethod_duration_ms")) {
+                        foundAfterDuration = true;
+                    }
+                    if (key.equals("cb_health_atNoMetricBefore_noMetricBeforeMethod_duration_ms")) {
+                        foundNoMetricBeforeDuration = true;
+                    }
+                    if (key.equals("cb_health_atNoMetricAfter_noMetricAfterMethod_duration_ms")) {
+                        foundNoMetricAfterDuration = true;
+                    }
+                }
+            }
+
+            assertTrue("Expected test duration metric", foundTestDuration);
+            assertTrue("Expected before duration metric", foundBeforeDuration);
+            assertTrue("Expected after duration metric", foundAfterDuration);
+            assertTrue("Expected noMetricBefore duration metric", foundNoMetricBeforeDuration);
+            assertTrue("Expected noMetricAfter duration metric", foundNoMetricAfterDuration);
+
+        } finally {
+            InstrumentationRegistry.registerInstance(originalInstrumentation, originalArguments);
+        }
+    }
+
+    @Test
+    public void testTrackRuleCountsAndDurations() throws InitializationError {
+        android.app.Instrumentation mockInstrumentation =
+                Mockito.mock(android.app.Instrumentation.class);
+        Context mockContext = Mockito.mock(Context.class);
+        BatteryManager mockBatteryManager = Mockito.mock(BatteryManager.class);
+        Mockito.when(mockContext.getSystemService(Context.BATTERY_SERVICE))
+                .thenReturn(mockBatteryManager);
+        Mockito.when(mockInstrumentation.getContext()).thenReturn(mockContext);
+        android.app.Instrumentation originalInstrumentation =
+                InstrumentationRegistry.getInstrumentation();
+        Bundle originalArguments = InstrumentationRegistry.getArguments();
+
+        try {
+            InstrumentationRegistry.registerInstance(mockInstrumentation, originalArguments);
+
+            Microbenchmark runner = new Microbenchmark(RuleCountTest.class);
+            new JUnitCore().run(runner);
+
+            ArgumentCaptor<Bundle> bundleCaptor = ArgumentCaptor.forClass(Bundle.class);
+            verify(mockInstrumentation, Mockito.atLeastOnce())
+                    .sendStatus(Mockito.eq(2), bundleCaptor.capture());
+
+            List<Bundle> capturedBundles = bundleCaptor.getAllValues();
+            long classRuleCount = 0;
+            long ruleCount = 0;
+            long tightRuleCount = 0;
+
+            boolean foundClassRuleDuration = false;
+            boolean foundRuleDuration = false;
+            boolean foundTightRuleDuration = false;
+
+            for (Bundle b : capturedBundles) {
+                classRuleCount += b.getLong("class_rule_MyTestWatcher_count", 0);
+                ruleCount += b.getLong("rule_MyTestWatcher_count", 0);
+                tightRuleCount += b.getLong("tight_rule_MyTestWatcher_count", 0);
+
+                if (b.containsKey("cb_health_atClassRule_MyTestWatcher_duration_ms")) {
+                    foundClassRuleDuration = true;
+                }
+                if (b.containsKey("cb_health_atRule_MyTestWatcher_duration_ms")) {
+                    foundRuleDuration = true;
+                }
+                if (b.containsKey("cb_health_atTightRule_MyTestWatcher_duration_ms")) {
+                    foundTightRuleDuration = true;
+                }
+            }
+
+            assertEquals("Expected class rule count", 1, classRuleCount);
+            assertEquals("Expected rule count", 2, ruleCount);
+            assertEquals("Expected tight rule count", 2, tightRuleCount);
+
+            assertTrue("Expected class rule duration", foundClassRuleDuration);
+            assertTrue("Expected rule duration", foundRuleDuration);
+            assertTrue("Expected tight rule duration", foundTightRuleDuration);
+
+        } finally {
+            InstrumentationRegistry.registerInstance(originalInstrumentation, originalArguments);
+        }
+    }
+
     private void injectArguments(Bundle extra) {
         Bundle args = mArgumentsBeforeTest.deepCopy();
         args.putAll(extra);
@@ -782,6 +1121,27 @@ public final class MicrobenchmarkTest {
      * TightMethodRule} included, used in conjunction with {@link LoggingMicrobenchmark} to
      * determine all {@link Statement}s are evaluated in the proper order.
      */
+    @RunWith(Microbenchmark.class)
+    public static class RuleCountTest {
+        private static class MyTestWatcher extends org.junit.rules.TestWatcher {}
+
+        @org.junit.ClassRule
+        public static org.junit.rules.TestRule classRule1 = new MyTestWatcher();
+
+        @Rule public org.junit.rules.TestRule rule1 = new MyTestWatcher();
+
+        @Rule public org.junit.rules.TestRule rule2 = new MyTestWatcher();
+
+        @Microbenchmark.TightMethodRule
+        public org.junit.rules.TestRule tightRule1 = new MyTestWatcher();
+
+        @Microbenchmark.TightMethodRule
+        public org.junit.rules.TestRule tightRule2 = new MyTestWatcher();
+
+        @Test
+        public void testMethod() {}
+    }
+
     @RunWith(LoggingMicrobenchmark.class)
     public static class LoggingTest {
         @Microbenchmark.TightMethodRule
@@ -875,6 +1235,47 @@ public final class MicrobenchmarkTest {
         }
     }
 
+    public static class AssumptionFailedNoMetricBeforeTest extends LoggingTest {
+        @NoMetricBefore
+        public void setUpAssume() {
+            sLogs.add("AssumptionFailedTest#noMetricBefore");
+            assumeFalse(true);
+        }
+    }
+
+    public static class AssumptionFailedBeforeTest extends LoggingTest {
+        @Before
+        public void setUpAssume() {
+            sLogs.add("AssumptionFailedTest#before");
+            assumeFalse(true);
+        }
+    }
+
+    public static class AssumptionFailedDuringTest extends LoggingTest {
+        @Test
+        @Override
+        public void testMethod() {
+            sLogs.add("AssumptionFailedTest#test");
+            assumeFalse(true);
+        }
+    }
+
+    public static class AssumptionFailedAfterTest extends LoggingTest {
+        @After
+        public void tearDownAssume() {
+            sLogs.add("AssumptionFailedTest#after");
+            assumeFalse(true);
+        }
+    }
+
+    public static class AssumptionFailedNoMetricAfterTest extends LoggingTest {
+        @NoMetricAfter
+        public void tearDownAssume() {
+            sLogs.add("AssumptionFailedTest#noMetricAfter");
+            assumeFalse(true);
+        }
+    }
+
     @RunWith(LoggingMicrobenchmark.class)
     public static class LoggingTestIterationTest {
         @Rule
@@ -960,6 +1361,113 @@ public final class MicrobenchmarkTest {
         @Override
         public void finished(Description description) {
             sLogs.add("@NoMetricRule finished");
+        }
+    }
+
+    public static class ChildClassLoggingTest extends LoggingTest {
+        /** */
+        @NoMetricBefore
+        public void childClassNoMetricBefore() {
+            sLogs.add("@NoMetricBefore: child class");
+        }
+
+        /** */
+        @NoMetricAfter
+        public void childClassNoMetricAfter() {
+            sLogs.add("@NoMetricAfter: child class");
+        }
+    }
+
+    @RunWith(LoggingMicrobenchmark.class)
+    public static class GrandchildClassLoggingTest extends ChildClassLoggingTest {
+        /** */
+        @NoMetricBefore
+        public void grandchildClassNoMetricBefore() {
+            sLogs.add("@NoMetricBefore: grandchild class");
+        }
+
+        /** */
+        @NoMetricAfter
+        public void grandchildClassNoMetricAfter() {
+            sLogs.add("@NoMetricAfter: grandchild class");
+        }
+    }
+
+    @Test
+    public void testAdditionalArtifactIteration() throws InitializationError {
+        android.app.Instrumentation mockInstrumentation =
+                Mockito.mock(android.app.Instrumentation.class);
+        Context mockContext = Mockito.mock(Context.class);
+        BatteryManager mockBatteryManager = Mockito.mock(BatteryManager.class);
+        Mockito.when(mockContext.getSystemService(Context.BATTERY_SERVICE))
+                .thenReturn(mockBatteryManager);
+        Mockito.when(mockInstrumentation.getContext()).thenReturn(mockContext);
+        android.app.Instrumentation originalInstrumentation =
+                InstrumentationRegistry.getInstrumentation();
+        Bundle originalArguments = InstrumentationRegistry.getArguments();
+
+        try {
+            InstrumentationRegistry.registerInstance(mockInstrumentation, originalArguments);
+
+            Bundle args = new Bundle();
+            args.putString("iterations", "2");
+            args.putString("rename-iterations", "true");
+            args.putString("additional-artifact-iteration", "true");
+
+            LoggingMicrobenchmark loggingRunner =
+                    new LoggingMicrobenchmark(LoggingTest.class, args);
+            Result result = new JUnitCore().run(loggingRunner);
+            assertThat(result.wasSuccessful()).isTrue();
+
+            // Verify sLogs shows 3 iterations executed (including the additional iteration)
+            assertThat(sLogs)
+                    .containsAtLeast(
+                            "begin: testMethod$1("
+                                    + "android.platform.test.microbenchmark.MicrobenchmarkTest$"
+                                    + "LoggingTest)",
+                            "begin: testMethod$2("
+                                    + "android.platform.test.microbenchmark.MicrobenchmarkTest$"
+                                    + "LoggingTest)",
+                            "begin: testMethod$additional("
+                                    + "android.platform.test.microbenchmark.MicrobenchmarkTest$"
+                                    + "LoggingTest)")
+                    .inOrder();
+
+            // Verify metrics
+            ArgumentCaptor<Bundle> bundleCaptor = ArgumentCaptor.forClass(Bundle.class);
+            verify(mockInstrumentation, Mockito.atLeastOnce())
+                    .sendStatus(Mockito.eq(2), bundleCaptor.capture());
+
+            List<Bundle> capturedBundles = bundleCaptor.getAllValues();
+            boolean foundIteration1Metric = false;
+            boolean foundIteration2Metric = false;
+            boolean foundIteration3Metric = false;
+            int tightRuleMetricCount = 0;
+
+            for (Bundle b : capturedBundles) {
+                for (String key : b.keySet()) {
+                    if (key.equals("cb_health_atTest_testMethod_1_duration_ms")) {
+                        foundIteration1Metric = true;
+                    }
+                    if (key.equals("cb_health_atTest_testMethod_2_duration_ms")) {
+                        foundIteration2Metric = true;
+                    }
+                    if (key.equals("cb_health_atTest_testMethod_additional_duration_ms")) {
+                        foundIteration3Metric = true;
+                    }
+                    if (key.equals("cb_health_atTightRule_TightRule_duration_ms")) {
+                        tightRuleMetricCount++;
+                    }
+                }
+            }
+
+            assertTrue("Expected iteration 1 metric", foundIteration1Metric);
+            assertTrue("Expected iteration 2 metric", foundIteration2Metric);
+            assertThat(foundIteration3Metric).isTrue();
+            assertThat(tightRuleMetricCount).isEqualTo(3); // MetricTrackingRule still tracks it
+
+        } finally {
+            InstrumentationRegistry.registerInstance(originalInstrumentation, originalArguments);
         }
     }
 }

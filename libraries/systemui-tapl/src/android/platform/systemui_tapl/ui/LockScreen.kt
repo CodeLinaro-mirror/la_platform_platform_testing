@@ -20,6 +20,7 @@ import android.graphics.PointF
 import android.platform.helpers.CommonUtils.executeShellCommand
 import android.platform.systemui_tapl.controller.LockscreenController
 import android.platform.systemui_tapl.ui.CommunalHub.Companion.COMMUNAL_SELECTOR
+import android.platform.systemui_tapl.ui.quicksettings.QuickSettings
 import android.platform.systemui_tapl.utils.DeviceUtils.sysuiResSelector
 import android.platform.uiautomatorhelpers.BetterSwipe
 import android.platform.uiautomatorhelpers.DeviceHelpers.assertInvisible
@@ -32,7 +33,6 @@ import android.view.Display.DEFAULT_DISPLAY
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
 import com.android.launcher3.tapl.LauncherInstrumentation
-import com.android.launcher3.tapl.Workspace
 import com.android.systemui.Flags.sceneContainer
 import com.google.common.truth.Truth.assertWithMessage
 
@@ -81,25 +81,25 @@ class LockScreen internal constructor(val displayId: Int = DEFAULT_DISPLAY) {
         get() = LockscreenNotificationShade()
 
     /** Swipes up to the unlocked state. */
-    fun swipeUpToUnlock(): Workspace {
-        return unlock(useSwipeUp = true)
+    fun swipeUpToUnlock() {
+        unlock(useSwipeUp = true)
     }
 
     /**
      * Dismisses the keyguard to unlock the device via a shell command.
      *
-     * This method provides a non-interactive way to unlock the screen, which is essential
-     * for automated environments like test setup or teardown.
+     * This method provides a non-interactive way to unlock the screen, which is essential for
+     * automated environments like test setup or teardown.
      */
-    fun unlockWithShellCommand(): Workspace {
-        return unlock(useSwipeUp = false)
+    fun unlockWithShellCommand() {
+        unlock(useSwipeUp = false)
     }
 
     /** Uses home key to get to the unlocked state, skipping potentially flaky gesture. */
     fun unlockDirectly() {
         uiDevice.pressMenu()
-        lockScreenSelector.assertInvisible { "Lockscreen still visible after swiping up." }
-        assertWithMessage("Device is still locked after swiping up")
+        lockScreenSelector.assertInvisible { "Lockscreen still visible after pressing menu key." }
+        assertWithMessage("Device is still locked after pressing menu key")
             .that(LockscreenController.get().isDeviceLocked)
             .isFalse()
 
@@ -175,18 +175,18 @@ class LockScreen internal constructor(val displayId: Int = DEFAULT_DISPLAY) {
         )
     }
 
-    private fun unlock(useSwipeUp: Boolean): Workspace {
+    private fun unlock(useSwipeUp: Boolean) {
         if (useSwipeUp) {
-            swipeUp();
+            swipeUp()
         } else {
-            executeShellCommand("wm dismiss-keyguard");
+            executeShellCommand("wm dismiss-keyguard")
         }
 
         lockScreenSelector.assertInvisible { "Lockscreen still visible after swiping up." }
         assertWithMessage("Device is still locked after swiping up")
             .that(LockscreenController.get().isDeviceLocked)
             .isFalse()
-        return Root.get().goHomeViaKeycode()
+        Root.get().goHomeViaKeycode()
     }
 
     companion object {

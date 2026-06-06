@@ -18,14 +18,32 @@ package com.google.android.mobly.snippet.bundled;
 
 import android.platform.helpers.HelperAccessor;
 import android.platform.helpers.IAutoMediaHelper;
+import android.platform.helpers.IAutoVehicleHardKeysHelper;
 
 import com.google.android.mobly.snippet.Snippet;
 import com.google.android.mobly.snippet.rpc.Rpc;
 
 public class MediaPlayerSnippet implements Snippet {
 
+    private final HelperAccessor<IAutoVehicleHardKeysHelper> mHardkeysHelper =
+            new HelperAccessor<>(IAutoVehicleHardKeysHelper.class);
     private final HelperAccessor<IAutoMediaHelper> mAutoMediaHelper =
             new HelperAccessor<>(IAutoMediaHelper.class);
+
+    @Rpc(description = "Toggle muting of audio stream by hardkey")
+    public void hardkeyMute() {
+        mHardkeysHelper.get().tuneMuteKey();
+    }
+
+    @Rpc(description = "Decrease volume by hardkey")
+    public void hardkeyVolumeDown() {
+        mHardkeysHelper.get().tuneVolumeDownKey();
+    }
+
+    @Rpc(description = "Increase volume by hardkey")
+    public void hardkeyVolumeUp() {
+        mHardkeysHelper.get().tuneVolumeUpKey();
+    }
 
     @Rpc(description = "Play Media")
     public void playMedia() {
@@ -88,6 +106,12 @@ public class MediaPlayerSnippet implements Snippet {
         return mAutoMediaHelper.get().isBluetoothAudioDisconnectedLabelVisible();
     }
 
+    /** This method used to waitfor bluetooth audio message to disappear */
+    @Rpc(description = "Wait For Bluetooth Audio disconnected label not present")
+    public void waitForBluetoothAudioDisconnectedLabelToDisappear() {
+        mAutoMediaHelper.get().waitForBluetoothAudioDisconnectedLabelToDisappear();
+    }
+
     @Rpc(description = "Is Connect to Bluetooth label present")
     public boolean isConnectToBluetoothLabelVisible() {
         return mAutoMediaHelper.get().isConnectToBluetoothLabelVisible();
@@ -108,6 +132,12 @@ public class MediaPlayerSnippet implements Snippet {
         mAutoMediaHelper.get().clickOnBluetoothToggle();
     }
 
+    /** Click on Mediacard playlist */
+    @Rpc(description = "Click on Mediacard playlist")
+    public void openMediaCardPlayList() {
+        mAutoMediaHelper.get().openMediaCardPlayList();
+    }
+
     @Rpc(description = "Click on Cancel Bluetooth Audio conncetion button")
     public void cancelBluetoothAudioConncetion() {
         mAutoMediaHelper.get().cancelBluetoothAudioConncetion();
@@ -125,8 +155,14 @@ public class MediaPlayerSnippet implements Snippet {
     }
 
     @Rpc(description = "Select song from playlist")
-    public void clickOnSongFromPlaylist() {
-        mAutoMediaHelper.get().clickOnSongFromPlaylist();
+    public void clickOnSongFromPlaylist(int index) {
+        mAutoMediaHelper.get().clickOnSongFromPlaylist(index);
+    }
+
+    /** Select song from mediacard playlist */
+    @Rpc(description = "Select song from mediacard playlist")
+    public void clickOnSongFromMediaCardPlaylist(int index) {
+        mAutoMediaHelper.get().clickOnSongFromMediaCardPlaylist(index);
     }
 
     @Rpc(description = "Get Artist tile")
@@ -154,9 +190,26 @@ public class MediaPlayerSnippet implements Snippet {
         return mAutoMediaHelper.get().isNowPlayingLabelVisible();
     }
 
+    /** open test media app */
+    @Rpc(description = "Open Test Media App")
+    public void openTestMediaApp() {
+        mAutoMediaHelper.get().openTestMediaApp();
+    }
+
+    /** open app grid */
+    @Rpc(description = "Wait for element on the screen")
+    public void waitUntilTheElementPresent(String elementText) {
+        mAutoMediaHelper.get().waitUntilTheElementPresent(elementText);
+    }
+
     @Rpc(description = "Is Playlist icon visible")
     public boolean isPlaylistIconVisible() {
         return mAutoMediaHelper.get().isPlaylistIconVisible();
+    }
+    /** click on continue button */
+    @Rpc(description = "click on Continue button on Allow contacts pop up")
+    public void clickContactsContinueButton() {
+        mAutoMediaHelper.get().clickContactsContinueButton();
     }
 
     @Rpc(description = "Click on PLaylist icon")
@@ -167,5 +220,23 @@ public class MediaPlayerSnippet implements Snippet {
     @Rpc(description = "Grant restricted parmissions")
     public void grantRestrictedPermissionsForBTMedia(String permission) {
         mAutoMediaHelper.get().grantRestrictedPermissionsForBTMedia(permission);
+    }
+
+    /** Stop or Kill Media app */
+    @Rpc(description = "Stop Media App")
+    public void stopMediaApp() {
+        mAutoMediaHelper.get().stopMediaApp();
+    }
+
+    /** Check if Test Media App Setting Icon is present */
+    @Rpc(description = "Check if Test Media App Setting Icon is present")
+    public boolean isTestMediaAppSettingsDisplayed() {
+        return mAutoMediaHelper.get().isTestMediaAppSettingsDisplayed();
+    }
+
+    /** Scroll Down one page */
+    @Rpc(description = "ScrollUp One Page")
+    public boolean scrollUpOnePage() {
+        return mAutoMediaHelper.get().scrollUpOnePage();
     }
 }

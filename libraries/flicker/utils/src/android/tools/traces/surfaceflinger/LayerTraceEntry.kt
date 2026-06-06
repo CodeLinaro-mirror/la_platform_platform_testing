@@ -17,12 +17,10 @@
 package android.tools.traces.surfaceflinger
 
 import android.graphics.Rect
-import android.graphics.RectF
 import android.tools.Timestamps
 import android.tools.TraceEntry
 import android.tools.traces.component.ComponentNameMatcher
-import android.tools.traces.component.IComponentMatcher
-import androidx.core.graphics.toRectF
+import android.tools.traces.component.ILayerMatcher
 
 /**
  * Represents a single Layer trace entry.
@@ -31,7 +29,8 @@ import androidx.core.graphics.toRectF
  * Java/Android functionality
  */
 class LayerTraceEntry(
-    val elapsedTimestamp: Long,
+    val bootTimestamp: Long,
+    val monotonicTimestamp: Long,
     val clockTimestamp: Long?,
     val hwcBlob: String,
     val where: String,
@@ -40,7 +39,11 @@ class LayerTraceEntry(
     _rootLayers: Collection<Layer>,
 ) : TraceEntry {
     override val timestamp =
-        Timestamps.from(systemUptimeNanos = elapsedTimestamp, unixNanos = clockTimestamp)
+        Timestamps.from(
+            elapsedNanos = bootTimestamp,
+            systemUptimeNanos = monotonicTimestamp,
+            unixNanos = clockTimestamp,
+        )
 
     val stableId: String = this::class.simpleName ?: error("Unable to determine class")
 
@@ -63,11 +66,13 @@ class LayerTraceEntry(
 
     /**
      * @param componentMatcher Components to search
+     * @param displayId Display to search (maps to layerStackId)
      * @return A [Layer] matching [componentMatcher] with a non-empty active buffer, or null if no
      *   layer matches [componentMatcher] or if the matching layer's buffer is empty
      */
-    fun getLayerWithBuffer(componentMatcher: IComponentMatcher): Layer? {
-        return flattenedLayers.firstOrNull {
+    @JvmOverloads
+    fun getLayerWithBuffer(componentMatcher: ILayerMatcher, displayId: Int? = null): Layer? {
+        return getLayersForDisplay(displayId).firstOrNull {
             componentMatcher.layerMatchesAnyOf(it) && !it.activeBuffer.isEmpty
         }
     }
@@ -76,30 +81,50 @@ class LayerTraceEntry(
     fun getLayerById(layerId: Int): Layer? = this.flattenedLayers.firstOrNull { it.id == layerId }
 
     /**
+     * @param displayId Display to search
+     * @return all [Layer]s on a specific display. If [displayId] is null, returns all layers.
+     */
+    @JvmOverloads
+    fun getLayersForDisplay(displayId: Int? = null): Collection<Layer> {
+        if (displayId == null) {
+            return flattenedLayers
+        }
+        return flattenedLayers.filter { it.stackId == displayId }
+    }
+
+    /**
      * Checks if any layer matching [componentMatcher] in the screen is animating.
      *
      * The screen is animating when a layer is not simple rotation, of when the pip overlay layer is
      * visible
      *
      * @param componentMatcher Components to search
+     * @param displayId Display to search
      */
+    @JvmOverloads
     fun isAnimating(
         prevState: LayerTraceEntry?,
-        componentMatcher: IComponentMatcher? = null,
+        componentMatcher: ILayerMatcher? = null,
+        displayId: Int? = null,
     ): Boolean {
+        val layersOnDisplay = getLayersForDisplay(displayId)
+        val curVisibleLayers = layersOnDisplay.filter { it.isVisible }
         val curLayers =
-            visibleLayers.filter {
+            curVisibleLayers.filter {
                 componentMatcher == null || componentMatcher.layerMatchesAnyOf(it)
             }
-        val currIds = visibleLayers.map { it.id }
+        val currIds = curVisibleLayers.map { it.id }
         val prevStateLayers =
-            prevState?.visibleLayers?.filter { currIds.contains(it.id) } ?: emptyList()
+            prevState
+                ?.getLayersForDisplay(displayId)
+                ?.filter { it.isVisible }
+                ?.filter { currIds.contains(it.id) } ?: emptyList()
         val layersAnimating =
             curLayers.any { currLayer ->
                 val prevLayer = prevStateLayers.firstOrNull { it.id == currLayer.id }
                 currLayer.isAnimating(prevLayer)
             }
-        val pipAnimating = isVisible(ComponentNameMatcher.PIP_CONTENT_OVERLAY)
+        val pipAnimating = isVisible(ComponentNameMatcher.PIP_CONTENT_OVERLAY, displayId)
         return layersAnimating || pipAnimating
     }
 
@@ -107,9 +132,13 @@ class LayerTraceEntry(
      * Check if at least one window matching [componentMatcher] is visible.
      *
      * @param componentMatcher Components to search
+     * @param displayId Display to search (maps to layerStackId)
      */
-    fun isVisible(componentMatcher: IComponentMatcher): Boolean =
-        componentMatcher.layerMatchesAnyOf(visibleLayers)
+    @JvmOverloads
+    fun isVisible(componentMatcher: ILayerMatcher, displayId: Int? = null): Boolean =
+        getLayersForDisplay(displayId)
+            .filter { it.isVisible }
+            .any { componentMatcher.layerMatchesAnyOf(it) }
 
     /** @return A [LayersTrace] object containing this state as its only entry */
     fun asTrace(): LayersTrace = LayersTrace(listOf(this))
@@ -132,72 +161,12 @@ class LayerTraceEntry(
 
     private fun fillFlattenedLayers(rootLayers: Collection<Layer>): Collection<Layer> {
         val layers = mutableListOf<Layer>()
-        val roots = rootLayers.fillOcclusionState().toMutableList()
+        val roots = rootLayers.toMutableList()
         while (roots.isNotEmpty()) {
             val layer = roots.removeAt(0)
             layers.add(layer)
             roots.addAll(layer.children)
         }
         return layers
-    }
-
-    private fun Collection<Layer>.topDownTraversal(): List<Layer> {
-        return this.sortedBy { it.z }.flatMap { it.topDownTraversal() }
-    }
-
-    private fun Layer.topDownTraversal(): List<Layer> {
-        val traverseList = mutableListOf(this)
-
-        this.children
-            .sortedBy { it.z }
-            .forEach { childLayer -> traverseList.addAll(childLayer.topDownTraversal()) }
-
-        return traverseList
-    }
-
-    private fun Collection<Layer>.fillOcclusionState(): Collection<Layer> {
-        val traversalList = topDownTraversal().reversed()
-
-        val opaqueLayers = mutableListOf<Layer>()
-        val transparentLayers = mutableListOf<Layer>()
-
-        traversalList.forEach { layer ->
-            val visible = layer.isVisible
-            val displaySize =
-                displays
-                    .firstOrNull { it.layerStackId == layer.stackId }
-                    ?.layerStackSpace
-                    ?.toRectF() ?: RectF()
-
-            if (visible) {
-                val occludedBy =
-                    opaqueLayers.filter {
-                        it.stackId == layer.stackId &&
-                            it.contains(layer, displaySize) &&
-                            (!it.hasRoundedCorners || (layer.cornerRadius == it.cornerRadius))
-                    }
-                layer.addOccludedBy(occludedBy)
-                val partiallyOccludedBy =
-                    opaqueLayers.filter {
-                        it.stackId == layer.stackId &&
-                            it.overlaps(layer, displaySize) &&
-                            it !in layer.occludedBy
-                    }
-                layer.addPartiallyOccludedBy(partiallyOccludedBy)
-                val coveredBy =
-                    transparentLayers.filter {
-                        it.stackId == layer.stackId && it.overlaps(layer, displaySize)
-                    }
-                layer.addCoveredBy(coveredBy)
-
-                if (layer.isOpaque) {
-                    opaqueLayers.add(layer)
-                } else {
-                    transparentLayers.add(layer)
-                }
-            }
-        }
-
-        return this
     }
 }

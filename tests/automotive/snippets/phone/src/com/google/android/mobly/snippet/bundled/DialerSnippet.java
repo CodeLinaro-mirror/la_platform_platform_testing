@@ -292,6 +292,18 @@ public class DialerSnippet implements Snippet {
         mDialerHelper.get().pressContactResult(expectedName);
     }
 
+    /** Scroll contacts down one page */
+    @Rpc(description = "Scroll contacts down one page.")
+    public void scrollContactsDownOnePage() {
+        mDialerHelper.get().performPaneScroll(true);
+    }
+
+    /** Scroll contacts up one page */
+    @Rpc(description = "Scroll contacts up one page.")
+    public void scrollContactsUpOnePage() {
+        mDialerHelper.get().performPaneScroll(false);
+    }
+
     @Rpc(description = "Get list of visible contacts")
     public List<String> getListOfAllContacts() {
         return mDialerHelper.get().getListOfAllVisibleContacts();
@@ -310,6 +322,12 @@ public class DialerSnippet implements Snippet {
     @Rpc(description = "is Recents displayed in Dialer page ")
     public boolean verifyDialerRecentsTab() {
         return mDialerHelper.get().verifyDialerRecentsTab();
+    }
+
+    /** Open Dialer Recents tab */
+    @Rpc(description = "Open Dialer Recents page")
+    public void openDialerRecentsTab() {
+        mDialerHelper.get().openDialerRecentsTab();
     }
 
     @Rpc(description = "is Contacts displayed in Dialer page ")

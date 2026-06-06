@@ -19,7 +19,7 @@ package android.tools.traces.wm
 import android.graphics.Rect
 import android.tools.PlatformConsts
 import android.tools.Rotation
-import android.tools.traces.component.IComponentMatcher
+import android.tools.traces.component.IWindowMatcher
 import android.tools.traces.wm.Utils.collectDescendants
 import kotlin.math.min
 
@@ -51,7 +51,7 @@ class DisplayContent(
     val rotation: Rotation,
     val lastOrientation: Int,
     val cutout: DisplayCutout?,
-    val insetsSourceProviders: Array<InsetsSourceProvider>,
+    val insetsStateController: InsetsStateController?,
     private val windowContainer: WindowContainer,
 ) : WindowContainer by windowContainer {
     override val name: String = displayId.toString()
@@ -90,14 +90,14 @@ class DisplayContent(
      * @param componentMatcher Components to search
      * @return if [componentMatcher] matches any activity
      */
-    fun containsActivity(componentMatcher: IComponentMatcher): Boolean =
+    fun containsActivity(componentMatcher: IWindowMatcher): Boolean =
         rootTasks.any { it.containsActivity(componentMatcher) }
 
     /**
      * @param componentMatcher Components to search
      * @return THe [DisplayArea] matching [componentMatcher], or null if none matches
      */
-    fun getTaskDisplayArea(componentMatcher: IComponentMatcher): DisplayArea? {
+    fun getTaskDisplayArea(componentMatcher: IWindowMatcher): DisplayArea? {
         val taskDisplayAreas =
             this.collectDescendants<DisplayArea> { it.isTaskDisplayArea }
                 .filter { it.containsActivity(componentMatcher) }
@@ -141,6 +141,7 @@ class DisplayContent(
         if (singleTaskInstance != other.singleTaskInstance) return false
         if (surfaceSize != other.surfaceSize) return false
         if (windowContainer != other.windowContainer) return false
+        if (insetsStateController != other.insetsStateController) return false
 
         return true
     }
@@ -168,6 +169,7 @@ class DisplayContent(
         result = 31 * result + name.hashCode()
         result = 31 * result + isVisible.hashCode()
         result = 31 * result + windowContainer.hashCode()
+        result = 31 * result + insetsStateController.hashCode()
         return result
     }
 

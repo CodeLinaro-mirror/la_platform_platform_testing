@@ -19,6 +19,10 @@
     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" />
 
     <application android:debuggable="true">
+
+        <!-- Set Fontation as the text rendering backend to update screenshot tests prior to the flag rollout. -->
+        <meta-data android:name="android.graphics.text_renderer" android:value="2" />
+
         <activity
             android:name="platform.test.screenshot.ScreenshotActivity"
             android:exported="true" />

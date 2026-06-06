@@ -36,6 +36,9 @@ public class SettingsSnippet implements Snippet {
     private static String sBluetoothSettings = "OPEN_BLUETOOTH_SETTINGS_WORKFLOW";
     private HelperAccessor<IAutoDateTimeSettingsHelper> mDateTimeSettingsHelper;
 
+    private static String sSystemSettings = "OPEN_SYSTEM_SETTINGS_WORKFLOW";
+    private static String sSystemSettingsRtl = "OPEN_SYSTEM_SETTINGS_RTL_WORKFLOW";
+
     public SettingsSnippet() {
         mSettingsHelper = new HelperAccessor<>(IAutoSettingHelper.class);
         mBluetoothSettingsHelper = new HelperAccessor<>(IAutoBluetoothSettingsHelper.class);
@@ -90,6 +93,23 @@ public class SettingsSnippet implements Snippet {
     public void openBluetoothSettings() {
         mSettingsHelper.get().openSetting(sBluetoothSettings);
     }
+
+    /** Open System Sub Settings */
+    @Rpc(description = "Open system sub settings")
+    public void openSystemSubSettingsForRTL(boolean isRtl) {
+        if (isRtl) {
+            mSettingsHelper.get().openSetting(sSystemSettingsRtl);
+        } else {
+            mSettingsHelper.get().openSetting(sSystemSettings);
+        }
+    }
+
+    /** Open Sub Settings with their name */
+    @Rpc(description = "Open sub settings")
+    public void openSettingWithName(String settingName) {
+        mSettingsHelper.get().openSettingWithName(settingName);
+    }
+
     @Rpc(description = "Open the bluetooth settings (from status bar)")
     public void openBluetoothSettingsFromStatusBar() {
         mStatusBarHelper.get().openBluetoothPalette();
@@ -161,6 +181,54 @@ public class SettingsSnippet implements Snippet {
     public void setTimeZone(String timezone) {
         mSettingsHelper.get().openSetting(SettingsConstants.DATE_AND_TIME_SETTINGS);
         mDateTimeSettingsHelper.get().setTimeZone(timezone);
+    }
+
+    /** Set Sound level from Sound Palette */
+    @Rpc(description = "Set Sound level Low from status bar")
+    public int setMediaSoundLevelLow() {
+        return mSettingsHelper.get().setMediaSoundLevelLow();
+    }
+
+    /** Set Sound level from Sound Palette */
+    @Rpc(description = "Set Sound level High from status bar")
+    public int setMediaSoundLevelHigh() {
+        return mSettingsHelper.get().setMediaSoundLevelLow();
+    }
+
+    /** Set Sound level from Sound Palette */
+    @Rpc(description = "Set Sound level from sound palette")
+    public int setSoundLevel(double level) {
+        return mSettingsHelper.get().setSoundLevel(level);
+    }
+
+    /** Set language */
+    @Rpc(description = "Set Language on Screen")
+    public void setLanguage(String language, String subLanguage) {
+        mSettingsHelper.get().setLanguage(language, subLanguage);
+    }
+
+    /** Open Languges and Input Menu for RTL */
+    @Rpc(description = "Open Languges and Input menu for RTL")
+    public void openLanguagesInputForRTL(boolean isRtl) {
+        mSettingsHelper.get().openLanguagesInputForRTL(isRtl);
+    }
+
+    /** Open Languges Menu for RTL */
+    @Rpc(description = "Open Languages Menu for RTL")
+    public void openLanguageMenuForRTL(boolean isRtl) {
+        mSettingsHelper.get().openLanguageMenuForRTL(isRtl);
+    }
+
+    /** Open Languges Menu for RTL */
+    @Rpc(description = "Click on Settings Navigation Back Button")
+    public void pressSettingsBackNavIcon() {
+        mSettingsHelper.get().pressSettingsBackNavIcon();
+    }
+
+    /** Settings Navigation Back Button Check */
+    @Rpc(description = "Settings Navigation Back Button Check ")
+    public boolean isSettingsBackNavIconDisplayed() {
+        return mSettingsHelper.get().isSettingsBackNavIconDisplayed();
     }
 
     @Override

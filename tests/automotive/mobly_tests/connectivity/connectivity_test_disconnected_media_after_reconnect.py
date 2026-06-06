@@ -31,17 +31,21 @@ from utilities.main_utils import common_main
 from bluetooth_test import bluetooth_base_test
 from utilities import constants
 
+
 class BluetoothDisableMediaAfterReconnectTest(bluetooth_base_test.BluetoothBaseTest):
 
     def setup_test(self):
         # Pair the devices
+
         self.bt_utils.pair_primary_to_secondary()
         super().enable_recording()
         self.call_utils.press_home()
 
     def test_disable_enable_media(self):
+
         # Log BT Connection State after pairing
-        bt_connection_state=self.call_utils.get_bt_connection_status_using_adb_command(self.discoverer)
+        bt_connection_state = self.call_utils.get_bt_connection_status_using_adb_command(
+            self.discoverer)
         logging.info("BT State after pairing : <%s>", bt_connection_state)
 
         # Navigate to the bluetooth settings page
@@ -68,16 +72,17 @@ class BluetoothDisableMediaAfterReconnectTest(bluetooth_base_test.BluetoothBaseT
 
         self.call_utils.wait_with_log(5)
 
-        # Go back to the bluetooth settings page and enable media via the preference button
+    # Go back to the bluetooth settings page and enable media via the preference button
         self.call_utils.press_home()
         self.call_utils.open_bluetooth_settings()
         self.call_utils.press_media_toggle_on_device(target_name)
         self.call_utils.wait_with_log(5)
 
-        # Confirm that the Media button is re-enabled
+    # Confirm that the Media button is re-enabled
         asserts.assert_true(
             self.discoverer.mbs.isMediaPreferenceChecked(),
             "Expected media button to be checked after pressing it a second time.")
+
 
 if __name__ == '__main__':
     # Take test args

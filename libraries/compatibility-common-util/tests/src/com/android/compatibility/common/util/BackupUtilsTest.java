@@ -16,6 +16,7 @@
 
 package com.android.compatibility.common.util;
 
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.fail;
 
 import com.android.tradefed.util.RunUtil;
@@ -46,12 +47,18 @@ public class BackupUtilsTest {
             Pattern.compile("bmgr --user \\d+ enable (true|false)$");
     private static final Pattern ACTIVATE_COMMAND_PATTERN =
             Pattern.compile("bmgr --user \\d+ activate (true|false)$");
+    private static final Pattern WIPE_COMMAND_PATTERN =
+            Pattern.compile("bmgr --user \\d+ wipe \\S+ \\S+");
+    private static final Pattern TRANSPORT_COMPONENT_COMMAND_PATTERN =
+            Pattern.compile("bmgr --user \\d+ transport -c .*");
 
     @Rule public final Expect expect = Expect.create();
 
     private boolean mIsDumpsysCommandCalled;
     private boolean mIsEnableCommandCalled;
     private boolean mIsActivateCommandCalled;
+    private boolean mIsWipeCommandCalled;
+    private boolean mIsTransportComponentCommandCalled;
 
     private BackupUtils mBackupUtils;
 
@@ -74,6 +81,8 @@ public class BackupUtilsTest {
         mIsDumpsysCommandCalled = false;
         mIsEnableCommandCalled = false;
         mIsActivateCommandCalled = false;
+        mIsWipeCommandCalled = false;
+        mIsTransportComponentCommandCalled = false;
 
         mMockCommandExceptionMap.clear();
         mMockCommandOutputMap.clear();
@@ -91,6 +100,10 @@ public class BackupUtilsTest {
                             mIsEnableCommandCalled = true;
                         } else if (ACTIVATE_COMMAND_PATTERN.matcher(command).find()) {
                             mIsActivateCommandCalled = true;
+                        } else if (WIPE_COMMAND_PATTERN.matcher(command).find()) {
+                            mIsWipeCommandCalled = true;
+                        } else if (TRANSPORT_COMPONENT_COMMAND_PATTERN.matcher(command).find()) {
+                            mIsTransportComponentCommandCalled = true;
                         }
 
                         IOException ex = mMockCommandExceptionMap.get(command);
@@ -442,5 +455,108 @@ public class BackupUtilsTest {
         onCommandReturns("bmgr --user 10 activate false", "Backup Manager now deactivated");
         expect.that(mBackupUtils.activateBackupForUser(false, 10)).isFalse();
         expect.that(mIsActivateCommandCalled).isTrue();
+    }
+
+    /**
+     * Verifies that wipeAndAssertSuccess completes successfully when the shell command
+     * returns the expected output.
+     */
+    @Test
+    public void testWipeAndAssertSuccess_success() throws Exception {
+        // Arrange: Mock the shell command to return a success message.
+        final String transport = "some.transport";
+        final String packageName = "com.test.package";
+        final String command = String.format("bmgr --user 0 wipe %s %s", transport, packageName);
+        onCommandReturns(command, "Wiped backup data for " + packageName);
+
+        // Act: Call the method under test.
+        mBackupUtils.wipeAndAssertSuccess(transport, packageName);
+
+        // Assert: Verify the correct shell command was called and no exception was thrown.
+        expect.that(mIsWipeCommandCalled).isTrue();
+    }
+
+    /**
+     * Verifies that wipeAndAssertSuccess fails when the shell command returns an
+     * unexpected output.
+     */
+    @Test
+    public void testWipeAndAssertSuccess_failure() {
+        // Arrange: Mock the shell command to return a failure message.
+        final String transport = "some.transport";
+        final String packageName = "com.test.package";
+        final String command = String.format("bmgr --user 0 wipe %s %s", transport, packageName);
+        onCommandReturns(command, "Error: wipe failed");
+
+        // Act & Assert: Expect an AssertionError because the output is incorrect.
+        AssertionError e =
+                assertThrows(
+                        AssertionError.class,
+                        () -> mBackupUtils.wipeAndAssertSuccess(transport, packageName));
+        expect.that(e).hasMessageThat().contains("Wipe not successful");
+        expect.that(mIsWipeCommandCalled).isTrue();
+    }
+
+    /**
+     * Verifies that wipeAndAssertSuccess propagates IOException when the shell command fails.
+     */
+    @Test
+    public void testWipeAndAssertSuccess_ioException() {
+        // Arrange: Mock the shell command to throw an IOException.
+        final String transport = "some.transport";
+        final String packageName = "com.test.package";
+        final String command = String.format("bmgr --user 0 wipe %s %s", transport, packageName);
+        final IOException expectedException = new IOException("Failed to execute wipe");
+        onCommandFails(command, expectedException);
+
+        // Act & Assert: Expect the IOException to be propagated.
+        IOException e =
+                assertThrows(
+                        IOException.class,
+                        () -> mBackupUtils.wipeAndAssertSuccess(transport, packageName));
+        expect.that(e).isSameInstanceAs(expectedException);
+        expect.that(mIsWipeCommandCalled).isTrue();
+    }
+
+    @Test
+    public void setBackupTransportComponentForUser_success() throws Exception {
+        // Verifies that the method completes successfully with valid command output.
+        final int userId = 10;
+        final String transportComponent = "test.transport/component";
+        final String command =
+                String.format("bmgr --user %d transport -c %s", userId, transportComponent);
+        final String commandOutput = "Selected transport: " + transportComponent;
+        onCommandReturns(command, commandOutput);
+
+        // Act: The method should execute without throwing an exception.
+        mBackupUtils.setBackupTransportComponentForUser(transportComponent, userId);
+
+        // Assert: The transport component command is called.
+        expect.that(mIsTransportComponentCommandCalled).isTrue();
+    }
+
+    @Test
+    public void setBackupTransportComponentForUser_unknownComponent_throwsRuntimeException() {
+        // Verifies that the method throws a RuntimeException for unexpected command output.
+        final int userId = 10;
+        final String transportComponent = "test.transport/component";
+        final String command =
+                String.format("bmgr --user %d transport -c %s", userId, transportComponent);
+        final String commandOutput = "Error: transport not found";
+        onCommandReturns(command, commandOutput);
+
+        // Act & Assert: The method should throw a RuntimeException due to the unexpected output.
+        RuntimeException thrown =
+                assertThrows(
+                        RuntimeException.class,
+                        () ->
+                                mBackupUtils.setBackupTransportComponentForUser(
+                                        transportComponent, userId));
+
+        // Assert that the exception message is as expected.
+        expect.that(thrown).hasMessageThat().contains("Unexpected output setting bmgr transport -c");
+        expect.that(thrown).hasMessageThat().contains(commandOutput);
+        // Assert that the transport component command is called.
+        expect.that(mIsTransportComponentCommandCalled).isTrue();
     }
 }

@@ -22,7 +22,6 @@ cc_defaults {
         "VtsHalTargetTestDefaults",
         "android.hardware.graphics.common-ndk_static",
         "android.hardware.graphics.composer3-ndk_static",
-        "librenderengine_deps",
         "use_libaidlvintf_gtest_helper_static",
     ],
     shared_libs: [
@@ -30,7 +29,6 @@ cc_defaults {
         "libbinder",
         "libbinder_ndk",
         "libc++",
-        "libgui",
         "libjsoncpp",
         "liblog",
         "libnativehelper",
@@ -49,13 +47,12 @@ cc_defaults {
         "libgtest",
         "libgtest_main",
         "libhwc_aidl_test",
-        "librenderengine",
         "libshaders",
         "libsync",
         "libtonemap",
     ],
     header_libs: [
-        "android.hardware.graphics.composer3-command-buffer",
+        "android.hardware.graphics.composer3-command-buffer-V5",
     ],
 }
 
@@ -69,21 +66,5 @@ cc_library_static {
     ],
     export_include_dirs: [
         ".",
-    ],
-}
-
-cc_library_static {
-    name: "vkms_tester",
-    srcs: [
-        "vkms_tester.cpp",
-        "edid_helper.cpp",
-    ],
-    export_include_dirs: [
-        ".",
-    ],
-    shared_libs: [
-        "libbase",
-        "libcutils",
-        "liblog",
     ],
 }

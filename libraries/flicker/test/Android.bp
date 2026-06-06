@@ -32,11 +32,19 @@ java_defaults {
         enabled: false,
     },
     static_libs: [
-        "flickerlib",
-        "flickerlib-trace_processor_shell",
+        // keep-sorted start
         "FlickerLibTest-Utils",
+        "flickerlib",
         "launcher-aosp-tapl",
+        "mockito-kotlin-nodeps",
         "mockito-target-extended-minus-junit4",
+        "truth",
+        // keep-sorted end
+    ],
+    jni_libs: [
+        "libdexmakerjvmtiagent",
+        "libmultiplejvmtiagentsinterferenceagent",
+        "libstaticjvmtiagent",
     ],
     data: [
         "trace_config/*",
@@ -45,6 +53,7 @@ java_defaults {
 
 android_test {
     name: "FlickerLibTest",
+    strict_deps: "error",
     defaults: ["FlickerLibTestDefault"],
     additional_manifests: ["manifests/AndroidManifestUnit.xml"],
     package_name: "android.tools",
@@ -55,23 +64,53 @@ android_test {
     exclude_srcs: [
         "src/android/tools/integration/**/*.kt",
     ],
+    libs: ["mockito"],
     static_libs: [
-        "//frameworks/base/packages/SystemUI/aconfig:com_android_systemui_flags_lib",
+        // keep-sorted start
+        "androidx.test.monitor-nodeps",
+        "androidx.test.runner-nodeps",
+        "androidx.test.uiautomator_uiautomator",
+        "collector-device-lib",
+        "compatibility-device-util-axt",
+        "flickerlib-apphelpers",
+        "flickerlib-parsers",
+        "flickerlib-perfetto",
+        "hamcrest",
+        "junit",
+        "libprotobuf-java-lite",
+        "perfetto_config-lite",
+        "platform-test-core-rules",
+        "truth",
+        // keep-sorted end
     ],
 }
 
 android_test {
     name: "FlickerLibTestE2e",
+    strict_deps: "error",
     defaults: ["FlickerLibTestDefault"],
     additional_manifests: ["manifests/AndroidManifestIntegration.xml"],
     package_name: "android.tools.integration",
     instrumentation_target_package: "android.tools.integration",
     srcs: [
+        "src/android/tools/TestUtils.kt",
         "src/android/tools/integration/**/*.kt",
         "src/android/tools/testrules/**/*.kt",
-        "src/android/tools/TestUtils.kt",
     ],
+    libs: ["mockito"],
     static_libs: [
+        // keep-sorted start
         "//frameworks/base/packages/SystemUI/aconfig:com_android_systemui_flags_lib",
+        "androidx.test.monitor-nodeps",
+        "androidx.test.runner-nodeps",
+        "androidx.test.uiautomator_uiautomator",
+        "compatibility-device-util-axt",
+        "flickerlib-apphelpers",
+        "flickerlib-parsers",
+        "flickerlib-perfetto",
+        "junit",
+        "libprotobuf-java-lite",
+        "perfetto_config-lite",
+        // keep-sorted end
     ],
 }

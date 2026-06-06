@@ -20,7 +20,7 @@ package {
 cc_defaults {
     name: "hcct_hybrid_test_defaults",
     defaults: [
-        "atester_wrapper_defaults",
+        "hcct_defaults",
         "hwc_deps",
     ],
     shared_libs: [
@@ -39,8 +39,8 @@ cc_defaults {
     test_config_template: "config_template.xml",
     test_suites: [
         "device-tests",
-        "general-tests",
         "dts",
+        "general-tests",
     ],
 }
 
@@ -50,4 +50,23 @@ cc_test {
         "composition_tests.cpp",
     ],
     defaults: ["hcct_hybrid_test_defaults"],
+}
+
+java_test_host {
+    name: "TestHwcToggleDisplayPower",
+    srcs: ["ToggleDisplayPowerTest.java"],
+
+    test_suites: [
+        "dts",
+        "general-tests",
+        "device-tests",
+    ],
+    libs: [
+        "tradefed",
+        "compatibility-host-util",
+        "truth",
+    ],
+    static_libs: [
+        "CfVkmsTestUtils",
+    ],
 }

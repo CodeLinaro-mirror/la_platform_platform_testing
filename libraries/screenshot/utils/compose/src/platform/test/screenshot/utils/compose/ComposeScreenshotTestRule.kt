@@ -17,7 +17,9 @@
 package platform.test.screenshot.utils.compose
 
 import android.app.Activity
+import android.app.ActivityOptions
 import android.app.Dialog
+import android.app.WindowConfiguration
 import android.content.res.Configuration
 import android.os.Build
 import android.os.LocaleList
@@ -30,17 +32,22 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.focus.FocusManager
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalCursorBlinkEnabled
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsNodeInteraction
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.junit4.AndroidComposeTestRule
+import androidx.compose.ui.test.junit4.v2.AndroidComposeTestRule as AndroidComposeTestRuleV2
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.core.text.TextUtilsCompat
+import androidx.test.ext.junit.rules.ActivityScenarioRule
 import com.android.compose.theme.PlatformTheme
 import java.util.Locale
 import java.util.concurrent.TimeUnit
@@ -61,42 +68,137 @@ import platform.test.screenshot.PerfectMatcher
 import platform.test.screenshot.ScreenshotActivity
 import platform.test.screenshot.ScreenshotAsserterFactory
 import platform.test.screenshot.ScreenshotTestRule
+import platform.test.screenshot.TimeZoneRule
 import platform.test.screenshot.UnitTestBitmapMatcher
 import platform.test.screenshot.captureToBitmapAsync
 import platform.test.screenshot.dialogScreenshotTest
+import platform.test.screenshot.matchers.BitmapMatcher
 
-/** A rule for Compose screenshot diff tests. */
-class ComposeScreenshotTestRule(
-    private val emulationSpec: DeviceEmulationSpec,
+/**
+ * Creates a `ComposeScreenshotTestRule`
+ *
+ * A `v2.AndroidComposeTestRule` is instantiated, which ensures a more deterministic scheduling of
+ * coroutines by using the `StandardTestDispatcher`.
+ */
+fun createComposeScreenshotTestRule(
+    emulationSpec: DeviceEmulationSpec,
     pathManager: GoldenPathManager,
     enforcePerfectPixelMatch: Boolean = false,
-    private val screenshotRule: ScreenshotTestRule = ScreenshotTestRule(pathManager),
     effectContext: CoroutineContext = EmptyCoroutineContext,
+): ComposeScreenshotTestRule {
+
+    return ComposeScreenshotTestRule(
+        emulationSpec = emulationSpec,
+        screenshotRule = ScreenshotTestRule(pathManager),
+        useV2ComposeTestRule = true,
+        effectContext = effectContext,
+        customMatcher = if (enforcePerfectPixelMatch) PerfectMatcher else null,
+    )
+}
+
+class ComposeScreenshotTestRule(
+    private val emulationSpec: DeviceEmulationSpec,
+    private val screenshotRule: ScreenshotTestRule,
+    useV2ComposeTestRule: Boolean,
+    effectContext: CoroutineContext = EmptyCoroutineContext,
+    customMatcher: BitmapMatcher? = null,
 ) : TestRule, BitmapDiffer by screenshotRule, ScreenshotAsserterFactory by screenshotRule {
+    /**
+     * A rule for Compose screenshot diff tests.
+     *
+     * @param useV2ComposeTestRule Whether to create a `v2.AndroidComposeTestRule`, which ensures
+     *   more deterministic scheduling of coroutines using the `StandardTestDispatcher`.
+     */
+    @Deprecated("pass in `useV2ComposeTestRule = true` to ensure a v2.ComposeTestRule is created.")
+    constructor(
+        emulationSpec: DeviceEmulationSpec,
+        screenshotRule: ScreenshotTestRule,
+        effectContext: CoroutineContext = EmptyCoroutineContext,
+        customMatcher: BitmapMatcher? = null,
+    ) : this(
+        emulationSpec = emulationSpec,
+        screenshotRule = screenshotRule,
+        useV2ComposeTestRule = false,
+        effectContext = effectContext,
+        customMatcher = customMatcher,
+    )
+
+    @Deprecated(
+        "Use createComposeScreenshotTestRule to ensure a v2.ComposeTestRule is created.",
+        replaceWith = ReplaceWith("createComposeScreenshotTestRule"),
+    )
+    constructor(
+        emulationSpec: DeviceEmulationSpec,
+        pathManager: GoldenPathManager,
+        enforcePerfectPixelMatch: Boolean = false,
+        effectContext: CoroutineContext = EmptyCoroutineContext,
+    ) : this(
+        emulationSpec = emulationSpec,
+        screenshotRule = ScreenshotTestRule(pathManager),
+        useV2ComposeTestRule = false,
+        effectContext = effectContext,
+        customMatcher = if (enforcePerfectPixelMatch) PerfectMatcher else null,
+    )
+
+    private val timeZoneRule = TimeZoneRule()
     private val colorsRule = MaterialYouColorsRule()
     private val fontsRule = FontsRule()
     private val hardwareRenderingRule = HardwareRenderingRule()
     private val deviceEmulationRule = DeviceEmulationRule(emulationSpec)
+    private val activityRule =
+        ActivityScenarioRule(
+            ScreenshotActivity::class.java,
+            ActivityOptions.makeBasic()
+                .apply { launchWindowingMode = WindowConfiguration.WINDOWING_MODE_FULLSCREEN }
+                .toBundle(),
+        )
+
     @OptIn(ExperimentalTestApi::class)
-    val composeRule = createAndroidComposeRule<ScreenshotActivity>(effectContext)
+    val composeRule =
+        if (useV2ComposeTestRule) {
+            AndroidComposeTestRuleV2(
+                activityRule = activityRule,
+                effectContext = effectContext,
+                activityProvider = {
+                    var activity: ScreenshotActivity? = null
+                    activityRule.scenario.onActivity { activity = it }
+                    if (activity == null) {
+                        throw IllegalStateException(
+                            "Activity was not set in the ActivityScenarioRule!"
+                        )
+                    }
+                    return@AndroidComposeTestRuleV2 activity
+                },
+            )
+        } else {
+            AndroidComposeTestRule(
+                activityRule = activityRule,
+                effectContext = effectContext,
+                activityProvider = {
+                    var activity: ScreenshotActivity? = null
+                    activityRule.scenario.onActivity { activity = it }
+                    if (activity == null) {
+                        throw IllegalStateException(
+                            "Activity was not set in the ActivityScenarioRule!"
+                        )
+                    }
+                    return@AndroidComposeTestRule activity
+                },
+            )
+        }
 
     private val commonRule =
         RuleChain.outerRule(deviceEmulationRule).around(screenshotRule).around(composeRule)
 
     // As denoted in `MaterialYouColorsRule` and `FontsRule`, these two rules need to come first,
     // though their relative orders are not critical.
-    private val deviceRule = RuleChain.outerRule(colorsRule).around(commonRule)
+    private val deviceRule = RuleChain.outerRule(colorsRule).around(timeZoneRule).around(commonRule)
     private val roboRule =
         RuleChain.outerRule(fontsRule)
             .around(colorsRule)
             .around(hardwareRenderingRule)
             .around(commonRule)
-    private val matcher =
-        if (enforcePerfectPixelMatch) {
-            PerfectMatcher
-        } else {
-            UnitTestBitmapMatcher
-        }
+    private val matcher = customMatcher ?: UnitTestBitmapMatcher
 
     private val isRobolectric = Build.FINGERPRINT.contains("robolectric")
 
@@ -110,6 +212,9 @@ class ComposeScreenshotTestRule(
      * [testSpec]. If [content] is `null`, we will take a screenshot of the current [composeRule]
      * content. [setupActivity] runs before setting [content], [beforeActivity] runs between setting
      * [content] and taking the screenshot.
+     *
+     * @param captureNodeOnly If true, crops the screenshot to exactly the bounds of the node found
+     *   by [viewFinder]. If false (default), captures the entire screen's root View.
      */
     fun screenshotTest(
         goldenIdentifier: String,
@@ -117,6 +222,7 @@ class ComposeScreenshotTestRule(
         beforeScreenshot: () -> Unit = {},
         setupActivity: () -> Unit = {},
         viewFinder: () -> SemanticsNodeInteraction = { composeRule.onRoot() },
+        captureNodeOnly: Boolean = false,
         content: (@Composable () -> Unit)? = null,
     ) {
         // Make sure that the activity draws full screen and fits the whole display instead of the
@@ -138,16 +244,20 @@ class ComposeScreenshotTestRule(
                 CustomLocale(locale = emulationSpec.locale) {
                     PlatformTheme {
                         Surface(color = MaterialTheme.colorScheme.background) {
-                            content()
+                            // Turn off text input caret blinking - caret will always be visible.
+                            // Blinking would lead to flakiness if a text input field has focus.
+                            CompositionLocalProvider(LocalCursorBlinkEnabled provides false) {
+                                content()
 
-                            // Clear the focus early. This disposable effect will run after any
-                            // DisposableEffect in content() but will run before layout/drawing, so
-                            // clearing focus early here will make sure we never draw a focused
-                            // effect.
-                            if (clearFocus) {
-                                DisposableEffect(Unit) {
-                                    focusManager.clearFocus()
-                                    onDispose {}
+                                // Clear the focus early. This disposable effect will run after any
+                                // DisposableEffect in content() but will run before layout/drawing,
+                                // so clearing focus early here will make sure we never draw a
+                                // focused effect.
+                                if (clearFocus) {
+                                    DisposableEffect(Unit) {
+                                        focusManager.clearFocus()
+                                        onDispose {}
+                                    }
                                 }
                             }
                         }
@@ -163,8 +273,15 @@ class ComposeScreenshotTestRule(
         }
         composeRule.waitForIdle()
 
-        val view = (viewFinder().fetchSemanticsNode().root as ViewRootForTest).view
-        val bitmap = view.captureToBitmapAsync().get(10, TimeUnit.SECONDS)
+        val bitmap =
+            if (captureNodeOnly) {
+                // Use Compose's native image capture to crop strictly to the found node
+                viewFinder().captureToImage().asAndroidBitmap()
+            } else {
+                val view = (viewFinder().fetchSemanticsNode().root as ViewRootForTest).view
+                view.captureToBitmapAsync().get(10, TimeUnit.SECONDS)
+            }
+
         screenshotRule.assertBitmapAgainstGolden(bitmap, goldenIdentifier, matcher)
     }
 

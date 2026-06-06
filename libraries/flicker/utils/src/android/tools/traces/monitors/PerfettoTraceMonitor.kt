@@ -22,8 +22,11 @@ import com.android.internal.protolog.common.LogLevel
 import java.io.File
 import java.util.concurrent.locks.ReentrantLock
 import perfetto.protos.PerfettoConfig
+import perfetto.protos.PerfettoConfig.AndroidInputEventConfig
 import perfetto.protos.PerfettoConfig.DataSourceConfig
 import perfetto.protos.PerfettoConfig.FtraceConfig
+import perfetto.protos.PerfettoConfig.InputMethodConfig
+import perfetto.protos.PerfettoConfig.PriorityBoostConfig
 import perfetto.protos.PerfettoConfig.ProcessStatsConfig
 import perfetto.protos.PerfettoConfig.SurfaceFlingerLayersConfig
 import perfetto.protos.PerfettoConfig.SurfaceFlingerTransactionsConfig
@@ -31,7 +34,12 @@ import perfetto.protos.PerfettoConfig.TraceConfig
 import perfetto.protos.PerfettoConfig.WindowManagerConfig
 
 /* Captures traces from Perfetto. */
-open class PerfettoTraceMonitor(val config: TraceConfig) : TraceMonitor() {
+open class PerfettoTraceMonitor(
+    val config: TraceConfig,
+    private val setupAction: Runnable? = null,
+    private val tearDownAction: Runnable? = null,
+    private val jankCujEnabled: Boolean = false,
+) : TraceMonitor() {
     override val traceType = TraceType.PERFETTO
     override val isEnabled
         get() = perfettoPid != null
@@ -39,6 +47,8 @@ open class PerfettoTraceMonitor(val config: TraceConfig) : TraceMonitor() {
     private var perfettoPid: Int? = null
     private var traceFile: File? = null
     private val PERFETTO_TRACES_DIR = File("/data/misc/perfetto-traces")
+    private var originalJankSamplingInterval: String? = null
+    private var originalJankMonitorEnabled: String? = null
 
     fun captureDump(): File {
         doStart()
@@ -46,8 +56,25 @@ open class PerfettoTraceMonitor(val config: TraceConfig) : TraceMonitor() {
     }
 
     override fun doStart() {
+        if (jankCujEnabled) {
+            originalJankSamplingInterval =
+                String(
+                        executeShellCommand(
+                            "device_config get interaction_jank_monitor sampling_interval"
+                        )
+                    )
+                    .trim()
+            originalJankMonitorEnabled =
+                String(executeShellCommand("device_config get interaction_jank_monitor enabled"))
+                    .trim()
+
+            executeShellCommand("device_config put interaction_jank_monitor sampling_interval 1")
+            executeShellCommand("device_config put interaction_jank_monitor enabled true")
+        }
         val fileName = File.createTempFile(traceType.fileName, "").name
         traceFile = PERFETTO_TRACES_DIR.resolve(fileName)
+
+        setupAction?.run()
 
         val command =
             "perfetto --background-wait" + " --config -" + " --out ${traceFile?.absolutePath}"
@@ -76,9 +103,25 @@ open class PerfettoTraceMonitor(val config: TraceConfig) : TraceMonitor() {
                 "The Perfetto tracing session likely failed to start... " +
                 "See the logs for more details..."
         }
-        killPerfettoProcess(requireNotNull(perfettoPid))
-        waitPerfettoProcessExits(requireNotNull(perfettoPid))
-        perfettoPid = null
+
+        try {
+            killPerfettoProcess(requireNotNull(perfettoPid))
+            waitPerfettoProcessExits(requireNotNull(perfettoPid))
+            perfettoPid = null
+            if (jankCujEnabled) {
+                originalJankSamplingInterval?.let {
+                    executeShellCommand(
+                        "device_config put interaction_jank_monitor sampling_interval $it"
+                    )
+                }
+                originalJankMonitorEnabled?.let {
+                    executeShellCommand("device_config put interaction_jank_monitor enabled $it")
+                }
+            }
+        } finally {
+            tearDownAction?.run()
+        }
+
         return requireNotNull(traceFile)
     }
 
@@ -93,8 +136,41 @@ open class PerfettoTraceMonitor(val config: TraceConfig) : TraceMonitor() {
         private val dataSourceConfigs = mutableSetOf<DataSourceConfig>()
         private var incrementalTimeoutMs: Int? = null
         private var uniqueSessionName: String? = null
+        private var jankCujEnabled = false
 
-        fun enableImeTrace(): Builder = apply { enableCustomTrace(createImeDataSourceConfig()) }
+        fun enableInputTrace(): Builder = apply {
+            val config =
+                DataSourceConfig.newBuilder()
+                    .setName(INPUT_DATA_SOURCE)
+                    .setAndroidInputEventConfig(
+                        AndroidInputEventConfig.newBuilder()
+                            .setMode(AndroidInputEventConfig.TraceMode.TRACE_MODE_TRACE_ALL)
+                            .build()
+                    )
+                    .build()
+            enableCustomTrace(config)
+        }
+
+        fun enableImeTrace(
+            client: Boolean = true,
+            service: Boolean = true,
+            managerService: Boolean = true,
+        ): Builder = apply {
+            val dsConfig =
+                DataSourceConfig.newBuilder()
+                    .setName(IME_DATA_SOURCE)
+                    .setInputmethodConfig(
+                        InputMethodConfig.newBuilder()
+                            .setClient(client)
+                            .setService(service)
+                            .setManagerService(managerService)
+                            .build()
+                    )
+                    .build()
+            enableCustomTrace(dsConfig)
+        }
+
+        fun enableCujTrace(): Builder = apply { jankCujEnabled = true }
 
         fun enableLayersTrace(flags: List<SurfaceFlingerLayersConfig.TraceFlag>? = null): Builder =
             apply {
@@ -131,26 +207,36 @@ open class PerfettoTraceMonitor(val config: TraceConfig) : TraceMonitor() {
             logAll: Boolean = true,
             groupOverrides: List<ProtoLogGroupOverride> = emptyList(),
             dataSourceName: String = PROTOLOG_DATA_SOURCE,
-        ): Builder = apply {
-            enableCustomTrace(
-                createProtoLogDataSourceConfig(logAll, null, groupOverrides, dataSourceName)
-            )
-        }
+        ): Builder = apply { enableProtoLog(logAll, null, groupOverrides, dataSourceName) }
 
         @JvmOverloads
         fun enableProtoLog(
             defaultLogFrom: LogLevel,
             groupOverrides: List<ProtoLogGroupOverride> = emptyList(),
             dataSourceName: String = PROTOLOG_DATA_SOURCE,
+        ): Builder = apply { enableProtoLog(true, defaultLogFrom, groupOverrides, dataSourceName) }
+
+        @JvmOverloads
+        fun enableProtoLog(
+            logAll: Boolean,
+            defaultLogFrom: LogLevel?,
+            groupOverrides: List<ProtoLogGroupOverride> = emptyList(),
+            dataSourceName: String = PROTOLOG_DATA_SOURCE,
         ): Builder = apply {
             enableCustomTrace(
                 createProtoLogDataSourceConfig(
-                    false,
+                    logAll,
                     defaultLogFrom,
                     groupOverrides,
                     dataSourceName,
                 )
             )
+
+            if (android.tracing.Flags.nativeProtoLogging()) {
+                enableCustomTrace(
+                    DataSourceConfig.newBuilder().setName(PROTOLOG_VIEWER_DATA_SOURCE).build()
+                )
+            }
         }
 
         fun enableViewCaptureTrace(): Builder = apply {
@@ -163,6 +249,7 @@ open class PerfettoTraceMonitor(val config: TraceConfig) : TraceMonitor() {
             logFrequency: WindowManagerConfig.LogFrequency =
                 WindowManagerConfig.LogFrequency.LOG_FREQUENCY_FRAME,
             dataSourceName: String = WINDOWMANAGER_DATA_SOURCE,
+            logMode: WindowManagerConfig.LogMode = WindowManagerConfig.LogMode.LOG_MODE_FULL_STATE,
         ): Builder = apply {
             val config =
                 DataSourceConfig.newBuilder()
@@ -171,6 +258,7 @@ open class PerfettoTraceMonitor(val config: TraceConfig) : TraceMonitor() {
                         WindowManagerConfig.newBuilder()
                             .setLogLevel(WindowManagerConfig.LogLevel.LOG_LEVEL_VERBOSE)
                             .setLogFrequency(logFrequency)
+                            .setLogMode(logMode)
                             .build()
                     )
                     .build()
@@ -214,6 +302,12 @@ open class PerfettoTraceMonitor(val config: TraceConfig) : TraceMonitor() {
                             .setSizeKb(TRACE_BUFFER_SIZE_KB)
                             .build()
                     )
+                    .setPriorityBoost(
+                        PriorityBoostConfig.newBuilder()
+                            .setPolicy(PriorityBoostConfig.BoostPolicy.POLICY_SCHED_FIFO)
+                            .setPriority(99)
+                            .build()
+                    )
 
             if (uniqueSessionName != null) {
                 configBuilder.setUniqueSessionName(uniqueSessionName)
@@ -234,11 +328,41 @@ open class PerfettoTraceMonitor(val config: TraceConfig) : TraceMonitor() {
                 )
             }
 
-            return PerfettoTraceMonitor(config = configBuilder.build())
-        }
+            var setup: Runnable? = null
+            var teardown: Runnable? = null
+            if (jankCujEnabled) {
+                val originalSamplingInterval =
+                    executeShellCommand(
+                            "device_config get interaction_jank_monitor sampling_interval"
+                        )
+                        .toString(charset("UTF-8"))
+                        .trim()
 
-        private fun createImeDataSourceConfig(): DataSourceConfig {
-            return DataSourceConfig.newBuilder().setName(IME_DATA_SOURCE).build()
+                setup = Runnable {
+                    executeShellCommand(
+                        "device_config put interaction_jank_monitor sampling_interval 1"
+                    )
+                }
+
+                teardown = Runnable {
+                    if (originalSamplingInterval.isEmpty() || originalSamplingInterval == "null") {
+                        executeShellCommand(
+                            "device_config delete interaction_jank_monitor sampling_interval"
+                        )
+                    } else {
+                        executeShellCommand(
+                            "device_config put interaction_jank_monitor sampling_interval $originalSamplingInterval"
+                        )
+                    }
+                }
+            }
+
+            return PerfettoTraceMonitor(
+                config = configBuilder.build(),
+                setupAction = setup,
+                tearDownAction = teardown,
+                jankCujEnabled = jankCujEnabled,
+            )
         }
 
         private fun createLayersTraceDataSourceConfig(
@@ -367,11 +491,13 @@ open class PerfettoTraceMonitor(val config: TraceConfig) : TraceMonitor() {
     companion object {
         private const val TRACE_BUFFER_SIZE_KB = 1024 * 1024
 
+        const val INPUT_DATA_SOURCE = "android.input.inputevent"
         const val IME_DATA_SOURCE = "android.inputmethod"
         const val SF_LAYERS_DATA_SOURCE = "android.surfaceflinger.layers"
         const val SF_TRANSACTIONS_DATA_SOURCE = "android.surfaceflinger.transactions"
         const val TRANSITIONS_DATA_SOURCE = "com.android.wm.shell.transition"
         const val PROTOLOG_DATA_SOURCE = "android.protolog"
+        const val PROTOLOG_VIEWER_DATA_SOURCE = "android.protolog.viewer"
         const val VIEWCAPTURE_DATA_SOURCE = "android.viewcapture"
         const val WINDOWMANAGER_DATA_SOURCE = "android.windowmanager"
         const val PROCESS_STATS_DATA_SOURCE = "linux.process_stats"

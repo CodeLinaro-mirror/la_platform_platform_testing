@@ -21,10 +21,8 @@ import android.tools.flicker.AbstractFlickerTestData
 import android.tools.flicker.FlickerBuilder
 import android.tools.flicker.FlickerTestData
 import android.tools.flicker.datastore.CachedResultWriter
-import android.tools.io.PERFETTO_EXT
 import android.tools.io.Reader
 import android.tools.io.WINSCOPE_EXT
-import android.tools.parsers.events.EventLogParser
 import android.tools.testrules.DataStoreCleanupRule
 import android.tools.testutils.CleanFlickerEnvironmentRule
 import android.tools.testutils.ParsedTracesReader
@@ -32,13 +30,18 @@ import android.tools.testutils.TestArtifact
 import android.tools.testutils.readAsset
 import android.tools.traces.monitors.ITransitionMonitor
 import android.tools.traces.monitors.PerfettoTraceMonitor
-import android.tools.traces.monitors.wm.WindowManagerTraceMonitor
 import android.tools.traces.parsers.WindowManagerStateHelper
 import android.tools.traces.parsers.perfetto.LayersTraceParser
+import android.tools.traces.parsers.perfetto.ProtoLogTraceParser
 import android.tools.traces.parsers.perfetto.TraceProcessorSession
 import android.tools.traces.parsers.perfetto.TransactionsTraceParser
 import android.tools.traces.parsers.perfetto.TransitionsTraceParser
-import android.tools.traces.parsers.wm.LegacyWindowManagerTraceParser
+import android.tools.traces.parsers.perfetto.WindowManagerTraceParser
+import android.tools.traces.protolog.ProtoLogTrace
+import android.tools.traces.surfaceflinger.LayersTrace
+import android.tools.traces.surfaceflinger.TransactionsTrace
+import android.tools.traces.wm.TransitionsTrace
+import android.tools.traces.wm.WindowManagerTrace
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.UiDevice
 import java.io.File
@@ -52,34 +55,37 @@ fun CleanFlickerEnvironmentRuleWithDataStore(): RuleChain =
 internal fun getTraceReaderFromScenario(scenario: String): Reader {
     val scenarioTraces = getScenarioTraces(scenario)
 
-    val (layersTrace, transactionsTrace, transitionsTrace) =
+    data class Traces(
+        val layersTrace: LayersTrace,
+        val transactionsTrace: TransactionsTrace,
+        val transitionsTrace: TransitionsTrace,
+        val wmTrace: WindowManagerTrace,
+        val protologTrace: ProtoLogTrace,
+    )
+
+    val traces =
         TraceProcessorSession.loadPerfettoTrace(scenarioTraces.perfetto.readBytes()) { session ->
             val layersTrace = LayersTraceParser().parse(session)
             val transactionsTrace = TransactionsTraceParser().parse(session)
             val transitionsTrace = TransitionsTraceParser().parse(session)
-            Triple(layersTrace, transactionsTrace, transitionsTrace)
+            val wmTrace = WindowManagerTraceParser().parse(session)
+            val protoLogTrace = ProtoLogTraceParser().parse(session)
+            Traces(layersTrace, transactionsTrace, transitionsTrace, wmTrace, protoLogTrace)
         }
 
     return ParsedTracesReader(
         artifacts = arrayOf(TestArtifact(scenario)),
-        wmTrace = LegacyWindowManagerTraceParser().parse(scenarioTraces.wmTrace.readBytes()),
-        layersTrace = layersTrace,
-        transitionsTrace = transitionsTrace,
-        transactionsTrace = transactionsTrace,
-        eventLog = EventLogParser().parse(scenarioTraces.eventLog.readBytes()),
+        wmTrace = traces.wmTrace,
+        layersTrace = traces.layersTrace,
+        transitionsTrace = traces.transitionsTrace,
+        transactionsTrace = traces.transactionsTrace,
+        protoLogTrace = traces.protologTrace,
     )
 }
 
 fun getScenarioTraces(scenario: String): FlickerBuilder.TraceFiles {
-    lateinit var wmTrace: File
     lateinit var perfettoTrace: File
-    lateinit var eventLog: File
-    val traces =
-        mapOf<String, (File) -> Unit>(
-            "wm_trace.$WINSCOPE_EXT" to { wmTrace = it },
-            "trace.$PERFETTO_EXT" to { perfettoTrace = it },
-            "eventlog.$WINSCOPE_EXT" to { eventLog = it },
-        )
+    val traces = mapOf<String, (File) -> Unit>("trace.$WINSCOPE_EXT" to { perfettoTrace = it })
     for ((traceFileName, resultSetter) in traces.entries) {
         val traceBytes = readAsset("scenarios/$scenario/$traceFileName")
         val traceFile = File.createTempFile(traceFileName, "")
@@ -87,7 +93,7 @@ fun getScenarioTraces(scenario: String): FlickerBuilder.TraceFiles {
         resultSetter.invoke(traceFile)
     }
 
-    return FlickerBuilder.TraceFiles(wmTrace, perfettoTrace, eventLog)
+    return FlickerBuilder.TraceFiles(perfettoTrace)
 }
 
 fun createMockedFlicker(
@@ -100,10 +106,7 @@ fun createMockedFlicker(
     val uiDevice: UiDevice = UiDevice.getInstance(instrumentation)
     val mockedFlicker = Mockito.mock(AbstractFlickerTestData::class.java)
     val monitors: MutableList<ITransitionMonitor> =
-        mutableListOf(
-            WindowManagerTraceMonitor(),
-            PerfettoTraceMonitor.newBuilder().enableLayersTrace().build(),
-        )
+        mutableListOf(PerfettoTraceMonitor.newBuilder().enableLayersTrace().build())
     extraMonitor?.let { monitors.add(it) }
     Mockito.`when`(mockedFlicker.wmHelper).thenReturn(WindowManagerStateHelper())
     Mockito.`when`(mockedFlicker.device).thenReturn(uiDevice)

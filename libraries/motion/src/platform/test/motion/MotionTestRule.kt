@@ -22,7 +22,6 @@ import com.google.common.truth.FailureMetadata
 import com.google.common.truth.Subject
 import com.google.common.truth.Truth.assertAbout
 import java.io.File
-import java.io.FileNotFoundException
 import java.io.FileOutputStream
 import java.io.IOException
 import kotlin.concurrent.Volatile
@@ -97,26 +96,33 @@ class MotionTestRule<Toolkit>(
     /**
      * Reads and parses the golden [TimeSeries].
      *
+     * This method attempts to load the golden using the new [MOTION_JSON_EXTENSION] (.motion.json)
+     * first, falling back to the legacy [JSON_EXTENSION] (.json) if the new format is not found.
+     *
      * Golden data types not included in the `typeRegistry` will produce an [UnknownType].
      *
      * @param typeRegistry [DataPointType] implementations used to de-serialize structured JSON
      *   values to golden values. See [TimeSeries.dataPointTypes] for creating the registry based on
      *   the currently produced timeseries.
-     * @throws GoldenNotFoundException if the golden does not exist.
+     * @throws GoldenNotFoundException if the golden does not exist in any supported format.
      * @throws JSONException if the golden file fails to parse.
      */
     internal fun readGoldenTimeSeries(
         goldenIdentifier: String,
         typeRegistry: Map<String, DataPointType<*>>,
     ): TimeSeries {
-        val path = goldenPathManager.goldenIdentifierResolver(goldenIdentifier, JSON_EXTENSION)
-        try {
-            return goldenPathManager.appContext.assets.open(path).bufferedReader().use {
-                val jsonObject = JSONObject(it.readText())
-                JsonGoldenSerializer.fromJson(jsonObject, typeRegistry)
-            }
-        } catch (e: FileNotFoundException) {
-            throw GoldenNotFoundException(path)
+        val motionJsonPath =
+            goldenPathManager.goldenIdentifierResolver(goldenIdentifier, MOTION_JSON_EXTENSION)
+        val jsonPath = goldenPathManager.goldenIdentifierResolver(goldenIdentifier, JSON_EXTENSION)
+
+        val inputStream =
+            runCatching { goldenPathManager.appContext.assets.open(motionJsonPath) }.getOrNull()
+                ?: runCatching { goldenPathManager.appContext.assets.open(jsonPath) }.getOrNull()
+                ?: throw GoldenNotFoundException(motionJsonPath)
+
+        return inputStream.bufferedReader().use {
+            val jsonObject = JSONObject(it.readText())
+            JsonGoldenSerializer.fromJson(jsonObject, typeRegistry)
         }
     }
 
@@ -141,8 +147,8 @@ class MotionTestRule<Toolkit>(
         val metadata = JSONObject()
         metadata.put(
             "goldenRepoPath",
-            "${goldenPathManager.assetsPathRelativeToBuildRoot}/${relativeGoldenPath.replace(
-                JSON_ACTUAL_EXTENSION, JSON_EXTENSION,)}",
+            "${goldenPathManager.assetsPathRelativeToBuildRoot}/${goldenPathManager.goldenIdentifierResolver(
+                goldenIdentifier, MOTION_JSON_EXTENSION,)}",
         )
         metadata.put("goldenIdentifier", goldenIdentifier)
         metadata.put("testClassName", recordedMotion.testClassName)
@@ -155,7 +161,7 @@ class MotionTestRule<Toolkit>(
                 // file name is of the form {testMethodName}.actual.{extension}
                 val file =
                     goldenFile.resolveSibling(
-                        "${goldenFile.nameWithoutExtension}.${screenshotExporter.fileExtension}"
+                        "${goldenFile.nameWithoutExtension.replace(".motion.actual", ".actual")}.${screenshotExporter.fileExtension}"
                     )
 
                 screenshotExporter.exportToFile(file)
@@ -190,7 +196,8 @@ class MotionTestRule<Toolkit>(
 
     companion object {
         private const val JSON_EXTENSION = "json"
-        private const val JSON_ACTUAL_EXTENSION = "actual.${JSON_EXTENSION}"
+        private const val MOTION_JSON_EXTENSION = "motion.json"
+        private const val JSON_ACTUAL_EXTENSION = "motion.actual.json"
         private const val JSON_INDENTATION = 2
         private val GOLDEN_IDENTIFIER_REGEX = "^[A-Za-z0-9_-]+$".toRegex()
         private const val TAG = "MotionTestRule"

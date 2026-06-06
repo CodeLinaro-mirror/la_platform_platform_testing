@@ -20,14 +20,14 @@ import android.tools.PlatformConsts
 import android.tools.Rotation
 import android.tools.Timestamps
 import android.tools.TraceEntry
-import android.tools.traces.component.IComponentMatcher
+import android.tools.traces.component.IWindowMatcher
 import android.tools.traces.wm.Utils.collectDescendants
 
 /**
  * Represents a single WindowManager trace entry.
  *
- * This is a generic object that is reused by both Flicker and Winscope and cannot access internal
- * Java/Android functionality
+ * This is a generic object that is used by Flicker and cannot access internal Java/Android
+ * functionality
  *
  * The timestamp constructor must be a string due to lack of Kotlin/KotlinJS Long compatibility
  */
@@ -112,14 +112,24 @@ class WindowManagerState(
     val visibleAppWindows: Collection<WindowState>
         get() = visibleWindows.filter { it.isAppWindow }
 
+    fun getVisibleAppWindows(displayId: Int): Collection<WindowState> =
+        visibleAppWindows.filter { it.displayId == displayId }
+
     val topVisibleAppWindow: WindowState?
         get() = visibleAppWindows.firstOrNull()
+
+    fun getTopVisibleAppWindow(displayId: Int): WindowState? =
+        getVisibleAppWindows(displayId).firstOrNull()
 
     val pinnedWindows: Collection<WindowState>
         get() = visibleWindows.filter { it.windowingMode == PlatformConsts.WINDOWING_MODE_PINNED }
 
     val freeformWindows: Collection<WindowState>
         get() = visibleWindows.filter { it.windowingMode == PlatformConsts.WINDOWING_MODE_FREEFORM }
+
+    val fullscreenWindows: Collection<WindowState>
+        get() =
+            visibleWindows.filter { it.windowingMode == PlatformConsts.WINDOWING_MODE_FULLSCREEN }
 
     val pendingActivities: Collection<Activity>
         get() = _pendingActivities.mapNotNull { getActivityByName(it) }
@@ -248,6 +258,14 @@ class WindowManagerState(
                 it.windowingMode == windowingMode
         }
 
+    /**
+     * Gets the task that contains the given activity with [componentMatcher].
+     *
+     * @return the [Task] if it's found, or `null`, otherwise.
+     */
+    fun getTaskForActivity(componentMatcher: IWindowMatcher): Task? =
+        rootTasks.firstOrNull { it.containsActivity(componentMatcher) }
+
     fun getActivitiesForWindowState(
         windowState: WindowState,
         displayId: Int = PlatformConsts.DEFAULT_DISPLAY,
@@ -267,31 +285,46 @@ class WindowManagerState(
      * @param componentMatcher Components to search
      * @param displayId display where to search the activity
      */
+    @JvmOverloads
     fun getActivitiesForWindow(
-        componentMatcher: IComponentMatcher,
-        displayId: Int = PlatformConsts.DEFAULT_DISPLAY,
+        componentMatcher: IWindowMatcher,
+        displayId: Int? = null,
     ): Collection<Activity> {
-        return displays
-            .firstOrNull { it.displayId == displayId }
-            ?.rootTasks
-            ?.mapNotNull { stack ->
+        val targetDisplays =
+            if (displayId == null) displays else listOfNotNull(getDisplay(displayId))
+        return targetDisplays
+            .flatMap { it.rootTasks }
+            .mapNotNull { stack ->
                 stack.getActivity { activity -> activity.hasWindow(componentMatcher) }
-            } ?: emptyList()
+            }
     }
 
     /**
      * @param componentMatcher Components to search
+     * @param displayId Display to search
      * @return if any activity matches [componentMatcher]
      */
-    fun containsActivity(componentMatcher: IComponentMatcher): Boolean =
-        rootTasks.any { it.containsActivity(componentMatcher) }
+    @JvmOverloads
+    fun containsActivity(componentMatcher: IWindowMatcher, displayId: Int? = null): Boolean =
+        if (displayId == null) {
+            rootTasks.any { it.containsActivity(componentMatcher) }
+        } else {
+            getDisplay(displayId)?.rootTasks?.any { it.containsActivity(componentMatcher) } ?: false
+        }
 
     /**
      * @param componentMatcher Components to search
      * @return the first [Activity] matching [componentMatcher], or null otherwise
      */
-    fun getActivity(componentMatcher: IComponentMatcher): Activity? =
-        rootTasks.firstNotNullOfOrNull { it.getActivity(componentMatcher) }
+    @JvmOverloads
+    fun getActivity(componentMatcher: IWindowMatcher, displayId: Int? = null): Activity? =
+        if (displayId == null) {
+            rootTasks.firstNotNullOfOrNull { it.getActivity(componentMatcher) }
+        } else {
+            getDisplay(displayId)?.rootTasks?.firstNotNullOfOrNull {
+                it.getActivity(componentMatcher)
+            }
+        }
 
     private fun getActivityByName(activityName: String): Activity? =
         rootTasks.firstNotNullOfOrNull { task ->
@@ -300,24 +333,26 @@ class WindowManagerState(
 
     /**
      * @param componentMatcher Components to search
+     * @param displayId Display to search
      * @return if any activity matching [componentMatcher] is visible
      */
-    fun isActivityVisible(componentMatcher: IComponentMatcher): Boolean =
-        getActivity(componentMatcher)?.isVisible ?: false
+    @JvmOverloads
+    fun isActivityVisible(componentMatcher: IWindowMatcher, displayId: Int? = null): Boolean =
+        getActivity(componentMatcher, displayId)?.isVisible ?: false
 
     /**
      * @param componentMatcher Components to search
      * @param activityState expected activity state
      * @return if any activity matching [componentMatcher] has state of [activityState]
      */
-    fun hasActivityState(componentMatcher: IComponentMatcher, activityState: String): Boolean =
+    fun hasActivityState(componentMatcher: IWindowMatcher, activityState: String): Boolean =
         rootTasks.any { it.getActivity(componentMatcher)?.state == activityState }
 
     /**
      * @param componentMatcher Components to search
      * @return if any pending activities match [componentMatcher]
      */
-    fun pendingActivityContain(componentMatcher: IComponentMatcher): Boolean =
+    fun pendingActivityContain(componentMatcher: IWindowMatcher): Boolean =
         componentMatcher.activityMatchesAnyOf(pendingActivities)
 
     /**
@@ -327,11 +362,11 @@ class WindowManagerState(
      */
     @JvmOverloads
     fun getMatchingVisibleWindowState(
-        componentMatcher: IComponentMatcher,
-        displayId: Int = PlatformConsts.DEFAULT_DISPLAY,
+        componentMatcher: IWindowMatcher,
+        displayId: Int? = null,
     ): Collection<WindowState> {
         return windowStates.filter {
-            it.displayId == displayId &&
+            (displayId == null || it.displayId == displayId) &&
                 it.isSurfaceShown &&
                 componentMatcher.windowMatchesAnyOf(it)
         }
@@ -339,10 +374,33 @@ class WindowManagerState(
 
     /**
      * @param displayId Display to search
-     * @return True if the home activity is not null and visible on the specified display, false
-     *   otherwise.
+     * @return True if the recents activity is not null and visible on the specified display, false
+     *   otherwise. If [displayId] is null, searches across all displays.
      */
-    fun isHomeActivityVisible(displayId: Int): Boolean {
+    fun isRecentsActivityVisible(displayId: Int?): Boolean {
+        if (displayId == null) {
+            return this.isRecentsActivityVisible
+        }
+        return if (isHomeRecentsComponent) {
+            isHomeActivityVisible(displayId)
+        } else {
+            getStackByActivityType(PlatformConsts.ACTIVITY_TYPE_RECENTS, displayId)
+                ?.topTask
+                ?.activities
+                ?.lastOrNull()
+                ?.isVisible == true
+        }
+    }
+
+    /**
+     * @param displayId Display to search
+     * @return True if the home activity is not null and visible on the specified display, false
+     *   otherwise. If [displayId] is null, searches across all displays.
+     */
+    fun isHomeActivityVisible(displayId: Int?): Boolean {
+        if (displayId == null) {
+            return this.isHomeActivityVisible
+        }
         val homeActivityOfDisplay =
             getStackByActivityType(PlatformConsts.ACTIVITY_TYPE_HOME, displayId)
                 ?.topTask
@@ -367,12 +425,16 @@ class WindowManagerState(
         windowStates.firstOrNull { it.token == appToken }
 
     /**
-     * Checks if there exists a [WindowState] matching [componentMatcher]
+     * Checks if there exists a [WindowState] matching [componentMatcher] on a specific display
      *
      * @param componentMatcher Components to search
+     * @param displayId Display to search
      */
-    fun containsWindow(componentMatcher: IComponentMatcher): Boolean =
-        componentMatcher.windowMatchesAnyOf(windowStates)
+    @JvmOverloads
+    fun containsWindow(componentMatcher: IWindowMatcher, displayId: Int? = null): Boolean =
+        componentMatcher.windowMatchesAnyOf(
+            windowStates.filter { displayId == null || it.displayId == displayId }
+        )
 
     /**
      * Check if at least one [WindowState] matching [componentMatcher] is visible on the specific
@@ -382,14 +444,20 @@ class WindowManagerState(
      * @param displayId Display to search
      */
     @JvmOverloads
-    fun isWindowSurfaceShown(
-        componentMatcher: IComponentMatcher,
-        displayId: Int = PlatformConsts.DEFAULT_DISPLAY,
-    ): Boolean = getMatchingVisibleWindowState(componentMatcher, displayId).isNotEmpty()
+    fun isWindowSurfaceShown(componentMatcher: IWindowMatcher, displayId: Int? = null): Boolean =
+        if (displayId == null) {
+            windowStates.any { it.isSurfaceShown && componentMatcher.windowMatchesAnyOf(it) }
+        } else {
+            getMatchingVisibleWindowState(componentMatcher, displayId).isNotEmpty()
+        }
 
     @JvmOverloads
-    fun hasNoActivityOnDisplay(displayId: Int = PlatformConsts.DEFAULT_DISPLAY): Boolean =
-        getDisplay(displayId)?.rootTasks?.isEmpty() ?: true
+    fun hasNoActivityOnDisplay(displayId: Int? = null): Boolean =
+        if (displayId == null) {
+            rootTasks.isEmpty()
+        } else {
+            getDisplay(displayId)?.rootTasks?.isEmpty() ?: true
+        }
 
     /** Checks if the state has any window in PIP mode */
     fun hasPipWindow(): Boolean = pinnedWindows.isNotEmpty()
@@ -402,8 +470,16 @@ class WindowManagerState(
      *
      * @param componentMatcher Components to search
      */
-    fun isInPipMode(componentMatcher: IComponentMatcher): Boolean =
+    fun isInPipMode(componentMatcher: IWindowMatcher): Boolean =
         componentMatcher.windowMatchesAnyOf(pinnedWindows)
+
+    /**
+     * Checks that a [WindowState] matching [componentMatcher] is in fullscreen
+     *
+     * @param componentMatcher Components to search
+     */
+    fun isInFullscreenMode(componentMatcher: IWindowMatcher): Boolean =
+        componentMatcher.windowMatchesAnyOf(fullscreenWindows)
 
     fun getZOrder(w: WindowState): Int = windowStates.size - windowStates.indexOf(w)
 
@@ -422,7 +498,7 @@ class WindowManagerState(
      *
      * @param componentMatcher Components to search
      */
-    fun contains(componentMatcher: IComponentMatcher): Boolean =
+    fun contains(componentMatcher: IWindowMatcher): Boolean =
         componentMatcher.windowMatchesAnyOf(windowStates)
 
     /**
@@ -430,7 +506,7 @@ class WindowManagerState(
      *
      * @param componentMatcher Components to search
      */
-    fun isVisible(componentMatcher: IComponentMatcher): Boolean =
+    fun isVisible(componentMatcher: IWindowMatcher): Boolean =
         componentMatcher.windowMatchesAnyOf(visibleWindows)
 
     /**
@@ -438,7 +514,7 @@ class WindowManagerState(
      *
      * @param componentMatcher Components to search
      */
-    fun isNonAppWindow(componentMatcher: IComponentMatcher): Boolean =
+    fun isNonAppWindow(componentMatcher: IWindowMatcher): Boolean =
         componentMatcher.windowMatchesAnyOf(nonAppWindows)
 
     /**
@@ -446,7 +522,7 @@ class WindowManagerState(
      *
      * @param componentMatcher Components to search
      */
-    fun isAppWindow(componentMatcher: IComponentMatcher): Boolean {
+    fun isAppWindow(componentMatcher: IWindowMatcher): Boolean {
         val activity = getActivitiesForWindow(componentMatcher).firstOrNull()
         return activity != null && componentMatcher.windowMatchesAnyOf(appWindows)
     }
@@ -456,7 +532,7 @@ class WindowManagerState(
      *
      * @param componentMatcher Components to search
      */
-    fun isAboveAppWindow(componentMatcher: IComponentMatcher): Boolean =
+    fun isAboveAppWindow(componentMatcher: IWindowMatcher): Boolean =
         componentMatcher.windowMatchesAnyOf(aboveAppWindows)
 
     /**
@@ -464,7 +540,7 @@ class WindowManagerState(
      *
      * @param componentMatcher Components to search
      */
-    fun isBelowAppWindow(componentMatcher: IComponentMatcher): Boolean =
+    fun isBelowAppWindow(componentMatcher: IWindowMatcher): Boolean =
         componentMatcher.windowMatchesAnyOf(belowAppWindows)
 
     fun getIsIncompleteReason(): String {

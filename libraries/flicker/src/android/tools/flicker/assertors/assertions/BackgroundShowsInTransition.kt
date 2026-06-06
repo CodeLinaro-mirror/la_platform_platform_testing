@@ -23,7 +23,7 @@ import android.tools.flicker.assertors.AssertionTemplate
 import android.tools.flicker.assertors.ComponentTemplate
 import android.tools.flicker.subject.layers.LayersTraceSubject
 import android.tools.traces.component.ComponentNameMatcher
-import android.tools.traces.component.IComponentMatcher
+import android.tools.traces.component.ILayerMatcher
 import android.tools.traces.surfaceflinger.Layer
 
 /**
@@ -58,7 +58,7 @@ class BackgroundShowsInTransition(val startingChanges: ComponentTemplate) : Asse
     }
 
     private fun LayersTraceSubject.coversAtLeast(
-        component: IComponentMatcher,
+        component: ILayerMatcher,
         expectedArea: Region,
     ): LayersTraceSubject =
         invoke("$component coversAtLeast $expectedArea") {

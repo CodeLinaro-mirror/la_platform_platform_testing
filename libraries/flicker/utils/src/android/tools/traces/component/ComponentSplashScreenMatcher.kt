@@ -17,19 +17,10 @@
 package android.tools.traces.component
 
 import android.tools.traces.surfaceflinger.Layer
-import android.tools.traces.wm.Activity
-import android.tools.traces.wm.WindowContainer
 import java.util.function.Predicate
 
 class ComponentSplashScreenMatcher(val componentNameMatcher: IComponentNameMatcher) :
-    IComponentMatcher {
-    override fun windowMatchesAnyOf(windows: Collection<WindowContainer>): Boolean {
-        error("Unimplemented - There are no splashscreen windows")
-    }
-
-    override fun activityMatchesAnyOf(activities: Collection<Activity>): Boolean {
-        error("Unimplemented - There are no splashscreen windows")
-    }
+    ILayerMatcher {
 
     override fun layerMatchesAnyOf(layers: Collection<Layer>): Boolean {
         return layers.any {
@@ -53,14 +44,6 @@ class ComponentSplashScreenMatcher(val componentNameMatcher: IComponentNameMatch
             }
             return@any hasActivityRecord
         }
-    }
-
-    override fun toActivityIdentifier(): String {
-        error("Unimplemented - There are no splashscreen windows")
-    }
-
-    override fun toWindowIdentifier(): String {
-        error("Unimplemented - There are no splashscreen windows")
     }
 
     override fun toLayerIdentifier(): String {

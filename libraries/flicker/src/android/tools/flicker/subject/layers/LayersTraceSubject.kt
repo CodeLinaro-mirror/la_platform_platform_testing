@@ -16,21 +16,24 @@
 
 package android.tools.flicker.subject.layers
 
+import android.tools.flicker.assertions.AssertionsChecker
 import android.tools.flicker.subject.FlickerTraceSubject
 import android.tools.flicker.subject.exceptions.ExceptionMessageBuilder
 import android.tools.flicker.subject.exceptions.InvalidElementException
 import android.tools.flicker.subject.exceptions.InvalidPropertyException
+import android.tools.flicker.subject.exceptions.SubjectAssertionError
 import android.tools.flicker.subject.region.RegionTraceSubject
 import android.tools.function.AssertionPredicate
 import android.tools.io.Reader
 import android.tools.traces.component.ComponentNameMatcher
-import android.tools.traces.component.IComponentMatcher
+import android.tools.traces.component.ILayerMatcher
 import android.tools.traces.component.IComponentNameMatcher
 import android.tools.traces.component.SurfaceViewBackgroundMatcher
 import android.tools.traces.region.RegionTrace
 import android.tools.traces.surfaceflinger.Layer
 import android.tools.traces.surfaceflinger.LayersTrace
 import java.util.function.Predicate
+import kotlin.time.Duration
 
 /**
  * Subject for [LayersTrace] objects, used to make assertions over behaviors that occur throughout a
@@ -59,16 +62,64 @@ import java.util.function.Predicate
  */
 class LayersTraceSubject
 @JvmOverloads
-constructor(val trace: LayersTrace, override val reader: Reader? = null) :
-    FlickerTraceSubject<LayerTraceEntrySubject>(),
+constructor(
+    val trace: LayersTrace,
+    override val reader: Reader? = null,
+    val displayId: Int? = null,
+    assertionsChecker: AssertionsChecker<LayerTraceEntrySubject> = AssertionsChecker(),
+) :
+    FlickerTraceSubject<LayerTraceEntrySubject>(assertionsChecker),
     ILayerSubject<LayersTraceSubject, RegionTraceSubject> {
 
     override val subjects by lazy {
-        trace.entries.map { LayerTraceEntrySubject(it, reader, trace) }
+        trace.entries.map { LayerTraceEntrySubject(it, reader, trace, displayId) }
+    }
+
+    /** {@inheritDoc} */
+    override fun onDisplay(displayId: Int): LayersTraceSubject =
+        LayersTraceSubject(trace, reader, displayId, assertionsChecker)
+
+    /** {@inheritDoc} */
+    override fun addAssertion(
+        name: String,
+        isOptional: Boolean,
+        assertion: AssertionPredicate<LayerTraceEntrySubject>,
+    ) {
+        val displayId = this.displayId
+        val scopedAssertion =
+            AssertionPredicate<LayerTraceEntrySubject> {
+                val scopedSubject = if (displayId != null) it.onDisplay(displayId) else it
+                assertion.verify(scopedSubject)
+            }
+        super.addAssertion(name, isOptional, scopedAssertion)
+    }
+
+    /** {@inheritDoc} */
+    override fun first(): LayerTraceEntrySubject {
+        val first = super.first()
+        return if (displayId != null) first.onDisplay(displayId) else first
+    }
+
+    /** {@inheritDoc} */
+    override fun last(): LayerTraceEntrySubject {
+        val last = super.last()
+        return if (displayId != null) last.onDisplay(displayId) else last
     }
 
     /** {@inheritDoc} */
     override fun then(): LayersTraceSubject = apply { super.then() }
+
+    override fun forAtLeast(duration: Duration): LayersTraceSubject = apply {
+        super.forAtLeast(duration)
+    }
+
+    override fun forAtMost(duration: Duration): LayersTraceSubject = apply {
+        super.forAtMost(duration)
+    }
+
+    override fun skipUntilFirstAssertion(): LayersTraceSubject = apply {
+        super.skipUntilFirstAssertion()
+    }
 
     /** {@inheritDoc} */
     override fun isEmpty(): LayersTraceSubject = apply {
@@ -108,24 +159,70 @@ constructor(val trace: LayersTrace, override val reader: Reader? = null) :
 
     /** Checks that all visible layers are shown for more than one consecutive entry */
     fun visibleLayersShownMoreThanOneConsecutiveEntry(
-        ignoreLayers: List<IComponentMatcher> = VISIBLE_FOR_MORE_THAN_ONE_ENTRY_IGNORE_LAYERS
+        ignoreLayers: List<ILayerMatcher> = VISIBLE_FOR_MORE_THAN_ONE_ENTRY_IGNORE_LAYERS
     ): LayersTraceSubject = apply {
-        visibleEntriesShownMoreThanOneConsecutiveTime { subject ->
-            subject.entry.visibleLayers
-                .filter { visibleLayer ->
-                    ignoreLayers.none { matcher -> matcher.layerMatchesAnyOf(visibleLayer) }
+        if (subjects.isEmpty()) {
+            return@apply
+        }
+
+        val firstState = subjects.first()
+        val lastState = subjects.last()
+        val paddedSubjects =
+            subjects.toMutableList().also {
+                it.add(0, firstState)
+                it.add(lastState)
+            }
+
+        val vsyncToVisibleLayerNames: Map<Long, Set<String>> =
+            subjects.associate { subject ->
+                subject.entry.vSyncId to
+                    subject.entry.visibleLayers
+                        .filter { visibleLayer ->
+                            ignoreLayers.none { matcher -> matcher.layerMatchesAnyOf(visibleLayer) }
+                        }
+                        .map { it.name }
+                        .toSet()
+            }
+
+        paddedSubjects.windowed(3).forEach { window ->
+            val prevSubject = window[0]
+            val currSubject = window[1]
+            val nextSubject = window[2]
+
+            val prevVisible = vsyncToVisibleLayerNames[prevSubject.entry.vSyncId] ?: emptySet()
+            val currVisible = vsyncToVisibleLayerNames[currSubject.entry.vSyncId] ?: emptySet()
+            val nextVisible = vsyncToVisibleLayerNames[nextSubject.entry.vSyncId] ?: emptySet()
+
+            val newVisible = currVisible - prevVisible
+
+            if (newVisible.isNotEmpty()) {
+                val disappearedByNext = newVisible - nextVisible
+
+                if (disappearedByNext.isNotEmpty()) {
+                    val currVsyncId = currSubject.entry.vSyncId
+                    val nextVsyncId = nextSubject.entry.vSyncId
+
+                    if (nextVsyncId - currVsyncId == 1L) {
+                        val errorMsgBuilder =
+                            ExceptionMessageBuilder()
+                                .forSubject(currSubject)
+                                .setMessage(
+                                    "$disappearedByNext became invisible after being visible for only one frame. " +
+                                        "Appeared at Vsync $currVsyncId and disappeared by $nextVsyncId"
+                                )
+                        throw SubjectAssertionError(errorMsgBuilder)
+                    }
                 }
-                .map { it.name }
-                .toSet()
+            }
         }
     }
 
     /** {@inheritDoc} */
-    override fun notContains(componentMatcher: IComponentMatcher): LayersTraceSubject =
+    override fun notContains(componentMatcher: ILayerMatcher): LayersTraceSubject =
         notContains(componentMatcher, isOptional = false)
 
     /** See [notContains] */
-    fun notContains(componentMatcher: IComponentMatcher, isOptional: Boolean): LayersTraceSubject =
+    fun notContains(componentMatcher: ILayerMatcher, isOptional: Boolean): LayersTraceSubject =
         apply {
             addAssertion("notContains(${componentMatcher.toLayerIdentifier()})", isOptional) {
                 it.notContains(componentMatcher)
@@ -133,11 +230,11 @@ constructor(val trace: LayersTrace, override val reader: Reader? = null) :
         }
 
     /** {@inheritDoc} */
-    override fun contains(componentMatcher: IComponentMatcher): LayersTraceSubject =
+    override fun contains(componentMatcher: ILayerMatcher): LayersTraceSubject =
         contains(componentMatcher, isOptional = false)
 
     /** See [contains] */
-    fun contains(componentMatcher: IComponentMatcher, isOptional: Boolean): LayersTraceSubject =
+    fun contains(componentMatcher: ILayerMatcher, isOptional: Boolean): LayersTraceSubject =
         apply {
             addAssertion("contains(${componentMatcher.toLayerIdentifier()})", isOptional) {
                 it.contains(componentMatcher)
@@ -145,11 +242,11 @@ constructor(val trace: LayersTrace, override val reader: Reader? = null) :
         }
 
     /** {@inheritDoc} */
-    override fun isVisible(componentMatcher: IComponentMatcher): LayersTraceSubject =
+    override fun isVisible(componentMatcher: ILayerMatcher): LayersTraceSubject =
         isVisible(componentMatcher, isOptional = false)
 
     /** See [isVisible] */
-    fun isVisible(componentMatcher: IComponentMatcher, isOptional: Boolean): LayersTraceSubject =
+    fun isVisible(componentMatcher: ILayerMatcher, isOptional: Boolean): LayersTraceSubject =
         apply {
             addAssertion("isVisible(${componentMatcher.toLayerIdentifier()})", isOptional) {
                 it.isVisible(componentMatcher)
@@ -158,13 +255,13 @@ constructor(val trace: LayersTrace, override val reader: Reader? = null) :
 
     /** {@inheritDoc} */
     override fun isInvisible(
-        componentMatcher: IComponentMatcher,
+        componentMatcher: ILayerMatcher,
         mustExist: Boolean,
     ): LayersTraceSubject = isInvisible(componentMatcher, mustExist, isOptional = false)
 
     /** See [isInvisible] */
     fun isInvisible(
-        componentMatcher: IComponentMatcher,
+        componentMatcher: ILayerMatcher,
         mustExist: Boolean = false,
         isOptional: Boolean,
     ): LayersTraceSubject = apply {
@@ -174,26 +271,39 @@ constructor(val trace: LayersTrace, override val reader: Reader? = null) :
     }
 
     /** {@inheritDoc} */
+    override fun isOccluded(componentMatcher: ILayerMatcher): LayersTraceSubject = apply {
+        isOccluded(componentMatcher, isOptional = false)
+    }
+
+    /** See [isOccluded] */
+    fun isOccluded(componentMatcher: ILayerMatcher, isOptional: Boolean): LayersTraceSubject =
+        apply {
+            addAssertion("isOccluded(${componentMatcher.toLayerIdentifier()})", isOptional) {
+                it.isOccluded(componentMatcher)
+            }
+        }
+
+    /** {@inheritDoc} */
     override fun isSplashScreenVisibleFor(
         componentMatcher: IComponentNameMatcher
     ): LayersTraceSubject = isSplashScreenVisibleFor(componentMatcher, isOptional = false)
 
     /** {@inheritDoc} */
-    override fun hasColor(componentMatcher: IComponentMatcher): LayersTraceSubject = apply {
+    override fun hasColor(componentMatcher: ILayerMatcher): LayersTraceSubject = apply {
         addAssertion("hasColor(${componentMatcher.toLayerIdentifier()})") {
             it.hasColor(componentMatcher)
         }
     }
 
     /** {@inheritDoc} */
-    override fun hasNoColor(componentMatcher: IComponentMatcher): LayersTraceSubject = apply {
+    override fun hasNoColor(componentMatcher: ILayerMatcher): LayersTraceSubject = apply {
         addAssertion("hasNoColor(${componentMatcher.toLayerIdentifier()})") {
             it.hasNoColor(componentMatcher)
         }
     }
 
     /** {@inheritDoc} */
-    override fun hasRoundedCorners(componentMatcher: IComponentMatcher): LayersTraceSubject =
+    override fun hasRoundedCorners(componentMatcher: ILayerMatcher): LayersTraceSubject =
         apply {
             addAssertion("hasRoundedCorners(${componentMatcher.toLayerIdentifier()})") {
                 it.hasRoundedCorners(componentMatcher)
@@ -201,7 +311,7 @@ constructor(val trace: LayersTrace, override val reader: Reader? = null) :
         }
 
     /** {@inheritDoc} */
-    override fun hasNoRoundedCorners(componentMatcher: IComponentMatcher): LayersTraceSubject =
+    override fun hasNoRoundedCorners(componentMatcher: ILayerMatcher): LayersTraceSubject =
         apply {
             addAssertion("hasNoRoundedCorners(${componentMatcher.toLayerIdentifier()})") {
                 it.hasNoRoundedCorners(componentMatcher)
@@ -226,12 +336,12 @@ constructor(val trace: LayersTrace, override val reader: Reader? = null) :
         visibleRegion(componentMatcher = null, useCompositionEngineRegionOnly = false)
 
     /** See [visibleRegion] */
-    fun visibleRegion(componentMatcher: IComponentMatcher?): RegionTraceSubject =
+    fun visibleRegion(componentMatcher: ILayerMatcher?): RegionTraceSubject =
         visibleRegion(componentMatcher, useCompositionEngineRegionOnly = false)
 
     /** {@inheritDoc} */
     override fun visibleRegion(
-        componentMatcher: IComponentMatcher?,
+        componentMatcher: ILayerMatcher?,
         useCompositionEngineRegionOnly: Boolean,
     ): RegionTraceSubject {
         val regionTrace =
@@ -276,7 +386,7 @@ constructor(val trace: LayersTrace, override val reader: Reader? = null) :
         hasFrameSequence(ComponentNameMatcher("", name), frameNumbers)
 
     fun hasFrameSequence(
-        componentMatcher: IComponentMatcher,
+        componentMatcher: ILayerMatcher,
         frameNumbers: Iterable<Long>,
     ): LayersTraceSubject = apply {
         val firstFrame = frameNumbers.first()
@@ -329,10 +439,10 @@ constructor(val trace: LayersTrace, override val reader: Reader? = null) :
     @JvmOverloads
     fun getEntryBySystemUpTime(
         timestamp: Long,
-        byElapsedTimestamp: Boolean = false,
+        byMonotonicTimestamp: Boolean = false,
     ): LayerTraceEntrySubject {
-        return if (byElapsedTimestamp) {
-            subjects.first { it.entry.elapsedTimestamp == timestamp }
+        return if (byMonotonicTimestamp) {
+            subjects.first { it.entry.monotonicTimestamp == timestamp }
         } else {
             subjects.first { it.entry.timestamp.systemUptimeNanos == timestamp }
         }
@@ -340,7 +450,7 @@ constructor(val trace: LayersTrace, override val reader: Reader? = null) :
 
     companion object {
         @JvmField
-        val VISIBLE_FOR_MORE_THAN_ONE_ENTRY_IGNORE_LAYERS =
+        val VISIBLE_FOR_MORE_THAN_ONE_ENTRY_IGNORE_LAYERS: List<ILayerMatcher> =
             listOf(
                 ComponentNameMatcher.SPLASH_SCREEN,
                 ComponentNameMatcher.SNAPSHOT,
