@@ -31,6 +31,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.HashMap;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 import org.junit.runner.Description;
 
@@ -51,6 +53,8 @@ public class ScreenRecordCollector extends BaseMetricListener {
     // to false is useful when multiple test classes need recordings and recordings are pulled at
     // the end of the test run.
     @VisibleForTesting static final String EMPTY_OUTPUT_DIR_ARG = "empty-output-dir";
+    // Option for whether to wait for the screen recording to start before starting the test.
+    @VisibleForTesting static final String AWAIT_START_ARG = "await-start";
     // Maximum parts per test (each part is <= 3min).
     @VisibleForTesting static final int MAX_RECORDING_PARTS = 5;
     private static final long VIDEO_TAIL_BUFFER = 500;
@@ -64,6 +68,7 @@ public class ScreenRecordCollector extends BaseMetricListener {
 
     private String mVideoDimensions;
     private boolean mEmptyOutputDir;
+    private boolean mAwaitStart;
 
     // Tracks the test iterations to ensure that each failure gets unique filenames.
     // Key: test description; value: number of iterations.
@@ -89,6 +94,9 @@ public class ScreenRecordCollector extends BaseMetricListener {
         mEmptyOutputDir =
                 Boolean.parseBoolean(
                         getArgsBundle().getString(EMPTY_OUTPUT_DIR_ARG, String.valueOf(true)));
+        mAwaitStart =
+                Boolean.parseBoolean(
+                        getArgsBundle().getString(AWAIT_START_ARG, String.valueOf(false)));
 
         try {
             long scaleDown = 1;
@@ -136,6 +144,18 @@ public class ScreenRecordCollector extends BaseMetricListener {
         // Start the screen recording operation.
         mCurrentThread = new RecordingThread("test-screen-record", description);
         mCurrentThread.start();
+        if (!mAwaitStart) {
+            return;
+        }
+
+        try {
+            if (!mCurrentThread.awaitStart(3000, TimeUnit.MILLISECONDS)) {
+                throw new RuntimeException("Timed out waiting for screen recording to start.");
+            }
+        } catch (InterruptedException e) {
+            Log.e(getTag(), "Interrupted while waiting for screen recording to start", e);
+            throw new RuntimeException(e);
+        }
     }
 
     @Override
@@ -212,6 +232,7 @@ public class ScreenRecordCollector extends BaseMetricListener {
     private class RecordingThread extends Thread {
         private final Description mDescription;
         private final List<File> mRecordings;
+        private final CountDownLatch mStartLatch;
 
         private boolean mContinue;
 
@@ -220,6 +241,7 @@ public class ScreenRecordCollector extends BaseMetricListener {
 
             mContinue = true;
             mRecordings = new ArrayList<>();
+            mStartLatch = new CountDownLatch(1);
 
             assertNotNull("No test description provided for recording.", description);
             mDescription = description;
@@ -235,6 +257,22 @@ public class ScreenRecordCollector extends BaseMetricListener {
                             getTag(),
                             String.format("Recording screen to %s", output.getAbsolutePath()));
                     mRecordings.add(output);
+
+                    if (i == 1 && mAwaitStart) {
+                        // Start a background thread to signal when the file is created.
+                        new Thread(() -> {
+                            long startTime = SystemClock.uptimeMillis();
+                            long timeout = 3000;
+                            while (SystemClock.uptimeMillis() - startTime < timeout) {
+                                if (output.exists() && output.length() > 0) {
+                                    break;
+                                }
+                                SystemClock.sleep(50);
+                            }
+                            mStartLatch.countDown();
+                        }).start();
+                    }
+
                     // Make sure not to block on this background command in the main thread so
                     // that the test continues to run, but block in this thread so it does not
                     // trigger a new screen recording session before the prior one completes.
@@ -251,6 +289,13 @@ public class ScreenRecordCollector extends BaseMetricListener {
             } catch (IOException e) {
                 throw new RuntimeException("Caught exception while screen recording.");
             }
+        }
+
+        boolean awaitStart(long timeout, TimeUnit timeUnit) throws InterruptedException {
+            if (!mAwaitStart) {
+                return true;
+            }
+            return mStartLatch.await(timeout, timeUnit);
         }
 
         public void cancel() {
