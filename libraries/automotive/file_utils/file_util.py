@@ -54,7 +54,4 @@ def find_resource_path(pkg_name: str, resource_path: str) -> str:
     Returns:
       The absolute path of the resource file.
   """
-  with importlib_resources.as_file(
-      importlib_resources.files(pkg_name)
-  ) as _path:
-    return join_path(_path, resource_path)
+  return str(importlib_resources.files(pkg_name).joinpath(resource_path))

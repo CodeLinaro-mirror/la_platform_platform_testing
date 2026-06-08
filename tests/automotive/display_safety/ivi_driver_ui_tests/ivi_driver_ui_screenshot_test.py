@@ -63,10 +63,14 @@ class IVIDriverUIScreenshotTest(display_safety_test_base.DisplaySafetyBaseTestCl
       Prepares paths for the test.
     """
     super().setup_test()
-    self.golden_image_path = self.get_golden_image_path(
-        test_name=self.current_test_info.name,
-        pkg_name='ivi_driver_ui_test_resources',
-    )
+    try:
+      self.golden_image_path = self.get_golden_image_path(
+          test_name=self.current_test_info.name,
+          pkg_name='ivi_driver_ui_test_resources',
+      )
+    except FileNotFoundError:
+      self.golden_image_path = None
+
     self.test_image_path = self.get_output_path_for_image(
         f'{self.current_test_info.name}_test_image.jpg'
     )
@@ -124,6 +128,57 @@ class IVIDriverUIScreenshotTest(display_safety_test_base.DisplaySafetyBaseTestCl
         are_images_similar,
         'Device screenshot does not match the golden image. '
         f'Diff found at: {self.diff_image_path}',
+    )
+
+    logging.info(
+        f'{self.test_class_name}: Completed test: {self.current_test_info.name}'
+    )
+
+  def test_no_media_card_visible(self):
+    """
+      Takes a screenshot of the IVI display and verifies the presence of the No Media card.
+    """
+    logging.info(
+        f'{self.test_class_name}: Running test: {self.current_test_info.name}')
+
+    # Set light mode to ensure consistent theme for screenshots.
+    self._set_night_mode(False)
+
+    # Wait for the UI to be ready.
+    time.sleep(5)
+
+    logging.info(
+        f'{self.test_class_name}#{self.current_test_info.name}: Taking'
+        ' screenshot of IVI display.'
+    )
+
+    # Assuming device1 is the IVI VM
+    self.take_device_screenshot(self.test_image_path)
+
+    # Retrieve golden image path from resources
+    self.golden_image_path = self.get_golden_image_path(
+        test_name=self.current_test_info.name,
+        pkg_name='ivi_driver_ui_test_resources',
+        image_format='png',
+    )
+
+    logging.info(
+        f'{self.test_class_name}#{self.current_test_info.name}: Comparing'
+        ' screenshot with golden image using TEMPLATE_MATCHING.'
+    )
+
+    # Temporarily set comparison strategy to TEMPLATE_MATCHING
+    self.user_params['image_comparison_strategy'] = 'TEMPLATE_MATCHING'
+    self.user_params['image_comparison_match_threshold'] = '0.95'
+
+    are_images_similar = self.compare_images(
+        self.golden_image_path, self.test_image_path, self.diff_image_path
+    )
+
+    self.asserts.assert_true(
+        are_images_similar,
+        'No Media card was not found on the screen. '
+        f'Visualization saved at: {self.diff_image_path}',
     )
 
     logging.info(
