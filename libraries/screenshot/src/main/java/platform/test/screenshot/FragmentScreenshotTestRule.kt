@@ -23,6 +23,8 @@ import android.view.ViewGroup
 import androidx.appcompat.app.AppCompatActivity
 import androidx.fragment.app.Fragment
 import androidx.test.ext.junit.rules.ActivityScenarioRule
+import com.android.systemui.dynamiccolors.DynamicColorsTestRule
+import com.android.systemui.dynamiccolors.DynamicColorsVersion
 import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertEquals
 import org.junit.rules.RuleChain
@@ -38,9 +40,10 @@ open class FragmentScreenshotTestRule(
     pathManager: GoldenPathManager,
     private val matcher: BitmapMatcher = UnitTestBitmapMatcher,
     private val decorFitsSystemWindows: Boolean = false,
-    private val screenshotRule: ScreenshotTestRule = ScreenshotTestRule(pathManager)
+    private val screenshotRule: ScreenshotTestRule = ScreenshotTestRule(pathManager),
+    private val dynamicColorsVersion: DynamicColorsVersion = DynamicColorsVersion.LEGACY,
 ) : TestRule, BitmapDiffer by screenshotRule, ScreenshotAsserterFactory by screenshotRule {
-    private val colorsRule = MaterialYouColorsRule()
+    private val colorsRule = DynamicColorsTestRule(dynamicColorsVersion)
     private val timeZoneRule = TimeZoneRule()
     private val deviceEmulationRule = DeviceEmulationRule(emulationSpec)
     private val activityRule = ActivityScenarioRule(FragmentScreenshotActivity::class.java)
@@ -119,10 +122,6 @@ open class FragmentScreenshotTestRule(
         beforeScreenshot: (AppCompatActivity) -> Unit = {},
     ) {
         val bitmap = takeScreenshotFragment(mode, beforeScreenshot, fragment)
-        assertBitmapAgainstGolden(
-            bitmap,
-            goldenIdentifier,
-            matcher,
-        )
+        assertBitmapAgainstGolden(bitmap, goldenIdentifier, matcher)
     }
 }
