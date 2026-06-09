@@ -17,6 +17,8 @@ version: 3758096386
 descriptor_protos {
   name: "adhoc.proto"
   package: "aaos.sdv.telemetry.adhoc"
+  dependency: "android/hardware/automotive/vehicle/VehiclePropValue.proto"
+  dependency: "android/hardware/automotive/vehicle/VehiclePropertyStatus.proto"
   message_type {
     name: "HvacFanSpeedReport"
     field { name: "hvac_fan_speed" number: 1 label: LABEL_REPEATED type: TYPE_INT32 }
@@ -25,11 +27,20 @@ descriptor_protos {
     name: "HvacAcOnReport"
     field { name: "hvac_ac_on" number: 1 label: LABEL_REPEATED type: TYPE_INT32 }
   }
+  message_type {
+    name: "VendorMixedReport"
+    field { name: "mixed_property" number: 1 type: TYPE_MESSAGE type_name: ".android.hardware.automotive.vehicle.proto.VehiclePropValue" }
+    field { name: "mixed_property_status" number: 2 type: TYPE_ENUM type_name: ".android.hardware.automotive.vehicle.proto.VehiclePropertyStatus" }
+  }
   syntax: "proto2"
 }
 triggers {
-  name: "report_trigger"
+  name: "trigger_1s"
   periodic_trigger { interval { seconds: 1 } }
+}
+triggers {
+  name: "trigger_2s"
+  periodic_trigger { interval { seconds: 2 } }
 }
 sources {
   name: "prop_hvac_fan_speed"
@@ -47,6 +58,14 @@ sources {
     connection_type: ON_DEMAND
   }
 }
+sources {
+  name: "prop_vendor_mixed"
+  data_source {
+    # vendor MIXED_TYPE_PROPERTY
+    source_identifier: "vhal://0x21E01111"
+    connection_type: ON_DEMAND
+  }
+}
 # Expression Node 0
 expression_nodes {
   field_leaf_node { source_name: "prop_hvac_fan_speed" field_names: "int32_values" }
@@ -56,9 +75,17 @@ expression_nodes {
   # Boolean properties are represented using the first element in the `int32_values` field.
   field_leaf_node { source_name: "prop_hvac_ac_on" field_names: "int32_values" }
 }
+# Expression Node 2
+expression_nodes {
+  field_leaf_node { source_name: "prop_vendor_mixed" }
+}
+# Expression Node 3
+expression_nodes {
+  field_leaf_node { source_name: "prop_vendor_mixed" field_names: "status" }
+}
 metrics_report_configs {
   name: "HvacFanSpeedReport"
-  trigger_names: "report_trigger"
+  trigger_names: "trigger_1s"
   message_builder {
     message_type: ".aaos.sdv.telemetry.adhoc.HvacFanSpeedReport"
     field_assignments {
@@ -69,12 +96,27 @@ metrics_report_configs {
 }
 metrics_report_configs {
   name: "HvacAcOnReport"
-  trigger_names: "report_trigger"
+  trigger_names: "trigger_1s"
   message_builder {
     message_type: ".aaos.sdv.telemetry.adhoc.HvacAcOnReport"
     field_assignments {
       field_name: "hvac_ac_on"
       no_aggregation { expression_node_index: 1 }
+    }
+  }
+}
+metrics_report_configs {
+  name: "VendorMixedReport"
+  trigger_names: "trigger_2s"
+  message_builder {
+    message_type: ".aaos.sdv.telemetry.adhoc.VendorMixedReport"
+    field_assignments {
+      field_name: "mixed_property"
+      no_aggregation { expression_node_index: 2 }
+    }
+    field_assignments {
+      field_name: "mixed_property_status"
+      no_aggregation { expression_node_index: 3 }
     }
   }
 }

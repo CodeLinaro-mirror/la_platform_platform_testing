@@ -25,3 +25,6 @@
 1500, 0x15200505, 1, boolean, true
 2500, 0x15200505, 1, boolean, false
 3500, 0x15200505, 1, boolean, true
+
+# Vendor MIXED_TYPE_PROPERTY
+2500, 0x21E01111, 0, mixed, new_string_value|false|8 7||3.125
