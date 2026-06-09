@@ -66,8 +66,12 @@ class SdvE2ETelemetryAggregationTest(
         super().setup_class()
         self.sdv_device = self.get_device('device1')
 
-        self.original_authz_enable = self.sdv_device.adb().prop.get(SdvDeviceProperty.AUTHZ_ENABLE)
-        self.sdv_device.adb().prop.set(SdvDeviceProperty.AUTHZ_ENABLE, 'permissions_only')
+        self.original_authz_enable = self.sdv_device.adb().prop.get(
+            SdvDeviceProperty.AUTHZ_ENABLE
+        )
+        self.sdv_device.adb().prop.set(
+            SdvDeviceProperty.AUTHZ_ENABLE, 'permissions_only'
+        )
 
         self.sdv_device.adb().root_device()
         self.metrics_config = self.parse_textproto_metrics_config(
@@ -76,7 +80,9 @@ class SdvE2ETelemetryAggregationTest(
 
     def teardown_class(self):
         # Custom teardown here
-        self.sdv_device.adb().prop.set(SdvDeviceProperty.AUTHZ_ENABLE, self.original_authz_enable)
+        self.sdv_device.adb().prop.set(
+            SdvDeviceProperty.AUTHZ_ENABLE, self.original_authz_enable
+        )
         super().teardown_class()
 
     def setup_test(self):

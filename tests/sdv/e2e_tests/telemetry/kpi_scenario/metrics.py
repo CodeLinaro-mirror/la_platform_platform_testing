@@ -15,11 +15,10 @@
 """Metrics extraction utilities"""
 
 from itertools import groupby
-from typing import Any, Dict, List
 import statistics
+from typing import Any, Dict, List
 
 from sdv_perfetto import perfetto_trace_processor
-
 
 PROCESS_NAME = '/system_ext/bin/sdv_telemetry_service_agent'
 

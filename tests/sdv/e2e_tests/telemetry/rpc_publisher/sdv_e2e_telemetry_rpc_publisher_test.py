@@ -19,8 +19,8 @@ from pathlib import Path
 from sdv_telemetry_test_execution import expects, telemetry_base_test
 from sdv_telemetry_test_execution.telemetry_utils import shlex_join
 from sdv_test_fw.device import sdv_device
-from sdv_test_fw.test_execution import sdv_test_runner
 from sdv_test_fw.device.sdv_property import SdvDeviceProperty
+from sdv_test_fw.test_execution import sdv_test_runner
 
 
 class SdvE2ETelemetryRpcPublisherTest(
@@ -38,8 +38,12 @@ class SdvE2ETelemetryRpcPublisherTest(
         super().setup_class()
         self.sdv_device = self.get_device("device1")
 
-        self.original_authz_enable = self.sdv_device.adb().prop.get(SdvDeviceProperty.AUTHZ_ENABLE)
-        self.sdv_device.adb().prop.set(SdvDeviceProperty.AUTHZ_ENABLE, "permissions_only")
+        self.original_authz_enable = self.sdv_device.adb().prop.get(
+            SdvDeviceProperty.AUTHZ_ENABLE
+        )
+        self.sdv_device.adb().prop.set(
+            SdvDeviceProperty.AUTHZ_ENABLE, "permissions_only"
+        )
 
         self.sdv_device.adb().root_device()
 
@@ -48,7 +52,9 @@ class SdvE2ETelemetryRpcPublisherTest(
         )
 
     def teardown_class(self):
-        self.sdv_device.adb().prop.set(SdvDeviceProperty.AUTHZ_ENABLE, self.original_authz_enable)
+        self.sdv_device.adb().prop.set(
+            SdvDeviceProperty.AUTHZ_ENABLE, self.original_authz_enable
+        )
         super().teardown_class()
 
     def setup_test(self):

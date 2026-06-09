@@ -67,7 +67,9 @@ class SdvE2ETelemetryVpmIntegrationTest(
         ])
 
     def teardown_class(self):
-        self.sdv_device.adb().prop.set(SdvDeviceProperty.AUTHZ_ENABLE, self.original_authz_enable)
+        self.sdv_device.adb().prop.set(
+            SdvDeviceProperty.AUTHZ_ENABLE, self.original_authz_enable
+        )
         super().teardown_class()
 
     def setup_class(self):
@@ -75,8 +77,12 @@ class SdvE2ETelemetryVpmIntegrationTest(
 
         self.sdv_device = self.get_device('device1')
 
-        self.original_authz_enable = self.sdv_device.adb().prop.get(SdvDeviceProperty.AUTHZ_ENABLE)
-        self.sdv_device.adb().prop.set(SdvDeviceProperty.AUTHZ_ENABLE, 'permissions_only')
+        self.original_authz_enable = self.sdv_device.adb().prop.get(
+            SdvDeviceProperty.AUTHZ_ENABLE
+        )
+        self.sdv_device.adb().prop.set(
+            SdvDeviceProperty.AUTHZ_ENABLE, 'permissions_only'
+        )
 
         self.sdv_device.adb().root_device()
 
@@ -118,20 +124,30 @@ class SdvE2ETelemetryVpmIntegrationTest(
         )
         # This vepsm command causes the VM to suspend. The rtcwake command above
         # causes the VM to wake up again.
-        self.sdv_device.adb().log().info(f"Suspending (uptime: {self.get_uptime().seconds} seconds).")
+        self.sdv_device.adb().log().info(
+            f'Suspending (uptime: {self.get_uptime().seconds} seconds).'
+        )
         self.execute_vepsm_command('power-state', 'finish', 'ram')
-        self.sdv_device.adb().log().info(f"Resuming (uptime: {self.get_uptime().seconds} seconds).")
+        self.sdv_device.adb().log().info(
+            f'Resuming (uptime: {self.get_uptime().seconds} seconds).'
+        )
 
     def run_simulator(self) -> str:
         with self.create_temp_dir(self.sdv_device) as simulator_out_dir:
-            self.sdv_device.adb().log().info(f'Starting Simulator (uptime: {self.get_uptime().seconds} seconds).')
+            self.sdv_device.adb().log().info(
+                f'Starting Simulator (uptime: {self.get_uptime().seconds}'
+                ' seconds).'
+            )
             self.sdv_device.adb().execute_shell_command(
                 self.get_simulator_command(
                     self.sdv_device,
                     simulator_out_dir,
                 )
             )
-            self.sdv_device.adb().log().info(f'Simulation finished (uptime: {self.get_uptime().seconds} seconds).')
+            self.sdv_device.adb().log().info(
+                f'Simulation finished (uptime: {self.get_uptime().seconds}'
+                ' seconds).'
+            )
 
             return self.sdv_device.adb().read_file(
                 simulator_out_dir / self.SIMULATION_SUMMARY_FILE_NAME
@@ -205,7 +221,9 @@ class SdvE2ETelemetryVpmIntegrationTest(
         )
 
     def read_resumed_at_prop(self) -> Optional[timedelta]:
-        prop_value = self.sdv_device.adb().prop.get(SdvDeviceProperty.TELEMETRY_RESUMED_AT_TIMESTAMP)
+        prop_value = self.sdv_device.adb().prop.get(
+            SdvDeviceProperty.TELEMETRY_RESUMED_AT_TIMESTAMP
+        )
         if prop_value == '':
             return None
 
@@ -218,25 +236,25 @@ class SdvE2ETelemetryVpmIntegrationTest(
         # simulation right after boot / resume, but it should be empty (and the
         # metrics config should finish immediately) if run a second time.
 
-        self.sdv_device.adb().log().info(f"Rebooting device (uptime: {self.get_uptime().seconds} seconds).")
+        self.sdv_device.adb().log().info(
+            f'Rebooting device (uptime: {self.get_uptime().seconds} seconds).'
+        )
         self.sdv_device.adb().reboot_device()
-        self.sdv_device.adb().log().info(f"Reboot completed (uptime: {self.get_uptime().seconds} seconds).")
+        self.sdv_device.adb().log().info(
+            f'Reboot completed (uptime: {self.get_uptime().seconds} seconds).'
+        )
 
         self.expect_full_report(self.run_simulator())
         self.expect_empty_report(self.run_simulator())
 
-        asserts.assert_equal(
-            self.read_resumed_at_prop(), None
-        )
+        asserts.assert_equal(self.read_resumed_at_prop(), None)
         self.sdv_device.adb().root_device()
         self.suspend_and_resume()
         resumed_at = self.get_uptime()
 
         # The Telemetry Service should update the system property after
         # resuming. Give it some time to set the property.
-        time.sleep(
-            self.MAX_RESUMED_AT_JITTER.total_seconds()
-        )
+        time.sleep(self.MAX_RESUMED_AT_JITTER.total_seconds())
         self.expect_within(
             resumed_at_real=resumed_at,
             resumed_at_prop=self.read_resumed_at_prop(),
@@ -261,9 +279,7 @@ class SdvE2ETelemetryVpmIntegrationTest(
 
         # The property should be reset on reboot.
         self.sdv_device.adb().reboot_device()
-        asserts.assert_equal(
-            self.read_resumed_at_prop(), None
-        )
+        asserts.assert_equal(self.read_resumed_at_prop(), None)
 
 
 if __name__ == '__main__':

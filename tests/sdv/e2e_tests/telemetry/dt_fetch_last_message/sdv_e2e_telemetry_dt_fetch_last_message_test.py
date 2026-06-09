@@ -36,20 +36,20 @@ class Report(TypedDict):
 class SdvE2ETelemetryDtFetchLastMessageTest(
     telemetry_base_test.SdvTelemetryBaseTestClass
 ):
-  _DT_PUBLISHER_BINARY = (
+    _DT_PUBLISHER_BINARY = (
         'sdv_telemetry_dt_publisher_for_fetch_last_message_e2e_test'
     )
 
-  _METRICS_CONFIG1_UUID = 'aaf7883c-96a5-4a67-adad-d15e00c0f12a'
-  _METRICS_CONFIG2_UUID = 'baf7883c-96a5-4a67-adad-d15e00c0f12a'
+    _METRICS_CONFIG1_UUID = 'aaf7883c-96a5-4a67-adad-d15e00c0f12a'
+    _METRICS_CONFIG2_UUID = 'baf7883c-96a5-4a67-adad-d15e00c0f12a'
 
-  _METRICS_CONFIG_REPORT_NAME_FLM_TRUE = 'report_flm_true'
-  _METRICS_CONFIG_REPORT_NAME_FLM_FALSE = 'report_flm_false'
+    _METRICS_CONFIG_REPORT_NAME_FLM_TRUE = 'report_flm_true'
+    _METRICS_CONFIG_REPORT_NAME_FLM_FALSE = 'report_flm_false'
 
-  def get_simulator_command(
+    def get_simulator_command(
         self, device: sdv_device.SdvDevice, simulator_out_dir: Path
     ) -> str:
-    return shlex_join([
+        return shlex_join([
             self.get_simulator_binary(device),
             '--max-simulation-time',
             'seconds:10',
@@ -61,144 +61,148 @@ class SdvE2ETelemetryDtFetchLastMessageTest(
             str(simulator_out_dir),
         ])
 
-  def setup_class(self):
-    super().setup_class()
+    def setup_class(self):
+        super().setup_class()
 
-    self.sdv_device1 = self.get_device('device1')
-    self.sdv_device1.adb().root_device()
+        self.sdv_device1 = self.get_device('device1')
+        self.sdv_device1.adb().root_device()
 
-    self.sdv_device2 = self.get_device('device2')
-    self.sdv_device2.adb().root_device()
+        self.sdv_device2 = self.get_device('device2')
+        self.sdv_device2.adb().root_device()
 
-    metrics_config_template = self.parse_textproto_metrics_config(
+        metrics_config_template = self.parse_textproto_metrics_config(
             Path('dt_fetch_last_message_metrics_config.textproto')
         )
 
-    self.metrics_config1 = MetricsConfig()
-    self.metrics_config1.CopyFrom(metrics_config_template)
-    self.metrics_config1.uuid = self._METRICS_CONFIG1_UUID
+        self.metrics_config1 = MetricsConfig()
+        self.metrics_config1.CopyFrom(metrics_config_template)
+        self.metrics_config1.uuid = self._METRICS_CONFIG1_UUID
 
-    self.metrics_config2 = MetricsConfig()
-    self.metrics_config2.CopyFrom(metrics_config_template)
-    self.metrics_config2.uuid = self._METRICS_CONFIG2_UUID
+        self.metrics_config2 = MetricsConfig()
+        self.metrics_config2.CopyFrom(metrics_config_template)
+        self.metrics_config2.uuid = self._METRICS_CONFIG2_UUID
 
-  def setup_test(self):
-    super().setup_test()
+    def setup_test(self):
+        super().setup_test()
 
-    # We need to reboot both VMs before each test, because we must ensure
-    # that the Data Tunnel topic is not yet registered on any of the VMs.
-    # Otherwise, this test will still pass, but not verify that b/441498744
-    # is actually fixed.
-    self.sdv_device1.adb().reboot_device()
-    self.sdv_device2.adb().reboot_device()
+        # We need to reboot both VMs before each test, because we must ensure
+        # that the Data Tunnel topic is not yet registered on any of the VMs.
+        # Otherwise, this test will still pass, but not verify that b/441498744
+        # is actually fixed.
+        self.sdv_device1.adb().reboot_device()
+        self.sdv_device2.adb().reboot_device()
 
-    self.sdv_device1.adb().wait_for_device_online()
-    self.sdv_device2.adb().wait_for_device_online()
+        self.sdv_device1.adb().wait_for_device_online()
+        self.sdv_device2.adb().wait_for_device_online()
 
-    # TODO: b/395067075 - Update test to work with authz enabled.
-    self.enter_context(self.disable_authz(self.sdv_device1))
-    self.enter_context(self.disable_authz(self.sdv_device2))
+        # TODO: b/395067075 - Update test to work with authz enabled.
+        self.enter_context(self.disable_authz(self.sdv_device1))
+        self.enter_context(self.disable_authz(self.sdv_device2))
 
-    with self.create_host_temp_file() as metrics_config1_host_path, self.create_host_temp_file() as metrics_config2_host_path:
-      metrics_config1_host_path.write_bytes(
+        with self.create_host_temp_file() as metrics_config1_host_path, self.create_host_temp_file() as metrics_config2_host_path:
+            metrics_config1_host_path.write_bytes(
                 self.metrics_config1.SerializeToString()
             )
-      metrics_config2_host_path.write_bytes(
+            metrics_config2_host_path.write_bytes(
                 self.metrics_config2.SerializeToString()
             )
 
-      device_temp_dir = self.enter_context(
+            device_temp_dir = self.enter_context(
                 self.create_temp_dir(self.sdv_device1)
             )
-      self.metrics_config1_path = device_temp_dir / 'metrics_config1.pb'
-      self.metrics_config2_path = device_temp_dir / 'metrics_config2.pb'
+            self.metrics_config1_path = device_temp_dir / 'metrics_config1.pb'
+            self.metrics_config2_path = device_temp_dir / 'metrics_config2.pb'
 
-      self.sdv_device1.adb().push([
+            self.sdv_device1.adb().push([
                 str(metrics_config1_host_path),
                 str(self.metrics_config1_path),
             ])
-      self.sdv_device1.adb().push([
+            self.sdv_device1.adb().push([
                 str(metrics_config2_host_path),
                 str(self.metrics_config2_path),
             ])
 
-  def test_fetch_last_message_same_vm(self):
-    self.run_test(self.sdv_device1)
+    def test_fetch_last_message_same_vm(self):
+        self.run_test(self.sdv_device1)
 
-  def test_fetch_last_message_cross_vm(self):
-    self.run_test(self.sdv_device2)
+    def test_fetch_last_message_cross_vm(self):
+        self.run_test(self.sdv_device2)
 
-  def run_test(self, publisher_device):
-    UNIT_NAMES = ['flmtrue', 'flmfalse']
-    expected_value = randint(1000, 2**32 - 1)
+    def run_test(self, publisher_device):
+        UNIT_NAMES = ['flmtrue', 'flmfalse']
+        expected_value = randint(1000, 2**32 - 1)
 
-    self.start_dt_publishers(publisher_device, UNIT_NAMES, expected_value)
+        self.start_dt_publishers(publisher_device, UNIT_NAMES, expected_value)
 
-    def expect_value_field(field, value: Optional[int], msg: str):
-      expects.expect_equal(field.value, 0 if value is None else value, msg)
-      expects.expect_equal(field.HasField('value'), value is not None, msg)
+        def expect_value_field(field, value: Optional[int], msg: str):
+            expects.expect_equal(
+                field.value, 0 if value is None else value, msg
+            )
+            expects.expect_equal(
+                field.HasField('value'), value is not None, msg
+            )
 
-    for _ in range(2):
-      # The metrics config is always run on the main device.
-      (
-          mc1_reports_flmtrue,
-          mc1_reports_flmfalse,
-          mc2_reports_flmtrue,
-          mc2_reports_flmfalse,
-      ) = self.run_metrics_config(self.sdv_device1)
+        for _ in range(2):
+            # The metrics config is always run on the main device.
+            (
+                mc1_reports_flmtrue,
+                mc1_reports_flmfalse,
+                mc2_reports_flmtrue,
+                mc2_reports_flmfalse,
+            ) = self.run_metrics_config(self.sdv_device1)
 
-      self.sdv_device1.adb().log().info(
-          f'Metrics Config 1: Reports FLM true: {mc1_reports_flmtrue}'
-      )
-      self.sdv_device1.adb().log().info(
-          f'Metrics Config 1: Reports FLM false: {mc1_reports_flmfalse}'
-      )
-      self.sdv_device1.adb().log().info(
-          f'Metrics Config 2: Reports FLM true: {mc2_reports_flmtrue}'
-      )
-      self.sdv_device1.adb().log().info(
-          f'Metrics Config 2: Reports FLM false: {mc2_reports_flmfalse}'
-      )
+            self.sdv_device1.adb().log().info(
+                f'Metrics Config 1: Reports FLM true: {mc1_reports_flmtrue}'
+            )
+            self.sdv_device1.adb().log().info(
+                f'Metrics Config 1: Reports FLM false: {mc1_reports_flmfalse}'
+            )
+            self.sdv_device1.adb().log().info(
+                f'Metrics Config 2: Reports FLM true: {mc2_reports_flmtrue}'
+            )
+            self.sdv_device1.adb().log().info(
+                f'Metrics Config 2: Reports FLM false: {mc2_reports_flmfalse}'
+            )
 
-      # Metrics Config 1
-      expect_value_field(
-          mc1_reports_flmtrue[0]['payload'],
-          expected_value,
-          'Unexpected reports received for Metrics Config 1 FLM'
-          f' true:\n{pprint.pformat(mc1_reports_flmtrue, indent=4, width=120, sort_dicts=False)}',
-      )
-      expect_value_field(
-          mc1_reports_flmfalse[0]['payload'],
-          None,
-          'Unexpected reports received for Metrics Config 1 FLM'
-          f' false:\n{pprint.pformat(mc1_reports_flmfalse, indent=4, width=120, sort_dicts=False)}',
-      )
+            # Metrics Config 1
+            expect_value_field(
+                mc1_reports_flmtrue[0]['payload'],
+                expected_value,
+                'Unexpected reports received for Metrics Config 1 FLM'
+                f' true:\n{pprint.pformat(mc1_reports_flmtrue, indent=4, width=120, sort_dicts=False)}',
+            )
+            expect_value_field(
+                mc1_reports_flmfalse[0]['payload'],
+                None,
+                'Unexpected reports received for Metrics Config 1 FLM'
+                f' false:\n{pprint.pformat(mc1_reports_flmfalse, indent=4, width=120, sort_dicts=False)}',
+            )
 
-      # Metrics Config 2
-      expect_value_field(
-          mc2_reports_flmtrue[0]['payload'],
-          expected_value,
-          'Unexpected reports received for Metrics Config 2 FLM'
-          f' true:\n{pprint.pformat(mc2_reports_flmtrue, indent=4, width=120, sort_dicts=False)}',
-      )
-      expect_value_field(
-          mc2_reports_flmfalse[0]['payload'],
-          None,
-          'Unexpected reports received for Metrics Config 2 FLM'
-          f' false:\n{pprint.pformat(mc2_reports_flmfalse, indent=4, width=120, sort_dicts=False)}',
-      )
+            # Metrics Config 2
+            expect_value_field(
+                mc2_reports_flmtrue[0]['payload'],
+                expected_value,
+                'Unexpected reports received for Metrics Config 2 FLM'
+                f' true:\n{pprint.pformat(mc2_reports_flmtrue, indent=4, width=120, sort_dicts=False)}',
+            )
+            expect_value_field(
+                mc2_reports_flmfalse[0]['payload'],
+                None,
+                'Unexpected reports received for Metrics Config 2 FLM'
+                f' false:\n{pprint.pformat(mc2_reports_flmfalse, indent=4, width=120, sort_dicts=False)}',
+            )
 
-  def start_dt_publishers(
-      self,
-      device: sdv_device.SdvDevice,
-      unit_names: List[str],
-      expected_value: int,
-  ) -> None:
-    # Publish three messages (77, 12, expected_value). We should never see
-    # the first and second message, since fetch_last_message is supposed to
-    # only fetch the last message.
-    for unit_name in unit_names:
-      device.adb().execute_shell_command_in_subprocess(
+    def start_dt_publishers(
+        self,
+        device: sdv_device.SdvDevice,
+        unit_names: List[str],
+        expected_value: int,
+    ) -> None:
+        # Publish three messages (77, 12, expected_value). We should never see
+        # the first and second message, since fetch_last_message is supposed to
+        # only fetch the last message.
+        for unit_name in unit_names:
+            device.adb().execute_shell_command_in_subprocess(
                 f'{self._DT_PUBLISHER_BINARY}_{unit_name}',
                 shlex_join([
                     self._DT_PUBLISHER_BINARY,
@@ -209,23 +213,23 @@ class SdvE2ETelemetryDtFetchLastMessageTest(
                     str(expected_value),
                 ]),
             )
-      self.add_cleanup(
+            self.add_cleanup(
                 lambda: device.adb().terminate_subprocess(
                     f'{self._DT_PUBLISHER_BINARY}_{unit_name}',
                 )
             )
 
-    # The publisher will idle forever after publishing its messages. The
-    # `sleep` below is there for two reasons:
-    # 1. We need to ensure that the message was really sent before running
-    #    the Metrics Config --- sleeping for a bit reduces potential
-    #    flakiness.
-    # 2. We want to check that sending the message was successful (= the
-    #    publisher did not crash). We do so by checking that it is still
-    #    running after sleeping.
-    sleep(3)
-    for unit_name in unit_names:
-      asserts.assert_true(
+        # The publisher will idle forever after publishing its messages. The
+        # `sleep` below is there for two reasons:
+        # 1. We need to ensure that the message was really sent before running
+        #    the Metrics Config --- sleeping for a bit reduces potential
+        #    flakiness.
+        # 2. We want to check that sending the message was successful (= the
+        #    publisher did not crash). We do so by checking that it is still
+        #    running after sleeping.
+        sleep(3)
+        for unit_name in unit_names:
+            asserts.assert_true(
                 device.adb().is_subprocess_running(
                     f'{self._DT_PUBLISHER_BINARY}_{unit_name}',
                 ),
@@ -233,20 +237,20 @@ class SdvE2ETelemetryDtFetchLastMessageTest(
                 ' still be running.',
             )
 
-  def run_metrics_config(self, sdv_device: sdv_device.SdvDevice) -> tuple[
+    def run_metrics_config(self, sdv_device: sdv_device.SdvDevice) -> tuple[
         List[Report],
         List[Report],
         List[Report],
         List[Report],
     ]:
-    with self.create_temp_dir(sdv_device) as simulator_out_dir:
-      sdv_device.adb().log().info('Starting Simulator')
-      sdv_device.adb().execute_shell_command(
+        with self.create_temp_dir(sdv_device) as simulator_out_dir:
+            sdv_device.adb().log().info('Starting Simulator')
+            sdv_device.adb().execute_shell_command(
                 self.get_simulator_command(sdv_device, simulator_out_dir)
             )
-      sdv_device.adb().log().info('Simulation finished')
+            sdv_device.adb().log().info('Simulation finished')
 
-      return (
+            return (
                 self.get_reports(
                     sdv_device,
                     simulator_out_dir,
@@ -273,48 +277,48 @@ class SdvE2ETelemetryDtFetchLastMessageTest(
                 ),
             )
 
-  def get_reports(
+    def get_reports(
         self,
         sdv_device: sdv_device.SdvDevice,
         simulator_out_dir: Path,
         metrics_config: MetricsConfig,
         report_name: str,
     ) -> List[Report]:
-    report_dir = simulator_out_dir / 'reports'
+        report_dir = simulator_out_dir / 'reports'
 
-    report_filenames: List[str] = (
+        report_filenames: List[str] = (
             sdv_device.adb()
             .execute_shell_command(shlex_join(['ls', '-1q', str(report_dir)]))
             .strip()
             .split('\n')
         )
-    sdv_device.adb().log().info(
+        sdv_device.adb().log().info(
             f'Found the following report files: {", ".join(report_filenames)}'
         )
 
-    reports = list()
-    for report_filename in report_filenames:
-      if not re.match(
+        reports = list()
+        for report_filename in report_filenames:
+            if not re.match(
                 rf'^{re.escape(metrics_config.uuid)}_{re.escape(report_name)}_\d+_.+[.]pb$',
                 report_filename,
             ):
-        continue
+                continue
 
-      with self.create_host_temp_file() as temp_file_path:
-        sdv_device.adb().pull([
+            with self.create_host_temp_file() as temp_file_path:
+                sdv_device.adb().pull([
                     str(report_dir / report_filename),
                     str(temp_file_path),
                 ])
-        report = self.parse_binary_report(temp_file_path)
+                report = self.parse_binary_report(temp_file_path)
 
-      reports.append({
+            reports.append({
                 'report': report,
                 'payload': self.decode_report_payload(
                     metrics_config.descriptor_protos, report
                 ),
             })
 
-    return reports
+        return reports
 
 
 if __name__ == '__main__':

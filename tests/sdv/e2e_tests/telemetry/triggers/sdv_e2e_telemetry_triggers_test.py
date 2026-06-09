@@ -104,13 +104,16 @@ class LifecycleTriggersParams:
     )
     METRICS_PUBLISHER_PATHS = [Path("lifecycle_publisher.textproto")]
 
+
 # Validate that the data collection is performed only in-between Start and Stop
 # Trigger and that aggregator state is retained.
 class LifecycleTriggersRetainingAggregatorsParams:
     SIMULATION_TIME = timedelta(seconds=5)
     METRICS_CONFIG_UUID = "54c844f4-2437-4ecd-8bd4-2288baf2ac75"
     METRICS_REPORT_NAME = "report"
-    METRICS_CONFIG_FILE_NAME = "lifecycle_triggers_retaining_aggregators.textproto"
+    METRICS_CONFIG_FILE_NAME = (
+        "lifecycle_triggers_retaining_aggregators.textproto"
+    )
     HOST_METRICS_CONFIG_PATH = (
         Path("lifecycle_triggers") / METRICS_CONFIG_FILE_NAME
     )

@@ -25,7 +25,7 @@ from google.protobuf.descriptor_pb2 import FileDescriptorProto
 from sdv_telemetry_scenario_generator.file_descriptors import FLOAT_LIST_MESSAGE_DESCRIPTOR, FLOAT_MESSAGE_DESCRIPTOR, make_publisher_data_descriptors, make_report_file_descriptor
 from sdv_telemetry_scenario_generator.generator_utils import CSV_DELIMITER, as_text_proto, generate_schedule, random_partition_set
 from system.software_defined_vehicle.telemetry.proto.metrics_configuration.expression_pb2 import CombinationNode, Node as ExpressionNode
-from system.software_defined_vehicle.telemetry.proto.metrics_configuration.metrics_configuration_pb2 import ConditionalTrigger, MetricsConfig, DataSource
+from system.software_defined_vehicle.telemetry.proto.metrics_configuration.metrics_configuration_pb2 import ConditionalTrigger, DataSource, MetricsConfig
 from system.software_defined_vehicle.telemetry.simulator.proto.simulation_actions_pb2 import MetricsConfigAction, SimulationAction, SimulationActions
 from system.software_defined_vehicle.telemetry.simulator.proto.simulation_publisher_pb2 import PublishingStrategy, SimulationPublisher
 
@@ -78,6 +78,7 @@ REPORT_MESSAGE_DESCRIPTOR = make_report_file_descriptor(
 )
 
 FILE_DESCRIPTORS_COUNT = 30
+
 
 class PublisherType(Enum):
     DT = 1
@@ -580,9 +581,7 @@ def make_metrics_config(
             vec_publisher.aggregator.trigger_names.extend(
                 random.choices(data_trigger_names, k=1)
             )
-            vec_publisher.aggregator.message_builder.message_type = (
-                '.Values'
-            )
+            vec_publisher.aggregator.message_builder.message_type = '.Values'
             vec_field_assignment = (
                 vec_publisher.aggregator.message_builder.field_assignments.add()
             )
@@ -595,9 +594,7 @@ def make_metrics_config(
             )
 
             vec_expression_node = ExpressionNode()
-            vec_expression_node.field_leaf_node.source_name = (
-                vec_publisher.name
-            )
+            vec_expression_node.field_leaf_node.source_name = vec_publisher.name
             vec_expression_node.field_leaf_node.field_names.append('values')
             add_expression_node(vec_expression_node)
 

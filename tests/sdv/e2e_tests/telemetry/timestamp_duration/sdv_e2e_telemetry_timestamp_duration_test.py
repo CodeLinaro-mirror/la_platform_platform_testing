@@ -20,8 +20,8 @@ from time import sleep
 from sdv_telemetry_test_execution import expects, telemetry_base_test
 from sdv_telemetry_test_execution.telemetry_utils import shlex_join
 from sdv_test_fw.device import sdv_device
-from sdv_test_fw.test_execution import sdv_test_runner
 from sdv_test_fw.device.sdv_property import SdvDeviceProperty
+from sdv_test_fw.test_execution import sdv_test_runner
 
 
 class SdvE2ETelemetryTimestampDurationTest(
@@ -86,7 +86,9 @@ class SdvE2ETelemetryTimestampDurationTest(
         )
 
     def teardown_class(self):
-        self.sdv_device1.adb().prop.set(SdvDeviceProperty.AUTHZ_ENABLE, self.original_authz_enable)
+        self.sdv_device1.adb().prop.set(
+            SdvDeviceProperty.AUTHZ_ENABLE, self.original_authz_enable
+        )
         super().teardown_class()
 
     def setup_class(self):
@@ -94,8 +96,12 @@ class SdvE2ETelemetryTimestampDurationTest(
 
         self.sdv_device1 = self.get_device('device1')
 
-        self.original_authz_enable = self.sdv_device1.adb().prop.get(SdvDeviceProperty.AUTHZ_ENABLE)
-        self.sdv_device1.adb().prop.set(SdvDeviceProperty.AUTHZ_ENABLE, 'permissions_only')
+        self.original_authz_enable = self.sdv_device1.adb().prop.get(
+            SdvDeviceProperty.AUTHZ_ENABLE
+        )
+        self.sdv_device1.adb().prop.set(
+            SdvDeviceProperty.AUTHZ_ENABLE, 'permissions_only'
+        )
 
         self.sdv_device1.adb().root_device()
 

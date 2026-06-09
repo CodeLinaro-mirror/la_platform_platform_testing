@@ -16,9 +16,10 @@
 
 Tests Telemetry Configurable Publisher on one SDV VM
 """
-from mobly import asserts
+
 from pathlib import Path
 
+from mobly import asserts
 from sdv_telemetry_test_execution import telemetry_base_test
 from sdv_telemetry_test_execution.telemetry_utils import shlex_join
 from sdv_test_fw.device import sdv_device

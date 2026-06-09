@@ -12,7 +12,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from mobly import asserts
 import contextlib
 from functools import lru_cache
 import os
@@ -24,6 +23,7 @@ from typing import Callable, ContextManager, Iterator, List, Optional, TypeVar
 from google.protobuf import text_format
 from google.protobuf.descriptor_pool import DescriptorPool
 from google.protobuf.message_factory import GetMessageClass
+from mobly import asserts
 from mobly.controllers.android_device import AndroidDevice
 from sdv_telemetry_test_execution.telemetry_utils import get_report_file_pattern
 from sdv_telemetry_test_execution.telemetry_utils import shlex_join
@@ -32,7 +32,6 @@ from sdv_test_fw.device.sdv_property import SdvDeviceProperty
 from sdv_test_fw.test_execution import sdv_base_test
 from system.software_defined_vehicle.telemetry.proto.metrics_configuration.metrics_configuration_pb2 import MetricsConfig
 from system.software_defined_vehicle.telemetry.proto.metrics_configuration.metrics_configuration_pb2 import MetricsReport
-
 
 T = TypeVar('T')
 
@@ -118,7 +117,7 @@ class SdvTelemetryBaseTestClass(sdv_base_test.SdvBaseTestClass):
         """
         temp_file = None
         try:
-            (fd, temp_file) = tempfile.mkstemp()
+            fd, temp_file = tempfile.mkstemp()
             os.close(fd)
             yield Path(temp_file)
         finally:
@@ -139,9 +138,12 @@ class SdvTelemetryBaseTestClass(sdv_base_test.SdvBaseTestClass):
 
         original_value = None
         try:
-            original_value = device.adb().prop.get(SdvDeviceProperty.AUTHZ_ENABLE)
+            original_value = device.adb().prop.get(
+                SdvDeviceProperty.AUTHZ_ENABLE
+            )
             device.adb().log().info(
-                f'Saving original {SdvDeviceProperty.AUTHZ_ENABLE.value} value: {original_value}'
+                f'Saving original {SdvDeviceProperty.AUTHZ_ENABLE.value} value:'
+                f' {original_value}'
             )
 
             device.adb().prop.set(SdvDeviceProperty.AUTHZ_ENABLE, 'false')
@@ -149,8 +151,13 @@ class SdvTelemetryBaseTestClass(sdv_base_test.SdvBaseTestClass):
             yield
         finally:
             if original_value is not None:
-                device.adb().log().info(f'Restoring {SdvDeviceProperty.AUTHZ_ENABLE.value} to {original_value}')
-                device.adb().prop.set(SdvDeviceProperty.AUTHZ_ENABLE, original_value)
+                device.adb().log().info(
+                    f'Restoring {SdvDeviceProperty.AUTHZ_ENABLE.value} to'
+                    f' {original_value}'
+                )
+                device.adb().prop.set(
+                    SdvDeviceProperty.AUTHZ_ENABLE, original_value
+                )
 
     def get_simulator_binary(self, device: sdv_device.SdvDevice) -> str:
         """Returns the simulator binary for the given device."""
@@ -165,7 +172,9 @@ class SdvTelemetryBaseTestClass(sdv_base_test.SdvBaseTestClass):
 
         flavor = device.adb().prop.get(SdvDeviceProperty.BUILD_FLAVOR)
         if not ('_ivi_' in flavor or '_core_' in flavor):
-            raise Exception(f'Unexpected {SdvDeviceProperty.BUILD_FLAVOR.value}: {flavor}')
+            raise Exception(
+                f'Unexpected {SdvDeviceProperty.BUILD_FLAVOR.value}: {flavor}'
+            )
 
         return '_ivi_' in flavor
 
@@ -283,9 +292,7 @@ class SdvTelemetryBaseTestClass(sdv_base_test.SdvBaseTestClass):
         )
 
         # Create a dynamic message using the descriptor
-        report_payload = GetMessageClass(
-            message_descriptor
-        )()
+        report_payload = GetMessageClass(message_descriptor)()
 
         # Unpack the Any message into the dynamic message
         report.report_data.Unpack(report_payload)
