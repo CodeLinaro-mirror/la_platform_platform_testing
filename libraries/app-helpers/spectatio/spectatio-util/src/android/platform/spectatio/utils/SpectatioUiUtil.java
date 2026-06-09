@@ -1238,6 +1238,12 @@ public class SpectatioUiUtil {
     private UiObject2 validateAndGetScrollableObject(BySelector scrollableSelector)
             throws MissingUiElementException {
         List<UiObject2> scrollableObjects = findUiObjects(scrollableSelector);
+        if (scrollableObjects == null) {
+            throw new MissingUiElementException(
+                    String.format(
+                            "Cannot Scroll; Unable to find UI Object for %s selector.",
+                            scrollableSelector));
+        }
         for (UiObject2 scrollableObject : scrollableObjects) {
             validateUiObjectAndThrowMissingUiElementException(
                     scrollableObject, scrollableSelector, /* action= */ "Scroll");
