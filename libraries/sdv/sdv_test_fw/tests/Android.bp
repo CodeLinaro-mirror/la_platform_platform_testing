@@ -103,18 +103,16 @@ python_test_host {
 }
 
 python_test_host {
-    name: "sdv_host_test_framework_unit_feature_flag_annotation_test",
+    name: "sdv_host_test_framework_unit_feature_flags_annotation_test",
     srcs: ["feature_flags/sdv_feature_flag_annotation_test.py"],
     main: "feature_flags/sdv_feature_flag_annotation_test.py",
+    libs: ["sdv_test_fw_lib"],
     test_options: {
         unit_test: true,
     },
     test_suites: [
         "automotive-sdv-tests",
         "general-tests",
-    ],
-    libs: [
-        "sdv_test_fw_lib",
     ],
 }
 
@@ -122,15 +120,13 @@ python_test_host {
     name: "sdv_host_test_framework_unit_feature_flags_test",
     srcs: ["feature_flags/sdv_feature_flags_test.py"],
     main: "feature_flags/sdv_feature_flags_test.py",
+    libs: ["sdv_test_fw_lib"],
     test_options: {
         unit_test: true,
     },
     test_suites: [
         "automotive-sdv-tests",
         "general-tests",
-    ],
-    libs: [
-        "sdv_test_fw_lib",
     ],
 }
 
@@ -205,12 +201,10 @@ python_test_host {
 }
 
 python_test_host {
-    name: "sdv_host_test_framework_unit_logcat_test",
+    name: "sdv_host_test_framework_unit_logcat_log_processor_test",
     srcs: ["logcat/log_processor_test.py"],
     main: "logcat/log_processor_test.py",
-    defaults: [
-        "sdv_test_fw_defaults",
-    ],
+    libs: ["sdv_test_fw_lib"],
     test_options: {
         unit_test: true,
     },
@@ -221,12 +215,10 @@ python_test_host {
 }
 
 python_test_host {
-    name: "sdv_host_test_framework_unit_session_interactive_session_test",
+    name: "sdv_host_test_framework_unit_session_interactive_test",
     srcs: ["session/interactive_session_test.py"],
     main: "session/interactive_session_test.py",
-    defaults: [
-        "sdv_test_fw_defaults",
-    ],
+    libs: ["sdv_test_fw_lib"],
     test_options: {
         unit_test: true,
     },
@@ -234,13 +226,10 @@ python_test_host {
         "automotive-sdv-tests",
         "general-tests",
     ],
-    libs: [
-        "mobly",
-    ],
 }
 
 python_test_host {
-    name: "sdv_host_test_framework_unit_session_ssh_session_test",
+    name: "sdv_host_test_framework_unit_session_ssh_test",
     srcs: ["session/ssh_session_test.py"],
     main: "session/ssh_session_test.py",
     libs: ["sdv_test_fw_lib"],
@@ -254,7 +243,7 @@ python_test_host {
 }
 
 python_test_host {
-    name: "sdv_host_test_framework_unit_session_qnx_session_test",
+    name: "sdv_host_test_framework_unit_session_qnx_test",
     srcs: ["session/qnx_session_test.py"],
     main: "session/qnx_session_test.py",
     libs: ["sdv_test_fw_lib"],
