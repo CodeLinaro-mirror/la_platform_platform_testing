@@ -21,6 +21,7 @@ import android.platform.uiautomatorhelpers.DeviceHelpers.assertInvisible
 import android.platform.uiautomatorhelpers.DeviceHelpers.assertVisible
 import android.platform.uiautomatorhelpers.DeviceHelpers.uiDevice
 import android.platform.uiautomatorhelpers.DeviceHelpers.waitForObj
+import android.platform.uiautomatorhelpers.WaitUtils.ensureThat
 import android.view.Display.DEFAULT_DISPLAY
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.Direction
@@ -45,8 +46,42 @@ class CalendarPopup internal constructor(val displayId: Int = DEFAULT_DISPLAY) {
     fun openYearSelector() {
         val monthYearHeader =
             waitForObj(panelSelector).findObject(By.descContains("Switch to selecting a year"))
-        checkNotNull(monthYearHeader) { "Month-Year header not found" }
         monthYearHeader.click()
+    }
+
+    /** Returns the text displayed on the Month-Year header button. */
+    fun getMonthYearHeaderText(): String {
+        val headerContainer =
+            waitForObj(panelSelector)
+                .findObject(By.hasChild(By.descContains("Switch to selecting a year")))
+        val textView = headerContainer.findObject(By.clazz("android.widget.TextView"))
+        return textView.text
+    }
+
+    /** Waits for the Month-Year header button text to match the expected value. */
+    fun waitForHeaderText(expectedText: String) {
+        ensureThat("Month-Year header text is \"$expectedText\"") {
+            getMonthYearHeaderText() == expectedText
+        }
+    }
+
+    /** Clicks the Next Month button. */
+    fun navigateToNextMonth() {
+        val nextMonthBtn = waitForObj(panelSelector).findObject(By.descContains("next month"))
+        nextMonthBtn.click()
+    }
+
+    /** Clicks the Previous Month button. */
+    fun navigateToPreviousMonth() {
+        val prevMonthBtn = waitForObj(panelSelector).findObject(By.descContains("previous month"))
+        prevMonthBtn.click()
+    }
+
+    /** Selects a year from the year selector list. */
+    fun selectYear(year: String) {
+        val yearSelector = By.textContains(year).hasAncestor(By.scrollable(true))
+        val yearObj = waitForObj(yearSelector)
+        yearObj.click()
     }
 
     /** Asserts that a specific year is visible in the selector list. */
