@@ -50,6 +50,11 @@ public class AppGridHelperImpl extends AbstractStandardAppHelper implements IAut
         mScrollDirection =
                 ScrollDirection.valueOf(
                         getActionFromConfig(AutomotiveConfigConstants.APP_LIST_SCROLL_DIRECTION));
+        mScrollUtility.setScrollValues(
+                Integer.valueOf(
+                        getActionFromConfig(AutomotiveConfigConstants.APP_LIST_SCROLL_MARGIN)),
+                Integer.valueOf(
+                        getActionFromConfig(AutomotiveConfigConstants.APP_LIST_SCROLL_WAIT_TIME)));
     }
 
     /** {@inheritDoc} */
