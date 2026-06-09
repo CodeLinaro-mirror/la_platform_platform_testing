@@ -29,6 +29,7 @@ python_test_host {
     test_suites: [
         "automotive-sdv-tests",
         "general-tests",
+        "sdv-host-unit-tests",
     ],
 }
 
@@ -43,6 +44,7 @@ python_test_host {
     test_suites: [
         "automotive-sdv-tests",
         "general-tests",
+        "sdv-host-unit-tests",
     ],
 }
 
@@ -57,6 +59,7 @@ python_test_host {
     test_suites: [
         "automotive-sdv-tests",
         "general-tests",
+        "sdv-host-unit-tests",
     ],
 }
 
@@ -71,6 +74,7 @@ python_test_host {
     test_suites: [
         "automotive-sdv-tests",
         "general-tests",
+        "sdv-host-unit-tests",
     ],
 }
 
@@ -85,6 +89,7 @@ python_test_host {
     test_suites: [
         "automotive-sdv-tests",
         "general-tests",
+        "sdv-host-unit-tests",
     ],
 }
 
@@ -99,6 +104,7 @@ python_test_host {
     test_suites: [
         "automotive-sdv-tests",
         "general-tests",
+        "sdv-host-unit-tests",
     ],
 }
 
@@ -113,6 +119,7 @@ python_test_host {
     test_suites: [
         "automotive-sdv-tests",
         "general-tests",
+        "sdv-host-unit-tests",
     ],
 }
 
@@ -127,6 +134,7 @@ python_test_host {
     test_suites: [
         "automotive-sdv-tests",
         "general-tests",
+        "sdv-host-unit-tests",
     ],
 }
 
@@ -141,6 +149,7 @@ python_test_host {
     test_suites: [
         "automotive-sdv-tests",
         "general-tests",
+        "sdv-host-unit-tests",
     ],
 }
 
@@ -155,6 +164,7 @@ python_test_host {
     test_suites: [
         "automotive-sdv-tests",
         "general-tests",
+        "sdv-host-unit-tests",
     ],
 }
 
@@ -169,6 +179,7 @@ python_test_host {
     test_suites: [
         "automotive-sdv-tests",
         "general-tests",
+        "sdv-host-unit-tests",
     ],
 }
 
@@ -183,6 +194,7 @@ python_test_host {
     test_suites: [
         "automotive-sdv-tests",
         "general-tests",
+        "sdv-host-unit-tests",
     ],
 }
 
@@ -197,6 +209,7 @@ python_test_host {
     test_suites: [
         "automotive-sdv-tests",
         "general-tests",
+        "sdv-host-unit-tests",
     ],
 }
 
@@ -211,6 +224,7 @@ python_test_host {
     test_suites: [
         "automotive-sdv-tests",
         "general-tests",
+        "sdv-host-unit-tests",
     ],
 }
 
@@ -225,6 +239,7 @@ python_test_host {
     test_suites: [
         "automotive-sdv-tests",
         "general-tests",
+        "sdv-host-unit-tests",
     ],
 }
 
@@ -239,6 +254,7 @@ python_test_host {
     test_suites: [
         "automotive-sdv-tests",
         "general-tests",
+        "sdv-host-unit-tests",
     ],
 }
 
@@ -253,6 +269,7 @@ python_test_host {
     test_suites: [
         "automotive-sdv-tests",
         "general-tests",
+        "sdv-host-unit-tests",
     ],
 }
 
@@ -267,5 +284,6 @@ python_test_host {
     test_suites: [
         "automotive-sdv-tests",
         "general-tests",
+        "sdv-host-unit-tests",
     ],
 }
