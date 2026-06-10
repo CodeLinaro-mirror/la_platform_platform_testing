@@ -18,25 +18,20 @@ Tests demonstrating vsock isolation between Two SDV VMs
 Ensure that vhost_user_vsock flag is set to true at
 ~/device/google/sdv/sdv_core_cf/android-info.txt
 """
-from mobly import asserts
+
 import logging
 
+from mobly import asserts
 from sdv_test_fw.test_execution import sdv_base_test, sdv_test_runner
 
 
 class SdvMultivdVsockIsolationTest(sdv_base_test.SdvBaseTestClass):
 
     SERVER_PROCESS_NAME = 'server_process'
-    START_SERVER_COMMAND = (
-        'apex/com.sdv.google.sample.multivd.vsock/bin/sdv_sample_multivd_vsock_server'
-        ' 1234'
-    )
+    START_SERVER_COMMAND = 'sdv_sample_multivd_vsock_server 1234'
     LOGCAT_SERVER_GREP_TEXT = 'multivd-vsock-server'
     EXPECTED_SERVER_RESULT = 'Received a from client.'
-    START_CLIENT_COMMAND = (
-        'apex/com.sdv.google.sample.multivd.vsock/bin/sdv_sample_multivd_vsock_client'
-        ' 3 1234'
-    )
+    START_CLIENT_COMMAND = 'sdv_sample_multivd_vsock_client 3 1234'
     LOGCAT_CLIENT_GREP_TEXT = 'multivd-vsock-client'
     EXPECTED_CLIENT_RESULT1 = 'Received b from server.'
     EXPECTED_CLIENT_RESULT2 = 'connect(): Connection timed out'
@@ -71,7 +66,7 @@ class SdvMultivdVsockIsolationTest(sdv_base_test.SdvBaseTestClass):
         # Verify Connection Success
         logging.info('Starting Client 1')
         actual_result = self.sdv_device_client1.adb().execute_shell_command(
-            self.START_CLIENT_COMMAND, raise_exception=False
+            self.START_CLIENT_COMMAND
         )
         logging.info('Verify connection success message on client 1')
         asserts.assert_in(
@@ -83,15 +78,25 @@ class SdvMultivdVsockIsolationTest(sdv_base_test.SdvBaseTestClass):
 
         # Verify Connection Failure
         logging.info('Starting Client 2')
-        actual_result = self.sdv_device_client2.adb().execute_shell_command(
-            self.START_CLIENT_COMMAND, raise_exception=False
+        caught_exception = None
+        try:
+            self.sdv_device_client2.adb().execute_shell_command(
+                self.START_CLIENT_COMMAND
+            )
+        except Exception as e:
+            caught_exception = e
+
+        asserts.assert_is_not_none(
+            caught_exception,
+            f'Expected {self.START_CLIENT_COMMAND} to fail but it did not.',
         )
         logging.info('Verify connection error message on client 2')
+        actual_result = str(caught_exception)
         asserts.assert_in(
             self.EXPECTED_CLIENT_RESULT2,
             actual_result,
-            f'Actual Client Result [{actual_result}] does not contain Expected'
-            f' Result [{self.EXPECTED_CLIENT_RESULT2}]',
+            f'Actual Client Result [{actual_result}] does not contain'
+            f' Expected Result [{self.EXPECTED_CLIENT_RESULT2}]',
         )
 
         # Terminate the server process as it was started as a subprocess
