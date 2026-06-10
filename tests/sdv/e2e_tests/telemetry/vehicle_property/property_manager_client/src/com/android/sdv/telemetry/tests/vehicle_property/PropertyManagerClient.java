@@ -29,6 +29,7 @@ import java.io.FileReader;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.function.Function;
 
 public class PropertyManagerClient extends Service {
     private static final String TAG = "TelemetryTestPropManager";
@@ -98,6 +99,30 @@ public class PropertyManagerClient extends Service {
                     case "float" -> {
                         float floatVal = Float.parseFloat(r.mValue);
                         propertyManager.setFloatProperty(r.mPropertyId, r.mAreaId, floatVal);
+                    }
+                    case "mixed" -> {
+                        String[] components = r.mValue.split("\\|", -1);
+                        if (components.length != 5) {
+                            Log.e(
+                                    TAG,
+                                    "Invalid mixed value components, expected 5 components: "
+                                            + r.mValue);
+                            continue;
+                        }
+                        List<Object> mixedValues = new ArrayList<>();
+                        if (!components[0].isEmpty()) {
+                            mixedValues.add(components[0]);
+                        }
+                        if (!components[1].isEmpty()) {
+                            mixedValues.add(
+                                    Boolean.parseBoolean(components[1])
+                                            || "1".equals(components[1]));
+                        }
+                        addParsedValues(mixedValues, components[2], Integer::parseInt);
+                        addParsedValues(mixedValues, components[3], Long::parseLong);
+                        addParsedValues(mixedValues, components[4], Float::parseFloat);
+                        propertyManager.setProperty(
+                                Object[].class, r.mPropertyId, r.mAreaId, mixedValues.toArray());
                     }
                     default -> {
                         Log.w(
@@ -190,6 +215,14 @@ public class PropertyManagerClient extends Service {
             return (int) Long.parseLong(s.substring(2), 16);
         }
         return Integer.parseInt(s);
+    }
+
+    private <T> void addParsedValues(List<Object> list, String input, Function<String, T> parser) {
+        if (!input.isEmpty()) {
+            for (String part : input.split("\\s+")) {
+                list.add(parser.apply(part));
+            }
+        }
     }
 
     @Override

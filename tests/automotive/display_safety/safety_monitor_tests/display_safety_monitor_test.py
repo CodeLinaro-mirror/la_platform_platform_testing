@@ -33,8 +33,8 @@ class DisplaySafetyMonitorTest(
 
   def setup_test(self):
     super().setup_test()
-    self.ad = self.android_devices[0]
-    self.ad.adb.shell('setprop log.tag.har-safety-monitor DEBUG')
+    self.ad = self.device1
+    self.ad.adb.execute_shell_command('setprop log.tag.har-safety-monitor DEBUG')
     self.reset_display_safety_ui_to_default_state()
     self._restart_safety_monitor()
 
@@ -43,25 +43,25 @@ class DisplaySafetyMonitorTest(
     logging.info('Restarting safety monitor...')
     # Assuming it's a service we can stop/start or kill.
     # Based on init.rc, it is a service named 'har_safety_monitor'.
-    self.ad.adb.shell('stop har_safety_monitor')
-    self.ad.adb.shell('start har_safety_monitor')
+    self.ad.adb.execute_shell_command('stop har_safety_monitor')
+    self.ad.adb.execute_shell_command('start har_safety_monitor')
     time.sleep(2) # Wait for it to start
 
     # Verify it is running
-    out = self.ad.adb.shell(f'pidof {self._SAFETY_MONITOR_BINARY}')
+    out = self.ad.adb.execute_shell_command(f'pidof {self._SAFETY_MONITOR_BINARY}')
     if not out:
         raise RuntimeError(f'{self._SAFETY_MONITOR_BINARY} is not running.')
 
   def _clear_logcat(self):
-    self.ad.adb.shell('logcat -c')
+    self.ad.adb.execute_shell_command('logcat -c')
 
   def _search_logcat(self, pattern: str) -> bool:
     """Searches for a pattern in logcat."""
     # -d dumps the log, -s filters by tag if needed, but grep is better for pattern
     # We look specifically for our tag to avoid noise
-    cmd = f'logcat -d -s {self._LOG_TAG} | grep "{pattern}"'
+    cmd = f"logcat -d -s {self._LOG_TAG} | grep '{pattern}'"
     try:
-        out = self.ad.adb.shell(cmd)
+        out = self.ad.adb.execute_shell_command(cmd)
         return bool(out and out.strip())
     except Exception:
         return False

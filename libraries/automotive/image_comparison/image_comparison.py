@@ -337,3 +337,104 @@ class CompareImagesUsingPIL(ImageComparator):
     )
     highlighted_diff_image.save(highlighted_diff_image_path)
 
+
+class CompareImagesUsingTemplateMatching(ImageComparator):
+  """
+    Compares images by verifying if a template (golden image) is present
+    within a larger target image (test image).
+  """
+
+  _DEFAULT_MATCH_THRESHOLD = 0.95
+
+  def __init__(
+      self,
+      golden_image_path: str,
+      test_image_path: str,
+      match_threshold: float = _DEFAULT_MATCH_THRESHOLD,
+      exclude_area: Optional[Tuple[int, int, int, int]] = None,
+      include_area: Optional[Tuple[int, int, int, int]] = None,
+  ):
+    super().__init__(golden_image_path, test_image_path, exclude_area, include_area)
+    self.match_threshold = match_threshold
+    self._load_and_process_images()
+
+  def _load_and_process_images(self):
+    """
+      Loads images, validates their dimensions, and prepares them for template matching.
+    """
+    try:
+      logging.info(
+          f'{_LOG_TAG}: Loading template image (golden): {self._golden_image_path}')
+      golden_image = cv2.imread(self._golden_image_path)
+      if golden_image is None:
+        raise ImageComparisonError(
+            f'Failed to load golden image at: {self._golden_image_path}'
+        )
+
+      logging.info(f'{_LOG_TAG}: Loading main image (test): {self._test_image_path}')
+      test_image = cv2.imread(self._test_image_path)
+      if test_image is None:
+        raise ImageComparisonError(
+            f'Failed to load test image at: {self._test_image_path}'
+        )
+
+      self._golden_image = cv2.cvtColor(golden_image, cv2.COLOR_BGR2RGB)
+      self._test_image = cv2.cvtColor(test_image, cv2.COLOR_BGR2RGB)
+
+      # In template matching, the golden (template) must be smaller than or equal to the test image
+      if (self._golden_image.shape[0] > self._test_image.shape[0] or
+          self._golden_image.shape[1] > self._test_image.shape[1]):
+        raise ImageComparisonError(
+            f'Template image (golden) dimensions {self._golden_image.shape} '
+            f'are larger than main image (test) dimensions {self._test_image.shape}'
+        )
+
+      self._is_test_image_solid = len(np.unique(self._test_image)) <= 1
+      self._match_loc = (0, 0)
+      self._match_val = 0.0
+
+    except Exception as e:
+      raise ImageComparisonError(
+          'Error processing images for template matching.') from e
+
+  def apply_exclusion_mask(self, mask: Image):
+    # Not supported for template matching
+    pass
+
+  def are_images_similar(self) -> bool:
+    if getattr(self, '_is_test_image_solid', False):
+      logging.info(
+          f'{_LOG_TAG}: Test image is a solid color. Failing comparison.'
+      )
+      return False
+
+    # Apply template matching using normalized cross-correlation
+    res = cv2.matchTemplate(self._test_image, self._golden_image, cv2.TM_CCOEFF_NORMED)
+    _, max_val, _, max_loc = cv2.minMaxLoc(res)
+
+    logging.info(
+        f'{_LOG_TAG}: Template matching max value: {max_val:.4f} at {max_loc} '
+        f'(Threshold: {self.match_threshold:.4f})'
+    )
+
+    self._match_loc = max_loc
+    self._match_val = max_val
+
+    return max_val >= self.match_threshold
+
+  def save_diff_image(self, diff_image_path: str) -> None:
+    logging.info(f'{_LOG_TAG}: Saving template match visualization to {diff_image_path}')
+    h, w, _ = self._golden_image.shape
+    test_image_copy = self._test_image.copy()
+
+    # Draw a bounding box around the matched area on the test image
+    top_left = self._match_loc
+    bottom_right = (top_left[0] + w, top_left[1] + h)
+
+    # Draw a red rectangle (R=255, G=0, B=0) with thickness 3
+    cv2.rectangle(test_image_copy, top_left, bottom_right, (255, 0, 0), 3)
+
+    # Convert to BGR for saving
+    diff_bgr = cv2.cvtColor(test_image_copy, cv2.COLOR_RGB2BGR)
+    cv2.imwrite(diff_image_path, diff_bgr)
+

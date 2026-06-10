@@ -16,6 +16,9 @@
 
 from datetime import timedelta
 from pathlib import Path
+from android.hardware.automotive.vehicle import VehiclePropertyStatus_pb2
+from android.hardware.automotive.vehicle import VehiclePropValue_pb2
+from google.protobuf import descriptor_pb2
 from sdv_telemetry_test_execution import expects, telemetry_base_test
 from sdv_telemetry_test_execution.telemetry_utils import shlex_join
 from sdv_test_fw.device import sdv_device
@@ -41,9 +44,16 @@ class SdvE2ETelemetryVehiclePropertyTest(
 
         self.sdv_device.adb().root_device()
 
-        self.metrics_config = self.parse_textproto_metrics_config(
+        metrics_config = self.parse_textproto_metrics_config(
             Path(self._METRICS_CONFIG_FILE_NAME)
         )
+        self.descriptor_protos = metrics_config.descriptor_protos
+
+        # Extend metrics config's descriptor protos with vehicle property protos
+        for pb2 in [VehiclePropertyStatus_pb2, VehiclePropValue_pb2]:
+            fd_proto = descriptor_pb2.FileDescriptorProto()
+            pb2.DESCRIPTOR.CopyToProto(fd_proto)
+            self.descriptor_protos.append(fd_proto)
 
     def teardown_test(self):
         # Force stop the property manager client
@@ -60,28 +70,51 @@ class SdvE2ETelemetryVehiclePropertyTest(
         # Run telemetry simulator
         self._run_simulation()
 
-        # Pull and read 4 reports for HVAC_FAN_SPEED
-        fan_speed_values = self._extract_collected_data(
-            report_name="HvacFanSpeedReport",
-            report_count=4,
-            field_name="hvac_fan_speed",
-        )
+        # Pull and parse 4 reports for HVAC_FAN_SPEED
+        fan_speed_reports = self._extract_reports("HvacFanSpeedReport", 4)
+
+        fan_speed_values = [
+            report.hvac_fan_speed[0] for report in fan_speed_reports
+        ]
         expects.expect_equal(
             fan_speed_values,
             [1, 3, 5, 7],
             "Unexpected report values for property HV_AC_FAN_SPEED",
         )
 
-        # Pull and read 4 reports for HVAC_AC_ON
-        ac_on_values = self._extract_collected_data(
-            report_name="HvacAcOnReport",
-            report_count=4,
-            field_name="hvac_ac_on",
-        )
+        # Pull and parse 4 reports for HVAC_AC_ON
+        ac_on_reports = self._extract_reports("HvacAcOnReport", 4)
+        ac_on_values = [report.hvac_ac_on[0] for report in ac_on_reports]
         expects.expect_equal(
             ac_on_values,
             [0, 1, 0, 1],
             "Unexpected report values for property HVAC_AC_ON",
+        )
+
+        # Pull and parse 2 reports for vendor MIXED_TYPE_PROPERTY
+        vendor_reports = self._extract_reports("VendorMixedReport", 2)
+        expects.expect_equal(
+            [
+                (
+                    vendor_reports[0].mixed_property.string_value,
+                    vendor_reports[0].mixed_property.int32_values,
+                    vendor_reports[0].mixed_property.float_values,
+                    vendor_reports[0].mixed_property_status,
+                ),
+                (
+                    vendor_reports[1].mixed_property.string_value,
+                    vendor_reports[1].mixed_property.int32_values,
+                    vendor_reports[1].mixed_property.float_values,
+                    vendor_reports[1].mixed_property_status,
+                ),
+            ],
+            [
+                # default value of this property - the report is generated before the update
+                ("MIXED property", [1, 2, 3], [4.5], 0),
+                # bool values are represented using 0th element of int32_values
+                ("new_string_value", [0, 8, 7], [3.125], 0),
+            ],
+            "Unexpected report values for property MIXED_TYPE_PROPERTY",
         )
 
     def _run_simulation(self):
@@ -105,9 +138,7 @@ class SdvE2ETelemetryVehiclePropertyTest(
         ])
         return f"{cd_command} && {simulator_command}"
 
-    def _extract_collected_data(
-        self, report_name: str, report_count: int, field_name: str
-    ):
+    def _extract_reports(self, report_name: str, report_count: int):
         result = []
         for report_number in range(1, report_count + 1):
             report_path = self.pull_report(
@@ -119,10 +150,9 @@ class SdvE2ETelemetryVehiclePropertyTest(
             )
             report = self.parse_binary_report(report_path)
             report_payload = self.decode_report_payload(
-                self.metrics_config.descriptor_protos, report
+                self.descriptor_protos, report
             )
-            field_value = getattr(report_payload, field_name)
-            result.append(field_value[0])
+            result.append(report_payload)
         return result
 
     def _start_property_manager_client(self):
