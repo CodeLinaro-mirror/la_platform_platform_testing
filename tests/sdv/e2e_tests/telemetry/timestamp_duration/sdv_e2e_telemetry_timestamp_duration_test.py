@@ -73,7 +73,7 @@ class SdvE2ETelemetryTimestampDurationTest(
         report = self.parse_binary_report(report_path)
         # Parse Payload
         report_payload = self.decode_report_payload(
-            self.metrics_config.descriptor_protos, report
+            self.descriptor_protos, report
         )
         # Evaluate payload
         expects.expect_equal(
@@ -105,7 +105,7 @@ class SdvE2ETelemetryTimestampDurationTest(
 
         self.sdv_device1.adb().root_device()
 
-        self.metrics_config = self.parse_textproto_metrics_config(
+        self.descriptor_protos = self.parse_descriptor_protos(
             Path(self.METRICS_CONFIG_FILE_NAME)
         )
 

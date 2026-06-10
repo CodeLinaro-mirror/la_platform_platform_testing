@@ -55,7 +55,7 @@ class SdvE2ETelemetryAfterEventCollectionTest(
 
         self.sdv_device.adb().root_device()
 
-        self.metrics_config = self.parse_textproto_metrics_config(
+        self.descriptor_protos = self.parse_descriptor_protos(
             Path(self._METRICS_CONFIG_FILE_NAME)
         )
 
@@ -217,7 +217,7 @@ class SdvE2ETelemetryAfterEventCollectionTest(
 
         # Decode Report
         report_payload = self.decode_report_payload(
-            self.metrics_config.descriptor_protos, report
+            self.descriptor_protos, report
         )
 
         asserts.assert_equal(

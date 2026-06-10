@@ -53,7 +53,7 @@ class SdvE2ETelemetryAnyMessageTest(
 
         self.sdv_device.adb().root_device()
 
-        self.metrics_config = self.parse_textproto_metrics_config(
+        self.descriptor_protos = self.parse_descriptor_protos(
             Path(self._METRICS_CONFIG_FILE_NAME)
         )
 
@@ -89,7 +89,7 @@ class SdvE2ETelemetryAnyMessageTest(
         any_descriptor_proto = descriptor_pb2.FileDescriptorProto()
         any_pb2.DESCRIPTOR.CopyToProto(any_descriptor_proto)
         descriptor_protos = [any_descriptor_proto] + list(
-            self.metrics_config.descriptor_protos
+            self.descriptor_protos
         )
 
         # Decode Report

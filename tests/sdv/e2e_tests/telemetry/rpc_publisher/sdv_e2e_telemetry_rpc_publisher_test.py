@@ -47,7 +47,7 @@ class SdvE2ETelemetryRpcPublisherTest(
 
         self.sdv_device.adb().root_device()
 
-        self.metrics_config = self.parse_textproto_metrics_config(
+        self.descriptor_protos = self.parse_descriptor_protos(
             Path(self._METRICS_CONFIG_FILE_NAME)
         )
 
@@ -78,7 +78,7 @@ class SdvE2ETelemetryRpcPublisherTest(
 
         # Decode report
         report_payload = self.decode_report_payload(
-            self.metrics_config.descriptor_protos, report
+            self.descriptor_protos, report
         )
 
         expects.expect_equal(

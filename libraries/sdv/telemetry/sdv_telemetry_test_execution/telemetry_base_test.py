@@ -18,7 +18,7 @@ import os
 from pathlib import Path
 import re
 import tempfile
-from typing import Callable, ContextManager, Iterator, List, Optional, TypeVar
+from typing import Any, Callable, ContextManager, Iterator, List, Optional, TypeVar
 
 from google.protobuf import text_format
 from google.protobuf.descriptor_pool import DescriptorPool
@@ -272,9 +272,13 @@ class SdvTelemetryBaseTestClass(sdv_base_test.SdvBaseTestClass):
             print(f'Error parsing protobuf: {e}')
             return None
 
-    def parse_textproto_metrics_config(self, file_path: Path) -> MetricsConfig:
+    def parse_metrics_config(self, file_path: Path) -> MetricsConfig:
         """Parses a textproto `MetricsConfig` from a file."""
         return text_format.Parse(file_path.read_text(), MetricsConfig())
+
+    def parse_descriptor_protos(self, file_path: Path) -> Any:
+        """Parses a textproto `MetricsConfig` and returns its descriptor protos."""
+        return self.parse_metrics_config(file_path).descriptor_protos
 
     def decode_report_payload(self, descriptor_protos, report):
         # Create a descriptor pool and add the file descriptors from the metrics config

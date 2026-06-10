@@ -482,12 +482,10 @@ class SdvE2ETelemetryTriggersTest(
         report = self.parse_binary_report(report_path)
 
         # Decode Report
-        metrics_config = self.parse_textproto_metrics_config(
+        descriptor_protos = self.parse_descriptor_protos(
             host_metrics_config_path
         )
-        report_payload = self.decode_report_payload(
-            metrics_config.descriptor_protos, report
-        )
+        report_payload = self.decode_report_payload(descriptor_protos, report)
         return report_payload
 
 

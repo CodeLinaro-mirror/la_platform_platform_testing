@@ -44,10 +44,9 @@ class SdvE2ETelemetryVehiclePropertyTest(
 
         self.sdv_device.adb().root_device()
 
-        metrics_config = self.parse_textproto_metrics_config(
+        self.descriptor_protos = self.parse_descriptor_protos(
             Path(self._METRICS_CONFIG_FILE_NAME)
         )
-        self.descriptor_protos = metrics_config.descriptor_protos
 
         # Extend metrics config's descriptor protos with vehicle property protos
         for pb2 in [VehiclePropertyStatus_pb2, VehiclePropValue_pb2]:

@@ -58,13 +58,11 @@ class SdvE2ETelemetryDTSubsamplingTest(
 
         self.sdv_device.adb().root_device()
 
-        self.metrics_config = self.parse_textproto_metrics_config(
+        self.descriptor_protos = self.parse_descriptor_protos(
             Path(self._METRICS_CONFIG_FILE_NAME)
         )
-        self.longer_interval_metrics_config = (
-            self.parse_textproto_metrics_config(
-                Path(self._LONGER_INTERVAL_METRICS_CONFIG_FILE_NAME)
-            )
+        self.longer_interval_descriptor_protos = self.parse_descriptor_protos(
+            Path(self._LONGER_INTERVAL_METRICS_CONFIG_FILE_NAME)
         )
 
     def teardown_class(self):
@@ -99,14 +97,14 @@ class SdvE2ETelemetryDTSubsamplingTest(
 
         expects.expect_equal(
             self._read_report(
-                self._METRICS_CONFIG_UUID, 1, self.metrics_config
+                self._METRICS_CONFIG_UUID, 1, self.descriptor_protos
             ),
             42,
             "Unexpected report",
         )
         expects.expect_equal(
             self._read_report(
-                self._METRICS_CONFIG_UUID, 2, self.metrics_config
+                self._METRICS_CONFIG_UUID, 2, self.descriptor_protos
             ),
             42,
             "Unexpected report",
@@ -114,7 +112,7 @@ class SdvE2ETelemetryDTSubsamplingTest(
         if report_count == 3:
             expects.expect_equal(
                 self._read_report(
-                    self._METRICS_CONFIG_UUID, 3, self.metrics_config
+                    self._METRICS_CONFIG_UUID, 3, self.descriptor_protos
                 ),
                 42,
                 "Unexpected report",
@@ -143,7 +141,7 @@ class SdvE2ETelemetryDTSubsamplingTest(
             self._read_report(
                 self._LONGER_INTERVAL_METRICS_CONFIG_UUID,
                 1,
-                self.longer_interval_metrics_config,
+                self.longer_interval_descriptor_protos,
             ),
             42,
             "Unexpected report",
@@ -154,7 +152,7 @@ class SdvE2ETelemetryDTSubsamplingTest(
                 self._read_report(
                     self._LONGER_INTERVAL_METRICS_CONFIG_UUID,
                     2,
-                    self.longer_interval_metrics_config,
+                    self.longer_interval_descriptor_protos,
                 ),
                 42,
                 "Unexpected report",
@@ -183,7 +181,7 @@ class SdvE2ETelemetryDTSubsamplingTest(
         ])
         return f"{cd_command} && {simulator_command}"
 
-    def _read_report(self, uuid, idx, metrics_config):
+    def _read_report(self, uuid, idx, descriptor_protos):
         report_path = self.pull_report(
             device=self.sdv_device,
             simulator_out_dir=self._SIMULATOR_OUT_DIR,
@@ -192,9 +190,7 @@ class SdvE2ETelemetryDTSubsamplingTest(
             report_number=idx,
         )
         report = self.parse_binary_report(report_path)
-        report_payload = self.decode_report_payload(
-            metrics_config.descriptor_protos, report
-        )
+        report_payload = self.decode_report_payload(descriptor_protos, report)
         return report_payload.tire_pressure_fl
 
 

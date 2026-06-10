@@ -70,7 +70,7 @@ class SdvE2ETelemetryDtFetchLastMessageTest(
         self.sdv_device2 = self.get_device('device2')
         self.sdv_device2.adb().root_device()
 
-        metrics_config_template = self.parse_textproto_metrics_config(
+        metrics_config_template = self.parse_metrics_config(
             Path('dt_fetch_last_message_metrics_config.textproto')
         )
 

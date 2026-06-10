@@ -64,13 +64,13 @@ class SdvE2ETelemetryDtPublisherTest(
         self.sdv_device = self.get_device("device1")
         self.sdv_device.adb().root_device()
 
-        self.sdv_metrics_config = self.parse_textproto_metrics_config(
+        self.sdv_descriptor_protos = self.parse_descriptor_protos(
             Path(self._SDV_METRICS_CONFIG_FILE_NAME)
         )
-        self.sdv_vsidl_metrics_config = self.parse_textproto_metrics_config(
+        self.sdv_vsidl_descriptor_protos = self.parse_descriptor_protos(
             Path(self._SDV_VSIDL_METRICS_CONFIG_FILE_NAME)
         )
-        self.someip_metrics_config = self.parse_textproto_metrics_config(
+        self.someip_descriptor_protos = self.parse_descriptor_protos(
             Path(self._SOMEIP_METRICS_CONFIG_FILE_NAME)
         )
 
@@ -100,7 +100,7 @@ class SdvE2ETelemetryDtPublisherTest(
 
         # Decode Report
         report_payload = self.decode_report_payload(
-            self.sdv_metrics_config.descriptor_protos, report
+            self.sdv_descriptor_protos, report
         )
 
         expects.expect_equal(
@@ -127,7 +127,7 @@ class SdvE2ETelemetryDtPublisherTest(
 
         # Decode Report
         report_payload = self.decode_report_payload(
-            self.sdv_vsidl_metrics_config.descriptor_protos, report
+            self.sdv_vsidl_descriptor_protos, report
         )
 
         expects.expect_greater_equal(
@@ -161,7 +161,7 @@ class SdvE2ETelemetryDtPublisherTest(
 
         # Decode Report
         report_payload = self.decode_report_payload(
-            self.someip_metrics_config.descriptor_protos, report
+            self.someip_descriptor_protos, report
         )
 
         expects.expect_greater_equal(

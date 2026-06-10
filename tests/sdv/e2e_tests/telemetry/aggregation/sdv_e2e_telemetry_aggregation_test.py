@@ -31,6 +31,7 @@ class SdvE2ETelemetryAggregationTest(
     METRICS_CONFIG_UUID = 'be6bf4a0-4cc1-46ca-91c0-da43db3f0c90'
 
     _METRICS_CONFIG_FILE_NAME = 'aggregations.textproto'
+    _REPORT_NAME = 'aggregation_report'
     _simulator_out_dir = Path('/data/local/tmp/out')
 
     _simulation_config_dir = Path('/data/local/tmp/')
@@ -74,7 +75,7 @@ class SdvE2ETelemetryAggregationTest(
         )
 
         self.sdv_device.adb().root_device()
-        self.metrics_config = self.parse_textproto_metrics_config(
+        self.descriptor_protos = self.parse_descriptor_protos(
             Path(self._METRICS_CONFIG_FILE_NAME)
         )
 
@@ -100,13 +101,11 @@ class SdvE2ETelemetryAggregationTest(
             device=self.sdv_device,
             simulator_out_dir=self._simulator_out_dir,
             config_uuid=self.METRICS_CONFIG_UUID,
-            report_name=self.metrics_config.metrics_report_configs[0].name,
+            report_name=self._REPORT_NAME,
             report_number=report_number,
         )
         report = self.parse_binary_report(report_path)
-        return self.decode_report_payload(
-            self.metrics_config.descriptor_protos, report
-        )
+        return self.decode_report_payload(self.descriptor_protos, report)
 
     def test_aggregations(self):
         self.sdv_device.adb().log().info('Starting Simulator')
