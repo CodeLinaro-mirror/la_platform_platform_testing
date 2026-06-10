@@ -32,8 +32,6 @@ import androidx.test.uiautomator.UiObject2;
 import androidx.test.uiautomator.UiScrollable;
 import androidx.test.uiautomator.UiSelector;
 
-import com.android.car.settings.Flags;
-
 import java.time.LocalDate;
 import java.time.Month;
 import java.time.format.TextStyle;
@@ -425,14 +423,9 @@ public class SettingsDateTimeHelperImpl extends AbstractStandardAppHelper
         UiObject2 autoTimeZoneMenu =
                 getMenu(
                         getUiElementFromConfig(
-                                Flags.updateDateAndTimePage()
-                                        ? AutomotiveConfigConstants
-                                                .DATE_TIME_SETTINGS_SET_TIME_AUTOMATICALLY
-                                        : AutomotiveConfigConstants
-                                                .DATE_TIME_SETTINGS_SET_TIME_ZONE_AUTOMATICALLY));
-        if (Flags.updateDateAndTimePage()
-                ? getAutoDateTimeSwitchWidget().isChecked()
-                : getAutoTimeZoneSwitchWidget().isChecked()) {
+                                AutomotiveConfigConstants
+                                        .DATE_TIME_SETTINGS_SET_TIME_AUTOMATICALLY));
+        if (getAutoDateTimeSwitchWidget().isChecked()) {
             getSpectatioUiUtil().clickAndWait(autoTimeZoneMenu);
         }
         UiObject2 selectTimeZoneMenu = getSelectTimeZoneMenu();
@@ -568,11 +561,7 @@ public class SettingsDateTimeHelperImpl extends AbstractStandardAppHelper
     private UiObject2 getAutoTimeZoneSwitchWidget() {
         return getSwitchWidget(
                 getUiElementFromConfig(
-                        Flags.updateDateAndTimePage()
-                                ? AutomotiveConfigConstants
-                                        .DATE_TIME_SETTINGS_SET_TIME_AUTOMATICALLY
-                                : AutomotiveConfigConstants
-                                        .DATE_TIME_SETTINGS_SET_TIME_ZONE_AUTOMATICALLY));
+                        AutomotiveConfigConstants.DATE_TIME_SETTINGS_SET_TIME_AUTOMATICALLY));
     }
 
     private UiObject2 getUseTwentyFourHourFormatSwitchWidget() {
