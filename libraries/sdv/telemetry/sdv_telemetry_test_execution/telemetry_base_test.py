@@ -13,6 +13,7 @@
 # limitations under the License.
 
 import contextlib
+from datetime import timedelta
 from functools import lru_cache
 import os
 from pathlib import Path
@@ -41,6 +42,8 @@ class SdvTelemetryBaseTestClass(sdv_base_test.SdvBaseTestClass):
 
     CORE_SIMULATOR_BINARY = 'sdv_telemetry_simulator'
     IVI_SIMULATOR_BINARY = 'sdv_ivi_telemetry_simulator'
+
+    DEFAULT_SIMULATION_DIR = Path('/data/local/tmp/')
 
     _class_resource_stack: Optional[contextlib.ExitStack] = None
     _test_resource_stack: Optional[contextlib.ExitStack] = None
@@ -88,17 +91,26 @@ class SdvTelemetryBaseTestClass(sdv_base_test.SdvBaseTestClass):
         return self._test_resource_stack.callback(callback)
 
     @contextlib.contextmanager
-    def create_temp_dir(self, device: sdv_device.SdvDevice) -> Iterator[Path]:
+    def create_temp_dir(
+        self, device: sdv_device.SdvDevice, parent: Optional[Path] = None
+    ) -> Iterator[Path]:
         """Creates a temporary directory.
 
         The directory is automatically deleted when it goes out of scope.
+
+        Args:
+          device: The device to create the directory on.
+          parent: Optional parent directory on the device.
 
         Returns:
           A context manager that creates a directory and returns its path.
         """
         temp_dir = None
         try:
-            temp_dir = Path(device.adb().execute_shell_command('mktemp -d'))
+            cmd = ['mktemp', '-d']
+            if parent:
+                cmd.extend(['-p', str(parent)])
+            temp_dir = Path(device.adb().execute_shell_command(shlex_join(cmd)))
             yield temp_dir
         finally:
             if temp_dir is not None:
@@ -165,6 +177,74 @@ class SdvTelemetryBaseTestClass(sdv_base_test.SdvBaseTestClass):
             return self.IVI_SIMULATOR_BINARY
         else:
             return self.CORE_SIMULATOR_BINARY
+
+    def run_simulation(
+        self,
+        *,
+        device: sdv_device.SdvDevice,
+        simulation_dir: Path = DEFAULT_SIMULATION_DIR,
+        simulation_time: timedelta,
+        metrics_config_file_names: Optional[List[str]] = None,
+        publisher_config_file_names: Optional[List[str]] = None,
+        simulation_actions_file_name: Optional[str] = None,
+        max_report_count: Optional[int] = None,
+        no_binary_reports: bool = False,
+    ) -> Path:
+        """Constructs and runs the simulation command.
+
+        Metrics configs, publisher configs and simulation actions provided
+        should be stored in the simulation_dir.
+        """
+
+        cd_cmd = shlex_join(['cd', str(simulation_dir)])
+        simulator_out_dir = self.enter_context(
+            self.create_temp_dir(device, parent=simulation_dir)
+        )
+
+        if metrics_config_file_names and publisher_config_file_names:
+            mode = 'full-simulation'
+        elif metrics_config_file_names:
+            mode = 'telemetry-client'
+        elif publisher_config_file_names:
+            mode = 'simulation-publishers'
+        else:
+            raise ValueError(
+                'Must provide at least one of metrics_config_file_names or'
+                ' publisher_config_file_names'
+            )
+
+        args = [
+            self.get_simulator_binary(device),
+            '--max-simulation-time',
+            f'seconds:{simulation_time.total_seconds()}',
+            mode,
+            '--output-directory',
+            str(simulator_out_dir),
+        ]
+
+        if metrics_config_file_names:
+            args.extend(['--metrics-configs'] + metrics_config_file_names)
+
+        if publisher_config_file_names:
+            args.extend(['--publisher-configs'] + publisher_config_file_names)
+
+        if simulation_actions_file_name:
+            args.extend(['--simulation-actions', simulation_actions_file_name])
+
+        if max_report_count is not None:
+            args.extend(['--max-report-count', str(max_report_count)])
+
+        if no_binary_reports:
+            args.append('--no-binary-reports')
+
+        cmd = shlex_join(args)
+        full_cmd = f'{cd_cmd} && {cmd}'
+
+        device.adb().log().info(f'Starting Simulator in {mode} mode')
+        device.adb().execute_shell_command(full_cmd)
+        device.adb().log().info('Simulation finished')
+
+        return simulator_out_dir
 
     @lru_cache(maxsize=None)
     def is_ivi(self, device: sdv_device.SdvDevice):

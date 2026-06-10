@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 # Copyright (C) 2026 The Android Open Source Project
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
@@ -32,25 +34,6 @@ class SdvSampleTelemetryClientTest(
     METRICS_CONFIG_REPORT_NAME = 'report_with_constant'
     SIMULATION_SUMMARY_FILE_NAME = f'{METRICS_CONFIG_UUID}_all_reports_for_{METRICS_CONFIG_REPORT_NAME.lower()}.txt'
 
-    def _get_simulator_command(
-        self,
-        device: sdv_device.SdvDevice,
-        simulator_out_dir: Path,
-    ) -> str:
-        return shlex_join([
-            self.get_simulator_binary(device),
-            '--max-simulation-time',
-            'seconds:20',
-            'telemetry-client',
-            '--metrics-configs',
-            '/data/local/tmp/config.textproto',
-            '--no-binary-reports',
-            '--max-report-count',
-            '1',
-            '--output-directory',
-            str(simulator_out_dir),
-        ])
-
     def setup_class(self):
         super().setup_class()
 
@@ -58,37 +41,36 @@ class SdvSampleTelemetryClientTest(
         self.sdv_device.adb().root_device()
 
     def test_run_telemetry_rust_client(self):
-        with self.create_temp_dir(self.sdv_device) as simulator_out_dir:
-            self.sdv_device.adb().log().info('Starting Simulator Client')
-            self.sdv_device.adb().execute_shell_command(
-                self._get_simulator_command(self.sdv_device, simulator_out_dir)
+        simulator_out_dir = self.run_simulation(
+            device=self.sdv_device,
+            simulation_time=timedelta(seconds=20),
+            metrics_config_file_names=['config.textproto'],
+            max_report_count=1,
+            no_binary_reports=True,
+        )
+
+        actual_result = self.sdv_device.adb().grep_from_logcat(
+            self.TELEMETRY_SERVICE_LOG_TAG
+        )
+        expected_telemetry_service_results = [
+            'sdv_telemetry: getMetricsReport:',
+            'sdv_telemetry::metrics_config_manager: remove_all_metrics_configs',
+            'sdv_telemetry: unregisterApiStatusListener',
+            'sdv_telemetry: unregisterMiscStatusListener',
+            'sdv_telemetry: unregisterReportReadyListener',
+        ]
+
+        for service_result in expected_telemetry_service_results:
+            expects.expect_in(
+                service_result,
+                actual_result,
+                f'Actual result "{actual_result}" does not contain expected'
+                f' result "{service_result}".',
             )
 
-            actual_result = self.sdv_device.adb().grep_from_logcat(
-                self.TELEMETRY_SERVICE_LOG_TAG
-            )
-            expected_telemetry_service_results = [
-                'sdv_telemetry: getMetricsReport:',
-                (
-                    'sdv_telemetry::metrics_config_manager:'
-                    ' remove_all_metrics_configs'
-                ),
-                'sdv_telemetry: unregisterApiStatusListener',
-                'sdv_telemetry: unregisterMiscStatusListener',
-                'sdv_telemetry: unregisterReportReadyListener',
-            ]
-
-            for service_result in expected_telemetry_service_results:
-                expects.expect_in(
-                    service_result,
-                    actual_result,
-                    f'Actual result "{actual_result}" does not contain expected'
-                    f' result "{service_result}".',
-                )
-
-            actual_result = self.sdv_device.adb().read_file(
-                simulator_out_dir / self.SIMULATION_SUMMARY_FILE_NAME
-            )
+        actual_result = self.sdv_device.adb().read_file(
+            simulator_out_dir / self.SIMULATION_SUMMARY_FILE_NAME
+        )
 
         expected_result_regex = (
             r'Metrics config "config[.]textproto", UUID:'

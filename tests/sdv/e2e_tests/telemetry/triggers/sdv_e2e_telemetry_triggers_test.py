@@ -37,7 +37,6 @@ class ActOnStartTriggerParams:
     HOST_METRICS_CONFIG_PATH = (
         Path("act_on_start_trigger") / METRICS_CONFIG_FILE_NAME
     )
-    METRICS_PUBLISHER_PATHS = []
 
 
 # Aggregation, reporting and finishing the Metrics Config are happening under
@@ -50,7 +49,7 @@ class AggregateReportFinishParams:
     HOST_METRICS_CONFIG_PATH = (
         Path("aggregate_report_finish") / METRICS_CONFIG_FILE_NAME
     )
-    METRICS_PUBLISHER_PATHS = [Path("acceleration_publisher.textproto")]
+    METRICS_PUBLISHER_FILE_NAMES = ["acceleration_publisher.textproto"]
 
 
 # A scenario to calculate the distance traveled during the journey.
@@ -62,9 +61,9 @@ class DistanceTraveledParams:
     HOST_METRICS_CONFIG_PATH = (
         Path("distance_traveled") / METRICS_CONFIG_FILE_NAME
     )
-    METRICS_PUBLISHER_PATHS = [
-        Path("distance_publisher.textproto"),
-        Path("event_publisher.textproto"),
+    METRICS_PUBLISHER_FILE_NAMES = [
+        "distance_publisher.textproto",
+        "event_publisher.textproto",
     ]
 
 
@@ -74,8 +73,8 @@ class JourneyStatusFirstOffParams:
     METRICS_REPORT_NAME = "report"
     METRICS_CONFIG_FILE_NAME = "journey_status.textproto"
     HOST_METRICS_CONFIG_PATH = Path("journey_status") / METRICS_CONFIG_FILE_NAME
-    METRICS_PUBLISHER_PATHS = [
-        Path("journey_source_publisher_first_off.textproto")
+    METRICS_PUBLISHER_FILE_NAMES = [
+        "journey_source_publisher_first_off.textproto"
     ]
     SIM_ACTIONS_FILE_NAME = "journey_config_sim_actions.textproto"
 
@@ -86,8 +85,8 @@ class JourneyStatusFirstOnParams:
     METRICS_REPORT_NAME = "report"
     METRICS_CONFIG_FILE_NAME = "journey_status.textproto"
     HOST_METRICS_CONFIG_PATH = Path("journey_status") / METRICS_CONFIG_FILE_NAME
-    METRICS_PUBLISHER_PATHS = [
-        Path("journey_source_publisher_first_on.textproto"),
+    METRICS_PUBLISHER_FILE_NAMES = [
+        "journey_source_publisher_first_on.textproto",
     ]
     SIM_ACTIONS_FILE_NAME = "journey_config_sim_actions.textproto"
 
@@ -102,7 +101,7 @@ class LifecycleTriggersParams:
     HOST_METRICS_CONFIG_PATH = (
         Path("lifecycle_triggers") / METRICS_CONFIG_FILE_NAME
     )
-    METRICS_PUBLISHER_PATHS = [Path("lifecycle_publisher.textproto")]
+    METRICS_PUBLISHER_FILE_NAMES = ["lifecycle_publisher.textproto"]
 
 
 # Validate that the data collection is performed only in-between Start and Stop
@@ -117,7 +116,7 @@ class LifecycleTriggersRetainingAggregatorsParams:
     HOST_METRICS_CONFIG_PATH = (
         Path("lifecycle_triggers") / METRICS_CONFIG_FILE_NAME
     )
-    METRICS_PUBLISHER_PATHS = [Path("lifecycle_publisher.textproto")]
+    METRICS_PUBLISHER_FILE_NAMES = ["lifecycle_publisher.textproto"]
 
 
 # Tests that Periodic Triggers are not ticking until the Start Trigger has
@@ -130,60 +129,11 @@ class PeriodicTriggerParams:
     HOST_METRICS_CONFIG_PATH = (
         Path("periodic_trigger") / METRICS_CONFIG_FILE_NAME
     )
-    METRICS_PUBLISHER_PATHS = []
 
 
 class SdvE2ETelemetryTriggersTest(
     telemetry_base_test.SdvTelemetryBaseTestClass
 ):
-    _SIMULATION_CONFIG_DIR = Path("/data/local/tmp")
-    _SIMULATOR_OUT_DIR = _SIMULATION_CONFIG_DIR / "out"
-
-    def _get_simulator_command(
-        self,
-        device: sdv_device.SdvDevice,
-        simulation_time: timedelta,
-        metrics_config_file_name: str,
-        publisher_config_paths: List[Path],
-        sim_actions_file_name: Optional[str],
-    ) -> str:
-        # TODO: b/461465688: Prettify this by moving the command creation to the
-        # Telemetry Framework
-
-        command = [
-            self.get_simulator_binary(device),
-            "--max-simulation-time",
-            f"seconds:{simulation_time.total_seconds()}",
-        ]
-
-        if publisher_config_paths:
-            command.append("full-simulation")
-            command.extend([
-                "--publisher-configs",
-                *[
-                    str(self._SIMULATION_CONFIG_DIR / p)
-                    for p in publisher_config_paths
-                ],
-            ])
-        else:
-            command.append("telemetry-client")
-
-        command.extend([
-            "--metrics-configs",
-            str(self._SIMULATION_CONFIG_DIR / metrics_config_file_name),
-            "--output-directory",
-            str(self._SIMULATOR_OUT_DIR),
-        ])
-
-        if sim_actions_file_name:
-            command.extend([
-                "--simulation-actions",
-                str(self._SIMULATION_CONFIG_DIR / sim_actions_file_name),
-            ])
-
-        cd_command = shlex_join(["cd", str(self._SIMULATION_CONFIG_DIR)])
-        simulator_command = shlex_join(command)
-        return f"{cd_command} && {simulator_command}"
 
     def setup_class(self):
         super().setup_class()
@@ -214,13 +164,19 @@ class SdvE2ETelemetryTriggersTest(
     # aggregation, evaluate the underlying condition and generate the report
     # correspondingly.
     def test_act_on_start_trigger(self):
-        self._run_simulation(ActOnStartTriggerParams)
+        simulator_out_dir = self.run_simulation(
+            device=self.sdv_device,
+            simulation_time=ActOnStartTriggerParams.SIMULATION_TIME,
+            metrics_config_file_names=[
+                ActOnStartTriggerParams.METRICS_CONFIG_FILE_NAME
+            ],
+        )
 
         for report_name in ActOnStartTriggerParams.METRICS_REPORT_NAMES:
             report_count = len(
                 self.find_report_paths(
                     device=self.sdv_device,
-                    simulator_out_dir=self._SIMULATOR_OUT_DIR,
+                    simulator_out_dir=simulator_out_dir,
                     config_uuid=ActOnStartTriggerParams.METRICS_CONFIG_UUID,
                     report_name=report_name,
                 )
@@ -245,7 +201,14 @@ class SdvE2ETelemetryTriggersTest(
     # passes, append the current acceleration to this list, report it, and
     # finish the computations".
     def test_perform_aggregation_reporting_on_finish_trigger_firing(self):
-        self._run_simulation(AggregateReportFinishParams)
+        self.simulator_out_dir = self.run_simulation(
+            device=self.sdv_device,
+            simulation_time=AggregateReportFinishParams.SIMULATION_TIME,
+            metrics_config_file_names=[
+                AggregateReportFinishParams.METRICS_CONFIG_FILE_NAME
+            ],
+            publisher_config_file_names=AggregateReportFinishParams.METRICS_PUBLISHER_FILE_NAMES,
+        )
 
         report_payload = self._read_report(
             config_uuid=AggregateReportFinishParams.METRICS_CONFIG_UUID,
@@ -282,13 +245,20 @@ class SdvE2ETelemetryTriggersTest(
     #    L------ message "0" is publisher at 50ms.
     #
     def test_lifecycle_triggers(self):
-        self._run_simulation(LifecycleTriggersParams)
+        self.simulator_out_dir = self.run_simulation(
+            device=self.sdv_device,
+            simulation_time=LifecycleTriggersParams.SIMULATION_TIME,
+            metrics_config_file_names=[
+                LifecycleTriggersParams.METRICS_CONFIG_FILE_NAME
+            ],
+            publisher_config_file_names=LifecycleTriggersParams.METRICS_PUBLISHER_FILE_NAMES,
+        )
 
         # Validate that exactly 2 Metrics Report were generated
         report_count = len(
             self.find_report_paths(
                 device=self.sdv_device,
-                simulator_out_dir=self._SIMULATOR_OUT_DIR,
+                simulator_out_dir=self.simulator_out_dir,
                 config_uuid=LifecycleTriggersParams.METRICS_CONFIG_UUID,
                 report_name=LifecycleTriggersParams.METRICS_REPORT_NAME,
             )
@@ -326,13 +296,20 @@ class SdvE2ETelemetryTriggersTest(
     # Similar to `test_lifecycle_triggers` but sets the `retain_aggregations_on_end` flag in MetricsConfig
     # to avoid resetting the vector aggregation on stop_trigger.
     def test_lifecycle_retaining_aggregators_triggers(self):
-        self._run_simulation(LifecycleTriggersRetainingAggregatorsParams)
+        self.simulator_out_dir = self.run_simulation(
+            device=self.sdv_device,
+            simulation_time=LifecycleTriggersRetainingAggregatorsParams.SIMULATION_TIME,
+            metrics_config_file_names=[
+                LifecycleTriggersRetainingAggregatorsParams.METRICS_CONFIG_FILE_NAME
+            ],
+            publisher_config_file_names=LifecycleTriggersRetainingAggregatorsParams.METRICS_PUBLISHER_FILE_NAMES,
+        )
 
         # Validate that exactly 2 Metrics Report were generated
         report_count = len(
             self.find_report_paths(
                 device=self.sdv_device,
-                simulator_out_dir=self._SIMULATOR_OUT_DIR,
+                simulator_out_dir=self.simulator_out_dir,
                 config_uuid=LifecycleTriggersRetainingAggregatorsParams.METRICS_CONFIG_UUID,
                 report_name=LifecycleTriggersRetainingAggregatorsParams.METRICS_REPORT_NAME,
             )
@@ -377,13 +354,19 @@ class SdvE2ETelemetryTriggersTest(
     # duration is 2 seconds, this trigger should only fire twice (at timestamps
     # 1000ms and 1600ms) producing 2 Metrics Reports.
     def test_periodic_triggers_activation_time(self):
-        self._run_simulation(PeriodicTriggerParams)
+        simulator_out_dir = self.run_simulation(
+            device=self.sdv_device,
+            simulation_time=PeriodicTriggerParams.SIMULATION_TIME,
+            metrics_config_file_names=[
+                PeriodicTriggerParams.METRICS_CONFIG_FILE_NAME
+            ],
+        )
 
         # Validate that the Periodic Trigger has fired exactly twice.
         report_count = len(
             self.find_report_paths(
                 device=self.sdv_device,
-                simulator_out_dir=self._SIMULATOR_OUT_DIR,
+                simulator_out_dir=simulator_out_dir,
                 config_uuid=PeriodicTriggerParams.METRICS_CONFIG_UUID,
                 report_name=PeriodicTriggerParams.METRICS_REPORT_NAME,
             )
@@ -400,7 +383,14 @@ class SdvE2ETelemetryTriggersTest(
     # Aggregation Publisher subscribed to Start Trigger should be able to
     # perform the aggregation when the trigger fires.
     def test_distance_traveled(self):
-        self._run_simulation(DistanceTraveledParams)
+        self.simulator_out_dir = self.run_simulation(
+            device=self.sdv_device,
+            simulation_time=DistanceTraveledParams.SIMULATION_TIME,
+            metrics_config_file_names=[
+                DistanceTraveledParams.METRICS_CONFIG_FILE_NAME
+            ],
+            publisher_config_file_names=DistanceTraveledParams.METRICS_PUBLISHER_FILE_NAMES,
+        )
 
         report_payload = self._read_report(
             config_uuid=DistanceTraveledParams.METRICS_CONFIG_UUID,
@@ -429,12 +419,18 @@ class SdvE2ETelemetryTriggersTest(
                 "Running test_journey_status with parameters:"
                 f" {params.__name__}"
             )
-            self._run_simulation(params)
+            simulator_out_dir = self.run_simulation(
+                device=self.sdv_device,
+                simulation_time=params.SIMULATION_TIME,
+                metrics_config_file_names=[params.METRICS_CONFIG_FILE_NAME],
+                publisher_config_file_names=params.METRICS_PUBLISHER_FILE_NAMES,
+                simulation_actions_file_name=params.SIM_ACTIONS_FILE_NAME,
+            )
 
             report_count = len(
                 self.find_report_paths(
                     device=self.sdv_device,
-                    simulator_out_dir=self._SIMULATOR_OUT_DIR,
+                    simulator_out_dir=simulator_out_dir,
                     config_uuid=params.METRICS_CONFIG_UUID,
                     report_name=params.METRICS_REPORT_NAME,
                 )
@@ -445,24 +441,6 @@ class SdvE2ETelemetryTriggersTest(
                 "Expected 6 metrics reports: there are 3 intervals of data"
                 " collection, with reports produced on its start and end",
             )
-            # Clear output directory as the metrics config is shared between both tests
-            self.sdv_device.adb().execute_shell_command(
-                f"rm -rf {self._SIMULATOR_OUT_DIR}"
-            )
-
-    def _run_simulation(self, params):
-        self.sdv_device.adb().log().info("Starting Simulator")
-
-        self.sdv_device.adb().execute_shell_command(
-            self._get_simulator_command(
-                self.sdv_device,
-                params.SIMULATION_TIME,
-                params.METRICS_CONFIG_FILE_NAME,
-                params.METRICS_PUBLISHER_PATHS,
-                getattr(params, "SIM_ACTIONS_FILE_NAME", None),
-            )
-        )
-        self.sdv_device.adb().log().info("Simulation finished")
 
     def _read_report(
         self,
@@ -474,7 +452,7 @@ class SdvE2ETelemetryTriggersTest(
         # Load Report
         report_path = self.pull_report(
             device=self.sdv_device,
-            simulator_out_dir=self._SIMULATOR_OUT_DIR,
+            simulator_out_dir=self.simulator_out_dir,
             config_uuid=config_uuid,
             report_name=report_name,
             report_number=report_number,

@@ -58,32 +58,6 @@ class SdvE2ETelemetryKpiScenarioTest(
     _simulation_publisher_names: List[str]
     _simulation_actions_file_name: str
 
-    def _get_simulator_command(
-        self,
-        device: sdv_device.SdvDevice,
-        simulation_config_dir: Path,
-        simulator_out_dir: Path,
-        metrics_config_file_names: List[str],
-        simulation_publisher_file_names: List[str],
-        simulation_actions_file_name: str,
-    ) -> str:
-        cd_command = shlex_join(['cd', str(simulation_config_dir)])
-        simulator_command = shlex_join([
-            self.get_simulator_binary(device),
-            '--max-simulation-time',
-            f'seconds:{self.SIMULATION_TIME.total_seconds()}',
-            'full-simulation',
-            '--metrics-configs',
-            *metrics_config_file_names,
-            '--publisher-configs',
-            *simulation_publisher_file_names,
-            '--simulation-actions',
-            str(simulation_actions_file_name),
-            '--output-directory',
-            str(simulator_out_dir),
-        ])
-        return f'{cd_command} && {simulator_command}'
-
     def setup_class(self):
         super().setup_class()
         self.sdv_device = self.get_device('device1')
@@ -156,27 +130,22 @@ class SdvE2ETelemetryKpiScenarioTest(
         super().teardown_class()
 
     def test_run_telemetry_kpi_scenario(self):
-        with self.create_temp_dir(self.sdv_device) as simulator_out_dir:
-            self.sdv_device.adb().log().info('Starting Simulator')
-            self.perfetto_collector.start_trace()
-            self.sdv_device.adb().execute_shell_command(
-                self._get_simulator_command(
-                    self.sdv_device,
-                    self._simulation_config_dir,
-                    simulator_out_dir,
-                    self._metrics_config_names,
-                    self._simulation_publisher_names,
-                    self._simulation_actions_file_name,
-                )
-            )
-            self.sdv_device.adb().log().info('Simulation finished')
+        self.perfetto_collector.start_trace()
+        simulator_out_dir = self.run_simulation(
+            device=self.sdv_device,
+            simulation_dir=self._simulation_config_dir,
+            simulation_time=self.SIMULATION_TIME,
+            metrics_config_file_names=self._metrics_config_names,
+            publisher_config_file_names=self._simulation_publisher_names,
+            simulation_actions_file_name=self._simulation_actions_file_name,
+        )
 
-            report_count = len(
-                self.find_report_paths(self.sdv_device, simulator_out_dir)
-            )
-            self.sdv_device.adb().log().info(
-                f'Simulation produced {report_count} reports'
-            )
+        report_count = len(
+            self.find_report_paths(self.sdv_device, simulator_out_dir)
+        )
+        self.sdv_device.adb().log().info(
+            f'Simulation produced {report_count} reports'
+        )
 
         # Since there is some randomness involved, we treat a report count
         # within 10% of the expected value as passing.

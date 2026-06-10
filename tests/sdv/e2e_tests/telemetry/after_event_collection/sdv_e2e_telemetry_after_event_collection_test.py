@@ -28,18 +28,15 @@ class SdvE2ETelemetryAfterEventCollectionTest(
     telemetry_base_test.SdvTelemetryBaseTestClass
 ):
     _SIMULATION_TIME = timedelta(seconds=20)
-    _SIMULATION_CONFIG_DIR = Path("/data/local/tmp/")
-
     _METRICS_CONFIG_UUID = "1c1a37e5-f03b-4e6d-bef0-3b91db4d46f8"
     _METRICS_CONFIG_FILE_NAME = "after_event_collection_config.textproto"
-    _METRICS_CONFIG_PATH = _SIMULATION_CONFIG_DIR / _METRICS_CONFIG_FILE_NAME
 
-    _SPEED_PUBLISHER_PATH = Path("/data/local/tmp/speed.textproto")
-    _NON_OVERLAPPING_EVENT_PUBLISHER_PATH = Path(
-        "/data/local/tmp/non_overlapping_event_publisher.textproto"
+    _SPEED_PUBLISHER_FILE_NAME = "speed.textproto"
+    _NON_OVERLAPPING_EVENT_PUBLISHER_FILE_NAME = (
+        "non_overlapping_event_publisher.textproto"
     )
-    _OVERLAPPING_EVENT_PUBLISHER_PATH = Path(
-        "/data/local/tmp/overlapping_event_publisher.textproto"
+    _OVERLAPPING_EVENT_PUBLISHER_FILE_NAME = (
+        "overlapping_event_publisher.textproto"
     )
 
     def setup_class(self):
@@ -66,19 +63,20 @@ class SdvE2ETelemetryAfterEventCollectionTest(
         )
         super().teardown_class()
 
-    def setup_test(self):
-        super().setup_test()
-
-        self._simulator_out_dir = self.enter_context(
-            self.create_temp_dir(self.sdv_device)
-        )
-
     def teardown_test(self):
         # Custom teardown here
         super().teardown_test()
 
     def test_non_overlapping_events_data_collection(self):
-        self._run_simulation(self._NON_OVERLAPPING_EVENT_PUBLISHER_PATH)
+        self.simulator_out_dir = self.run_simulation(
+            device=self.sdv_device,
+            simulation_time=self._SIMULATION_TIME,
+            metrics_config_file_names=[self._METRICS_CONFIG_FILE_NAME],
+            publisher_config_file_names=[
+                self._SPEED_PUBLISHER_FILE_NAME,
+                self._NON_OVERLAPPING_EVENT_PUBLISHER_FILE_NAME,
+            ],
+        )
 
         # Since events do not overlap (i.e. event publication timestamps differ
         # by more than data collection duration of 5s), both event series
@@ -117,7 +115,15 @@ class SdvE2ETelemetryAfterEventCollectionTest(
         )
 
     def test_overlapping_events_data_collection(self):
-        self._run_simulation(self._OVERLAPPING_EVENT_PUBLISHER_PATH)
+        self.simulator_out_dir = self.run_simulation(
+            device=self.sdv_device,
+            simulation_time=self._SIMULATION_TIME,
+            metrics_config_file_names=[self._METRICS_CONFIG_FILE_NAME],
+            publisher_config_file_names=[
+                self._SPEED_PUBLISHER_FILE_NAME,
+                self._OVERLAPPING_EVENT_PUBLISHER_FILE_NAME,
+            ],
+        )
 
         # As opposed to `after_series_*_event` collection which is only possible
         # for the first and the last event of the series, `before_event`
@@ -174,41 +180,13 @@ class SdvE2ETelemetryAfterEventCollectionTest(
             expected_data=[16, 17, 17, 18, 18],
         )
 
-    def _run_simulation(self, event_publisher_path):
-        self.sdv_device.adb().log().info("Starting Simulator")
-        self.sdv_device.adb().execute_shell_command(
-            self._get_simulator_command(self.sdv_device, event_publisher_path)
-        )
-        self.sdv_device.adb().log().info("Simulation finished")
-
-    def _get_simulator_command(
-        self,
-        device: sdv_device.SdvDevice,
-        event_publisher_path: Path,
-    ) -> str:
-        cd_command = shlex_join(["cd", str(self._SIMULATION_CONFIG_DIR)])
-        simulator_command = shlex_join([
-            self.get_simulator_binary(device),
-            "--max-simulation-time",
-            f"seconds:{self._SIMULATION_TIME.total_seconds()}",
-            "full-simulation",
-            "--metrics-configs",
-            str(self._METRICS_CONFIG_PATH),
-            "--publisher-configs",
-            str(self._SPEED_PUBLISHER_PATH),
-            str(event_publisher_path),
-            "--output-directory",
-            str(self._simulator_out_dir),
-        ])
-        return f"{cd_command} && {simulator_command}"
-
     def _validate_data_collection(
         self, collection_type, report_number, expected_data
     ):
         # Load Report
         report_path = self.pull_report(
             device=self.sdv_device,
-            simulator_out_dir=self._simulator_out_dir,
+            simulator_out_dir=self.simulator_out_dir,
             config_uuid=self._METRICS_CONFIG_UUID,
             report_name=f"{collection_type}_collected_data",
             report_number=report_number,

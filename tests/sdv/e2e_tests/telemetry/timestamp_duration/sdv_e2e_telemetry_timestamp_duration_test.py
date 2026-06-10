@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 # Copyright (C) 2026 The Android Open Source Project
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
@@ -31,43 +33,23 @@ class SdvE2ETelemetryTimestampDurationTest(
     METRICS_CONFIG_REPORT_NAME = 'time_report'
 
     METRICS_CONFIG_FILE_NAME = 'timestamp_duration.textproto'
-    METRICS_CONFIG_PATH = Path('/data/local/tmp') / METRICS_CONFIG_FILE_NAME
-
-    def setup_test(self):
-        super().setup_test()
-
-    def get_simulator_command(
-        self, device: sdv_device.SdvDevice, simulator_out_dir: Path
-    ) -> str:
-        return shlex_join([
-            self.get_simulator_binary(device),
-            '--max-simulation-time',
-            'seconds:60',
-            'telemetry-client',
-            '--max-report-count',
-            '1',
-            '--metrics-configs',
-            str(self.METRICS_CONFIG_PATH),
-            '--output-directory',
-            str(simulator_out_dir),
-        ])
 
     def test_timestamp_and_duration(self):
-        with self.create_temp_dir(self.sdv_device1) as simulator_out_dir:
-            self.sdv_device1.adb().log().info('Starting Simulator')
-            self.sdv_device1.adb().execute_shell_command(
-                self.get_simulator_command(self.sdv_device1, simulator_out_dir)
-            )
-            self.sdv_device1.adb().log().info('Simulation finished')
+        simulator_out_dir = self.run_simulation(
+            device=self.sdv_device1,
+            simulation_time=timedelta(seconds=60),
+            metrics_config_file_names=[self.METRICS_CONFIG_FILE_NAME],
+            max_report_count=1,
+        )
 
-            # Load Report
-            report_path = self.pull_report(
-                device=self.sdv_device1,
-                simulator_out_dir=simulator_out_dir,
-                config_uuid=self.METRICS_CONFIG_UUID,
-                report_name=self.METRICS_CONFIG_REPORT_NAME,
-                report_number=1,
-            )
+        # Load Report
+        report_path = self.pull_report(
+            device=self.sdv_device1,
+            simulator_out_dir=simulator_out_dir,
+            config_uuid=self.METRICS_CONFIG_UUID,
+            report_name=self.METRICS_CONFIG_REPORT_NAME,
+            report_number=1,
+        )
 
         # Parse Binary Report
         report = self.parse_binary_report(report_path)

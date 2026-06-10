@@ -14,6 +14,7 @@
 
 """SDV E2E Telemetry Data Tunnel Fetch Last Message Test"""
 
+from datetime import timedelta
 from pathlib import Path
 import pprint
 from random import randint
@@ -45,21 +46,6 @@ class SdvE2ETelemetryDtFetchLastMessageTest(
 
     _METRICS_CONFIG_REPORT_NAME_FLM_TRUE = 'report_flm_true'
     _METRICS_CONFIG_REPORT_NAME_FLM_FALSE = 'report_flm_false'
-
-    def get_simulator_command(
-        self, device: sdv_device.SdvDevice, simulator_out_dir: Path
-    ) -> str:
-        return shlex_join([
-            self.get_simulator_binary(device),
-            '--max-simulation-time',
-            'seconds:10',
-            'telemetry-client',
-            '--metrics-configs',
-            str(self.metrics_config1_path),
-            str(self.metrics_config2_path),
-            '--output-directory',
-            str(simulator_out_dir),
-        ])
 
     def setup_class(self):
         super().setup_class()
@@ -107,19 +93,23 @@ class SdvE2ETelemetryDtFetchLastMessageTest(
                 self.metrics_config2.SerializeToString()
             )
 
-            device_temp_dir = self.enter_context(
+            self.device_temp_dir = self.enter_context(
                 self.create_temp_dir(self.sdv_device1)
             )
-            self.metrics_config1_path = device_temp_dir / 'metrics_config1.pb'
-            self.metrics_config2_path = device_temp_dir / 'metrics_config2.pb'
+            metrics_config1_device_path = (
+                self.device_temp_dir / 'metrics_config1.pb'
+            )
+            metrics_config2_device_path = (
+                self.device_temp_dir / 'metrics_config2.pb'
+            )
 
             self.sdv_device1.adb().push([
                 str(metrics_config1_host_path),
-                str(self.metrics_config1_path),
+                str(metrics_config1_device_path),
             ])
             self.sdv_device1.adb().push([
                 str(metrics_config2_host_path),
-                str(self.metrics_config2_path),
+                str(metrics_config2_device_path),
             ])
 
     def test_fetch_last_message_same_vm(self):
@@ -243,39 +233,42 @@ class SdvE2ETelemetryDtFetchLastMessageTest(
         List[Report],
         List[Report],
     ]:
-        with self.create_temp_dir(sdv_device) as simulator_out_dir:
-            sdv_device.adb().log().info('Starting Simulator')
-            sdv_device.adb().execute_shell_command(
-                self.get_simulator_command(sdv_device, simulator_out_dir)
-            )
-            sdv_device.adb().log().info('Simulation finished')
+        simulator_out_dir = self.run_simulation(
+            device=sdv_device,
+            simulation_dir=self.device_temp_dir,
+            simulation_time=timedelta(seconds=10),
+            metrics_config_file_names=[
+                'metrics_config1.pb',
+                'metrics_config2.pb',
+            ],
+        )
 
-            return (
-                self.get_reports(
-                    sdv_device,
-                    simulator_out_dir,
-                    self.metrics_config1,
-                    self._METRICS_CONFIG_REPORT_NAME_FLM_TRUE,
-                ),
-                self.get_reports(
-                    sdv_device,
-                    simulator_out_dir,
-                    self.metrics_config1,
-                    self._METRICS_CONFIG_REPORT_NAME_FLM_FALSE,
-                ),
-                self.get_reports(
-                    sdv_device,
-                    simulator_out_dir,
-                    self.metrics_config2,
-                    self._METRICS_CONFIG_REPORT_NAME_FLM_TRUE,
-                ),
-                self.get_reports(
-                    sdv_device,
-                    simulator_out_dir,
-                    self.metrics_config2,
-                    self._METRICS_CONFIG_REPORT_NAME_FLM_FALSE,
-                ),
-            )
+        return (
+            self.get_reports(
+                sdv_device,
+                simulator_out_dir,
+                self.metrics_config1,
+                self._METRICS_CONFIG_REPORT_NAME_FLM_TRUE,
+            ),
+            self.get_reports(
+                sdv_device,
+                simulator_out_dir,
+                self.metrics_config1,
+                self._METRICS_CONFIG_REPORT_NAME_FLM_FALSE,
+            ),
+            self.get_reports(
+                sdv_device,
+                simulator_out_dir,
+                self.metrics_config2,
+                self._METRICS_CONFIG_REPORT_NAME_FLM_TRUE,
+            ),
+            self.get_reports(
+                sdv_device,
+                simulator_out_dir,
+                self.metrics_config2,
+                self._METRICS_CONFIG_REPORT_NAME_FLM_FALSE,
+            ),
+        )
 
     def get_reports(
         self,

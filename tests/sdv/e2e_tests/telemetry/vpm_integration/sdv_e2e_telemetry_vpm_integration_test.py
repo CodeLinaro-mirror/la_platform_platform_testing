@@ -36,35 +36,8 @@ class SdvE2ETelemetryVpmIntegrationTest(
     SIMULATION_SUMMARY_FILE_NAME = f'{METRICS_CONFIG_UUID}_all_reports_for_{METRICS_CONFIG_REPORT_NAME.lower()}.txt'
     MAX_RESUMED_AT_JITTER = timedelta(seconds=5)
 
-    # These cannot be in `/data/local/tmp`, because we reboot the VM as part of
-    # the test, which would delete these files.
-    METRICS_CONFIG_PATH = Path(
-        '/data/local/vpm_integration_metrics_config.textproto'
-    )
-    SIMULATION_PUBLISHER_CONFIG_PATH = Path(
-        '/data/local/counting_publisher_config.textproto'
-    )
-
-    def get_simulator_command(
-        self,
-        device: sdv_device.SdvDevice,
-        simulator_out_dir: Path,
-    ) -> str:
-        return shlex_join([
-            self.get_simulator_binary(device),
-            '--max-simulation-time',
-            'seconds:120',
-            'full-simulation',
-            '--metrics-configs',
-            str(self.METRICS_CONFIG_PATH),
-            '--publisher-configs',
-            str(self.SIMULATION_PUBLISHER_CONFIG_PATH),
-            '--max-report-count',
-            '1',
-            '--no-binary-reports',
-            '--output-directory',
-            str(simulator_out_dir),
-        ])
+    _METRICS_CONFIG_FILE_NAME = 'vpm_integration_metrics_config.textproto'
+    _PUBLISHER_CONFIG_FILE_NAME = 'counting_publisher_config.textproto'
 
     def teardown_class(self):
         self.sdv_device.adb().prop.set(
@@ -132,26 +105,28 @@ class SdvE2ETelemetryVpmIntegrationTest(
             f'Resuming (uptime: {self.get_uptime().seconds} seconds).'
         )
 
-    def run_simulator(self) -> str:
-        with self.create_temp_dir(self.sdv_device) as simulator_out_dir:
-            self.sdv_device.adb().log().info(
-                f'Starting Simulator (uptime: {self.get_uptime().seconds}'
-                ' seconds).'
-            )
-            self.sdv_device.adb().execute_shell_command(
-                self.get_simulator_command(
-                    self.sdv_device,
-                    simulator_out_dir,
-                )
-            )
-            self.sdv_device.adb().log().info(
-                f'Simulation finished (uptime: {self.get_uptime().seconds}'
-                ' seconds).'
-            )
-
-            return self.sdv_device.adb().read_file(
-                simulator_out_dir / self.SIMULATION_SUMMARY_FILE_NAME
-            )
+    def _run_and_read_summary(self) -> str:
+        self.sdv_device.adb().log().info(
+            f'Starting Simulator (uptime: {self.get_uptime().seconds} seconds).'
+        )
+        # We must use `/data/local` instead of `/data/local/tmp` as the simulation directory
+        # because the VM is rebooted during the test, which clears `/data/local/tmp`.
+        simulator_out_dir = self.run_simulation(
+            device=self.sdv_device,
+            simulation_dir=Path('/data/local'),
+            simulation_time=timedelta(seconds=120),
+            metrics_config_file_names=[self._METRICS_CONFIG_FILE_NAME],
+            publisher_config_file_names=[self._PUBLISHER_CONFIG_FILE_NAME],
+            max_report_count=1,
+            no_binary_reports=True,
+        )
+        self.sdv_device.adb().log().info(
+            f'Simulation finished (uptime: {self.get_uptime().seconds}'
+            ' seconds).'
+        )
+        return self.sdv_device.adb().read_file(
+            simulator_out_dir / self.SIMULATION_SUMMARY_FILE_NAME
+        )
 
     def expect_full_report(self, report: str) -> None:
         # Expect at least 10 seconds worth of values.
@@ -244,8 +219,8 @@ class SdvE2ETelemetryVpmIntegrationTest(
             f'Reboot completed (uptime: {self.get_uptime().seconds} seconds).'
         )
 
-        self.expect_full_report(self.run_simulator())
-        self.expect_empty_report(self.run_simulator())
+        self.expect_full_report(self._run_and_read_summary())
+        self.expect_empty_report(self._run_and_read_summary())
 
         asserts.assert_equal(self.read_resumed_at_prop(), None)
         self.sdv_device.adb().root_device()
@@ -261,15 +236,15 @@ class SdvE2ETelemetryVpmIntegrationTest(
             delta=self.MAX_RESUMED_AT_JITTER,
         )
 
-        self.expect_full_report(self.run_simulator())
-        self.expect_empty_report(self.run_simulator())
+        self.expect_full_report(self._run_and_read_summary())
+        self.expect_empty_report(self._run_and_read_summary())
 
         # Even when we restart the Telemetry Service, the report should still be
         # empty, because the Telemetry Service should re-initialize the last
         # resumed at time from the system property.
         self.restart_telemetry_service()
 
-        self.expect_empty_report(self.run_simulator())
+        self.expect_empty_report(self._run_and_read_summary())
         # The property should remain unchanged.
         self.expect_within(
             resumed_at_real=resumed_at,

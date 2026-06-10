@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 # Copyright (C) 2026 The Android Open Source Project
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
@@ -46,24 +48,7 @@ class SdvE2ETelemetryApexUpdateTest(
     # /data/local/tmp/com.android.sdv.sample.apex.provider.v2.apex: Permission
     # denied (os error 13)
     APEX_V2_PATH = Path(f'/data/local/{APEX_NAME_V2}.apex')
-    METRICS_CONFIG_PATH = Path(
-        '/data/local/tmp/apex_update_metrics_config.textproto'
-    )
-
-    def get_simulator_command(
-        self, device: sdv_device.SdvDevice, simulator_out_dir: Path
-    ) -> str:
-        return shlex_join([
-            self.get_simulator_binary(device),
-            '--max-simulation-time',
-            'seconds:15',
-            'telemetry-client',
-            '--metrics-configs',
-            str(self.METRICS_CONFIG_PATH),
-            '--no-binary-reports',
-            '--output-directory',
-            str(simulator_out_dir),
-        ])
+    _METRICS_CONFIG_FILE_NAME = 'apex_update_metrics_config.textproto'
 
     def get_apex_version_number(
         self, update_manager_client: UpdateManagerClient
@@ -80,23 +65,24 @@ class SdvE2ETelemetryApexUpdateTest(
         asserts.assert_in(expected_status, status_text)
 
     def run_metrics_config(self, sdv_device) -> None:
-        with self.create_temp_dir(sdv_device) as simulator_out_dir:
-            sdv_device.adb().log().info('Starting Simulator')
-            sdv_device.adb().execute_shell_command(
-                self.get_simulator_command(sdv_device, simulator_out_dir)
-            )
-            sdv_device.adb().log().info('Simulation finished')
+        simulator_out_dir = self.run_simulation(
+            device=sdv_device,
+            simulation_time=timedelta(seconds=15),
+            metrics_config_file_names=[self._METRICS_CONFIG_FILE_NAME],
+            no_binary_reports=True,
+        )
 
-            dt_result = sdv_device.adb().read_file(
-                simulator_out_dir / self.DT_SIMULATION_SUMMARY_FILE_NAME
-            )
-            rpc_result = sdv_device.adb().read_file(
-                simulator_out_dir / self.RPC_SIMULATION_SUMMARY_FILE_NAME
-            )
+        dt_result = sdv_device.adb().read_file(
+            simulator_out_dir / self.DT_SIMULATION_SUMMARY_FILE_NAME
+        )
+        rpc_result = sdv_device.adb().read_file(
+            simulator_out_dir / self.RPC_SIMULATION_SUMMARY_FILE_NAME
+        )
 
         def make_report_summary_regex(report_name: str) -> str:
             return (
-                rf'Metrics config "{re.escape(self.METRICS_CONFIG_PATH.name)}",'
+                r'Metrics config'
+                rf' "{re.escape(self._METRICS_CONFIG_FILE_NAME)}",'
                 r' UUID:'
                 rf' "{re.escape(self.METRICS_CONFIG_UUID)}"(?s:.*?)'
                 rf'Report configuration "{re.escape(report_name)}"(?s:.*?)'

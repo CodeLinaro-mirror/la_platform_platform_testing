@@ -32,36 +32,8 @@ class SdvE2ETelemetryAggregationTest(
 
     _METRICS_CONFIG_FILE_NAME = 'aggregations.textproto'
     _REPORT_NAME = 'aggregation_report'
-    _simulator_out_dir = Path('/data/local/tmp/out')
 
-    _simulation_config_dir = Path('/data/local/tmp/')
-    _metrics_config_path = _simulation_config_dir / _METRICS_CONFIG_FILE_NAME
-    _metrics_publisher_path = (
-        _simulation_config_dir / 'speed_publisher.textproto'
-    )
-
-    def _get_simulator_command(
-        self,
-        device: sdv_device.SdvDevice,
-        simulation_dir: Path,
-        simulation_config_path: Path,
-        simulation_publisher_path: Path,
-        simulator_out_dir: Path,
-    ) -> str:
-        cd_command = shlex_join(['cd', str(simulation_dir)])
-        simulator_command = shlex_join([
-            self.get_simulator_binary(device),
-            '--max-simulation-time',
-            f'seconds:{self.SIMULATION_TIME.total_seconds()}',
-            'full-simulation',
-            '--metrics-configs',
-            str(simulation_config_path),
-            '--publisher-configs',
-            str(simulation_publisher_path),
-            '--output-directory',
-            str(simulator_out_dir),
-        ])
-        return f'{cd_command} && {simulator_command}'
+    _METRICS_PUBLISHER_FILE_NAME = 'speed_publisher.textproto'
 
     def setup_class(self):
         super().setup_class()
@@ -99,7 +71,7 @@ class SdvE2ETelemetryAggregationTest(
     def _fetch_and_decode_report(self, report_number: int):
         report_path = self.pull_report(
             device=self.sdv_device,
-            simulator_out_dir=self._simulator_out_dir,
+            simulator_out_dir=self.simulator_out_dir,
             config_uuid=self.METRICS_CONFIG_UUID,
             report_name=self._REPORT_NAME,
             report_number=report_number,
@@ -108,17 +80,12 @@ class SdvE2ETelemetryAggregationTest(
         return self.decode_report_payload(self.descriptor_protos, report)
 
     def test_aggregations(self):
-        self.sdv_device.adb().log().info('Starting Simulator')
-        self.sdv_device.adb().execute_shell_command(
-            self._get_simulator_command(
-                self.sdv_device,
-                self._simulation_config_dir,
-                self._metrics_config_path,
-                self._metrics_publisher_path,
-                self._simulator_out_dir,
-            )
+        self.simulator_out_dir = self.run_simulation(
+            device=self.sdv_device,
+            simulation_time=self.SIMULATION_TIME,
+            metrics_config_file_names=[self._METRICS_CONFIG_FILE_NAME],
+            publisher_config_file_names=[self._METRICS_PUBLISHER_FILE_NAME],
         )
-        self.sdv_device.adb().log().info('Simulation finished')
 
         # Verify Report 1 (empty)
         report_1 = self._fetch_and_decode_report(report_number=1)
