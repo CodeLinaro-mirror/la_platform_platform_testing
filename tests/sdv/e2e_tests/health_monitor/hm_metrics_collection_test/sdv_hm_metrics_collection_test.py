@@ -85,7 +85,7 @@ class SdvHmMetricsCollectionTest(sdv_base_test.SdvBaseTestClass):
                 self.sdv_device)
         )
         self.metrics.update(self.extract_process_cpu_mem_metrics(
-            trace_processor, "/system_ext/bin/sdv_health_monitor"))
+            trace_processor, "/system/bin/sdv_health_monitor"))
 
     def get_post_boot_trace(self, trace_config_path,
                             pre_boot_step: Callable[[], None] = None,

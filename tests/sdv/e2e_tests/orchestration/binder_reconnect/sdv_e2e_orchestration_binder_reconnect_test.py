@@ -84,7 +84,7 @@ class SdvE2EOrchestrationBinderReconnectTest(
 
         # Killed agent NOT restarted by init.rc. Restart it manually:
         self.agent_session.send_command(
-            f"/system_ext/bin/{agent_process_name}")
+            f"/system/bin/{agent_process_name}")
 
         # Verify that Orchestrator reconnect to it.
         self.verify_agent_reconnected(agent_name_in_logs)
