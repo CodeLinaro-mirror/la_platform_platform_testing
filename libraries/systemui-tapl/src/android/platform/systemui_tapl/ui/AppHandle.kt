@@ -18,10 +18,12 @@ package android.platform.systemui_tapl.ui
 
 import android.animation.TimeInterpolator
 import android.graphics.Point
+import android.platform.systemui_tapl.utils.DeviceUtils.sysuiResSelector
 import android.platform.uiautomatorhelpers.BetterSwipe
 import android.platform.uiautomatorhelpers.DeviceHelpers
 import android.platform.uiautomatorhelpers.PRECISE_GESTURE_INTERPOLATOR
 import android.view.Display.DEFAULT_DISPLAY
+import androidx.test.uiautomator.UiObject2
 import java.time.Duration
 
 /** System UI test automation object representing the app handle */
@@ -31,8 +33,7 @@ class AppHandle {
         @JvmStatic
         @JvmOverloads
         fun click(displayId: Int = DEFAULT_DISPLAY): AppHandleMenu {
-            val center = getHandleCenter(displayId)
-            DeviceHelpers.uiDevice.click(center.x, center.y)
+            handle.click()
             return AppHandleMenu(displayId)
         }
 
@@ -45,17 +46,14 @@ class AppHandle {
             interpolator: TimeInterpolator = PRECISE_GESTURE_INTERPOLATOR,
             displayId: Int = DEFAULT_DISPLAY,
         ) {
-            BetterSwipe.swipe(getHandleCenter(displayId), displayId) {
+            BetterSwipe.swipe(handle.visibleCenter, displayId) {
                 pause()
                 to(point, duration, interpolator)
             }
         }
 
-        private fun getHandleCenter(displayId: Int): Point {
-            // TODO(b/415121594): find handle by view id
-            val x = DeviceHelpers.uiDevice.getDisplayWidth(displayId) / 2
-            val y = 10 // A little under the top to prevent opening notification shade
-            return Point(x, y)
-        }
+        private val handle: UiObject2
+            get() =
+                DeviceHelpers.waitForObj(sysuiResSelector("caption_handle"), Duration.ofSeconds(3))
     }
 }
