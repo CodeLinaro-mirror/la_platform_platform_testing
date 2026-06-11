@@ -15,7 +15,7 @@ m installclean ; m ; m catbox
 
 # Create IVI VM
 # For DT Publisher Dice Auth with UDS Certificate Test
-sdv-cf create --instance_name=instance1 --factory_trust=00
+cvd create --config=sdv_ivi_instance1 --extra_kernel_cmdline=androidboot.sdv.vvmfactorytrust=00
 
 # Create IVI VM
 # For DT Publisher Dice Auth with Factory Trust Test
@@ -29,7 +29,7 @@ m installclean ; m ; m catbox
 
 # Create Core VM
 # For DT Publisher Dice Auth with UDS Certificate Test
-sdv-cf create --instance_name=instance2 --factory_trust=00
+cvd create --config=sdv_core_instance2 --extra_kernel_cmdline=androidboot.sdv.vvmfactorytrust=00
 
 # Create Core VM
 # For DT Publisher Dice Auth with Factory Trust Test
@@ -50,13 +50,13 @@ atest DtPublisherDiceAuthFactoryTrustTest
 ### CATBox test execution
 
 ```bash
-NOTIFY_AS_NATIVE=0.0.0.0:6520,0.0.0.0:6521 catbox-tradefed run commandAndExit \
+NOTIFY_AS_NATIVE=0.0.0.0:6520,0.0.0.0:6521 ./tools/catbox-tradefed run commandAndExit \
     sdv-sample-dt-publisher-dice-auth-uds-cert-test \
     --{device1}serial 0.0.0.0:6520 --{device2}serial 0.0.0.0:6521
 ```
 
 ```bash
-NOTIFY_AS_NATIVE=0.0.0.0:6520,0.0.0.0:6521 catbox-tradefed run commandAndExit \
+NOTIFY_AS_NATIVE=0.0.0.0:6520,0.0.0.0:6521 ./tools/catbox-tradefed run commandAndExit \
     sdv-sample-dt-publisher-dice-auth-factory-trust-test \
     --{device1}serial 0.0.0.0:6520 --{device2}serial 0.0.0.0:6521
 ```
