@@ -656,6 +656,7 @@ public final class SetFlagsRule implements TestRule {
          * The individual flags which have been read from prior to tests starting, mapped to the
          * stack trace of the first read.
          */
+        // GuardedBy("mLock")
         private final Map<String, FirstFlagRead> mFirstReadOutsideTestsByFlag =
                 new ConcurrentHashMap<>();
 
@@ -663,6 +664,7 @@ public final class SetFlagsRule implements TestRule {
          * The individual flags which have been read from within a test, mapped to the stack trace
          * of the first read.
          */
+        // GuardedBy("mLock")
         private final Map<String, FirstFlagRead> mFirstReadWithinTestByFlag =
                 new ConcurrentHashMap<>();
 
@@ -673,7 +675,10 @@ public final class SetFlagsRule implements TestRule {
         private int mSuiteRunDepth = 0;
 
         /** Whether the SetFlagsRule is evaluating for a test */
+        // GuardedBy("mLock")
         private boolean mIsTestRunning = false;
+
+        private final Object mLock = new Object();
 
         /** Typical constructor takes an initial list flags classes to watch */
         public ClassRule(Class<?>... flagsClasses) {
@@ -698,20 +703,24 @@ public final class SetFlagsRule implements TestRule {
                         if (mSuiteRunDepth == 0) {
                             throw new IllegalStateException("Outer rule should be running!");
                         }
-                        if (mIsTestRunning) {
-                            throw new IllegalStateException("Inner rule is still running!");
+                        synchronized (mLock) {
+                            if (mIsTestRunning) {
+                                throw new IllegalStateException("Inner rule is still running!");
+                            }
+                            mIsTestRunning = true;
                         }
-                        mIsTestRunning = true;
                     }
 
                     @Override
                     public void onFinishedEvaluating() {
-                        if (!mIsTestRunning) {
-                            throw new IllegalStateException("Inner rule did not start!");
+                        synchronized (mLock) {
+                            if (!mIsTestRunning) {
+                                throw new IllegalStateException("Inner rule did not start!");
+                            }
+                            mIsTestRunning = false;
+                            checkAllFlagsWatchersRestored();
+                            mFirstReadWithinTestByFlag.clear();
                         }
-                        mIsTestRunning = false;
-                        checkAllFlagsWatchersRestored();
-                        mFirstReadWithinTestByFlag.clear();
                     }
                 };
 
@@ -739,7 +748,12 @@ public final class SetFlagsRule implements TestRule {
         }
 
         private void assertFlagCanBeSet(SetFlagsRule.Flag flag, boolean value) {
-            Exception firstReadWithinTest = mFirstReadWithinTestByFlag.get(flag.fullFlagName());
+            Exception firstReadWithinTest;
+            Exception firstReadOutsideTest;
+            synchronized (mLock) {
+                firstReadWithinTest = mFirstReadWithinTestByFlag.get(flag.fullFlagName());
+                firstReadOutsideTest = mFirstReadOutsideTestsByFlag.get(flag.fullFlagName());
+            }
             if (firstReadWithinTest != null) {
                 throw new FlagSetException(
                         flag.fullFlagName(),
@@ -749,7 +763,6 @@ public final class SetFlagsRule implements TestRule {
                                 + " @Before-annotated setup methods.",
                         firstReadWithinTest);
             }
-            Exception firstReadOutsideTest = mFirstReadOutsideTestsByFlag.get(flag.fullFlagName());
             if (firstReadOutsideTest != null) {
                 throw new FlagSetException(
                         flag.fullFlagName(),
@@ -817,10 +830,12 @@ public final class SetFlagsRule implements TestRule {
         }
 
         private void recordFlagRead(String flagName) {
-            if (mIsTestRunning) {
-                mFirstReadWithinTestByFlag.computeIfAbsent(flagName, FirstFlagRead::new);
-            } else {
-                mFirstReadOutsideTestsByFlag.computeIfAbsent(flagName, FirstFlagRead::new);
+            synchronized (mLock) {
+                if (mIsTestRunning) {
+                    mFirstReadWithinTestByFlag.computeIfAbsent(flagName, FirstFlagRead::new);
+                } else {
+                    mFirstReadOutsideTestsByFlag.computeIfAbsent(flagName, FirstFlagRead::new);
+                }
             }
         }
 
@@ -963,17 +978,40 @@ public final class SetFlagsRule implements TestRule {
                 mMutatedFlagsClasses.clear();
                 mSettableFlagsPackages.clear();
                 mOptimizedFlagsPackages.clear();
-                mFirstReadOutsideTestsByFlag.clear();
+                synchronized (mLock) {
+                    mFirstReadOutsideTestsByFlag.clear();
+                }
             } catch (IllegalStateException e) {
                 throw e;
             } catch (Exception e) {
                 throw new IllegalStateException("Failed to teardown Flags watchers", e);
             }
-            if (mIsTestRunning) {
+            boolean isTestRunning;
+            synchronized (mLock) {
+                isTestRunning = mIsTestRunning;
+            }
+            if (isTestRunning) {
                 throw new IllegalStateException("An inner SetFlagsRule is still running");
             }
-            if (!mFirstReadWithinTestByFlag.isEmpty()) {
-                throw new IllegalStateException("An inner SetFlagsRule did not fully clean up");
+            synchronized (mLock) {
+                if (!mFirstReadWithinTestByFlag.isEmpty()) {
+                    StringBuilder sb =
+                            new StringBuilder(
+                                    "An inner SetFlagsRule did not fully clean up. Locked flags"
+                                            + " read:");
+                    for (var entry : mFirstReadWithinTestByFlag.entrySet()) {
+                        sb.append("\n  ").append(entry.getKey()).append(" read at:\n");
+                        int limit = 10; // limit stack depth to avoid huge messages
+                        for (var ste : entry.getValue().getStackTrace()) {
+                            sb.append("    ").append(ste.toString()).append("\n");
+                            if (--limit == 0) {
+                                sb.append("    ...\n");
+                                break;
+                            }
+                        }
+                    }
+                    throw new IllegalStateException(sb.toString());
+                }
             }
         }
 
