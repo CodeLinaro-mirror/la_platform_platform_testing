@@ -17,6 +17,7 @@
 package android.platform.scenario.multiuser;
 
 import android.app.UiAutomation;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Process;
 import android.os.SystemClock;
@@ -72,6 +73,10 @@ public class StartNewUser {
 
     @Before
     public void setup() throws Exception {
+        Assume.assumeTrue(
+                "Skipping below Android U",
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE);
+
         mUiAutomation = InstrumentationRegistry.getInstrumentation().getUiAutomation();
         mUiAutomation.adoptShellPermissionIdentity(CREATE_USERS_PERMISSION);
 
@@ -89,6 +94,7 @@ public class StartNewUser {
                         mStartUsersOnAdditionalDisplays));
 
         int[] displays = mMultiUserHelper.getDisplayIdsForStartingVisibleBackgroundUsers();
+        Assume.assumeTrue("Visible background users not supported", displays != null);
         // Device must have enough displays to start users on additional displays
         // and the display under test
         Assume.assumeTrue(
@@ -158,7 +164,9 @@ public class StartNewUser {
         for (int userId : mDisplayToUserIdMap.values()) {
             mMultiUserHelper.stopUser(userId);
         }
-        mUiAutomation.dropShellPermissionIdentity();
+        if (mUiAutomation != null) {
+            mUiAutomation.dropShellPermissionIdentity();
+        }
     }
 
     @AfterClass
