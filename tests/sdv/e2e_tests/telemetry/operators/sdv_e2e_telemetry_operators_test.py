@@ -19,8 +19,8 @@ from pathlib import Path
 from sdv_telemetry_test_execution import expects, telemetry_base_test
 from sdv_telemetry_test_execution.telemetry_utils import shlex_join
 from sdv_test_fw.device import sdv_device
-from sdv_test_fw.test_execution import sdv_test_runner
 from sdv_test_fw.device.sdv_property import SdvDeviceProperty
+from sdv_test_fw.test_execution import sdv_test_runner
 
 
 class SdvE2ETelemetryOperatorsTest(
@@ -30,53 +30,31 @@ class SdvE2ETelemetryOperatorsTest(
 
     METRICS_CONFIG_UUID = "f910f4ef-573f-40c6-b75e-289ce8f67b1d"
 
-    _SIMULATION_CONFIG_DIR = Path("/data/local/tmp/")
-    _SIMULATOR_OUT_DIR = Path("/data/local/tmp/out")
     _METRICS_CONFIG_FILE_NAME = "operators_metrics_config.textproto"
-    _METRICS_CONFIG_PATH = _SIMULATION_CONFIG_DIR / _METRICS_CONFIG_FILE_NAME
-    _METRICS_PUBLISHER_PATH = (
-        _SIMULATION_CONFIG_DIR / "operators_publisher.textproto"
-    )
-
-    def _get_simulator_command(
-        self,
-        device: sdv_device.SdvDevice,
-        simulation_dir: Path,
-        simulation_config_path: Path,
-        simulation_publisher_path: Path,
-        simulator_out_dir: Path,
-    ) -> str:
-        cd_command = shlex_join(["cd", str(simulation_dir)])
-        simulator_command = shlex_join([
-            self.get_simulator_binary(device),
-            "--max-simulation-time",
-            f"seconds:{self.SIMULATION_TIME.total_seconds()}",
-            "full-simulation",
-            "--metrics-configs",
-            str(simulation_config_path),
-            "--publisher-configs",
-            str(simulation_publisher_path),
-            "--output-directory",
-            str(simulator_out_dir),
-        ])
-        return f"{cd_command} && {simulator_command}"
+    _METRICS_PUBLISHER_FILE_NAME = "operators_publisher.textproto"
 
     def setup_class(self):
         super().setup_class()
         self.sdv_device = self.get_device("device1")
 
-        self.original_authz_enable = self.sdv_device.adb().prop.get(SdvDeviceProperty.AUTHZ_ENABLE)
-        self.sdv_device.adb().prop.set(SdvDeviceProperty.AUTHZ_ENABLE, "permissions_only")
+        self.original_authz_enable = self.sdv_device.adb().prop.get(
+            SdvDeviceProperty.AUTHZ_ENABLE
+        )
+        self.sdv_device.adb().prop.set(
+            SdvDeviceProperty.AUTHZ_ENABLE, "permissions_only"
+        )
 
         self.sdv_device.adb().root_device()
 
-        self.metrics_config = self.parse_textproto_metrics_config(
+        self.descriptor_protos = self.parse_descriptor_protos(
             Path(self._METRICS_CONFIG_FILE_NAME)
         )
 
     def teardown_class(self):
         # Custom teardown here
-        self.sdv_device.adb().prop.set(SdvDeviceProperty.AUTHZ_ENABLE, self.original_authz_enable)
+        self.sdv_device.adb().prop.set(
+            SdvDeviceProperty.AUTHZ_ENABLE, self.original_authz_enable
+        )
         super().teardown_class()
 
     def setup_test(self):
@@ -88,17 +66,12 @@ class SdvE2ETelemetryOperatorsTest(
         super().teardown_test()
 
     def test_operators(self):
-        self.sdv_device.adb().log().info("Starting Simulator")
-        self.sdv_device.adb().execute_shell_command(
-            self._get_simulator_command(
-                self.sdv_device,
-                self._SIMULATION_CONFIG_DIR,
-                self._METRICS_CONFIG_PATH,
-                self._METRICS_PUBLISHER_PATH,
-                self._SIMULATOR_OUT_DIR,
-            )
+        self.simulator_out_dir = self.run_simulation(
+            device=self.sdv_device,
+            simulation_time=self.SIMULATION_TIME,
+            metrics_config_file_names=[self._METRICS_CONFIG_FILE_NAME],
+            publisher_config_file_names=[self._METRICS_PUBLISHER_FILE_NAME],
         )
-        self.sdv_device.adb().log().info("Simulation finished")
 
         self._validate_integer_report()
         self._validate_integer_list_report()
@@ -109,7 +82,7 @@ class SdvE2ETelemetryOperatorsTest(
         # Load Report
         report_path = self.pull_report(
             device=self.sdv_device,
-            simulator_out_dir=self._SIMULATOR_OUT_DIR,
+            simulator_out_dir=self.simulator_out_dir,
             config_uuid=self.METRICS_CONFIG_UUID,
             report_name="integer_report",
             report_number=1,
@@ -118,7 +91,7 @@ class SdvE2ETelemetryOperatorsTest(
 
         # Decode Report
         report_payload = self.decode_report_payload(
-            self.metrics_config.descriptor_protos, report
+            self.descriptor_protos, report
         )
 
         # Evaluate payload
@@ -251,7 +224,7 @@ class SdvE2ETelemetryOperatorsTest(
         # Load Report
         report_path = self.pull_report(
             device=self.sdv_device,
-            simulator_out_dir=self._SIMULATOR_OUT_DIR,
+            simulator_out_dir=self.simulator_out_dir,
             config_uuid=self.METRICS_CONFIG_UUID,
             report_name="integer_list_report",
             report_number=1,
@@ -260,7 +233,7 @@ class SdvE2ETelemetryOperatorsTest(
 
         # Decode Report
         report_payload = self.decode_report_payload(
-            self.metrics_config.descriptor_protos, report
+            self.descriptor_protos, report
         )
 
         # Evaluate payload
@@ -310,7 +283,7 @@ class SdvE2ETelemetryOperatorsTest(
         # Load Report
         report_path = self.pull_report(
             device=self.sdv_device,
-            simulator_out_dir=self._SIMULATOR_OUT_DIR,
+            simulator_out_dir=self.simulator_out_dir,
             config_uuid=self.METRICS_CONFIG_UUID,
             report_name="float_report",
             report_number=1,
@@ -319,7 +292,7 @@ class SdvE2ETelemetryOperatorsTest(
 
         # Decode Report
         report_payload = self.decode_report_payload(
-            self.metrics_config.descriptor_protos, report
+            self.descriptor_protos, report
         )
 
         # Evaluate payload
@@ -357,7 +330,7 @@ class SdvE2ETelemetryOperatorsTest(
         # Load Report
         report_path = self.pull_report(
             device=self.sdv_device,
-            simulator_out_dir=self._SIMULATOR_OUT_DIR,
+            simulator_out_dir=self.simulator_out_dir,
             config_uuid=self.METRICS_CONFIG_UUID,
             report_name="boolean_report",
             report_number=1,
@@ -366,7 +339,7 @@ class SdvE2ETelemetryOperatorsTest(
 
         # Decode Report
         report_payload = self.decode_report_payload(
-            self.metrics_config.descriptor_protos, report
+            self.descriptor_protos, report
         )
 
         # Evaluate payload

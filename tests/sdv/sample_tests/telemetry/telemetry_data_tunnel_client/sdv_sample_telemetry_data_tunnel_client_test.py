@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 # Copyright (C) 2026 The Android Open Source Project
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
@@ -16,10 +18,11 @@
 
 Tests Telemetry Data Tunnel Client on one SDV VM
 """
-from mobly import asserts
+
 import logging
 from pathlib import Path
 
+from mobly import asserts
 from sdv_telemetry_test_execution import telemetry_base_test
 from sdv_telemetry_test_execution.telemetry_utils import shlex_join
 from sdv_test_fw.device import sdv_device
@@ -36,25 +39,6 @@ class SdvSampleTelemetryDataTunnelClientTest(
     DATA_TUNNEL_PUBLISHER_COMMAND = (
         'telemetry_sample_data_tunnel_publisher_speed'
     )
-
-    def _get_simulator_command(
-        self,
-        device: sdv_device.SdvDevice,
-        simulator_out_dir: Path,
-    ) -> str:
-        return shlex_join([
-            self.get_simulator_binary(device),
-            '--max-simulation-time',
-            'seconds:20',
-            'telemetry-client',
-            '--metrics-configs',
-            '/data/local/tmp/config.textproto',
-            '--no-binary-reports',
-            '--max-report-count',
-            '1',
-            '--output-directory',
-            str(simulator_out_dir),
-        ])
 
     def setup_class(self):
         super().setup_class()
@@ -73,26 +57,28 @@ class SdvSampleTelemetryDataTunnelClientTest(
             )
         )
 
-        with self.create_temp_dir(self.sdv_device) as simulator_out_dir:
-            self.sdv_device.adb().log().info('Starting Simulator Client')
-            self.sdv_device.adb().execute_shell_command(
-                self._get_simulator_command(self.sdv_device, simulator_out_dir)
-            )
+        simulator_out_dir = self.run_simulation(
+            device=self.sdv_device,
+            simulation_time=timedelta(seconds=20),
+            metrics_config_file_names=['config.textproto'],
+            max_report_count=1,
+            no_binary_reports=True,
+        )
 
-            self.sdv_device.adb().log().info(
-                'Checking status of data tunnel publisher'
-            )
-            asserts.assert_true(
-                self.sdv_device.adb().is_subprocess_running(
-                    data_publisher_log_file
-                ),
-                'Data tunnel publisher should not have exited.'
-                f' Log:\n{self.sdv_device.adb().read_file(data_publisher_log_file)}',
-            )
+        self.sdv_device.adb().log().info(
+            'Checking status of data tunnel publisher'
+        )
+        asserts.assert_true(
+            self.sdv_device.adb().is_subprocess_running(
+                data_publisher_log_file
+            ),
+            'Data tunnel publisher should not have exited.'
+            f' Log:\n{self.sdv_device.adb().read_file(data_publisher_log_file)}',
+        )
 
-            actual_result = self.sdv_device.adb().read_file(
-                simulator_out_dir / self.SIMULATION_SUMMARY_FILE_NAME
-            )
+        actual_result = self.sdv_device.adb().read_file(
+            simulator_out_dir / self.SIMULATION_SUMMARY_FILE_NAME
+        )
 
         expected_result_regex = (
             'Metrics config "config[.]textproto", UUID:'

@@ -32,7 +32,9 @@ def main() -> None:
         os.makedirs(args.output_directory)
 
     generate(
-        Path(args.output_directory), DATA_COLLECTION_TIME, SIMULATION_TIME,
+        Path(args.output_directory),
+        DATA_COLLECTION_TIME,
+        SIMULATION_TIME,
     )
 
 
