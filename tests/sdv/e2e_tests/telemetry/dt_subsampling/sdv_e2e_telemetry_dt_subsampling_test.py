@@ -18,7 +18,7 @@ from datetime import timedelta
 from pathlib import Path
 from mobly import asserts
 from sdv_telemetry_test_execution import expects, telemetry_base_test
-from sdv_telemetry_test_execution.telemetry_utils import decode_report_payload, parse_binary_report, parse_descriptor_protos, shlex_join
+from sdv_telemetry_test_execution.telemetry_utils import parse_descriptor_protos, shlex_join
 from sdv_test_fw.device import sdv_device
 from sdv_test_fw.device.sdv_property import SdvDeviceProperty
 from sdv_test_fw.test_execution import sdv_test_runner
@@ -71,20 +71,18 @@ class SdvE2ETelemetryDTSubsamplingTest(
         super().teardown_test()
 
     def test_dt_subsampling(self):
-        self.simulator_out_dir = self.run_simulation(
+        simulation_result = self.run_simulation(
             device=self.sdv_device,
             simulation_time=self._SIMULATION_TIME,
             metrics_config_file_names=[self._METRICS_CONFIG_FILE_NAME],
+            descriptor_protos=self.descriptor_protos,
         )
 
-        report_count = len(
-            self.find_report_paths(
-                self.sdv_device,
-                self.simulator_out_dir,
-                self._METRICS_CONFIG_UUID,
-                "TirePressureReport",
-            )
+        reports = simulation_result.get_reports(
+            self._METRICS_CONFIG_UUID,
+            "TirePressureReport",
         )
+        report_count = len(reports)
         asserts.assert_in(
             report_count,
             [2, 3],
@@ -93,45 +91,37 @@ class SdvE2ETelemetryDTSubsamplingTest(
         )
 
         expects.expect_equal(
-            self._read_report(
-                self._METRICS_CONFIG_UUID, 1, self.descriptor_protos
-            ),
+            reports[1].payload.tire_pressure_fl,
             42,
             "Unexpected report",
         )
         expects.expect_equal(
-            self._read_report(
-                self._METRICS_CONFIG_UUID, 2, self.descriptor_protos
-            ),
+            reports[2].payload.tire_pressure_fl,
             42,
             "Unexpected report",
         )
         if report_count == 3:
             expects.expect_equal(
-                self._read_report(
-                    self._METRICS_CONFIG_UUID, 3, self.descriptor_protos
-                ),
+                reports[3].payload.tire_pressure_fl,
                 42,
                 "Unexpected report",
             )
 
     def test_longer_interval_dt_subsampling(self):
-        self.simulator_out_dir = self.run_simulation(
+        simulation_result = self.run_simulation(
             device=self.sdv_device,
             simulation_time=self._SIMULATION_TIME,
             metrics_config_file_names=[
                 self._LONGER_INTERVAL_METRICS_CONFIG_FILE_NAME
             ],
+            descriptor_protos=self.longer_interval_descriptor_protos,
         )
 
-        report_count = len(
-            self.find_report_paths(
-                self.sdv_device,
-                self.simulator_out_dir,
-                self._LONGER_INTERVAL_METRICS_CONFIG_UUID,
-                "TirePressureReport",
-            )
+        reports = simulation_result.get_reports(
+            self._LONGER_INTERVAL_METRICS_CONFIG_UUID,
+            "TirePressureReport",
         )
+        report_count = len(reports)
 
         asserts.assert_in(
             report_count,
@@ -141,37 +131,17 @@ class SdvE2ETelemetryDTSubsamplingTest(
         )
 
         expects.expect_equal(
-            self._read_report(
-                self._LONGER_INTERVAL_METRICS_CONFIG_UUID,
-                1,
-                self.longer_interval_descriptor_protos,
-            ),
+            reports[1].payload.tire_pressure_fl,
             42,
             "Unexpected report",
         )
 
         if report_count == 2:
             expects.expect_equal(
-                self._read_report(
-                    self._LONGER_INTERVAL_METRICS_CONFIG_UUID,
-                    2,
-                    self.longer_interval_descriptor_protos,
-                ),
+                reports[2].payload.tire_pressure_fl,
                 42,
                 "Unexpected report",
             )
-
-    def _read_report(self, uuid, idx, descriptor_protos):
-        report_path = self.pull_report(
-            device=self.sdv_device,
-            simulator_out_dir=self.simulator_out_dir,
-            config_uuid=uuid,
-            report_name="TirePressureReport",
-            report_number=idx,
-        )
-        report = parse_binary_report(report_path)
-        report_payload = decode_report_payload(descriptor_protos, report)
-        return report_payload.tire_pressure_fl
 
 
 if __name__ == "__main__":

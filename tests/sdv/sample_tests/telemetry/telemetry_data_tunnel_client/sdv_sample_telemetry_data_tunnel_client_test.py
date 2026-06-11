@@ -57,12 +57,12 @@ class SdvSampleTelemetryDataTunnelClientTest(
             )
         )
 
-        simulator_out_dir = self.run_simulation(
+        simulation_result = self.run_simulation(
             device=self.sdv_device,
             simulation_time=timedelta(seconds=20),
             metrics_config_file_names=['config.textproto'],
             max_report_count=1,
-            no_binary_reports=True,
+            parse_reports=False,
         )
 
         self.sdv_device.adb().log().info(
@@ -77,7 +77,8 @@ class SdvSampleTelemetryDataTunnelClientTest(
         )
 
         actual_result = self.sdv_device.adb().read_file(
-            simulator_out_dir / self.SIMULATION_SUMMARY_FILE_NAME
+            simulation_result.simulation_out_dir
+            / self.SIMULATION_SUMMARY_FILE_NAME
         )
 
         expected_result_regex = (

@@ -29,19 +29,6 @@ def shlex_join(args: List[str]) -> str:
     return ' '.join([shlex.quote(arg) for arg in args])
 
 
-def get_report_file_pattern(
-    config_uuid: Optional[str] = None,
-    report_name: Optional[str] = None,
-    report_number: Optional[int] = None,
-):
-    """Returns a regex pattern for matching report files."""
-    uuid = '.*' if config_uuid is None else re.escape(config_uuid)
-    name = '.*' if report_name is None else re.escape(report_name)
-    num = '.*' if report_number is None else re.escape(str(report_number))
-
-    return f'^{uuid}_{name}_{num}_.*\\.pb$'
-
-
 def parse_binary_report(file_path):
     """Parses a binary protobuf message from a file."""
     try:

@@ -17,7 +17,7 @@
 from datetime import timedelta
 from pathlib import Path
 from sdv_telemetry_test_execution import expects, telemetry_base_test
-from sdv_telemetry_test_execution.telemetry_utils import decode_report_payload, parse_binary_report, parse_descriptor_protos, shlex_join
+from sdv_telemetry_test_execution.telemetry_utils import parse_descriptor_protos, shlex_join
 from sdv_test_fw.device import sdv_device
 from sdv_test_fw.device.sdv_property import SdvDeviceProperty
 from sdv_test_fw.test_execution import sdv_test_runner
@@ -60,27 +60,21 @@ class SdvE2ETelemetryOneTimeGetterTest(
         super().teardown_test()
 
     def test_one_time_getter(self):
-        simulator_out_dir = self.run_simulation(
+        simulation_result = self.run_simulation(
             device=self.sdv_device,
             simulation_time=self._SIMULATION_TIME,
             metrics_config_file_names=[self._METRICS_CONFIG_FILE_NAME],
+            descriptor_protos=self.descriptor_protos,
         )
 
-        # Load Report
-        report_path = self.pull_report(
-            device=self.sdv_device,
-            simulator_out_dir=simulator_out_dir,
+        report = simulation_result.get_report(
             config_uuid=self._METRICS_CONFIG_UUID,
             report_name="TirePressureReport",
             report_number=1,
         )
-        report = parse_binary_report(report_path)
-
-        # Decode report
-        report_payload = decode_report_payload(self.descriptor_protos, report)
 
         expects.expect_equal(
-            report_payload.tire_pressure_fl, 42, "Unexpected report"
+            report.payload.tire_pressure_fl, 42, "Unexpected report"
         )
 
 

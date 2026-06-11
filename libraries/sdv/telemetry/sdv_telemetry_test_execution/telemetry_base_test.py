@@ -12,7 +12,9 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import collections
 import contextlib
+from dataclasses import dataclass
 from datetime import timedelta
 from functools import lru_cache
 import os
@@ -20,15 +22,16 @@ from pathlib import Path
 import re
 import tempfile
 from typing import Any, Callable, ContextManager, Iterator, List, Optional, TypeVar
+from typing import Dict, Union
 
 from mobly import asserts
 from mobly.controllers.android_device import AndroidDevice
-from sdv_telemetry_test_execution.telemetry_utils import get_report_file_pattern
-from sdv_telemetry_test_execution.telemetry_utils import shlex_join
+from sdv_telemetry_test_execution.simulation_result import ParsedReport, ReportEntry, SimulationResult
+from sdv_telemetry_test_execution.telemetry_utils import decode_report_payload, parse_binary_report, shlex_join
 from sdv_test_fw.device import sdv_device
 from sdv_test_fw.device.sdv_property import SdvDeviceProperty
 from sdv_test_fw.test_execution import sdv_base_test
-from system.software_defined_vehicle.telemetry.proto.metrics_configuration.metrics_configuration_pb2 import MetricsConfig
+from system.software_defined_vehicle.telemetry.proto.metrics_configuration.metrics_configuration_pb2 import MetricsReport
 
 T = TypeVar('T')
 
@@ -184,16 +187,23 @@ class SdvTelemetryBaseTestClass(sdv_base_test.SdvBaseTestClass):
         publisher_config_file_names: Optional[List[str]] = None,
         simulation_actions_file_name: Optional[str] = None,
         max_report_count: Optional[int] = None,
-        no_binary_reports: bool = False,
-    ) -> Path:
+        parse_reports: bool = True,
+        descriptor_protos: Optional[
+            Union[List[Any], Dict[str, List[Any]]]
+        ] = None,
+    ) -> SimulationResult:
         """Constructs and runs the simulation command.
 
         Metrics configs, publisher configs and simulation actions provided
         should be stored in the simulation_dir.
         """
+        if parse_reports and descriptor_protos is None:
+            raise ValueError(
+                'descriptor_protos must be provided when parse_reports is True'
+            )
 
         cd_cmd = shlex_join(['cd', str(simulation_dir)])
-        simulator_out_dir = self.enter_context(
+        simulation_out_dir = self.enter_context(
             self.create_temp_dir(device, parent=simulation_dir)
         )
 
@@ -215,7 +225,7 @@ class SdvTelemetryBaseTestClass(sdv_base_test.SdvBaseTestClass):
             f'seconds:{simulation_time.total_seconds()}',
             mode,
             '--output-directory',
-            str(simulator_out_dir),
+            str(simulation_out_dir),
         ]
 
         if metrics_config_file_names:
@@ -230,9 +240,6 @@ class SdvTelemetryBaseTestClass(sdv_base_test.SdvBaseTestClass):
         if max_report_count is not None:
             args.extend(['--max-report-count', str(max_report_count)])
 
-        if no_binary_reports:
-            args.append('--no-binary-reports')
-
         cmd = shlex_join(args)
         full_cmd = f'{cd_cmd} && {cmd}'
 
@@ -240,7 +247,96 @@ class SdvTelemetryBaseTestClass(sdv_base_test.SdvBaseTestClass):
         device.adb().execute_shell_command(full_cmd)
         device.adb().log().info('Simulation finished')
 
-        return simulator_out_dir
+        return self._process_reports(
+            device=device,
+            simulation_out_dir=simulation_out_dir,
+            parse_reports=parse_reports,
+            descriptor_protos=descriptor_protos,
+        )
+
+    def _process_reports(
+        self,
+        device: sdv_device.SdvDevice,
+        simulation_out_dir: Path,
+        parse_reports: bool,
+        descriptor_protos: Optional[
+            Union[List[Any], Dict[str, List[Any]]]
+        ] = None,
+    ) -> SimulationResult:
+        simulation_result = SimulationResult(
+            simulation_out_dir=simulation_out_dir
+        )
+
+        reports_dir = simulation_out_dir / 'reports'
+        ls_output = (
+            device.adb()
+            .execute_shell_command(shlex_join(['ls', '-1q', str(reports_dir)]))
+            .strip()
+        )
+        all_files = ls_output.splitlines() if ls_output else []
+
+        for f in all_files:
+            if not f.endswith('.pb'):
+                continue
+
+            match = re.match(r'^([^_]+)_(.+)_([0-9]+)_([^_]+)[.]pb$', f)
+            if not match:
+                asserts.fail(f'Could not parse report filename: {f}')
+
+            config_uuid, report_name, report_number, report_uuid = (
+                match.group(1),
+                match.group(2),
+                int(match.group(3)),
+                match.group(4),
+            )
+
+            if not parse_reports:
+                simulation_result.reports[config_uuid][report_name].append(
+                    ReportEntry(report_number=report_number, parsed_report=None)
+                )
+                continue
+
+            path = reports_dir / f
+            host_path = self.pull_file(device, path)
+            report_msg = parse_binary_report(host_path)
+
+            asserts.assert_equal(
+                report_msg.metrics_config_uuid,
+                config_uuid,
+                f'Metrics report {f} contains mismatching metrics config uuid'
+                f' {report_msg.metrics_config_uuid}',
+            )
+            asserts.assert_equal(
+                report_msg.report_config_name,
+                report_name,
+                f'Metrics report {f} contains mismatching report name'
+                f' {report_msg.report_config_name}',
+            )
+            asserts.assert_equal(
+                report_msg.report_number,
+                report_number,
+                f'Metrics report {f} contains mismatching report number'
+                f' {report_msg.report_number}',
+            )
+            asserts.assert_equal(
+                report_msg.report_uuid,
+                report_uuid,
+                f'Metrics report {f} contains mismatching report uuid'
+                f' {report_msg.report_uuid}',
+            )
+
+            if isinstance(descriptor_protos, dict):
+                descriptors = descriptor_protos.get(config_uuid)
+            else:
+                descriptors = descriptor_protos
+
+            payload = decode_report_payload(descriptors, report_msg)
+
+            parsed_report = ParsedReport(report=report_msg, payload=payload)
+            entry = ReportEntry(report_number, parsed_report)
+            simulation_result.reports[config_uuid][report_name].append(entry)
+
+        return simulation_result
 
     @lru_cache(maxsize=None)
     def is_ivi(self, device: sdv_device.SdvDevice):
@@ -262,31 +358,6 @@ class SdvTelemetryBaseTestClass(sdv_base_test.SdvBaseTestClass):
         """
         return device.adb()._SdvDeviceAdb__android_device
 
-    def find_report_paths(
-        self,
-        device: sdv_device.SdvDevice,
-        simulator_out_dir: Path,
-        config_uuid: Optional[str] = None,
-        report_name: Optional[str] = None,
-        report_number: Optional[int] = None,
-    ) -> List[Path]:
-        """Gets the paths of report files matching the given criteria."""
-
-        reports_dir = simulator_out_dir / 'reports'
-
-        all_files = (
-            device.adb()
-            .execute_shell_command(shlex_join(['ls', '-1q', str(reports_dir)]))
-            .strip()
-            .splitlines()
-        )
-
-        pattern = get_report_file_pattern(
-            config_uuid, report_name, report_number
-        )
-        regex = re.compile(pattern)
-        return [reports_dir / f for f in all_files if regex.match(f)]
-
     def pull_file(
         self,
         device: sdv_device.SdvDevice,
@@ -301,34 +372,3 @@ class SdvTelemetryBaseTestClass(sdv_base_test.SdvBaseTestClass):
         host_path = self.enter_class_context(self.create_host_temp_file())
         device.adb().pull([str(device_path), str(host_path)])
         return host_path
-
-    def pull_report(
-        self,
-        device: sdv_device.SdvDevice,
-        simulator_out_dir: Path,
-        config_uuid: str,
-        report_name: str,
-        report_number: int,
-    ) -> Path:
-        """Pulls report from the device to the test machine assuming it's unique,
-
-        i.e. there are no other reports having the same tuple of
-        (config_uuid, report_name, report_number)
-
-        Returns:
-          Path to the pulled file on the host machine.
-        """
-
-        pattern = get_report_file_pattern(
-            config_uuid, report_name, report_number
-        )
-        reports = self.find_report_paths(
-            device, simulator_out_dir, config_uuid, report_name, report_number
-        )
-        asserts.assert_equal(
-            len(reports),
-            1,
-            f'Expected to find exactly one report for pattern {pattern}',
-        )
-
-        return self.pull_file(device, reports[0])

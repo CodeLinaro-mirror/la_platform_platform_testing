@@ -65,18 +65,20 @@ class SdvE2ETelemetryApexUpdateTest(
         asserts.assert_in(expected_status, status_text)
 
     def run_metrics_config(self, sdv_device) -> None:
-        simulator_out_dir = self.run_simulation(
+        simulation_result = self.run_simulation(
             device=sdv_device,
             simulation_time=timedelta(seconds=15),
             metrics_config_file_names=[self._METRICS_CONFIG_FILE_NAME],
-            no_binary_reports=True,
+            parse_reports=False,
         )
 
         dt_result = sdv_device.adb().read_file(
-            simulator_out_dir / self.DT_SIMULATION_SUMMARY_FILE_NAME
+            simulation_result.simulation_out_dir
+            / self.DT_SIMULATION_SUMMARY_FILE_NAME
         )
         rpc_result = sdv_device.adb().read_file(
-            simulator_out_dir / self.RPC_SIMULATION_SUMMARY_FILE_NAME
+            simulation_result.simulation_out_dir
+            / self.RPC_SIMULATION_SUMMARY_FILE_NAME
         )
 
         def make_report_summary_regex(report_name: str) -> str:
@@ -117,8 +119,6 @@ class SdvE2ETelemetryApexUpdateTest(
         if process_id is None:
             # Apex still not running, all good.
             return
-
-        asserts.assert_is_not_none(process_id)
 
         sdv_device.adb().execute_shell_command(shlex_join(['kill', process_id]))
 

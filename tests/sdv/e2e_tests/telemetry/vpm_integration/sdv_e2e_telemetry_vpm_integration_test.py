@@ -111,21 +111,22 @@ class SdvE2ETelemetryVpmIntegrationTest(
         )
         # We must use `/data/local` instead of `/data/local/tmp` as the simulation directory
         # because the VM is rebooted during the test, which clears `/data/local/tmp`.
-        simulator_out_dir = self.run_simulation(
+        simulation_result = self.run_simulation(
             device=self.sdv_device,
             simulation_dir=Path('/data/local'),
             simulation_time=timedelta(seconds=120),
             metrics_config_file_names=[self._METRICS_CONFIG_FILE_NAME],
             publisher_config_file_names=[self._PUBLISHER_CONFIG_FILE_NAME],
             max_report_count=1,
-            no_binary_reports=True,
+            parse_reports=False,
         )
         self.sdv_device.adb().log().info(
             f'Simulation finished (uptime: {self.get_uptime().seconds}'
             ' seconds).'
         )
         return self.sdv_device.adb().read_file(
-            simulator_out_dir / self.SIMULATION_SUMMARY_FILE_NAME
+            simulation_result.simulation_out_dir
+            / self.SIMULATION_SUMMARY_FILE_NAME
         )
 
     def expect_full_report(self, report: str) -> None:

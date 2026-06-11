@@ -20,18 +20,13 @@ import pprint
 from random import randint
 import re
 from time import sleep
-from typing import Any, List, Optional, TypedDict
+from typing import Any, Dict, List, Optional, TypedDict
 from mobly import asserts
 from sdv_telemetry_test_execution import expects, telemetry_base_test
-from sdv_telemetry_test_execution.telemetry_utils import decode_report_payload, parse_binary_report, parse_metrics_config, shlex_join
+from sdv_telemetry_test_execution.telemetry_utils import parse_metrics_config, shlex_join
 from sdv_test_fw.device import sdv_device
 from sdv_test_fw.test_execution import sdv_test_runner
-from system.software_defined_vehicle.telemetry.proto.metrics_configuration.metrics_configuration_pb2 import MetricsConfig, MetricsReport
-
-
-class Report(TypedDict):
-    report: MetricsReport
-    payload: Any
+from system.software_defined_vehicle.telemetry.proto.metrics_configuration.metrics_configuration_pb2 import MetricsConfig
 
 
 class SdvE2ETelemetryDtFetchLastMessageTest(
@@ -156,13 +151,13 @@ class SdvE2ETelemetryDtFetchLastMessageTest(
 
             # Metrics Config 1
             expect_value_field(
-                mc1_reports_flmtrue[0]['payload'],
+                mc1_reports_flmtrue[1].payload,
                 expected_value,
                 'Unexpected reports received for Metrics Config 1 FLM'
                 f' true:\n{pprint.pformat(mc1_reports_flmtrue, indent=4, width=120, sort_dicts=False)}',
             )
             expect_value_field(
-                mc1_reports_flmfalse[0]['payload'],
+                mc1_reports_flmfalse[1].payload,
                 None,
                 'Unexpected reports received for Metrics Config 1 FLM'
                 f' false:\n{pprint.pformat(mc1_reports_flmfalse, indent=4, width=120, sort_dicts=False)}',
@@ -170,13 +165,13 @@ class SdvE2ETelemetryDtFetchLastMessageTest(
 
             # Metrics Config 2
             expect_value_field(
-                mc2_reports_flmtrue[0]['payload'],
+                mc2_reports_flmtrue[1].payload,
                 expected_value,
                 'Unexpected reports received for Metrics Config 2 FLM'
                 f' true:\n{pprint.pformat(mc2_reports_flmtrue, indent=4, width=120, sort_dicts=False)}',
             )
             expect_value_field(
-                mc2_reports_flmfalse[0]['payload'],
+                mc2_reports_flmfalse[1].payload,
                 None,
                 'Unexpected reports received for Metrics Config 2 FLM'
                 f' false:\n{pprint.pformat(mc2_reports_flmfalse, indent=4, width=120, sort_dicts=False)}',
@@ -228,12 +223,12 @@ class SdvE2ETelemetryDtFetchLastMessageTest(
             )
 
     def run_metrics_config(self, sdv_device: sdv_device.SdvDevice) -> tuple[
-        List[Report],
-        List[Report],
-        List[Report],
-        List[Report],
+        Dict[int, Any],
+        Dict[int, Any],
+        Dict[int, Any],
+        Dict[int, Any],
     ]:
-        simulator_out_dir = self.run_simulation(
+        simulation_result = self.run_simulation(
             device=sdv_device,
             simulation_dir=self.device_temp_dir,
             simulation_time=timedelta(seconds=10),
@@ -241,77 +236,34 @@ class SdvE2ETelemetryDtFetchLastMessageTest(
                 'metrics_config1.pb',
                 'metrics_config2.pb',
             ],
+            descriptor_protos={
+                self.metrics_config1.uuid: (
+                    self.metrics_config1.descriptor_protos
+                ),
+                self.metrics_config2.uuid: (
+                    self.metrics_config2.descriptor_protos
+                ),
+            },
         )
 
         return (
-            self.get_reports(
-                sdv_device,
-                simulator_out_dir,
-                self.metrics_config1,
+            simulation_result.get_reports(
+                self.metrics_config1.uuid,
                 self._METRICS_CONFIG_REPORT_NAME_FLM_TRUE,
             ),
-            self.get_reports(
-                sdv_device,
-                simulator_out_dir,
-                self.metrics_config1,
+            simulation_result.get_reports(
+                self.metrics_config1.uuid,
                 self._METRICS_CONFIG_REPORT_NAME_FLM_FALSE,
             ),
-            self.get_reports(
-                sdv_device,
-                simulator_out_dir,
-                self.metrics_config2,
+            simulation_result.get_reports(
+                self.metrics_config2.uuid,
                 self._METRICS_CONFIG_REPORT_NAME_FLM_TRUE,
             ),
-            self.get_reports(
-                sdv_device,
-                simulator_out_dir,
-                self.metrics_config2,
+            simulation_result.get_reports(
+                self.metrics_config2.uuid,
                 self._METRICS_CONFIG_REPORT_NAME_FLM_FALSE,
             ),
         )
-
-    def get_reports(
-        self,
-        sdv_device: sdv_device.SdvDevice,
-        simulator_out_dir: Path,
-        metrics_config: MetricsConfig,
-        report_name: str,
-    ) -> List[Report]:
-        report_dir = simulator_out_dir / 'reports'
-
-        report_filenames: List[str] = (
-            sdv_device.adb()
-            .execute_shell_command(shlex_join(['ls', '-1q', str(report_dir)]))
-            .strip()
-            .split('\n')
-        )
-        sdv_device.adb().log().info(
-            f'Found the following report files: {", ".join(report_filenames)}'
-        )
-
-        reports = list()
-        for report_filename in report_filenames:
-            if not re.match(
-                rf'^{re.escape(metrics_config.uuid)}_{re.escape(report_name)}_\d+_.+[.]pb$',
-                report_filename,
-            ):
-                continue
-
-            with self.create_host_temp_file() as temp_file_path:
-                sdv_device.adb().pull([
-                    str(report_dir / report_filename),
-                    str(temp_file_path),
-                ])
-                report = parse_binary_report(temp_file_path)
-
-            reports.append({
-                'report': report,
-                'payload': decode_report_payload(
-                    metrics_config.descriptor_protos, report
-                ),
-            })
-
-        return reports
 
 
 if __name__ == '__main__':
