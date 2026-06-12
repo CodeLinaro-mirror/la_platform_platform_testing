@@ -150,8 +150,8 @@ class QSEditTile(val tile: QSEditTileSpec, val format: Format, val selected: Boo
     private val resizingContentDescription: String
         get() =
             when (format) {
-                Format.SMALL -> SMALL_TILE_RESIZING_CONTENT_DESCRIPTION
-                Format.LARGE -> LARGE_TILE_RESIZING_CONTENT_DESCRIPTION
+                Format.SMALL -> "increase ${tile.desc} tile's size"
+                Format.LARGE -> "decrease ${tile.desc} tile's size"
                 Format.AVAILABLE -> ""
             }
 
@@ -159,7 +159,5 @@ class QSEditTile(val tile: QSEditTileSpec, val format: Format, val selected: Boo
         const val LARGE_TILE_TAG = "qs_tile_large"
         const val SMALL_TILE_TAG = "qs_tile_small"
         const val AVAILABLE_TILE_TAG = "AvailableTileTestTag"
-        const val SMALL_TILE_RESIZING_CONTENT_DESCRIPTION = "increase the tile's size"
-        const val LARGE_TILE_RESIZING_CONTENT_DESCRIPTION = "decrease the tile's size"
     }
 }
