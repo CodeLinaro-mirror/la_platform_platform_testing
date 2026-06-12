@@ -22,7 +22,7 @@ import android.platform.test.rule.getLowestAncestorClassAnnotation
 import android.tools.traces.parsers.perfetto.ShellServerLifecycleManager
 import android.util.Log
 import androidx.benchmark.junit4.PerfettoTraceRule
-import androidx.benchmark.macro.runServer
+import androidx.benchmark.runServer
 import androidx.benchmark.perfetto.ExperimentalPerfettoCaptureApi
 import androidx.benchmark.perfetto.PerfettoConfig
 import androidx.benchmark.traceprocessor.ExperimentalTraceProcessorApi
