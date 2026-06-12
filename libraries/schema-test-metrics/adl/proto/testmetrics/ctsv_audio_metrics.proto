@@ -277,7 +277,7 @@ message CtsVerifierAudioTestCases {
     bool claims_hdmi = 6 [deprecated = true];
   }
 
-  // Next Id: 8
+  // Next Id: 9
   message AnalogHeadsetAudioActivity {
     int32 headset_connected = 1;
     int32 intent_received_state = 2;
@@ -286,6 +286,7 @@ message CtsVerifierAudioTestCases {
     int32 keycode_volume_up = 5;
     int32 keycode_headset_hook = 6;
     int32 keycode_volume_down = 7;
+    int32 keycode_play_pause = 8;
   }
 
   // Next Id: 10
