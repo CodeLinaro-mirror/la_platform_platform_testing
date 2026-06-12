@@ -18,7 +18,7 @@ from datetime import timedelta
 from pathlib import Path
 from mobly import asserts
 from sdv_telemetry_test_execution import expects, telemetry_base_test
-from sdv_telemetry_test_execution.telemetry_utils import shlex_join
+from sdv_telemetry_test_execution.telemetry_utils import decode_report_payload, parse_binary_report, parse_descriptor_protos, shlex_join
 from sdv_test_fw.device import sdv_device
 from sdv_test_fw.device.sdv_property import SdvDeviceProperty
 from sdv_test_fw.test_execution import sdv_test_runner
@@ -51,10 +51,10 @@ class SdvE2ETelemetryDTSubsamplingTest(
 
         self.sdv_device.adb().root_device()
 
-        self.descriptor_protos = self.parse_descriptor_protos(
+        self.descriptor_protos = parse_descriptor_protos(
             Path(self._METRICS_CONFIG_FILE_NAME)
         )
-        self.longer_interval_descriptor_protos = self.parse_descriptor_protos(
+        self.longer_interval_descriptor_protos = parse_descriptor_protos(
             Path(self._LONGER_INTERVAL_METRICS_CONFIG_FILE_NAME)
         )
 
@@ -169,8 +169,8 @@ class SdvE2ETelemetryDTSubsamplingTest(
             report_name="TirePressureReport",
             report_number=idx,
         )
-        report = self.parse_binary_report(report_path)
-        report_payload = self.decode_report_payload(descriptor_protos, report)
+        report = parse_binary_report(report_path)
+        report_payload = decode_report_payload(descriptor_protos, report)
         return report_payload.tire_pressure_fl
 
 

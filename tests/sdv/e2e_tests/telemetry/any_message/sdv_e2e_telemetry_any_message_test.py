@@ -21,7 +21,7 @@ from google.protobuf import any_pb2, descriptor_pb2
 from mobly import asserts
 from platform_testing.tests.sdv.e2e_tests.telemetry.any_message.message_pb2 import Message
 from sdv_telemetry_test_execution import expects, telemetry_base_test
-from sdv_telemetry_test_execution.telemetry_utils import shlex_join
+from sdv_telemetry_test_execution.telemetry_utils import decode_report_payload, parse_binary_report, parse_descriptor_protos, shlex_join
 from sdv_test_fw.device import sdv_device
 from sdv_test_fw.device.sdv_property import SdvDeviceProperty
 from sdv_test_fw.test_execution import sdv_test_runner
@@ -49,7 +49,7 @@ class SdvE2ETelemetryAnyMessageTest(
 
         self.sdv_device.adb().root_device()
 
-        self.descriptor_protos = self.parse_descriptor_protos(
+        self.descriptor_protos = parse_descriptor_protos(
             Path(self._METRICS_CONFIG_FILE_NAME)
         )
 
@@ -84,7 +84,7 @@ class SdvE2ETelemetryAnyMessageTest(
             report_name="message_report",
             report_number=1,
         )
-        report = self.parse_binary_report(report_path)
+        report = parse_binary_report(report_path)
 
         # Collect required descriptor protos
         any_descriptor_proto = descriptor_pb2.FileDescriptorProto()
@@ -94,7 +94,7 @@ class SdvE2ETelemetryAnyMessageTest(
         )
 
         # Decode Report
-        report_payload = self.decode_report_payload(descriptor_protos, report)
+        report_payload = decode_report_payload(descriptor_protos, report)
 
         # Unpack report's message_field of type Any into strongly typed Message
         message = Message()

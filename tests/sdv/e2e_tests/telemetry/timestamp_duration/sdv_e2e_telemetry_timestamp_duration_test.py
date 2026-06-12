@@ -20,7 +20,7 @@ from pathlib import Path
 from time import sleep
 
 from sdv_telemetry_test_execution import expects, telemetry_base_test
-from sdv_telemetry_test_execution.telemetry_utils import shlex_join
+from sdv_telemetry_test_execution.telemetry_utils import decode_report_payload, parse_binary_report, parse_descriptor_protos, shlex_join
 from sdv_test_fw.device import sdv_device
 from sdv_test_fw.device.sdv_property import SdvDeviceProperty
 from sdv_test_fw.test_execution import sdv_test_runner
@@ -52,11 +52,9 @@ class SdvE2ETelemetryTimestampDurationTest(
         )
 
         # Parse Binary Report
-        report = self.parse_binary_report(report_path)
+        report = parse_binary_report(report_path)
         # Parse Payload
-        report_payload = self.decode_report_payload(
-            self.descriptor_protos, report
-        )
+        report_payload = decode_report_payload(self.descriptor_protos, report)
         # Evaluate payload
         expects.expect_equal(
             report.metrics_config_uuid,
@@ -87,7 +85,7 @@ class SdvE2ETelemetryTimestampDurationTest(
 
         self.sdv_device1.adb().root_device()
 
-        self.descriptor_protos = self.parse_descriptor_protos(
+        self.descriptor_protos = parse_descriptor_protos(
             Path(self.METRICS_CONFIG_FILE_NAME)
         )
 

@@ -18,7 +18,7 @@ from datetime import timedelta
 from pathlib import Path
 from mobly import asserts
 from sdv_telemetry_test_execution import expects, telemetry_base_test
-from sdv_telemetry_test_execution.telemetry_utils import shlex_join
+from sdv_telemetry_test_execution.telemetry_utils import decode_report_payload, parse_binary_report, parse_descriptor_protos, shlex_join
 from sdv_test_fw.device import sdv_device
 from sdv_test_fw.test_execution import sdv_test_runner
 
@@ -52,13 +52,13 @@ class SdvE2ETelemetryDtPublisherTest(
         self.sdv_device = self.get_device("device1")
         self.sdv_device.adb().root_device()
 
-        self.sdv_descriptor_protos = self.parse_descriptor_protos(
+        self.sdv_descriptor_protos = parse_descriptor_protos(
             Path(self._SDV_METRICS_CONFIG_FILE_NAME)
         )
-        self.sdv_vsidl_descriptor_protos = self.parse_descriptor_protos(
+        self.sdv_vsidl_descriptor_protos = parse_descriptor_protos(
             Path(self._SDV_VSIDL_METRICS_CONFIG_FILE_NAME)
         )
-        self.someip_descriptor_protos = self.parse_descriptor_protos(
+        self.someip_descriptor_protos = parse_descriptor_protos(
             Path(self._SOMEIP_METRICS_CONFIG_FILE_NAME)
         )
 
@@ -86,10 +86,10 @@ class SdvE2ETelemetryDtPublisherTest(
             report_name="TirePressureReport",
             report_number=1,
         )
-        report = self.parse_binary_report(report_path)
+        report = parse_binary_report(report_path)
 
         # Decode Report
-        report_payload = self.decode_report_payload(
+        report_payload = decode_report_payload(
             self.sdv_descriptor_protos, report
         )
 
@@ -117,10 +117,10 @@ class SdvE2ETelemetryDtPublisherTest(
             report_name="TirePressureReport",
             report_number=1,
         )
-        report = self.parse_binary_report(report_path)
+        report = parse_binary_report(report_path)
 
         # Decode Report
-        report_payload = self.decode_report_payload(
+        report_payload = decode_report_payload(
             self.sdv_vsidl_descriptor_protos, report
         )
 
@@ -153,10 +153,10 @@ class SdvE2ETelemetryDtPublisherTest(
             report_name="TirePressureReport",
             report_number=1,
         )
-        report = self.parse_binary_report(report_path)
+        report = parse_binary_report(report_path)
 
         # Decode Report
-        report_payload = self.decode_report_payload(
+        report_payload = decode_report_payload(
             self.someip_descriptor_protos, report
         )
 

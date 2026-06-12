@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import List, Optional
 from mobly import asserts, expects
 from sdv_telemetry_test_execution import telemetry_base_test
-from sdv_telemetry_test_execution.telemetry_utils import shlex_join
+from sdv_telemetry_test_execution.telemetry_utils import decode_report_payload, parse_binary_report, parse_descriptor_protos, shlex_join
 from sdv_test_fw.device import sdv_device
 from sdv_test_fw.test_execution import sdv_test_runner
 
@@ -457,13 +457,11 @@ class SdvE2ETelemetryTriggersTest(
             report_name=report_name,
             report_number=report_number,
         )
-        report = self.parse_binary_report(report_path)
+        report = parse_binary_report(report_path)
 
         # Decode Report
-        descriptor_protos = self.parse_descriptor_protos(
-            host_metrics_config_path
-        )
-        report_payload = self.decode_report_payload(descriptor_protos, report)
+        descriptor_protos = parse_descriptor_protos(host_metrics_config_path)
+        report_payload = decode_report_payload(descriptor_protos, report)
         return report_payload
 
 

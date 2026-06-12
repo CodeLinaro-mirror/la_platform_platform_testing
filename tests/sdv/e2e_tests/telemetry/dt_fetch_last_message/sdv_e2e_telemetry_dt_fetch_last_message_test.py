@@ -23,7 +23,7 @@ from time import sleep
 from typing import Any, List, Optional, TypedDict
 from mobly import asserts
 from sdv_telemetry_test_execution import expects, telemetry_base_test
-from sdv_telemetry_test_execution.telemetry_utils import shlex_join
+from sdv_telemetry_test_execution.telemetry_utils import decode_report_payload, parse_binary_report, parse_metrics_config, shlex_join
 from sdv_test_fw.device import sdv_device
 from sdv_test_fw.test_execution import sdv_test_runner
 from system.software_defined_vehicle.telemetry.proto.metrics_configuration.metrics_configuration_pb2 import MetricsConfig, MetricsReport
@@ -56,7 +56,7 @@ class SdvE2ETelemetryDtFetchLastMessageTest(
         self.sdv_device2 = self.get_device('device2')
         self.sdv_device2.adb().root_device()
 
-        metrics_config_template = self.parse_metrics_config(
+        metrics_config_template = parse_metrics_config(
             Path('dt_fetch_last_message_metrics_config.textproto')
         )
 
@@ -302,11 +302,11 @@ class SdvE2ETelemetryDtFetchLastMessageTest(
                     str(report_dir / report_filename),
                     str(temp_file_path),
                 ])
-                report = self.parse_binary_report(temp_file_path)
+                report = parse_binary_report(temp_file_path)
 
             reports.append({
                 'report': report,
-                'payload': self.decode_report_payload(
+                'payload': decode_report_payload(
                     metrics_config.descriptor_protos, report
                 ),
             })
