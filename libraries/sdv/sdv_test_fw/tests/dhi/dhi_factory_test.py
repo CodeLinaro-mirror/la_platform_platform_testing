@@ -26,13 +26,13 @@ class DhiFactoryTest(unittest.TestCase):
         self.sdv_adb_mock = device_mockers.MockSdvAdb()
         self.mock_device_info = device_mockers.MockSdvInfo()
         self.user_params = {}
-        self.mock_host_manager = mock.MagicMock()
+        self.mock_host_vm_manager = mock.MagicMock()
 
         self.patcher_get_manager = mock.patch(
-            'sdv_test_fw.dhi.host_manager_factory.get_host_manager'
+            'sdv_test_fw.dhi.host_vm_manager_factory.get_host_vm_manager'
         )
         self.mock_get_host_mgr = self.patcher_get_manager.start()
-        self.mock_get_host_mgr.return_value = self.mock_host_manager
+        self.mock_get_host_mgr.return_value = self.mock_host_vm_manager
         self.addCleanup(self.patcher_get_manager.stop)
 
     @mock.patch('sdv_test_fw.dhi.hardware_dhi.HardwareDHI')
@@ -47,7 +47,9 @@ class DhiFactoryTest(unittest.TestCase):
             self.mock_device_info, self.user_params
         )
         mock_hw_dhi_class.assert_called_once_with(
-            self.sdv_adb_mock, self.mock_device_info, self.mock_host_manager
+            self.sdv_adb_mock,
+            self.mock_device_info,
+            self.mock_host_vm_manager,
         )
         self.assertEqual(result, mock_hw_dhi_class.return_value)
 
@@ -63,7 +65,9 @@ class DhiFactoryTest(unittest.TestCase):
         )
 
         mock_local_cf_class.assert_called_once_with(
-            self.sdv_adb_mock, self.mock_device_info, self.mock_host_manager
+            self.sdv_adb_mock,
+            self.mock_device_info,
+            self.mock_host_vm_manager,
         )
         self.assertEqual(result, mock_local_cf_class.return_value)
 
@@ -81,7 +85,7 @@ class DhiFactoryTest(unittest.TestCase):
         mock_remote_cf_class.assert_called_once_with(
             self.sdv_adb_mock,
             self.mock_device_info,
-            self.mock_host_manager,
+            self.mock_host_vm_manager,
             mock.ANY,  # is_multivm_request does not matter for this test.
         )
         self.assertEqual(result, mock_remote_cf_class.return_value)

@@ -27,7 +27,7 @@ We consider the following scenarios:
 from sdv_test_fw import context
 from sdv_test_fw.dhi import device_host_interaction
 from sdv_test_fw.dhi import hardware_dhi
-from sdv_test_fw.dhi import host_manager_factory
+from sdv_test_fw.dhi import host_vm_manager_factory
 from sdv_test_fw.dhi import local_cuttlefish_dhi
 from sdv_test_fw.dhi import remote_cuttlefish_dhi
 
@@ -52,28 +52,30 @@ def create_dhi_controller(adb_device, device_info, user_params):
         DeviceHostInteractionError: If the underlying host manager creation
         fails.
     """
-    # Ensure the singleton host_manager is retrieved (or created)
-    host_manager = host_manager_factory.get_host_manager(
+    # Ensure the singleton host_vm_manager is retrieved (or created)
+    host_vm_manager = host_vm_manager_factory.get_host_vm_manager(
         device_info, user_params
     )
 
     if device_info.is_hardware:
         adb_device.log().info('[DHI] Hardware DHI controller')
-        return hardware_dhi.HardwareDHI(adb_device, device_info, host_manager)
+        return hardware_dhi.HardwareDHI(
+            adb_device, device_info, host_vm_manager
+        )
 
     if device_info.is_cuttlefish:
         # CF VMs are managed differently locally and in CI/CD.
         if context.is_local_run(user_params):
             adb_device.log().info('[DHI] Local Cuttlefish DHI controller')
             return local_cuttlefish_dhi.LocalCuttlefishDHI(
-                adb_device, device_info, host_manager
+                adb_device, device_info, host_vm_manager
             )
 
         adb_device.log().info('[DHI] Remote Cuttlefish DHI controller')
         return remote_cuttlefish_dhi.RemoteCuttlefishDHI(
             adb_device,
             device_info,
-            host_manager,
+            host_vm_manager,
             context.is_multivm_request(user_params),
         )
 

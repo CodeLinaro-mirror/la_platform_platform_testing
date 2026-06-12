@@ -17,23 +17,25 @@ from unittest import mock
 
 from mockers import device_mockers
 from sdv_test_fw.dhi import device_host_interaction
-from sdv_test_fw.dhi import host_manager_factory
+from sdv_test_fw.dhi import host_vm_manager_factory
 
 
-class HostManagerFactoryTest(unittest.TestCase):
+class HostVmManagerFactoryTest(unittest.TestCase):
 
     def setUp(self):
         self.sdv_info_mock = device_mockers.MockSdvInfo()
         self.sdv_info_mock.ip = '192.168.1.1'
         self.user_params = {}
         # Reset the singleton for isolation
-        host_manager_factory._host_manager = None
+        host_vm_manager_factory._host_vm_manager = None
 
-    @mock.patch('sdv_test_fw.dhi.host_manager_factory.qvm_manager.QvmManager')
-    def test_get_host_manager_hardware_returns_qvm(self, mock_qvm_class):
+    @mock.patch(
+        'sdv_test_fw.dhi.host_vm_manager_factory.qvm_manager.QvmManager'
+    )
+    def test_get_host_vm_manager_hardware_returns_qvm(self, mock_qvm_class):
         self.sdv_info_mock.set_hw()
 
-        manager = host_manager_factory.get_host_manager(
+        manager = host_vm_manager_factory.get_host_vm_manager(
             self.sdv_info_mock, self.user_params
         )
 
@@ -43,15 +45,15 @@ class HostManagerFactoryTest(unittest.TestCase):
         mock_qvm_class.return_value.connect.assert_called_once()
         self.assertEqual(manager, mock_qvm_class.return_value)
 
-    @mock.patch('sdv_test_fw.dhi.host_manager_factory.cvd.CvdProxy')
-    @mock.patch('sdv_test_fw.dhi.host_manager_factory.context.is_local_run')
-    def test_get_host_manager_local_cf_returns_cvd(
+    @mock.patch('sdv_test_fw.dhi.host_vm_manager_factory.cvd.CvdProxy')
+    @mock.patch('sdv_test_fw.dhi.host_vm_manager_factory.context.is_local_run')
+    def test_get_host_vm_manager_local_cf_returns_cvd(
         self, mock_is_local, mock_cvd_class
     ):
         self.sdv_info_mock.set_cf()
         mock_is_local.return_value = True
 
-        manager = host_manager_factory.get_host_manager(
+        manager = host_vm_manager_factory.get_host_vm_manager(
             self.sdv_info_mock, self.user_params
         )
 
@@ -59,25 +61,25 @@ class HostManagerFactoryTest(unittest.TestCase):
         self.assertEqual(manager, mock_cvd_class.return_value)
 
     @mock.patch(
-        'sdv_test_fw.dhi.host_manager_factory.host_orchestrator.HostOrchestrator'
+        'sdv_test_fw.dhi.host_vm_manager_factory.host_orchestrator.HostOrchestrator'
     )
-    @mock.patch('sdv_test_fw.dhi.host_manager_factory.context.is_local_run')
-    def test_get_host_manager_remote_cf_returns_ho(
+    @mock.patch('sdv_test_fw.dhi.host_vm_manager_factory.context.is_local_run')
+    def test_get_host_vm_manager_remote_cf_returns_ho(
         self, mock_is_local, mock_ho_class
     ):
         self.sdv_info_mock.set_cf()
         mock_is_local.return_value = False
         self.user_params['ho_base_url'] = 'http://ho.api'
 
-        manager = host_manager_factory.get_host_manager(
+        manager = host_vm_manager_factory.get_host_vm_manager(
             self.sdv_info_mock, self.user_params
         )
 
         mock_ho_class.assert_called_once_with('http://ho.api')
         self.assertEqual(manager, mock_ho_class.return_value)
 
-    @mock.patch('sdv_test_fw.dhi.host_manager_factory.context.is_local_run')
-    def test_get_host_manager_remote_cf_no_url_raises_error(
+    @mock.patch('sdv_test_fw.dhi.host_vm_manager_factory.context.is_local_run')
+    def test_get_host_vm_manager_remote_cf_no_url_raises_error(
         self, mock_is_local
     ):
         self.sdv_info_mock.set_cf()
@@ -86,46 +88,49 @@ class HostManagerFactoryTest(unittest.TestCase):
         with self.assertRaisesRegex(
             device_host_interaction.DeviceHostInteractionError, 'ho_base_url'
         ):
-            host_manager_factory.get_host_manager(
+            host_vm_manager_factory.get_host_vm_manager(
                 self.sdv_info_mock, self.user_params
             )
 
-    def test_get_host_manager_singleton_behavior(self):
+    def test_get_host_vm_manager_singleton_behavior(self):
         self.sdv_info_mock.set_hw()
         with mock.patch(
-            'sdv_test_fw.dhi.host_manager_factory.qvm_manager.QvmManager'
+            'sdv_test_fw.dhi.host_vm_manager_factory.qvm_manager.QvmManager'
         ) as mock_qvm:
-            manager1 = host_manager_factory.get_host_manager(
+            manager1 = host_vm_manager_factory.get_host_vm_manager(
                 self.sdv_info_mock, self.user_params
             )
-            manager2 = host_manager_factory.get_host_manager(
+            manager2 = host_vm_manager_factory.get_host_vm_manager(
                 self.sdv_info_mock, self.user_params
             )
 
             self.assertEqual(mock_qvm.call_count, 1)
             self.assertIs(manager1, manager2)
 
-    def test_get_host_manager_missing_args_raises_error(self):
+    def test_get_host_vm_manager_missing_args_raises_error(self):
         with self.assertRaisesRegex(
             device_host_interaction.DeviceHostInteractionError,
             'must be provided on the first call',
         ):
-            host_manager_factory.get_host_manager()
+            host_vm_manager_factory.get_host_vm_manager()
 
-    def test_get_host_manager_without_args_returns_singleton(self):
+    def test_get_host_vm_manager_without_args_returns_singleton(self):
         mock_manager = mock.MagicMock()
-        host_manager_factory._host_manager = mock_manager
+        host_vm_manager_factory._host_vm_manager = mock_manager
 
-        self.assertIs(host_manager_factory.get_host_manager(), mock_manager)
+        self.assertIs(
+            host_vm_manager_factory.get_host_vm_manager(),
+            mock_manager,
+        )
 
-    def test_cleanup_host_manager(self):
+    def test_cleanup_host_vm_manager(self):
         mock_manager = mock.MagicMock()
-        host_manager_factory._host_manager = mock_manager
+        host_vm_manager_factory._host_vm_manager = mock_manager
 
-        host_manager_factory.cleanup_host_manager()
+        host_vm_manager_factory.cleanup_host_vm_manager()
 
         mock_manager.disconnect.assert_called_once()
-        self.assertIsNone(host_manager_factory._host_manager)
+        self.assertIsNone(host_vm_manager_factory._host_vm_manager)
 
 
 if __name__ == '__main__':
