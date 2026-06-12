@@ -232,6 +232,7 @@ class Root private constructor(val displayId: Int = DEFAULT_DISPLAY) {
     private fun waitForNotificationStackScroller() {
         traceSection("waitForNotificationStackScrollerToShow") {
             if (Flags.sceneContainer()) {
+                waitForObj(notificationContainerSelector)
                 WaitUtils.waitForValueToSettle(
                     description = "NotificationShade bounds idle",
                     timeout = NOTIFICATION_SHADE_OPEN_TIMEOUT,
