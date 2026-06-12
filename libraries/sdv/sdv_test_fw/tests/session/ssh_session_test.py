@@ -30,56 +30,55 @@ class SshSessionTest(unittest.TestCase):
         self.ssh_session = ssh_session.SshSession(
             self.ip, self.port, self.username, self.password
         )
+        patcher = mock.patch("sdv_test_fw.session.ssh_session.pxssh.pxssh")
+        self.mock_pxssh_class = patcher.start()
+        self.addCleanup(patcher.stop)
 
-    @mock.patch("sdv_test_fw.session.ssh_session.pxssh.pxssh")
-    def test_connect_success(self, mock_pxssh_class):
+    def test_connect_success(self):
         mock_pxssh_instance = mock.MagicMock()
-        mock_pxssh_class.return_value = mock_pxssh_instance
+        self.mock_pxssh_class.return_value = mock_pxssh_instance
 
         self.ssh_session.connect()
 
-        mock_pxssh_class.assert_called_once()
+        self.mock_pxssh_class.assert_called_once()
         mock_pxssh_instance.login.assert_called_once_with(
             self.ip,
             port=self.port,
             username=self.username,
             password=self.password,
         )
-        self.assertEqual(self.ssh_session._session, mock_pxssh_instance)
+        self.assertTrue(self.ssh_session.is_connected)
 
-    @mock.patch("sdv_test_fw.session.ssh_session.pxssh.pxssh")
-    def test_connect_failure(self, mock_pxssh_class):
+    def test_connect_failure(self):
         mock_pxssh_instance = mock.MagicMock()
         mock_pxssh_instance.login.side_effect = pxssh.ExceptionPxssh(
             "Login Failed"
         )
-        mock_pxssh_class.return_value = mock_pxssh_instance
+        self.mock_pxssh_class.return_value = mock_pxssh_instance
 
         with self.assertRaisesRegex(
             ssh_session.SshSessionError, "pxssh failed on login: Login Failed"
         ):
             self.ssh_session.connect()
 
-    @mock.patch("sdv_test_fw.session.ssh_session.pxssh.pxssh")
-    def test_disconnect(self, mock_pxssh_class):
+    def test_disconnect(self):
         # Disconnecting an unconnected session should not raise errors
         self.ssh_session.disconnect()
 
         mock_pxssh_instance = mock.MagicMock()
-        mock_pxssh_class.return_value = mock_pxssh_instance
+        self.mock_pxssh_class.return_value = mock_pxssh_instance
         self.ssh_session.connect()
 
         self.ssh_session.disconnect()
 
         mock_pxssh_instance.logout.assert_called_once()
-        self.assertIsNone(self.ssh_session._session)
+        self.assertFalse(self.ssh_session.is_connected)
 
-    @mock.patch("sdv_test_fw.session.ssh_session.pxssh.pxssh")
-    def test_is_connected(self, mock_pxssh_class):
+    def test_is_connected(self):
         self.assertFalse(self.ssh_session.is_connected)
 
         mock_pxssh_instance = mock.MagicMock()
-        mock_pxssh_class.return_value = mock_pxssh_instance
+        self.mock_pxssh_class.return_value = mock_pxssh_instance
         self.ssh_session.connect()
 
         mock_pxssh_instance.isalive.return_value = True
@@ -88,24 +87,22 @@ class SshSessionTest(unittest.TestCase):
         mock_pxssh_instance.isalive.return_value = False
         self.assertFalse(self.ssh_session.is_connected)
 
-    @mock.patch("sdv_test_fw.session.ssh_session.pxssh.pxssh")
-    def test_context_manager(self, mock_pxssh_class):
+    def test_context_manager(self):
         mock_pxssh_instance = mock.MagicMock()
-        mock_pxssh_class.return_value = mock_pxssh_instance
+        self.mock_pxssh_class.return_value = mock_pxssh_instance
 
         with ssh_session.SshSession(
             self.ip, self.port, self.username, self.password
         ) as session:
             mock_pxssh_instance.login.assert_called_once()
-            self.assertEqual(session._session, mock_pxssh_instance)
+            self.assertTrue(session.is_connected)
 
         mock_pxssh_instance.logout.assert_called_once()
-        self.assertIsNone(session._session)
+        self.assertFalse(session.is_connected)
 
-    @mock.patch("sdv_test_fw.session.ssh_session.pxssh.pxssh")
-    def test_destructor_calls_disconnect(self, mock_pxssh_class):
+    def test_destructor_calls_disconnect(self):
         mock_pxssh_instance = mock.MagicMock()
-        mock_pxssh_class.return_value = mock_pxssh_instance
+        self.mock_pxssh_class.return_value = mock_pxssh_instance
 
         session = ssh_session.SshSession(
             self.ip, self.port, self.username, self.password
@@ -123,10 +120,9 @@ class SshSessionTest(unittest.TestCase):
         ):
             self.ssh_session.send_command("ls -la")
 
-    @mock.patch("sdv_test_fw.session.ssh_session.pxssh.pxssh")
-    def test_send_command_success_returns_list(self, mock_pxssh_class):
+    def test_send_command_success_returns_list(self):
         mock_pxssh_instance = mock.MagicMock()
-        mock_pxssh_class.return_value = mock_pxssh_instance
+        self.mock_pxssh_class.return_value = mock_pxssh_instance
         self.ssh_session.connect()
 
         mock_pxssh_instance.before = b"line1\nline2\nline3"
@@ -137,10 +133,9 @@ class SshSessionTest(unittest.TestCase):
         mock_pxssh_instance.prompt.assert_called_once_with(timeout=10)
         self.assertEqual(output, ["line1", "line2", "line3"])
 
-    @mock.patch("sdv_test_fw.session.ssh_session.pxssh.pxssh")
-    def test_send_command_success_returns_last_line(self, mock_pxssh_class):
+    def test_send_command_success_returns_last_line(self):
         mock_pxssh_instance = mock.MagicMock()
-        mock_pxssh_class.return_value = mock_pxssh_instance
+        self.mock_pxssh_class.return_value = mock_pxssh_instance
         self.ssh_session.connect()
 
         mock_pxssh_instance.before = b"line1\nline2\nlast_line"
@@ -149,11 +144,10 @@ class SshSessionTest(unittest.TestCase):
         )
         self.assertEqual(output, "last_line")
 
-    @mock.patch("sdv_test_fw.session.ssh_session.pxssh.pxssh")
-    def test_send_command_timeout_raises_error(self, mock_pxssh_class):
+    def test_send_command_timeout_raises_error(self):
         mock_pxssh_instance = mock.MagicMock()
         mock_pxssh_instance.prompt.side_effect = pexpect.TIMEOUT("timeout")
-        mock_pxssh_class.return_value = mock_pxssh_instance
+        self.mock_pxssh_class.return_value = mock_pxssh_instance
         self.ssh_session.connect()
 
         with self.assertRaisesRegex(
