@@ -28,5 +28,5 @@ class ProtoLogMessage(
     val stacktrace: String?,
     val location: String?,
 ) : TraceEntry {
-    override val timestamp = Timestamps.from(elapsedNanos = elapsedTimestamp)
+    override val timestamp = Timestamps.from(bootTimeNanos = elapsedTimestamp)
 }

@@ -53,8 +53,8 @@ open class ResultData(
 
     /** {@inheritDoc} */
     override fun slice(startTimestamp: Timestamp, endTimestamp: Timestamp) = apply {
-        require(startTimestamp.elapsedNanos != 0L) { "startTimestamp is missing" }
-        require(endTimestamp.elapsedNanos != 0L) { "startTimestamp is missing" }
+        require(startTimestamp.bootTimeNanos != 0L) { "startTimestamp is missing" }
+        require(endTimestamp.bootTimeNanos != 0L) { "startTimestamp is missing" }
         return ResultData(
             artifacts,
             TransitionTimeRange(startTimestamp, endTimestamp),

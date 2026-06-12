@@ -32,5 +32,5 @@ class ResultReaderParseProtoLogTest : BaseResultReaderTestParseTrace() {
 
     override fun doParse(reader: ResultReader) = reader.readProtoLogTrace()
 
-    override fun getTime(traceTime: Timestamp) = traceTime.elapsedNanos
+    override fun getTime(traceTime: Timestamp) = traceTime.bootTimeNanos
 }

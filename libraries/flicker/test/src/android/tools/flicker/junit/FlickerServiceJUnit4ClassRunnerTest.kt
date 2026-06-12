@@ -291,7 +291,7 @@ class FlickerServiceJUnit4ClassRunnerTest {
                                             // Check to make sure we are running this assertion on
                                             // the debug trace
                                             flicker.assertLayersStart {
-                                                Truth.assertThat(this.timestamp.elapsedNanos)
+                                                Truth.assertThat(this.timestamp.bootTimeNanos)
                                                     .isEqualTo(78812153537)
                                             }
                                         }

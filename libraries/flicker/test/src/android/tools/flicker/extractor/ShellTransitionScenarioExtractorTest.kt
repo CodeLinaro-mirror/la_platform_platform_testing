@@ -73,11 +73,19 @@ class ShellTransitionScenarioExtractorTest {
         Truth.assertThat(slices).hasSize(1)
         Truth.assertThat(slices.first().startTimestamp)
             .isEqualTo(
-                Timestamps.from(unixNanos = 0L, systemUptimeNanos = 0L, elapsedNanos = 747345992145)
+                Timestamps.from(
+                    unixNanos = 0L,
+                    systemUptimeNanos = 0L,
+                    bootTimeNanos = 747345992145,
+                )
             )
         Truth.assertThat(slices.first().endTimestamp)
             .isEqualTo(
-                Timestamps.from(unixNanos = 0L, systemUptimeNanos = 0L, elapsedNanos = 747883720213)
+                Timestamps.from(
+                    unixNanos = 0L,
+                    systemUptimeNanos = 0L,
+                    bootTimeNanos = 747883720213,
+                )
             )
         Truth.assertThat(slices.first().associatedTransition)
             .isEqualTo(transitions.first { it.type == TransitionType.OPEN })

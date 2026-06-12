@@ -201,7 +201,7 @@ class AssertionsChecker<T : FlickerSubject> {
         startEntry: T,
         endEntry: T,
     ) {
-        val durationNanos = endEntry.timestamp.elapsedNanos - startEntry.timestamp.elapsedNanos
+        val durationNanos = endEntry.timestamp.bootTimeNanos - startEntry.timestamp.bootTimeNanos
 
         val minDuration = assertion.minDuration
         if (minDuration > Duration.ZERO && durationNanos < minDuration.inWholeNanoseconds) {

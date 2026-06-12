@@ -16,7 +16,6 @@
 
 package android.tools.traces.wm
 
-import android.tools.Timestamps
 import android.tools.testutils.CleanFlickerEnvironmentRule
 import android.tools.testutils.newEmptyRootContainer
 import com.google.common.truth.Truth
@@ -57,7 +56,7 @@ class WindowManagerStateTest {
                         keyguardOccludedStates = mapOf(),
                     ),
             )
-        Truth.assertThat(entry.timestamp.elapsedNanos).isEqualTo(100)
+        Truth.assertThat(entry.timestamp.bootTimeNanos).isEqualTo(100)
 
         entry =
             WindowManagerState(
@@ -80,8 +79,7 @@ class WindowManagerStateTest {
                         keyguardOccludedStates = mapOf(),
                     ),
             )
-        Truth.assertThat(entry.timestamp.elapsedNanos).isEqualTo(100)
-        Truth.assertThat(entry.timestamp.unixNanos).isEqualTo(Timestamps.empty().unixNanos)
+        Truth.assertThat(entry.timestamp.bootTimeNanos).isEqualTo(100)
     }
 
     companion object {

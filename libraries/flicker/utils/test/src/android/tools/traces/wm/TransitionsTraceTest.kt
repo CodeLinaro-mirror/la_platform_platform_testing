@@ -59,9 +59,9 @@ class TransitionsTraceTest {
 
         Truth.assertThat(compressedTrace.entries.size).isEqualTo(1)
 
-        Truth.assertThat(compressedTrace.entries.first().createTime.elapsedNanos).isEqualTo(10)
-        Truth.assertThat(compressedTrace.entries.first().sendTime.elapsedNanos).isEqualTo(20)
-        Truth.assertThat(compressedTrace.entries.first().dispatchTime.elapsedNanos).isEqualTo(22)
-        Truth.assertThat(compressedTrace.entries.first().finishTime.elapsedNanos).isEqualTo(40)
+        Truth.assertThat(compressedTrace.entries.first().createTime.bootTimeNanos).isEqualTo(10)
+        Truth.assertThat(compressedTrace.entries.first().sendTime.bootTimeNanos).isEqualTo(20)
+        Truth.assertThat(compressedTrace.entries.first().dispatchTime.bootTimeNanos).isEqualTo(22)
+        Truth.assertThat(compressedTrace.entries.first().finishTime.bootTimeNanos).isEqualTo(40)
     }
 }

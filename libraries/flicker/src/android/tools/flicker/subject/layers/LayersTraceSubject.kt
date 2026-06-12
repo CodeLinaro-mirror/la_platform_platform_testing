@@ -26,8 +26,8 @@ import android.tools.flicker.subject.region.RegionTraceSubject
 import android.tools.function.AssertionPredicate
 import android.tools.io.Reader
 import android.tools.traces.component.ComponentNameMatcher
-import android.tools.traces.component.ILayerMatcher
 import android.tools.traces.component.IComponentNameMatcher
+import android.tools.traces.component.ILayerMatcher
 import android.tools.traces.component.SurfaceViewBackgroundMatcher
 import android.tools.traces.region.RegionTrace
 import android.tools.traces.surfaceflinger.Layer
@@ -234,12 +234,11 @@ constructor(
         contains(componentMatcher, isOptional = false)
 
     /** See [contains] */
-    fun contains(componentMatcher: ILayerMatcher, isOptional: Boolean): LayersTraceSubject =
-        apply {
-            addAssertion("contains(${componentMatcher.toLayerIdentifier()})", isOptional) {
-                it.contains(componentMatcher)
-            }
+    fun contains(componentMatcher: ILayerMatcher, isOptional: Boolean): LayersTraceSubject = apply {
+        addAssertion("contains(${componentMatcher.toLayerIdentifier()})", isOptional) {
+            it.contains(componentMatcher)
         }
+    }
 
     /** {@inheritDoc} */
     override fun isVisible(componentMatcher: ILayerMatcher): LayersTraceSubject =
@@ -303,20 +302,18 @@ constructor(
     }
 
     /** {@inheritDoc} */
-    override fun hasRoundedCorners(componentMatcher: ILayerMatcher): LayersTraceSubject =
-        apply {
-            addAssertion("hasRoundedCorners(${componentMatcher.toLayerIdentifier()})") {
-                it.hasRoundedCorners(componentMatcher)
-            }
+    override fun hasRoundedCorners(componentMatcher: ILayerMatcher): LayersTraceSubject = apply {
+        addAssertion("hasRoundedCorners(${componentMatcher.toLayerIdentifier()})") {
+            it.hasRoundedCorners(componentMatcher)
         }
+    }
 
     /** {@inheritDoc} */
-    override fun hasNoRoundedCorners(componentMatcher: ILayerMatcher): LayersTraceSubject =
-        apply {
-            addAssertion("hasNoRoundedCorners(${componentMatcher.toLayerIdentifier()})") {
-                it.hasNoRoundedCorners(componentMatcher)
-            }
+    override fun hasNoRoundedCorners(componentMatcher: ILayerMatcher): LayersTraceSubject = apply {
+        addAssertion("hasNoRoundedCorners(${componentMatcher.toLayerIdentifier()})") {
+            it.hasNoRoundedCorners(componentMatcher)
         }
+    }
 
     /** See [isSplashScreenVisibleFor] */
     fun isSplashScreenVisibleFor(
@@ -427,7 +424,7 @@ constructor(
     /** Run the assertions for all trace entries within the specified time range */
     fun forSystemUpTimeRange(startTime: Long, endTime: Long) {
         val subjectsInRange =
-            subjects.filter { it.entry.timestamp.systemUptimeNanos in startTime..endTime }
+            subjects.filter { it.entry.timestamp.bootTimeNanos in startTime..endTime }
         assertionsChecker.test(subjectsInRange)
     }
 
@@ -444,7 +441,7 @@ constructor(
         return if (byMonotonicTimestamp) {
             subjects.first { it.entry.monotonicTimestamp == timestamp }
         } else {
-            subjects.first { it.entry.timestamp.systemUptimeNanos == timestamp }
+            subjects.first { it.entry.timestamp.bootTimeNanos == timestamp }
         }
     }
 

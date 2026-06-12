@@ -199,7 +199,7 @@ class AssertionsCheckerTest {
         private fun getTestEntries(vararg data: Int): List<SimpleEntrySubject> =
             data.indices.map {
                 SimpleEntrySubject(
-                    SimpleEntry(Timestamps.from(elapsedNanos = it.toLong()), data[it])
+                    SimpleEntry(Timestamps.from(bootTimeNanos = it.toLong()), data[it])
                 )
             }
 

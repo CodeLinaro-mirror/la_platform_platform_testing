@@ -291,9 +291,8 @@ constructor(
     }
 
     /** {@inheritDoc} */
-    override fun isAppWindowNotOnTop(
-        componentMatcher: IWindowMatcher
-    ): WindowManagerTraceSubject = isAppWindowNotOnTop(componentMatcher, isOptional = false)
+    override fun isAppWindowNotOnTop(componentMatcher: IWindowMatcher): WindowManagerTraceSubject =
+        isAppWindowNotOnTop(componentMatcher, isOptional = false)
 
     /** See [isAppWindowNotOnTop] */
     fun isAppWindowNotOnTop(
@@ -306,9 +305,8 @@ constructor(
     }
 
     /** {@inheritDoc} */
-    override fun isAppWindowVisible(
-        componentMatcher: IWindowMatcher
-    ): WindowManagerTraceSubject = isAppWindowVisible(componentMatcher, isOptional = false)
+    override fun isAppWindowVisible(componentMatcher: IWindowMatcher): WindowManagerTraceSubject =
+        isAppWindowVisible(componentMatcher, isOptional = false)
 
     /** See [isAppWindowVisible] */
     fun isAppWindowVisible(
@@ -376,12 +374,11 @@ constructor(
     }
 
     /** {@inheritDoc} */
-    override fun doNotOverlap(
-        vararg componentMatcher: IWindowMatcher
-    ): WindowManagerTraceSubject = apply {
-        val repr = componentMatcher.joinToString(", ") { it.toWindowIdentifier() }
-        addAssertion("noWindowsOverlap($repr)") { it.doNotOverlap(*componentMatcher) }
-    }
+    override fun doNotOverlap(vararg componentMatcher: IWindowMatcher): WindowManagerTraceSubject =
+        apply {
+            val repr = componentMatcher.joinToString(", ") { it.toWindowIdentifier() }
+            addAssertion("noWindowsOverlap($repr)") { it.doNotOverlap(*componentMatcher) }
+        }
 
     /** {@inheritDoc} */
     override fun isAboveWindow(
@@ -414,14 +411,12 @@ constructor(
         contains(componentMatcher, isOptional = false)
 
     /** See [contains] */
-    fun contains(
-        componentMatcher: IWindowMatcher,
-        isOptional: Boolean,
-    ): WindowManagerTraceSubject = apply {
-        addAssertion("contains(${componentMatcher.toWindowIdentifier()})", isOptional) {
-            it.contains(componentMatcher)
+    fun contains(componentMatcher: IWindowMatcher, isOptional: Boolean): WindowManagerTraceSubject =
+        apply {
+            addAssertion("contains(${componentMatcher.toWindowIdentifier()})", isOptional) {
+                it.contains(componentMatcher)
+            }
         }
-    }
 
     /** {@inheritDoc} */
     override fun containsAboveAppWindow(
@@ -474,9 +469,8 @@ constructor(
     }
 
     /** {@inheritDoc} */
-    override fun containsNonAppWindow(
-        componentMatcher: IWindowMatcher
-    ): WindowManagerTraceSubject = containsNonAppWindow(componentMatcher, isOptional = false)
+    override fun containsNonAppWindow(componentMatcher: IWindowMatcher): WindowManagerTraceSubject =
+        containsNonAppWindow(componentMatcher, isOptional = false)
 
     /** See [containsNonAppWindow] */
     fun containsNonAppWindow(
@@ -558,14 +552,12 @@ constructor(
         isPinned(componentMatcher, isOptional = false)
 
     /** See [isPinned] */
-    fun isPinned(
-        componentMatcher: IWindowMatcher,
-        isOptional: Boolean,
-    ): WindowManagerTraceSubject = apply {
-        addAssertion("isPinned(${componentMatcher.toWindowIdentifier()})", isOptional) {
-            it.isPinned(componentMatcher)
+    fun isPinned(componentMatcher: IWindowMatcher, isOptional: Boolean): WindowManagerTraceSubject =
+        apply {
+            addAssertion("isPinned(${componentMatcher.toWindowIdentifier()})", isOptional) {
+                it.isPinned(componentMatcher)
+            }
         }
-    }
 
     /** {@inheritDoc} */
     override fun isFullscreen(componentMatcher: IWindowMatcher): WindowManagerTraceSubject =
@@ -604,9 +596,8 @@ constructor(
     }
 
     /** {@inheritDoc} */
-    override fun notContainsAppWindow(
-        componentMatcher: IWindowMatcher
-    ): WindowManagerTraceSubject = notContainsAppWindow(componentMatcher, isOptional = false)
+    override fun notContainsAppWindow(componentMatcher: IWindowMatcher): WindowManagerTraceSubject =
+        notContainsAppWindow(componentMatcher, isOptional = false)
 
     /** See [notContainsAppWindow] */
     fun notContainsAppWindow(
@@ -658,7 +649,7 @@ constructor(
     /** Run the assertions for all trace entries within the specified time range */
     fun forElapsedTimeRange(startTime: Long, endTime: Long) {
         val subjectsInRange =
-            subjects.filter { it.wmState.timestamp.elapsedNanos in startTime..endTime }
+            subjects.filter { it.wmState.timestamp.bootTimeNanos in startTime..endTime }
         assertionsChecker.test(subjectsInRange)
     }
 
@@ -668,7 +659,7 @@ constructor(
      * @param timestamp of the entry
      */
     fun getEntryByElapsedTimestamp(timestamp: Long): WindowManagerStateSubject {
-        val entry = subjects.first { it.wmState.timestamp.elapsedNanos == timestamp }
+        val entry = subjects.first { it.wmState.timestamp.bootTimeNanos == timestamp }
         return if (displayId != null) entry.onDisplay(displayId) else entry
     }
 }

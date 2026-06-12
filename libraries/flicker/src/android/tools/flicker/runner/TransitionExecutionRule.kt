@@ -78,12 +78,7 @@ class TransitionExecutionRule(
             Log.d(FLICKER_RUNNER_TAG, "doRunBeforeTransition")
             val now = now()
             resultWriter.setTransitionStartTime(now)
-            EventLog.writeEvent(
-                FlickerTag.TRANSITION_START,
-                now.unixNanos,
-                now.elapsedNanos,
-                now.systemUptimeNanos,
-            )
+            EventLog.writeEvent(FlickerTag.TRANSITION_START, 0L, now.bootTimeNanos, 0L)
             flicker.setCreateTagListener { doCreateTag(it) }
             doValidate()
         }
@@ -96,12 +91,7 @@ class TransitionExecutionRule(
             Log.d(FLICKER_RUNNER_TAG, "doRunAfterTransition")
             val now = now()
             resultWriter.setTransitionEndTime(now)
-            EventLog.writeEvent(
-                FlickerTag.TRANSITION_END,
-                now.unixNanos,
-                now.elapsedNanos,
-                now.systemUptimeNanos,
-            )
+            EventLog.writeEvent(FlickerTag.TRANSITION_END, 0L, now.bootTimeNanos, 0L)
             flicker.clearTagListener()
         }
     }

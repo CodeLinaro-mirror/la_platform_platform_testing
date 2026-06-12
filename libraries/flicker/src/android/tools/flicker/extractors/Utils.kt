@@ -23,7 +23,6 @@ import android.tools.traces.surfaceflinger.Display
 import android.tools.traces.surfaceflinger.LayerTraceEntry
 import android.tools.traces.wm.Transition
 import android.util.Log
-import kotlin.math.abs
 
 object Utils {
     const val LOG_TAG = "FlickerExtractorUtils"
@@ -44,7 +43,7 @@ object Utils {
                     e,
                 )
             }
-        val lastWmEntryTs = lastWmEntryBeforeTransitionWasSentToShell.timestamp.elapsedNanos
+        val lastWmEntryTs = lastWmEntryBeforeTransitionWasSentToShell.timestamp.bootTimeNanos
 
         val startTransactionAppliedTimestamp =
             transition.getStartTransaction(transactionsTrace)?.let {
@@ -52,7 +51,7 @@ object Utils {
             }
 
         if (startTransactionAppliedTimestamp != null) {
-            require(startTransactionAppliedTimestamp.elapsedNanos != 0L) {
+            require(startTransactionAppliedTimestamp.bootTimeNanos != 0L) {
                 "Start transaction applied timestamp is missing system uptime"
             }
         }
@@ -60,9 +59,9 @@ object Utils {
         // If we don't have a startTransactionAppliedTimestamp it's likely because the start
         // transaction was merged into another transaction so we can't match the id, so we need to
         // fallback on the send time reported on the WM side.
-        val elapsedNanos = startTransactionAppliedTimestamp?.elapsedNanos ?: lastWmEntryTs
+        val bootTimeNanos = startTransactionAppliedTimestamp?.bootTimeNanos ?: lastWmEntryTs
 
-        return Timestamps.from(elapsedNanos, 0L, 0L)
+        return Timestamps.from(bootTimeNanos, 0L, 0L)
     }
 
     fun interpolateFinishTimestampFromTransition(
@@ -85,10 +84,7 @@ object Utils {
                 layersTrace.getEntryForTransaction(it).timestamp
             }
 
-        val elapsedNanos: Long
-        val systemUptimeNanos: Long
-        val unixNanos: Long
-        val sfEntryAtTransitionFinished: LayerTraceEntry
+        val bootTimeNanos: Long
         if (finishTransactionAppliedTimestamp == null) {
             // If we don't have a finishTransactionAppliedTimestamp it's likely because the finish
             // transaction was merged into another transaction so we can't match the id, so we need
@@ -96,74 +92,31 @@ object Utils {
             val wmEntryAtTransitionFinished =
                 wmTrace.entries.firstOrNull { it.timestamp >= transition.finishTime }
 
-            elapsedNanos =
-                wmEntryAtTransitionFinished?.timestamp?.elapsedNanos
-                    ?: transition.finishTime.elapsedNanos
-
-            unixNanos =
-                if (wmEntryAtTransitionFinished != null) {
-                    wmEntryAtTransitionFinished.timestamp.unixNanos
-                } else {
-                    require(wmTrace.entries.isNotEmpty()) { "WM trace should not be empty!" }
-                    val closestWmEntry =
-                        wmTrace.entries.minByOrNull {
-                            abs(it.timestamp.elapsedNanos - transition.finishTime.elapsedNanos)
-                        } ?: error("WM entry was unexpectedly empty!")
-                    val offset =
-                        closestWmEntry.timestamp.unixNanos - closestWmEntry.timestamp.elapsedNanos
-                    transition.finishTime.elapsedNanos + offset
-                }
-
-            sfEntryAtTransitionFinished =
-                layersTrace.entries.firstOrNull { it.timestamp.unixNanos >= unixNanos }
-                    ?: error(
-                        "Could not find finish transaction#${transition.finishTransactionId}" +
-                            " associated with this scenario or it was not applied/merged into another" +
-                            " transaction. Falling back to using the finish time reported on the WM " +
-                            "side: $unixNanos. But no layers entry was found after this timestamp. " +
-                            "First layers trace entry at: " +
-                            "${layersTrace.entries.first().timestamp.unixNanos}, " +
-                            "Last layers trace entry at: " +
-                            "${layersTrace.entries.last().timestamp.unixNanos}, " +
-                            "${layersTrace.entries.size} entries in layers trace. " +
-                            "Debug string: $debugString"
-                    )
-            systemUptimeNanos = sfEntryAtTransitionFinished.timestamp.systemUptimeNanos
+            bootTimeNanos =
+                wmEntryAtTransitionFinished?.timestamp?.bootTimeNanos
+                    ?: transition.finishTime.bootTimeNanos
         } else {
-            elapsedNanos =
+            bootTimeNanos =
                 (wmTrace.entries.firstOrNull { it.timestamp >= finishTransactionAppliedTimestamp }
                         ?: wmTrace.entries.last())
                     .timestamp
-                    .elapsedNanos
-            systemUptimeNanos =
-                layersTrace
-                    .getEntryAt(finishTransactionAppliedTimestamp)
-                    .timestamp
-                    .systemUptimeNanos
-            unixNanos =
-                layersTrace.getEntryAt(finishTransactionAppliedTimestamp).timestamp.unixNanos
+                    .bootTimeNanos
         }
 
-        Log.d(
-            LOG_TAG,
-            "Interpolated finish timestamp for $transition to: " +
-                "elapsed $elapsedNanos, uptime $systemUptimeNanos, unix $unixNanos",
-        )
-        return Timestamps.from(elapsedNanos, systemUptimeNanos, unixNanos)
+        Log.d(LOG_TAG, "Interpolated finish timestamp for $transition to: elapsed $bootTimeNanos")
+        return Timestamps.from(bootTimeNanos = bootTimeNanos)
     }
 
     fun getFullTimestampAt(layersTraceEntry: LayerTraceEntry, reader: Reader): Timestamp {
         val wmTrace = reader.readWmTrace() ?: error("Missing WM trace")
 
-        val elapsedNanos =
+        val bootTimeNanos =
             (wmTrace.entries.firstOrNull { it.timestamp >= layersTraceEntry.timestamp }
                     ?: wmTrace.entries.last())
                 .timestamp
-                .elapsedNanos
-        val systemUptimeNanos = layersTraceEntry.timestamp.systemUptimeNanos
-        val unixNanos = layersTraceEntry.timestamp.unixNanos
+                .bootTimeNanos
 
-        return Timestamps.from(elapsedNanos, systemUptimeNanos, unixNanos)
+        return Timestamps.from(bootTimeNanos = bootTimeNanos)
     }
 
     fun getOnDisplayFor(layerTraceEntry: LayerTraceEntry): Display {

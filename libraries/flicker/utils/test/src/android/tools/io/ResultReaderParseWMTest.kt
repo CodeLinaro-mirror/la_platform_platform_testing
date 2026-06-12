@@ -36,5 +36,5 @@ class ResultReaderParseWMTest : BaseResultReaderTestParseTrace() {
 
     override fun doParse(reader: ResultReader) = reader.readWmTrace()
 
-    override fun getTime(traceTime: Timestamp) = traceTime.elapsedNanos
+    override fun getTime(traceTime: Timestamp) = traceTime.bootTimeNanos
 }

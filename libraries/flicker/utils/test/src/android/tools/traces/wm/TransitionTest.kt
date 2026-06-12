@@ -59,10 +59,10 @@ class TransitionTest {
                 transition3,
             )
 
-        Truth.assertThat(mergedTransition.createTime.elapsedNanos).isEqualTo(10)
-        Truth.assertThat(mergedTransition.sendTime.elapsedNanos).isEqualTo(20)
-        Truth.assertThat(mergedTransition.dispatchTime.elapsedNanos).isEqualTo(22)
-        Truth.assertThat(mergedTransition.finishTime.elapsedNanos).isEqualTo(40)
+        Truth.assertThat(mergedTransition.createTime.bootTimeNanos).isEqualTo(10)
+        Truth.assertThat(mergedTransition.sendTime.bootTimeNanos).isEqualTo(20)
+        Truth.assertThat(mergedTransition.dispatchTime.bootTimeNanos).isEqualTo(22)
+        Truth.assertThat(mergedTransition.finishTime.bootTimeNanos).isEqualTo(40)
     }
 
     @Test
@@ -119,17 +119,17 @@ class TransitionTest {
 
         val mergedTransition = Transition.mergePartialTransitions(transition1, transition2)
 
-        Truth.assertThat(mergedTransition.createTime.elapsedNanos).isEqualTo(100)
-        Truth.assertThat(mergedTransition.sendTime.elapsedNanos).isEqualTo(200)
-        Truth.assertThat(mergedTransition.abortTime?.elapsedNanos).isEqualTo(300)
-        Truth.assertThat(mergedTransition.finishTime.elapsedNanos).isEqualTo(400)
+        Truth.assertThat(mergedTransition.createTime.bootTimeNanos).isEqualTo(100)
+        Truth.assertThat(mergedTransition.sendTime.bootTimeNanos).isEqualTo(200)
+        Truth.assertThat(mergedTransition.abortTime?.bootTimeNanos).isEqualTo(300)
+        Truth.assertThat(mergedTransition.finishTime.bootTimeNanos).isEqualTo(400)
         Truth.assertThat(mergedTransition.startTransactionId).isEqualTo(10)
         Truth.assertThat(mergedTransition.finishTransactionId).isEqualTo(20)
 
-        Truth.assertThat(mergedTransition.dispatchTime.elapsedNanos).isEqualTo(210)
-        Truth.assertThat(mergedTransition.mergeRequestTime?.elapsedNanos).isEqualTo(220)
-        Truth.assertThat(mergedTransition.mergeTime?.elapsedNanos).isEqualTo(230)
-        Truth.assertThat(mergedTransition.shellAbortTime?.elapsedNanos).isEqualTo(240)
+        Truth.assertThat(mergedTransition.dispatchTime.bootTimeNanos).isEqualTo(210)
+        Truth.assertThat(mergedTransition.mergeRequestTime?.bootTimeNanos).isEqualTo(220)
+        Truth.assertThat(mergedTransition.mergeTime?.bootTimeNanos).isEqualTo(230)
+        Truth.assertThat(mergedTransition.shellAbortTime?.bootTimeNanos).isEqualTo(240)
         Truth.assertThat(mergedTransition.handler).isEqualTo("Handler2")
         Truth.assertThat(mergedTransition.mergeTarget).isEqualTo(10)
     }

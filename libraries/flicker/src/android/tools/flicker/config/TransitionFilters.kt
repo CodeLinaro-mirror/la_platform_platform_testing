@@ -117,7 +117,7 @@ object TransitionFilters {
             }
 
         // TODO: (b/300068479) temporary work around to ensure transition is associated with CUJ
-        val hundredMs = CrossPlatform.timestamp.from(elapsedNanos = 100000000L)
+        val hundredMs = CrossPlatform.timestamp.from(bootTimeNanos = 100000000L)
 
         quickswitchFromLauncherTransitions =
             quickswitchFromLauncherTransitions.map {

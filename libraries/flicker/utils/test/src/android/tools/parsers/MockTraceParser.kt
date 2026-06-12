@@ -41,7 +41,7 @@ class MockTraceParser(private val data: WindowManagerTrace) :
         input.entries
 
     override fun getTimestamp(entry: WindowManagerState): Timestamp =
-        Timestamps.from(elapsedNanos = entry.elapsedTimestamp)
+        Timestamps.from(bootTimeNanos = entry.elapsedTimestamp)
 
     override fun onBeforeParse(input: WindowManagerTrace) {}
 }

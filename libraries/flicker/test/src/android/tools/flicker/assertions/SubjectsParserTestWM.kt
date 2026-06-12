@@ -31,7 +31,7 @@ class SubjectsParserTestWM : BaseSubjectsParserTest() {
     override val subjectName = "WM Trace"
     override val traceType = TraceType.PERFETTO
 
-    override fun getTime(timestamp: Timestamp) = timestamp.elapsedNanos
+    override fun getTime(timestamp: Timestamp) = timestamp.bootTimeNanos
 
     override fun doParseTrace(parser: TestSubjectsParser): FlickerTraceSubject<*>? =
         parser.doGetWmTraceSubject()

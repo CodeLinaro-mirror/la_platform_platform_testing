@@ -30,8 +30,8 @@ class TraceParserTest {
     @Test
     fun canSliceWithAllBefore() {
         testSliceUsingElapsedTimestamp(
-            Timestamps.min().elapsedNanos,
-            mockTraceForSliceTests.entries.first().timestamp.elapsedNanos - 1,
+            Timestamps.min().bootTimeNanos,
+            mockTraceForSliceTests.entries.first().timestamp.bootTimeNanos - 1,
             listOf<Long>(),
         )
     }
@@ -44,8 +44,8 @@ class TraceParserTest {
             MockTraceParser(mockTraceForSliceTests)
                 .parse(
                     mockTraceForSliceTests,
-                    Timestamps.from(elapsedNanos = from),
-                    Timestamps.from(elapsedNanos = to),
+                    Timestamps.from(bootTimeNanos = from),
+                    Timestamps.from(bootTimeNanos = to),
                     addInitialEntry = false,
                 )
         Truth.assertThat(splitLayersTraceWithoutInitialEntry.entries).isEmpty()
@@ -54,8 +54,8 @@ class TraceParserTest {
             MockTraceParser(mockTraceForSliceTests)
                 .parse(
                     mockTraceForSliceTests,
-                    Timestamps.from(elapsedNanos = from),
-                    Timestamps.from(elapsedNanos = to),
+                    Timestamps.from(bootTimeNanos = from),
+                    Timestamps.from(bootTimeNanos = to),
                     addInitialEntry = true,
                 )
         Truth.assertThat(splitLayersTraceWithInitialEntry.entries).hasSize(1)
@@ -71,7 +71,7 @@ class TraceParserTest {
     @Test
     fun canSliceFromBeforeFirstEntryToMiddle() {
         testSliceUsingElapsedTimestamp(
-            mockTraceForSliceTests.entries.first().timestamp.elapsedNanos - 1,
+            mockTraceForSliceTests.entries.first().timestamp.bootTimeNanos - 1,
             27L,
             listOf(5L, 8L, 15L, 18L, 25L, 27L),
         )
@@ -81,7 +81,7 @@ class TraceParserTest {
     fun canSliceFromMiddleToAfterLastEntry() {
         testSliceUsingElapsedTimestamp(
             18L,
-            mockTraceForSliceTests.entries.last().timestamp.elapsedNanos + 5,
+            mockTraceForSliceTests.entries.last().timestamp.bootTimeNanos + 5,
             listOf(18L, 25L, 27L, 30L),
         )
     }
@@ -89,8 +89,8 @@ class TraceParserTest {
     @Test
     fun canSliceFromBeforeToAfterLastEntry() {
         testSliceUsingElapsedTimestamp(
-            mockTraceForSliceTests.entries.first().timestamp.elapsedNanos - 1,
-            mockTraceForSliceTests.entries.last().timestamp.elapsedNanos + 1,
+            mockTraceForSliceTests.entries.first().timestamp.bootTimeNanos - 1,
+            mockTraceForSliceTests.entries.last().timestamp.bootTimeNanos + 1,
             mockTraceForSliceTests.entries.map { it.timestamp },
         )
     }
@@ -99,7 +99,7 @@ class TraceParserTest {
     fun canSliceFromExactStartToAfterLastEntry() {
         testSliceUsingElapsedTimestamp(
             mockTraceForSliceTests.entries.first().timestamp,
-            mockTraceForSliceTests.entries.last().timestamp.elapsedNanos + 1,
+            mockTraceForSliceTests.entries.last().timestamp.bootTimeNanos + 1,
             mockTraceForSliceTests.entries.map { it.timestamp },
         )
     }
@@ -134,7 +134,7 @@ class TraceParserTest {
     @Test
     fun canSliceFromBeforeToExactEnd() {
         testSliceUsingElapsedTimestamp(
-            mockTraceForSliceTests.entries.first().timestamp.elapsedNanos - 1,
+            mockTraceForSliceTests.entries.first().timestamp.bootTimeNanos - 1,
             mockTraceForSliceTests.entries.last().timestamp,
             mockTraceForSliceTests.entries.map { it.timestamp },
         )
@@ -147,7 +147,7 @@ class TraceParserTest {
 
     @JvmName("testSliceUsingElapsedTimestamp1")
     private fun testSliceUsingElapsedTimestamp(from: Long, to: Long, expected: List<Timestamp>) {
-        return testSliceUsingElapsedTimestamp(from, to, expected.map { it.elapsedNanos })
+        return testSliceUsingElapsedTimestamp(from, to, expected.map { it.bootTimeNanos })
     }
 
     @JvmName("testSliceUsingElapsedTimestamp1")
@@ -156,7 +156,7 @@ class TraceParserTest {
         to: Long,
         expected: List<Timestamp>,
     ) {
-        return testSliceUsingElapsedTimestamp(from, to, expected.map { it.elapsedNanos })
+        return testSliceUsingElapsedTimestamp(from, to, expected.map { it.bootTimeNanos })
     }
 
     private fun testSliceUsingElapsedTimestamp(
@@ -164,14 +164,14 @@ class TraceParserTest {
         to: Timestamp?,
         expected: List<Timestamp>,
     ) {
-        return testSliceUsingElapsedTimestamp(from, to, expected.map { it.elapsedNanos })
+        return testSliceUsingElapsedTimestamp(from, to, expected.map { it.bootTimeNanos })
     }
 
     @JvmName("testSliceUsingElapsedTimestamp1")
     private fun testSliceUsingElapsedTimestamp(from: Long, to: Timestamp?, expected: List<Long>) {
         return testSliceUsingElapsedTimestamp(
             from,
-            to?.elapsedNanos ?: error("missing elapsed timestamp"),
+            to?.bootTimeNanos ?: error("missing elapsed timestamp"),
             expected,
         )
     }
@@ -183,15 +183,15 @@ class TraceParserTest {
         expected: List<Timestamp>,
     ) {
         return testSliceUsingElapsedTimestamp(
-            from?.elapsedNanos ?: error("missing elapsed timestamp"),
-            to?.elapsedNanos ?: error("missing elapsed timestamp"),
-            expected.map { it.elapsedNanos },
+            from?.bootTimeNanos ?: error("missing elapsed timestamp"),
+            to?.bootTimeNanos ?: error("missing elapsed timestamp"),
+            expected.map { it.bootTimeNanos },
         )
     }
 
     private fun testSliceUsingElapsedTimestamp(from: Timestamp?, to: Long, expected: List<Long>) {
         return testSliceUsingElapsedTimestamp(
-            from?.elapsedNanos ?: error("missing elapsed timestamp"),
+            from?.bootTimeNanos ?: error("missing elapsed timestamp"),
             to,
             expected,
         )
@@ -199,23 +199,23 @@ class TraceParserTest {
 
     private fun testSliceUsingElapsedTimestamp(from: Long, to: Long, expected: List<Long>) {
         require(from <= to) { "`from` not before `to`" }
-        val fromBefore = from < mockTraceForSliceTests.entries.first().timestamp.elapsedNanos
-        val fromAfter = from < mockTraceForSliceTests.entries.first().timestamp.elapsedNanos
+        val fromBefore = from < mockTraceForSliceTests.entries.first().timestamp.bootTimeNanos
+        val fromAfter = from < mockTraceForSliceTests.entries.first().timestamp.bootTimeNanos
 
-        val toBefore = to < mockTraceForSliceTests.entries.first().timestamp.elapsedNanos
-        val toAfter = mockTraceForSliceTests.entries.last().timestamp.elapsedNanos < to
+        val toBefore = to < mockTraceForSliceTests.entries.first().timestamp.bootTimeNanos
+        val toAfter = mockTraceForSliceTests.entries.last().timestamp.bootTimeNanos < to
 
         require(
             fromBefore ||
                 fromAfter ||
-                mockTraceForSliceTests.entries.map { it.timestamp.elapsedNanos }.contains(from)
+                mockTraceForSliceTests.entries.map { it.timestamp.bootTimeNanos }.contains(from)
         ) {
             "`from` need to be in the trace or before or after all entries"
         }
         require(
             toBefore ||
                 toAfter ||
-                mockTraceForSliceTests.entries.map { it.timestamp.elapsedNanos }.contains(to)
+                mockTraceForSliceTests.entries.map { it.timestamp.bootTimeNanos }.contains(to)
         ) {
             "`to` need to be in the trace or before or after all entries"
         }
@@ -246,11 +246,11 @@ class TraceParserTest {
             MockTraceParser(mockTraceForSliceTests)
                 .parse(
                     mockTraceForSliceTests,
-                    Timestamps.from(elapsedNanos = from),
-                    Timestamps.from(elapsedNanos = to),
+                    Timestamps.from(bootTimeNanos = from),
+                    Timestamps.from(bootTimeNanos = to),
                     addInitialEntry = false,
                 )
-        Truth.assertThat(splitLayersTrace.entries.map { it.timestamp.elapsedNanos })
+        Truth.assertThat(splitLayersTrace.entries.map { it.timestamp.bootTimeNanos })
             .isEqualTo(expected)
     }
 
@@ -259,11 +259,11 @@ class TraceParserTest {
             MockTraceParser(mockTraceForSliceTests)
                 .parse(
                     mockTraceForSliceTests,
-                    Timestamps.from(elapsedNanos = from),
-                    Timestamps.from(elapsedNanos = to),
+                    Timestamps.from(bootTimeNanos = from),
+                    Timestamps.from(bootTimeNanos = to),
                     addInitialEntry = true,
                 )
-        Truth.assertThat(splitLayersTraceWithStartEntry.entries.map { it.timestamp.elapsedNanos })
+        Truth.assertThat(splitLayersTraceWithStartEntry.entries.map { it.timestamp.bootTimeNanos })
             .isEqualTo(expected)
     }
 

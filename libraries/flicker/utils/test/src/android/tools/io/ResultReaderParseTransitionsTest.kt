@@ -32,5 +32,5 @@ class ResultReaderParseTransitionsTest : BaseResultReaderTestParseTrace() {
 
     override fun doParse(reader: ResultReader) = reader.readTransitionsTrace()
 
-    override fun getTime(traceTime: Timestamp) = traceTime.elapsedNanos
+    override fun getTime(traceTime: Timestamp) = traceTime.bootTimeNanos
 }
