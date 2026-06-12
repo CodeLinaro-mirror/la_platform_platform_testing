@@ -15,8 +15,9 @@
 import unittest
 from unittest import mock
 
-from sdv_test_fw.feature_flags import sdv_feature_flag_annotation
 from mobly import signals
+from sdv_test_fw.feature_flags import sdv_feature_flag_annotation
+
 
 # Define a minimal TestClass that the decorator expects 'self' to be
 class MockTestClass(unittest.TestCase):
@@ -29,6 +30,7 @@ class MockTestClass(unittest.TestCase):
     def mock_test_method(self):
         return "Test Executed"
 
+
 class TestSkipIfFeatureDisabled(unittest.TestCase):
 
     def test_feature_enabled_runs_test(self):
@@ -37,10 +39,10 @@ class TestSkipIfFeatureDisabled(unittest.TestCase):
         mock_flags = mock.MagicMock()
         mock_flags.is_feature_enabled.return_value = True
 
-        TEST_FEATURE_NAME = 'my_test_feature'
-        decorated_method = sdv_feature_flag_annotation.skip_if_feature_disabled(TEST_FEATURE_NAME)(
-            MockTestClass.mock_test_method
-        )
+        TEST_FEATURE_NAME = "my_test_feature"
+        decorated_method = sdv_feature_flag_annotation.skip_if_feature_disabled(
+            TEST_FEATURE_NAME
+        )(MockTestClass.mock_test_method)
 
         test_instance = MockTestClass()
         test_instance.feature_flags = mock_flags
@@ -55,15 +57,16 @@ class TestSkipIfFeatureDisabled(unittest.TestCase):
         mock_flags = mock.MagicMock()
         mock_flags.is_feature_enabled.return_value = False
 
-        TEST_FEATURE_NAME = 'my_disabled_feature'
-        decorated_method = sdv_feature_flag_annotation.skip_if_feature_disabled(TEST_FEATURE_NAME)(
-            MockTestClass.mock_test_method
-        )
+        TEST_FEATURE_NAME = "my_disabled_feature"
+        decorated_method = sdv_feature_flag_annotation.skip_if_feature_disabled(
+            TEST_FEATURE_NAME
+        )(MockTestClass.mock_test_method)
 
         test_instance = MockTestClass()
         test_instance.feature_flags = mock_flags
         expected_message = (
-            f"Skipping test: feature '{TEST_FEATURE_NAME}' is disabled on the device."
+            f"Skipping test: feature '{TEST_FEATURE_NAME}' is disabled on the"
+            " device."
         )
 
         with self.assertRaisesRegex(signals.TestSkip, expected_message):
@@ -74,10 +77,10 @@ class TestSkipIfFeatureDisabled(unittest.TestCase):
     def test_no_flags_initialized_skips_test(self):
         """Test that the decorated method skips when no flag source is initialized."""
 
-        TEST_FEATURE_NAME = 'another_feature'
-        decorated_method = sdv_feature_flag_annotation.skip_if_feature_disabled(TEST_FEATURE_NAME)(
-            MockTestClass.mock_test_method
-        )
+        TEST_FEATURE_NAME = "another_feature"
+        decorated_method = sdv_feature_flag_annotation.skip_if_feature_disabled(
+            TEST_FEATURE_NAME
+        )(MockTestClass.mock_test_method)
 
         test_instance = MockTestClass()
         test_instance.feature_flags = None
@@ -89,5 +92,6 @@ class TestSkipIfFeatureDisabled(unittest.TestCase):
         with self.assertRaisesRegex(signals.TestSkip, expected_message):
             decorated_method(test_instance)
 
-if __name__ == '__main__':
+
+if __name__ == "__main__":
     unittest.main()

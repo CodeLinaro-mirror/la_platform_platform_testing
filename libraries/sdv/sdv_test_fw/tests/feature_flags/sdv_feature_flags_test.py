@@ -14,14 +14,15 @@
 
 import unittest
 from unittest import mock
+from mockers import device_mockers
 from sdv_test_fw.feature_flags import sdv_feature_flags
+
 
 class TestSdvFeatureFlags(unittest.TestCase):
 
     def setUp(self):
-        # Mock the device and the ADB interface
-        self.mock_device = mock.MagicMock()
-        self.mock_adb = self.mock_device.adb.return_value
+        self.sdv_device_mock = device_mockers.MockSdvDevice()
+        self.sdv_adb_mock = self.sdv_device_mock.adb()
 
         # Sample output that aflags might return
         self.sample_output = (
@@ -31,12 +32,16 @@ class TestSdvFeatureFlags(unittest.TestCase):
 
     def test_init_loads_flags_successfully(self):
         """Test that __init__ calls refresh and populates the dictionary."""
-        self.mock_adb.execute_shell_command.return_value = self.sample_output
+        self.sdv_adb_mock.execute_shell_command.return_value = (
+            self.sample_output
+        )
 
-        flags_helper = sdv_feature_flags.SdvFeatureFlags(self.mock_device)
+        flags_helper = sdv_feature_flags.SdvFeatureFlags(self.sdv_device_mock)
 
         # Verify ADB command execution
-        self.mock_adb.execute_shell_command.assert_called_with('aflags list | grep com.android.sdv')
+        self.sdv_adb_mock.execute_shell_command.assert_called_with(
+            "aflags list | grep com.android.sdv"
+        )
 
         # Verify internal dictionary state
         expected_flags = {
@@ -47,42 +52,81 @@ class TestSdvFeatureFlags(unittest.TestCase):
 
     def test_refresh_with_empty_output(self):
         """Test behavior when the ADB command returns nothing."""
-        self.mock_adb.execute_shell_command.return_value = ""
-        flags_helper = sdv_feature_flags.SdvFeatureFlags(self.mock_device)
+        self.sdv_adb_mock.execute_shell_command.return_value = ""
+        flags_helper = sdv_feature_flags.SdvFeatureFlags(self.sdv_device_mock)
         self.assertEqual(flags_helper.flags, {})
 
     def test_refresh_parsing_error(self):
         """Test that malformed lines are handled and logged without crashing."""
         # Line 2 is missing a value
-        malformed_output = "com.android.sdv.valid enabled\ncom.android.sdv.invalid_line"
-        self.mock_adb.execute_shell_command.return_value = malformed_output
+        malformed_output = (
+            "com.android.sdv.valid enabled\ncom.android.sdv.invalid_line"
+        )
+        self.sdv_adb_mock.execute_shell_command.return_value = malformed_output
 
-        flags_helper = sdv_feature_flags.SdvFeatureFlags(self.mock_device)
+        flags_helper = sdv_feature_flags.SdvFeatureFlags(self.sdv_device_mock)
 
         # Valid line should still be processed
-        self.assertEqual(flags_helper.get_flag("com.android.sdv.valid"), "enabled")
+        self.assertEqual(
+            flags_helper.get_flag("com.android.sdv.valid"), "enabled"
+        )
         # Logger should have been called for the malformed line
-        self.assertTrue(self.mock_adb.log().error.called)
+        self.assertTrue(self.sdv_adb_mock.log().error.called)
 
     def test_get_flag(self):
         """Test basic flag retrieval."""
-        self.mock_adb.execute_shell_command.return_value = self.sample_output
-        flags_helper = sdv_feature_flags.SdvFeatureFlags(self.mock_device)
+        self.sdv_adb_mock.execute_shell_command.return_value = (
+            self.sample_output
+        )
+        flags_helper = sdv_feature_flags.SdvFeatureFlags(self.sdv_device_mock)
 
-        self.assertEqual(flags_helper.get_flag("com.android.sdv.feature_one"), "enabled")
+        self.assertEqual(
+            flags_helper.get_flag("com.android.sdv.feature_one"), "enabled"
+        )
         self.assertEqual(flags_helper.get_flag("non.existent.flag"), None)
 
     def test_is_feature_enabled(self):
         """Test boolean check for 'enabled' status."""
-        self.mock_adb.execute_shell_command.return_value = self.sample_output
-        flags_helper = sdv_feature_flags.SdvFeatureFlags(self.mock_device)
+        self.sdv_adb_mock.execute_shell_command.return_value = (
+            self.sample_output
+        )
+        flags_helper = sdv_feature_flags.SdvFeatureFlags(self.sdv_device_mock)
 
         # Case: is enabled
-        self.assertTrue(flags_helper.is_feature_enabled("com.android.sdv.feature_one"))
+        self.assertTrue(
+            flags_helper.is_feature_enabled("com.android.sdv.feature_one")
+        )
         # Case: is disabled
-        self.assertFalse(flags_helper.is_feature_enabled("com.android.sdv.feature_two"))
+        self.assertFalse(
+            flags_helper.is_feature_enabled("com.android.sdv.feature_two")
+        )
         # Case: doesn't exist
         self.assertFalse(flags_helper.is_feature_enabled("missing.flag"))
 
-if __name__ == '__main__':
+    def test_refresh_clears_old_flags_and_reloads(self):
+        """Test that calling refresh updates the flags dictionary and clears old flags."""
+        self.sdv_adb_mock.execute_shell_command.return_value = (
+            self.sample_output
+        )
+        flags_helper = sdv_feature_flags.SdvFeatureFlags(self.sdv_device_mock)
+        self.assertTrue(
+            flags_helper.is_feature_enabled("com.android.sdv.feature_one")
+        )
+
+        # Update adb output with entirely new flags and refresh
+        self.sdv_adb_mock.execute_shell_command.return_value = (
+            "com.android.sdv.feature_three enabled\n"
+        )
+        flags_helper.refresh()
+
+        # Old flags should be gone, new flag should be present
+        self.assertFalse(
+            flags_helper.is_feature_enabled("com.android.sdv.feature_one")
+        )
+        self.assertTrue(
+            flags_helper.is_feature_enabled("com.android.sdv.feature_three")
+        )
+
+
+if __name__ == "__main__":
     unittest.main()
