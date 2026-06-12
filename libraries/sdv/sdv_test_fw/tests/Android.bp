@@ -21,6 +21,7 @@ python_library_host {
     name: "sdv_test_fw_mockers",
     srcs: [
         "mockers/device_mockers.py",
+        "mockers/sdv_host_manager_mockers.py",
     ],
 }
 
