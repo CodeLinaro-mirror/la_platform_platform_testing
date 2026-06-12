@@ -29,9 +29,6 @@ object Utils {
     const val LOG_TAG = "FlickerExtractorUtils"
 
     fun interpolateStartTimestampFromTransition(transition: Transition, reader: Reader): Timestamp {
-        if (!android.tracing.Flags.nativeProtoLogging()) {
-            return interpolateStartTimestampFromTransitionOld(transition, reader)
-        }
 
         val wmTrace = reader.readWmTrace() ?: error("Missing WM trace")
         val layersTrace = reader.readLayersTrace() ?: error("Missing layers trace")
@@ -66,66 +63,6 @@ object Utils {
         val elapsedNanos = startTransactionAppliedTimestamp?.elapsedNanos ?: lastWmEntryTs
 
         return Timestamps.from(elapsedNanos, 0L, 0L)
-    }
-
-    fun interpolateStartTimestampFromTransitionOld(
-        transition: Transition,
-        reader: Reader,
-    ): Timestamp {
-        val wmTrace = reader.readWmTrace() ?: error("Missing WM trace")
-        val layersTrace = reader.readLayersTrace() ?: error("Missing layers trace")
-        val transactionsTrace =
-            reader.readTransactionsTrace() ?: error("Missing transactions trace")
-
-        val lastWmEntryBeforeTransitionWasSentToShell =
-            try {
-                wmTrace.getEntryAt(transition.sendTime)
-            } catch (e: Exception) {
-                throw RuntimeException(
-                    "Failed to get last WM entry before transition was sent to shell: $transition",
-                    e,
-                )
-            }
-        val elapsedNanos = lastWmEntryBeforeTransitionWasSentToShell.timestamp.elapsedNanos
-        val unixNanos = lastWmEntryBeforeTransitionWasSentToShell.timestamp.unixNanos
-
-        assert(elapsedNanos != 0L) {
-            "lastWmEntryBeforeTransitionWasSentToShell.timestamp.elapsedNanos is 0"
-        }
-        assert(unixNanos != 0L) {
-            "lastWmEntryBeforeTransitionWasSentToShell.timestamp.unixNanos is 0"
-        }
-
-        val startTransactionAppliedTimestamp =
-            transition.getStartTransaction(transactionsTrace)?.let {
-                layersTrace.getEntryForTransaction(it).timestamp
-            }
-
-        if (startTransactionAppliedTimestamp != null) {
-            require(startTransactionAppliedTimestamp.systemUptimeNanos != 0L) {
-                "Start transaction applied timestamp is missing system uptime"
-            }
-        }
-
-        // If we don't have a startTransactionAppliedTimestamp it's likely because the start
-        // transaction was merged into another transaction so we can't match the id, so we need to
-        // fallback on the send time reported on the WM side.
-        val systemUptimeNanos =
-            startTransactionAppliedTimestamp?.systemUptimeNanos
-                ?: transition.createTime.systemUptimeNanos
-
-        require(systemUptimeNanos != 0L) {
-            "Both startTransactionAppliedTimestamp and transition's create time are missing " +
-                "system uptime: $startTransactionAppliedTimestamp and $transition"
-        }
-
-        Log.d(
-            LOG_TAG,
-            "Interpolated start timestamp for $transition to: " +
-                "elapsed $elapsedNanos, uptime $systemUptimeNanos, unix $unixNanos",
-        )
-
-        return Timestamps.from(elapsedNanos, systemUptimeNanos, unixNanos)
     }
 
     fun interpolateFinishTimestampFromTransition(

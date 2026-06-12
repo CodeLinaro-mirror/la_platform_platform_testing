@@ -22,7 +22,6 @@ import android.tools.traces.io.ResultWriter
 import android.tools.traces.monitors.PerfettoTraceMonitor
 import android.tools.traces.monitors.ScreenRecorder
 import android.tools.traces.monitors.TraceMonitor
-import android.tools.traces.monitors.events.EventLogMonitor
 import android.tools.traces.surfaceflinger.LayersTrace
 import android.tools.traces.wm.TransitionChange
 import android.tools.traces.wm.WindowManagerTrace
@@ -52,12 +51,6 @@ object Utils {
                     .enableInputTrace()
                     .enableCujTrace()
                 this.add(perfettoMonitorBuilder.build())
-
-                if (!android.tracing.Flags.nativeProtoLogging()) {
-                    // Start this trace last, since we get our CUJ tags from it and don't want to
-                    // extract CUJ slices of the trace that are missing data from the other traces.
-                    this.add(EventLogMonitor())
-                }
             }
 
     @JvmStatic

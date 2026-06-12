@@ -35,11 +35,9 @@ internal constructor(
 ) : Comparable<Timestamp> {
     init {
         // Only support elapsedNanos, we want to unify to a single timestamp
-        if (android.tracing.Flags.nativeProtoLogging()) {
-            require(systemUptimeNanos == 0L && unixNanos == 0L) {
-                "We are deprecating support for multiple timestamps. " +
-                    "Only elapsedNanos should be used."
-            }
+        require(systemUptimeNanos == 0L && unixNanos == 0L) {
+            "We are deprecating support for multiple timestamps. " +
+                "Only elapsedNanos should be used."
         }
     }
 
@@ -80,21 +78,6 @@ internal constructor(
             append(
                 mutableListOf<String>()
                     .apply {
-                        if (!android.tracing.Flags.nativeProtoLogging()) {
-                            if (hasUnixTimestamp) {
-                                add("UNIX=${realTimestampFormatter(unixNanos)}(${unixNanos}ns)")
-                            } else {
-                                add("UNIX=${unixNanos}ns")
-                            }
-                            if (hasSystemUptimeTimestamp) {
-                                add(
-                                    "UPTIME=${formatElapsedTimestamp(systemUptimeNanos)}" +
-                                        "(${systemUptimeNanos}ns)"
-                                )
-                            } else {
-                                add("UPTIME=${systemUptimeNanos}ns")
-                            }
-                        }
                         if (hasElapsedTimestamp) {
                             add(
                                 "ELAPSED=${formatElapsedTimestamp(elapsedNanos)}(${elapsedNanos}ns)"
