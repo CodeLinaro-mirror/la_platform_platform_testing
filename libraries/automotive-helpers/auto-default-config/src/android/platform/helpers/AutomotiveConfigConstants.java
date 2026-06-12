@@ -149,6 +149,8 @@ public class AutomotiveConfigConstants {
     public static final String APP_LIST_SCROLL_ELEMENT = "APP_LIST_SCROLL_ELEMENT";
     public static final String APP_LIST_SCROLL_ACTION = "APP_LIST_SCROLL_ACTION";
     public static final String APP_LIST_SCROLL_DIRECTION = "APP_LIST_SCROLL_DIRECTION";
+    public static final String APP_LIST_SCROLL_MARGIN = "APP_LIST_SCROLL_MARGIN";
+    public static final String APP_LIST_SCROLL_WAIT_TIME = "APP_LIST_SCROLL_WAIT_TIME";
     public static final String BLOCKING_MESSAGE = "BLOCKING_MESSAGE";
     public static final String BLOCKING_SCREEN = "BLOCKING_SCREEN";
     public static final String CONTACTS_PACKAGE = "CONTACTS_PACKAGE";

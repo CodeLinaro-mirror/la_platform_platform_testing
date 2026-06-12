@@ -23,39 +23,41 @@ from platform_testing.tests.sdv.e2e_tests.telemetry.any_message.message_pb2 impo
 from sdv_telemetry_test_execution import expects, telemetry_base_test
 from sdv_telemetry_test_execution.telemetry_utils import shlex_join
 from sdv_test_fw.device import sdv_device
-from sdv_test_fw.test_execution import sdv_test_runner
 from sdv_test_fw.device.sdv_property import SdvDeviceProperty
+from sdv_test_fw.test_execution import sdv_test_runner
 
 
 class SdvE2ETelemetryAnyMessageTest(
     telemetry_base_test.SdvTelemetryBaseTestClass
 ):
     _SIMULATION_TIME = timedelta(seconds=2)
-    _SIMULATION_CONFIG_DIR = Path("/data/local/tmp/")
-    _SIMULATOR_OUT_DIR = Path("/data/local/tmp/out")
-
     _METRICS_CONFIG_UUID = "ffb6e2ed-93d9-4fb6-b182-d0582f86764f"
     _METRICS_CONFIG_FILE_NAME = "any_message_config.textproto"
-    _METRICS_CONFIG_PATH = _SIMULATION_CONFIG_DIR / _METRICS_CONFIG_FILE_NAME
 
-    _PUBLISHER_PATH = _SIMULATION_CONFIG_DIR / "publisher.textproto"
+    _PUBLISHER_FILE_NAME = "publisher.textproto"
 
     def setup_class(self):
         super().setup_class()
         self.sdv_device = self.get_device("device1")
 
-        self.original_authz_enable = self.sdv_device.adb().prop.get(SdvDeviceProperty.AUTHZ_ENABLE)
-        self.sdv_device.adb().prop.set(SdvDeviceProperty.AUTHZ_ENABLE, "permissions_only")
+        self.original_authz_enable = self.sdv_device.adb().prop.get(
+            SdvDeviceProperty.AUTHZ_ENABLE
+        )
+        self.sdv_device.adb().prop.set(
+            SdvDeviceProperty.AUTHZ_ENABLE, "permissions_only"
+        )
 
         self.sdv_device.adb().root_device()
 
-        self.metrics_config = self.parse_textproto_metrics_config(
+        self.descriptor_protos = self.parse_descriptor_protos(
             Path(self._METRICS_CONFIG_FILE_NAME)
         )
 
     def teardown_class(self):
         # Custom teardown here
-        self.sdv_device.adb().prop.set(SdvDeviceProperty.AUTHZ_ENABLE, self.original_authz_enable)
+        self.sdv_device.adb().prop.set(
+            SdvDeviceProperty.AUTHZ_ENABLE, self.original_authz_enable
+        )
         super().teardown_class()
 
     def setup_test(self):
@@ -67,12 +69,17 @@ class SdvE2ETelemetryAnyMessageTest(
         super().teardown_test()
 
     def test_any_message(self):
-        self._run_simulation()
+        simulator_out_dir = self.run_simulation(
+            device=self.sdv_device,
+            simulation_time=self._SIMULATION_TIME,
+            metrics_config_file_names=[self._METRICS_CONFIG_FILE_NAME],
+            publisher_config_file_names=[self._PUBLISHER_FILE_NAME],
+        )
 
         # Load Report
         report_path = self.pull_report(
             device=self.sdv_device,
-            simulator_out_dir=self._SIMULATOR_OUT_DIR,
+            simulator_out_dir=simulator_out_dir,
             config_uuid=self._METRICS_CONFIG_UUID,
             report_name="message_report",
             report_number=1,
@@ -83,7 +90,7 @@ class SdvE2ETelemetryAnyMessageTest(
         any_descriptor_proto = descriptor_pb2.FileDescriptorProto()
         any_pb2.DESCRIPTOR.CopyToProto(any_descriptor_proto)
         descriptor_protos = [any_descriptor_proto] + list(
-            self.metrics_config.descriptor_protos
+            self.descriptor_protos
         )
 
         # Decode Report
@@ -110,29 +117,6 @@ class SdvE2ETelemetryAnyMessageTest(
             "Test Message",
             "Unexpected string_value received",
         )
-
-    def _run_simulation(self):
-        self.sdv_device.adb().log().info("Starting Simulator")
-        self.sdv_device.adb().execute_shell_command(
-            self._get_simulator_command(self.sdv_device)
-        )
-        self.sdv_device.adb().log().info("Simulation finished")
-
-    def _get_simulator_command(self, device: sdv_device.SdvDevice) -> str:
-        cd_command = shlex_join(["cd", str(self._SIMULATION_CONFIG_DIR)])
-        simulator_command = shlex_join([
-            self.get_simulator_binary(device),
-            "--max-simulation-time",
-            f"seconds:{self._SIMULATION_TIME.total_seconds()}",
-            "full-simulation",
-            "--metrics-configs",
-            str(self._METRICS_CONFIG_PATH),
-            "--publisher-configs",
-            str(self._PUBLISHER_PATH),
-            "--output-directory",
-            str(self._SIMULATOR_OUT_DIR),
-        ])
-        return f"{cd_command} && {simulator_command}"
 
 
 if __name__ == "__main__":

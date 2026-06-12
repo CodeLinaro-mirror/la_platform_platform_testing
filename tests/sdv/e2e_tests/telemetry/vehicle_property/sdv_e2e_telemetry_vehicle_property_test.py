@@ -29,14 +29,11 @@ class SdvE2ETelemetryVehiclePropertyTest(
     telemetry_base_test.SdvTelemetryBaseTestClass
 ):
     _SIMULATION_TIME = timedelta(seconds=5)
-    _SIMULATION_CONFIG_DIR = Path("/data/local/tmp/")
-    _SIMULATOR_OUT_DIR = Path("/data/local/tmp/out")
 
     _METRICS_CONFIG_UUID = "22003ed8-a1c6-4315-9cef-b054fa38f565"
     _METRICS_CONFIG_FILE_NAME = "vehicle_property_metrics_config.textproto"
-    _METRICS_CONFIG_PATH = _SIMULATION_CONFIG_DIR / _METRICS_CONFIG_FILE_NAME
 
-    _PROPERTY_VALUES_PATH = _SIMULATION_CONFIG_DIR / "property_values.txt"
+    _PROPERTY_VALUES_PATH = Path("/data/local/tmp/property_values.txt")
 
     def setup_class(self):
         super().setup_class()
@@ -44,10 +41,9 @@ class SdvE2ETelemetryVehiclePropertyTest(
 
         self.sdv_device.adb().root_device()
 
-        metrics_config = self.parse_textproto_metrics_config(
+        self.descriptor_protos = self.parse_descriptor_protos(
             Path(self._METRICS_CONFIG_FILE_NAME)
         )
-        self.descriptor_protos = metrics_config.descriptor_protos
 
         # Extend metrics config's descriptor protos with vehicle property protos
         for pb2 in [VehiclePropertyStatus_pb2, VehiclePropValue_pb2]:
@@ -68,7 +64,11 @@ class SdvE2ETelemetryVehiclePropertyTest(
         self._start_property_manager_client()
 
         # Run telemetry simulator
-        self._run_simulation()
+        self.simulator_out_dir = self.run_simulation(
+            device=self.sdv_device,
+            simulation_time=self._SIMULATION_TIME,
+            metrics_config_file_names=[self._METRICS_CONFIG_FILE_NAME],
+        )
 
         # Pull and parse 4 reports for HVAC_FAN_SPEED
         fan_speed_reports = self._extract_reports("HvacFanSpeedReport", 4)
@@ -117,33 +117,12 @@ class SdvE2ETelemetryVehiclePropertyTest(
             "Unexpected report values for property MIXED_TYPE_PROPERTY",
         )
 
-    def _run_simulation(self):
-        self.sdv_device.adb().log().info("Starting Simulator")
-        self.sdv_device.adb().execute_shell_command(
-            self._get_simulator_command(self.sdv_device)
-        )
-        self.sdv_device.adb().log().info("Simulation finished")
-
-    def _get_simulator_command(self, device: sdv_device.SdvDevice) -> str:
-        cd_command = shlex_join(["cd", str(self._SIMULATION_CONFIG_DIR)])
-        simulator_command = shlex_join([
-            self.get_simulator_binary(device),
-            "--max-simulation-time",
-            f"seconds:{self._SIMULATION_TIME.total_seconds()}",
-            "telemetry-client",
-            "--metrics-configs",
-            str(self._METRICS_CONFIG_PATH),
-            "--output-directory",
-            str(self._SIMULATOR_OUT_DIR),
-        ])
-        return f"{cd_command} && {simulator_command}"
-
     def _extract_reports(self, report_name: str, report_count: int):
         result = []
         for report_number in range(1, report_count + 1):
             report_path = self.pull_report(
                 device=self.sdv_device,
-                simulator_out_dir=self._SIMULATOR_OUT_DIR,
+                simulator_out_dir=self.simulator_out_dir,
                 config_uuid=self._METRICS_CONFIG_UUID,
                 report_name=report_name,
                 report_number=report_number,

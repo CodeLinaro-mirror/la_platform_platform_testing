@@ -26,6 +26,7 @@ import android.util.Log;
 
 import androidx.test.runner.AndroidJUnit4;
 
+import org.junit.After;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -44,6 +45,10 @@ public class AppGridTest {
         mAppGridHelper = new HelperAccessor<>(IAutoAppGridHelper.class);
     }
 
+    @After
+    public void closeAppgridApplications() {
+        mAppGridHelper.get().goToHomePage();
+    }
 
     @Test
     public void testOpen() {

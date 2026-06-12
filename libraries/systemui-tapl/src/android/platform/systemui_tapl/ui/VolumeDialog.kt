@@ -96,9 +96,8 @@ class VolumeDialog internal constructor() {
          */
         private fun dragAndChangeVolume(volume: Int) {
             assertVolumeDialogVisible()
-            val portraitSlider = sysuiResSelector("volume_dialog_slider")
-            val landscapeSlider = sysuiResSelector("volume_dialog_slider_horizontal")
-            val (sliderObj, sliderSelector) = waitForFirstObj(portraitSlider, landscapeSlider)
+            val (sliderObj, sliderSelector) =
+                waitForFirstObj(sysuiResSelector("volume_dialog_slider"))
             val coordinates = getDragCoordinates(sliderSelector, volume)
             BetterSwipe.swipe(
                 sliderObj.visibleCenter,

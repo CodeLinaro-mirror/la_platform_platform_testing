@@ -144,7 +144,7 @@ class QSEditTile(val tile: QSEditTileSpec, val format: Format, val selected: Boo
     }
 
     private fun asAvailableTile(): BySelector {
-        return sysuiResSelector(AVAILABLE_TILE_TAG).hasDescendant(By.textContains(tile.desc))
+        return sysuiResSelector(AVAILABLE_TILE_TAG).hasDescendant(By.descContains(tile.desc))
     }
 
     private val resizingContentDescription: String

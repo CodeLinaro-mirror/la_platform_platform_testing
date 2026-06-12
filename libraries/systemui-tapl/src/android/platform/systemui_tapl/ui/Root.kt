@@ -45,6 +45,7 @@ import android.platform.uiautomatorhelpers.DeviceHelpers.betterSwipe
 import android.platform.uiautomatorhelpers.DeviceHelpers.uiDevice
 import android.platform.uiautomatorhelpers.DeviceHelpers.waitForObj
 import android.platform.uiautomatorhelpers.FailedEnsureException
+import android.platform.uiautomatorhelpers.WaitUtils
 import android.util.Log
 import android.view.Display.DEFAULT_DISPLAY
 import android.view.InputDevice
@@ -224,13 +225,27 @@ class Root private constructor(val displayId: Int = DEFAULT_DISPLAY) {
     private val notificationStackScrollerSelector =
         sysuiResSelector("notification_stack_scroller", displayId)
 
+    /** The surface behind Notifications. */
+    private val notificationContainerSelector =
+        sysuiResSelector("notifications_container", displayId)
+
     private fun waitForNotificationStackScroller() {
-        assert(Flags.sceneContainer())
         traceSection("waitForNotificationStackScrollerToShow") {
-            notificationStackScrollerSelector.assertVisible(
-                timeout = NOTIFICATION_STACK_SCROLLER_OPEN_TIMEOUT,
-                errorProvider = { "Notification stack scroller didn't show on display $displayId" },
-            )
+            if (Flags.sceneContainer()) {
+                WaitUtils.waitForValueToSettle(
+                    description = "NotificationShade bounds idle",
+                    timeout = NOTIFICATION_SHADE_OPEN_TIMEOUT,
+                ) {
+                    uiDevice.findObject(notificationContainerSelector)?.visibleBounds
+                }
+            } else {
+                notificationStackScrollerSelector.assertVisible(
+                    timeout = NOTIFICATION_STACK_SCROLLER_OPEN_TIMEOUT,
+                    errorProvider = {
+                        "Notification stack scroller didn't show on display $displayId"
+                    },
+                )
+            }
         }
     }
 
@@ -458,6 +473,14 @@ class Root private constructor(val displayId: Int = DEFAULT_DISPLAY) {
         } else {
             openNotificationShadeViaSwipeFromTop().openQuickSettingsWithSwipe()
         }
+        waitForQuickSettingsToOpen()
+        return QuickSettings(displayId)
+    }
+
+    /** Opens quick settings via swipe from top of screen. Used to open QS from the lock screen. */
+    fun openQuickSettingsWithSwipeViaSwipeFromTop(): QuickSettings {
+        val height = uiDevice.getDisplayHeight(displayId).toFloat()
+        BetterSwipe.swipe(PointF(qsSwipeX, 0f), PointF(qsSwipeX, height), displayId = displayId)
         waitForQuickSettingsToOpen()
         return QuickSettings(displayId)
     }
