@@ -18,20 +18,8 @@ package android.tools
 
 class TimestampFactory(private val realTimestampFormatter: (Long) -> String = { it.toString() }) {
     private val empty by lazy { Timestamp(0L, 0L, 0L, realTimestampFormatter) }
-    private val min by lazy {
-        if (android.tracing.Flags.nativeProtoLogging()) {
-            Timestamp(1, 0, 0, realTimestampFormatter)
-        } else {
-            Timestamp(1, 1, 1, realTimestampFormatter)
-        }
-    }
-    private val max by lazy {
-        if (android.tracing.Flags.nativeProtoLogging()) {
-            Timestamp(Long.MAX_VALUE, 0, 0, realTimestampFormatter)
-        } else {
-            Timestamp(Long.MAX_VALUE, Long.MAX_VALUE, Long.MAX_VALUE, realTimestampFormatter)
-        }
-    }
+    private val min by lazy { Timestamp(1, 0, 0, realTimestampFormatter) }
+    private val max by lazy { Timestamp(Long.MAX_VALUE, 0, 0, realTimestampFormatter) }
 
     fun min(): Timestamp = min
 
@@ -44,15 +32,6 @@ class TimestampFactory(private val realTimestampFormatter: (Long) -> String = { 
         systemUptimeNanos: Long? = null,
         unixNanos: Long? = null,
     ): Timestamp {
-        if (!android.tracing.Flags.nativeProtoLogging()) {
-            return Timestamp(
-                elapsedNanos ?: 0L,
-                systemUptimeNanos ?: 0L,
-                unixNanos ?: 0L,
-                realTimestampFormatter,
-            )
-        }
-
         require(elapsedNanos != null) { "Elapsed timestamp should be provided" }
         return Timestamp(elapsedNanos, 0L, 0L, realTimestampFormatter)
     }
@@ -70,14 +49,6 @@ class TimestampFactory(private val realTimestampFormatter: (Long) -> String = { 
     }
 
     fun from(elapsedNanos: Long, elapsedOffsetNanos: Long): Timestamp {
-        if (!android.tracing.Flags.nativeProtoLogging()) {
-            return Timestamp(
-                elapsedNanos = elapsedNanos,
-                unixNanos = elapsedNanos + elapsedOffsetNanos,
-                realTimestampFormatter = realTimestampFormatter,
-            )
-        }
-
         return Timestamp(elapsedNanos, 0L, 0L, realTimestampFormatter)
     }
 

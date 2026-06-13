@@ -53,15 +53,6 @@ open class ResultData(
 
     /** {@inheritDoc} */
     override fun slice(startTimestamp: Timestamp, endTimestamp: Timestamp) = apply {
-        if (!android.tracing.Flags.nativeProtoLogging()) {
-            require(startTimestamp.hasAllTimestamps) {
-                "startTimestamp ($startTimestamp) has missing timestamps"
-            }
-            require(endTimestamp.hasAllTimestamps) {
-                "endTimestamp ($endTimestamp) has missing timestamps"
-            }
-        }
-
         require(startTimestamp.elapsedNanos != 0L) { "startTimestamp is missing" }
         require(endTimestamp.elapsedNanos != 0L) { "startTimestamp is missing" }
         return ResultData(

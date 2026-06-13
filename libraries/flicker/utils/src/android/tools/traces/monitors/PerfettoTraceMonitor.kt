@@ -232,11 +232,9 @@ open class PerfettoTraceMonitor(
                 )
             )
 
-            if (android.tracing.Flags.nativeProtoLogging()) {
-                enableCustomTrace(
-                    DataSourceConfig.newBuilder().setName(PROTOLOG_VIEWER_DATA_SOURCE).build()
-                )
-            }
+            enableCustomTrace(
+                DataSourceConfig.newBuilder().setName(PROTOLOG_VIEWER_DATA_SOURCE).build()
+            )
         }
 
         fun enableViewCaptureTrace(): Builder = apply {

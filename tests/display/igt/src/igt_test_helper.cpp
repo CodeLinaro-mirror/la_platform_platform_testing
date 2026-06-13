@@ -81,29 +81,33 @@ TestResult getTestResultFromLog(std::string &log) {
   std::string lowerLog = log;
   std::for_each(lowerLog.begin(), lowerLog.end(), [](char &c) { c = ::tolower(c); });
 
-  if (lowerLog.find("fail") != std::string::npos) {
-    return TestResult::kFail;
-  }
+  const auto countOccurrences = [&lowerLog](std::string_view pattern) {
+    int count = 0;
+    size_t pos = 0;
+
+    while ((pos = lowerLog.find(pattern, pos)) != std::string::npos) {
+      count++;
+      pos += pattern.size();
+    }
+
+    return count;
+  };
+
+  // Parse structured result markers from IGT output. This avoids false
+  // failures from informational strings such as "rtcwake test failed with 1"
+  // when the subtest result is actually SKIP.
+  const int failCount = countOccurrences(": fail");
 
   // Count occurrences of "success" and "skip" to provide better info.
-  int successCount = 0;
-  size_t pos = 0;
-  while ((pos = lowerLog.find("success", pos)) != std::string::npos) {
-    successCount++;
-    pos += 7;
-  }
+  const int successCount = countOccurrences(": success");
+  const int skipCount = countOccurrences(": skip");
 
-  int skipCount = 0;
-  pos = 0;
-  while ((pos = lowerLog.find("skip", pos)) != std::string::npos) {
-    skipCount++;
-    pos += 4;
-  }
+  LOG(INFO) << "IGT Binary Execution Summary: Fails=" << failCount
+            << ", Successes=" << successCount << ", Skips=" << skipCount;
 
-  LOG(INFO) << "IGT Binary Execution Summary: Successes=" << successCount
-            << ", Skips=" << skipCount;
-
-  if (successCount > 0) {
+  if (failCount > 0) {
+    return TestResult::kFail;
+  } else if (successCount > 0) {
     return TestResult::kPass;
   } else if (skipCount > 0) {
     return TestResult::kSkip;
