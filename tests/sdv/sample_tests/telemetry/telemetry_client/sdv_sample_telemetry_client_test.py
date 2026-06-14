@@ -22,7 +22,7 @@ Tests Telemetry Rust Client on one SDV VM
 from pathlib import Path
 from mobly import asserts
 from sdv_telemetry_test_execution import expects, telemetry_base_test
-from sdv_telemetry_test_execution.telemetry_utils import shlex_join
+from sdv_telemetry_test_execution.telemetry_utils import parse_descriptor_protos, shlex_join
 from sdv_test_fw.device import sdv_device
 from sdv_test_fw.test_execution import sdv_test_runner
 
@@ -32,7 +32,6 @@ class SdvSampleTelemetryClientTest(
 ):
     METRICS_CONFIG_UUID = 'd3456cbd-8fde-436a-9f29-c12f06a10c10'
     METRICS_CONFIG_REPORT_NAME = 'report_with_constant'
-    SIMULATION_SUMMARY_FILE_NAME = f'{METRICS_CONFIG_UUID}_all_reports_for_{METRICS_CONFIG_REPORT_NAME.lower()}.txt'
 
     def setup_class(self):
         super().setup_class()
@@ -40,13 +39,17 @@ class SdvSampleTelemetryClientTest(
         self.sdv_device = self.get_device('device1')
         self.sdv_device.adb().root_device()
 
+        self.descriptor_protos = parse_descriptor_protos(
+            Path('metric_config.textproto')
+        )
+
     def test_run_telemetry_rust_client(self):
         simulation_result = self.run_simulation(
             device=self.sdv_device,
             simulation_time=timedelta(seconds=20),
             metrics_config_file_names=['config.textproto'],
             max_report_count=1,
-            parse_reports=False,
+            descriptor_protos=self.descriptor_protos,
         )
 
         actual_result = self.sdv_device.adb().grep_from_logcat(
@@ -68,22 +71,14 @@ class SdvSampleTelemetryClientTest(
                 f' result "{service_result}".',
             )
 
-        actual_result = self.sdv_device.adb().read_file(
-            simulation_result.simulation_out_dir
-            / self.SIMULATION_SUMMARY_FILE_NAME
+        report = simulation_result.get_report(
+            self.METRICS_CONFIG_UUID, self.METRICS_CONFIG_REPORT_NAME, 1
         )
 
-        expected_result_regex = (
-            r'Metrics config "config[.]textproto", UUID:'
-            rf' "{self.METRICS_CONFIG_UUID}"(?s:.*?)'
-            rf'Report configuration "{self.METRICS_CONFIG_REPORT_NAME}"(?s:.*?)'
-            r'Report #1 created on.*?\n+'
-            r'\s*status: 12345'
-        )
-        asserts.assert_regex(
-            actual_result,
-            expected_result_regex,
-            'Unexpected report summary received.',
+        expects.expect_equal(
+            report.payload.status,
+            12345,
+            f'Expected status 12345, got {report.payload.status}',
         )
 
 

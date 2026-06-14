@@ -23,8 +23,8 @@ import logging
 from pathlib import Path
 
 from mobly import asserts
-from sdv_telemetry_test_execution import telemetry_base_test
-from sdv_telemetry_test_execution.telemetry_utils import shlex_join
+from sdv_telemetry_test_execution import expects, telemetry_base_test
+from sdv_telemetry_test_execution.telemetry_utils import parse_descriptor_protos, shlex_join
 from sdv_test_fw.device import sdv_device
 from sdv_test_fw.test_execution import sdv_test_runner
 
@@ -34,8 +34,6 @@ class SdvSampleTelemetryDataTunnelClientTest(
 ):
     METRICS_CONFIG_UUID = 'aa27583c-96a5-4a67-adad-d15e00c0f12a'
     METRICS_CONFIG_REPORT_NAME = 'speed'
-    SIMULATION_SUMMARY_FILE_NAME = f'{METRICS_CONFIG_UUID}_all_reports_for_{METRICS_CONFIG_REPORT_NAME.lower()}.txt'
-
     DATA_TUNNEL_PUBLISHER_COMMAND = (
         'telemetry_sample_data_tunnel_publisher_speed'
     )
@@ -45,6 +43,10 @@ class SdvSampleTelemetryDataTunnelClientTest(
 
         self.sdv_device = self.get_device('device1')
         self.sdv_device.adb().root_device()
+
+        self.descriptor_protos = parse_descriptor_protos(
+            Path('metrics_config.textproto')
+        )
 
         # TODO(b/395067075): Update test to work with authz enabled
         self.enter_class_context(self.disable_authz(self.sdv_device))
@@ -62,7 +64,7 @@ class SdvSampleTelemetryDataTunnelClientTest(
             simulation_time=timedelta(seconds=20),
             metrics_config_file_names=['config.textproto'],
             max_report_count=1,
-            parse_reports=False,
+            descriptor_protos=self.descriptor_protos,
         )
 
         self.sdv_device.adb().log().info(
@@ -76,23 +78,13 @@ class SdvSampleTelemetryDataTunnelClientTest(
             f' Log:\n{self.sdv_device.adb().read_file(data_publisher_log_file)}',
         )
 
-        actual_result = self.sdv_device.adb().read_file(
-            simulation_result.simulation_out_dir
-            / self.SIMULATION_SUMMARY_FILE_NAME
+        report = simulation_result.get_report(
+            self.METRICS_CONFIG_UUID, self.METRICS_CONFIG_REPORT_NAME, 1
         )
 
-        expected_result_regex = (
-            'Metrics config "config[.]textproto", UUID:'
-            f' "{self.METRICS_CONFIG_UUID}"(?s:.*?)Report configuration'
-            f' "{self.METRICS_CONFIG_REPORT_NAME}"(?s:.*?)Report #1 created'
-            ' on.*?\\n+\\s*speed: [-]?(\\d*[.])?\\d+'
-        )
-        asserts.assert_regex(
-            actual_result,
-            expected_result_regex,
-            'Report summary does not match expected'
-            f' regex:\n{expected_result_regex}\n\nActual'
-            f' result:\n{actual_result}',
+        expects.expect_true(
+            report.payload.HasField('speed'),
+            'Expected report to contain speed field',
         )
 
 

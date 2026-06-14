@@ -43,8 +43,7 @@ class ReportEntry:
 
 class SimulationResult:
 
-    def __init__(self, simulation_out_dir: Path):
-        self.simulation_out_dir = simulation_out_dir
+    def __init__(self):
         # reports[config_uuid][report_name] = List[ReportEntry]
         self.reports: defaultdict[str, defaultdict[str, List[ReportEntry]]] = (
             defaultdict(lambda: defaultdict(list))

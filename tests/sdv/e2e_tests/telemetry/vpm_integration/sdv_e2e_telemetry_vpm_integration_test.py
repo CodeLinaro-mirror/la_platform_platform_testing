@@ -22,7 +22,7 @@ from typing import List, Optional
 
 from mobly import asserts
 from sdv_telemetry_test_execution import expects, telemetry_base_test
-from sdv_telemetry_test_execution.telemetry_utils import shlex_join
+from sdv_telemetry_test_execution.telemetry_utils import parse_descriptor_protos, shlex_join
 from sdv_test_fw.device import sdv_device
 from sdv_test_fw.device.sdv_property import SdvDeviceProperty
 from sdv_test_fw.test_execution import sdv_test_runner
@@ -33,7 +33,6 @@ class SdvE2ETelemetryVpmIntegrationTest(
 ):
     METRICS_CONFIG_UUID = 'aa27883c-96a5-4a67-adad-dcce00c0f12a'
     METRICS_CONFIG_REPORT_NAME = 'values'
-    SIMULATION_SUMMARY_FILE_NAME = f'{METRICS_CONFIG_UUID}_all_reports_for_{METRICS_CONFIG_REPORT_NAME.lower()}.txt'
     MAX_RESUMED_AT_JITTER = timedelta(seconds=5)
 
     _METRICS_CONFIG_FILE_NAME = 'vpm_integration_metrics_config.textproto'
@@ -58,6 +57,9 @@ class SdvE2ETelemetryVpmIntegrationTest(
         )
 
         self.sdv_device.adb().root_device()
+        self.descriptor_protos = parse_descriptor_protos(
+            Path(self._METRICS_CONFIG_FILE_NAME)
+        )
 
     def execute_vepsm_command(self, *args: List[str]) -> None:
         def terminate(log_file: str):
@@ -105,7 +107,7 @@ class SdvE2ETelemetryVpmIntegrationTest(
             f'Resuming (uptime: {self.get_uptime().seconds} seconds).'
         )
 
-    def _run_and_read_summary(self) -> str:
+    def _run_and_get_report(self):
         self.sdv_device.adb().log().info(
             f'Starting Simulator (uptime: {self.get_uptime().seconds} seconds).'
         )
@@ -117,48 +119,31 @@ class SdvE2ETelemetryVpmIntegrationTest(
             simulation_time=timedelta(seconds=120),
             metrics_config_file_names=[self._METRICS_CONFIG_FILE_NAME],
             publisher_config_file_names=[self._PUBLISHER_CONFIG_FILE_NAME],
+            descriptor_protos=self.descriptor_protos,
             max_report_count=1,
-            parse_reports=False,
         )
         self.sdv_device.adb().log().info(
             f'Simulation finished (uptime: {self.get_uptime().seconds}'
             ' seconds).'
         )
-        return self.sdv_device.adb().read_file(
-            simulation_result.simulation_out_dir
-            / self.SIMULATION_SUMMARY_FILE_NAME
+        return simulation_result.get_report(
+            self.METRICS_CONFIG_UUID, self.METRICS_CONFIG_REPORT_NAME, 1
         )
 
-    def expect_full_report(self, report: str) -> None:
-        # Expect at least 10 seconds worth of values.
-        expected_result_regex = (
-            'Metrics config "vpm_integration_metrics_config[.]textproto", UUID:'
-            f' "{self.METRICS_CONFIG_UUID}"(?s:.*?)Report configuration'
-            f' "{self.METRICS_CONFIG_REPORT_NAME}"(?s:.*?)Report #1 created'
-            ' on.*?\\n+(\\s*values: \\d+\\n+){5,}'
-        )
-        expects.expect_regex(
-            report,
-            expected_result_regex,
-            'Report summary does not match expected'
-            f' regex:\n{expected_result_regex}\n\nActual'
-            f' result:\n{report}',
+    def expect_full_report(self, report) -> None:
+        # Expect at least 5 seconds worth of values.
+        expects.expect_greater_equal(
+            len(report.payload.values),
+            5,
+            f'Expected at least 5 values, got {len(report.payload.values)}',
         )
 
-    def expect_empty_report(self, report: str) -> None:
+    def expect_empty_report(self, report) -> None:
         # Expect no values.
-        expected_result_regex = (
-            'Metrics config "vpm_integration_metrics_config[.]textproto", UUID:'
-            f' "{self.METRICS_CONFIG_UUID}"(?s:.*?)Report configuration'
-            f' "{self.METRICS_CONFIG_REPORT_NAME}"(?s:.*?)Report #1 created'
-            ' on[^\\n]*$'
-        )
-        expects.expect_regex(
-            report,
-            expected_result_regex,
-            'Report summary does not match expected'
-            f' regex:\n{expected_result_regex}\n\nActual'
-            f' result:\n{report}',
+        expects.expect_equal(
+            len(report.payload.values),
+            0,
+            f'Expected empty values, got {len(report.payload.values)}',
         )
 
     def get_uptime(self) -> timedelta:
@@ -220,8 +205,8 @@ class SdvE2ETelemetryVpmIntegrationTest(
             f'Reboot completed (uptime: {self.get_uptime().seconds} seconds).'
         )
 
-        self.expect_full_report(self._run_and_read_summary())
-        self.expect_empty_report(self._run_and_read_summary())
+        self.expect_full_report(self._run_and_get_report())
+        self.expect_empty_report(self._run_and_get_report())
 
         asserts.assert_equal(self.read_resumed_at_prop(), None)
         self.sdv_device.adb().root_device()
@@ -237,15 +222,15 @@ class SdvE2ETelemetryVpmIntegrationTest(
             delta=self.MAX_RESUMED_AT_JITTER,
         )
 
-        self.expect_full_report(self._run_and_read_summary())
-        self.expect_empty_report(self._run_and_read_summary())
+        self.expect_full_report(self._run_and_get_report())
+        self.expect_empty_report(self._run_and_get_report())
 
         # Even when we restart the Telemetry Service, the report should still be
         # empty, because the Telemetry Service should re-initialize the last
         # resumed at time from the system property.
         self.restart_telemetry_service()
 
-        self.expect_empty_report(self._run_and_read_summary())
+        self.expect_empty_report(self._run_and_get_report())
         # The property should remain unchanged.
         self.expect_within(
             resumed_at_real=resumed_at,

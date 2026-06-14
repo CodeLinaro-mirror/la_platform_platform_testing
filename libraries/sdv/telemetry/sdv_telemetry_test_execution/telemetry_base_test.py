@@ -263,9 +263,7 @@ class SdvTelemetryBaseTestClass(sdv_base_test.SdvBaseTestClass):
             Union[List[Any], Dict[str, List[Any]]]
         ] = None,
     ) -> SimulationResult:
-        simulation_result = SimulationResult(
-            simulation_out_dir=simulation_out_dir
-        )
+        simulation_result = SimulationResult()
 
         reports_dir = simulation_out_dir / 'reports'
         ls_output = (
