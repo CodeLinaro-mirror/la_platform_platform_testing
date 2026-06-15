@@ -168,15 +168,15 @@ class ScreenRecorder(base_service.BaseService):
             # At this point, no screenrecord processes should be running.
             try:
                 if self._device.adb.has_shell_command('killall'):
-                    self._device.adb.shell(['killall', 'screenrecord'],
+                    self._device.adb.shell(['killall', '-2', 'screenrecord'],
                                            timeout=ADB_TIMEOUT_SEC)
                 elif self._device.adb.has_shell_command('pkill'):
-                    self._device.adb.shell(['pkill', 'screenrecord'],
+                    self._device.adb.shell(['pkill', '-2', 'screenrecord'],
                                            timeout=ADB_TIMEOUT_SEC)
                 else:
                     self._device.log.debug(
                         'Unable to speculatively kill dangling'
-                        ' `screenrecorder` processes.')
+                        ' `screenrecord` processes.')
             except adb.AdbError:
                 # Expected if no screenrecord processes are running.
                 pass
