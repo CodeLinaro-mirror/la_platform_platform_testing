@@ -232,6 +232,9 @@ class Root private constructor(val displayId: Int = DEFAULT_DISPLAY) {
     private fun waitForNotificationStackScroller() {
         traceSection("waitForNotificationStackScrollerToShow") {
             if (Flags.sceneContainer()) {
+                // Wait for the shade open animation to finish before querying bounds,
+                // to avoid triggering layout passes during the animation.
+                uiDevice.waitForIdle()
                 waitForObj(notificationContainerSelector)
                 WaitUtils.waitForValueToSettle(
                     description = "NotificationShade bounds idle",
