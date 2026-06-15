@@ -104,7 +104,7 @@ class SdvE2EOrchestrationModesRecoveredAfterCrashTest(
 
         # Start orchestrator agent
         self.new_orch_process_session.send_command(
-            "/system/system_ext/bin/sdv_orchestration_agent")
+            "/system/bin/sdv_orchestration_agent")
 
         # Verify that the last vehicle and power modes are read on subscription
         power_transition_completed_after_orch_crash = self.wait_for_logcat(

@@ -42,7 +42,7 @@ class SdvE2EOrchestrationBundlesRestartedAfterLMCrashTest(
         )
         self.sdv_device.execute_shell_command_in_subprocess(
             "Restarted LM agent, will run until instance reboot, in background",
-            "/system_ext/bin/sdv_lifecycle_agent"
+            "/system/bin/sdv_lifecycle_agent"
         )
 
     def wait_for_logcat(self, expected_result, timestamp=None):
