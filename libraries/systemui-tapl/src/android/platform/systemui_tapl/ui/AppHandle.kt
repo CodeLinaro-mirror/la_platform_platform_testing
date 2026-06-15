@@ -53,7 +53,6 @@ class AppHandle {
         }
 
         private val handle: UiObject2
-            get() =
-                DeviceHelpers.waitForObj(sysuiResSelector("caption_handle"), Duration.ofSeconds(3))
+            get() = DeviceHelpers.waitForObj(sysuiResSelector("caption_handle"))
     }
 }
