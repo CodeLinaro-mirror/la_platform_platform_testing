@@ -47,6 +47,7 @@ class SdvCuj22Base:
 
     def setup_server(self, boot_logs=DEFAULT_REQUIRES_BOOT_LOGS):
         self.adb_device_server = self.get_device('device1').adb()
+        self.server_instance_name = self.adb_device_server.getprop('ro.boot.sdv.instance_name')
         if boot_logs:
             # Accessing boot logs require rebooting the device (b/381241303)
             self.adb_device_server.reboot_device_and_verify_logcat()
@@ -55,6 +56,7 @@ class SdvCuj22Base:
 
     def setup_client(self, boot_logs=DEFAULT_REQUIRES_BOOT_LOGS):
         self.adb_device_client = self.get_device('device2').adb()
+        self.client_instance_name = self.adb_device_client.getprop('ro.boot.sdv.instance_name')
         if boot_logs:
             # Accessing boot logs require rebooting the device (b/381241303)
             self.adb_device_client.reboot_device_and_verify_logcat()
@@ -64,7 +66,7 @@ class SdvCuj22Base:
     def verify_server_bundle_started(self):
         self.verify_service_bundle_started(
             self.adb_device_server,
-            'instance1',
+            self.server_instance_name,
             'com.android.sdv.sample.foo',
             'ServiceBundleFoo',
         )
@@ -72,7 +74,7 @@ class SdvCuj22Base:
     def verify_client_bundle_started(self):
         self.verify_service_bundle_started(
             self.adb_device_client,
-            'instance2',
+            self.client_instance_name,
             'com.android.sdv.sample.bar',
             'ServiceBundleBar',
         )
@@ -151,7 +153,7 @@ class SdvCuj22Base:
     def verify_logs_authz_message_publisher(self):
         """Verify logs that Pub is authorized"""
         authz_pubsub_unit_type_log = (
-            'instance1:com.android.sdv.sample.foo.ServiceBundleFoo/instance'
+            f'{self.server_instance_name}:com.android.sdv.sample.foo.ServiceBundleFoo/instance'
             ' declares permission to access'
             ' com.android.sdv.sample.foo.FooMessage'
         )
@@ -166,9 +168,9 @@ class SdvCuj22Base:
     def verify_logs_authz_message_subscriber(self):
         """Verify logs that Sub is authorized"""
         authz_pubsub_service_unit_log = (
-            'instance2:com.android.sdv.sample.bar.ServiceBundleBar/instance'
+            f'{self.client_instance_name}:com.android.sdv.sample.bar.ServiceBundleBar/instance'
             ' declares permission to access'
-            ' instance1:com.android.sdv.sample.foo.ServiceBundleFoo/instance#main'
+            f' {self.server_instance_name}:com.android.sdv.sample.foo.ServiceBundleFoo/instance#main'
         )
 
         # Subscriber is authorized to discover and to subscribe
@@ -182,7 +184,7 @@ class SdvCuj22Base:
     def verify_logs_authz_rpc_server(self):
         """Verify logs that RPC server is authorized"""
         authz_rpc_server_log = (
-            'instance1:com.android.sdv.sample.foo.ServiceBundleFoo/instance'
+            f'{self.server_instance_name}:com.android.sdv.sample.foo.ServiceBundleFoo/instance'
             ' declares permission to access com.android.sdv.sample.foo.FooRPC,'
             " audit message: Permitted by 'server' permission on service"
             " 'com.android.sdv.sample.foo.FooRPC'"
@@ -202,7 +204,7 @@ class SdvCuj22Base:
     def verify_logs_authz_rpc_client(self):
         """Verify logs that RPC client is authorized"""
         authz_rpc_client_log = (
-            'instance2:com.android.sdv.sample.bar.ServiceBundleBar/instance'
+            f'{self.client_instance_name}:com.android.sdv.sample.bar.ServiceBundleBar/instance'
             ' declares permission to access'
             ' instance1:com.android.sdv.sample.foo.ServiceBundleFoo/instance#main,'
             " audit message: Permitted by 'client' permission on service"
