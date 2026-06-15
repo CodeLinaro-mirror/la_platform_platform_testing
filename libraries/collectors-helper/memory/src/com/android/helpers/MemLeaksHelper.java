@@ -196,7 +196,12 @@ public class MemLeaksHelper implements ICollectorHelper<Long> {
                     Log.e(TAG, "Failed to run " + String.format(PIDOF_CMD, mProcessNames[i]), ioe);
                     continue;
                 }
-                pids.put(Integer.parseInt(mPidOutput.replace("\n", "").trim()), mProcessNames[i]);
+                String pid = mPidOutput.replace("\n", "").trim();
+                if (!pid.isEmpty()) {
+                    pids.put(Integer.parseInt(pid), mProcessNames[i]);
+                } else {
+                    Log.w(TAG, "No PID found for process: " + mProcessNames[i]);
+                }
             }
         } else {
             Log.w(TAG, "No process names were provided.");
