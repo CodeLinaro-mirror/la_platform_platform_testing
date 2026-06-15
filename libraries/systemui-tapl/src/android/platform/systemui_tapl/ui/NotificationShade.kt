@@ -364,6 +364,7 @@ internal constructor(
         const val SHELF_BG_ID = "backgroundNormal"
         const val UI_SCROLLABLE_ELEMENT_ID = "notification_stack_scroller"
         const val HEADER_EXPAND_BUTTON = "expand_button"
+
         @JvmStatic
         fun getNotificationsStack(displayId: Int = DEFAULT_DISPLAY): UiObject2? =
             uiDevice.wait(
@@ -406,6 +407,12 @@ internal constructor(
                 // Asserts on new QS resId.
                 sysuiResSelector("shade_header_root", displayId).assertInvisible {
                     "Notification shade on display $displayId didn't close"
+                }
+                // Asserts on notifications container.
+                if (Flags.sceneContainer()) {
+                    sysuiResSelector("notifications_container", displayId).assertInvisible {
+                        "Notification shade on display $displayId didn't close"
+                    }
                 }
             }
         }
