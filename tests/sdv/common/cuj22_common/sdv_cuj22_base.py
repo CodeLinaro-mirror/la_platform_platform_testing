@@ -13,6 +13,7 @@
 # limitations under the License.
 
 import re
+import time
 from sdv_test_fw.verification import polling
 from vpm.sdv_vpm import SdvVpm
 
@@ -262,7 +263,9 @@ class SdvCuj22Base:
             timeout=timeout,
         )
 
-    def verify_logs_sequence(self, device_adb, grep_text, extract_fn):
+    def verify_logs_sequence(
+        self, device_adb, grep_text, extract_fn, wait_time_sec=0
+    ):
         """Verifies that the sequence of messages in logs is strictly increasing by 1.
 
         Args:
@@ -270,8 +273,11 @@ class SdvCuj22Base:
             grep_text: The text/regex to search for in logcat.
             extract_fn: A function to extract the sequence number from the log
               line.
+            wait_time_sec: How long to wait for the sequence to generate.
         """
         initial_timestamp = device_adb.get_current_device_timestamp()
+        if wait_time_sec > 0:
+            time.sleep(wait_time_sec)
         logcat_processor = device_adb.advance_logcat()
 
         n = 1
@@ -346,13 +352,20 @@ class SdvCuj22Base:
         )
 
         # Verify sequence
+        # We wait 1s for server streaming because it sends responses rapidly (every 10ms),
+        # which is enough to generate a good sequence of logs.
         self.verify_logs_sequence(
             self.adb_device_client,
             ss_log,
             lambda msg: int(re.search(r'Response: ([0-9]+)', msg).group(1)),
+            wait_time_sec=1,
         )
+        # We wait 5s for client streaming because the client sends a stream of 5 messages
+        # (taking ~40ms) and then sleeps for 1s. Waiting 5s ensures we capture multiple
+        # streams to verify the sequence across stream boundaries.
         self.verify_logs_sequence(
             self.adb_device_server,
             cs_log,
             lambda msg: int(re.search(r'request: ([0-9]+)', msg).group(1)),
+            wait_time_sec=5,
         )
