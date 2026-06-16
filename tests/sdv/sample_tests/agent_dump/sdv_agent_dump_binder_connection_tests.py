@@ -27,6 +27,10 @@ class SdvAgentDumpBinderTests(sdv_base_test.SdvBaseTestClass):
         self.sdv_device = self.get_device('device1').adb()
         self.sdv_device.root_device()
 
+    def teardown_test(self):
+        self.sdv_device.terminate_all_subprocesses()
+        super().teardown_test()
+
     def test_lib_sdv_dump_standalone_with_sample(self):
         logging.info("Starting test_lib_sdv_dump_standalone_with_sample")
 
@@ -49,6 +53,91 @@ class SdvAgentDumpBinderTests(sdv_base_test.SdvBaseTestClass):
             f'Did not find expected string:"{expected_2}" in dumpsys: {report}')
 
         logging.info("Finished")
+
+    def test_lib_sdv_on_shell_command(self):
+        logging.info("Starting test_lib_sdv_on_shell_command")
+
+        command = "com.sdv.google.sample.testing.sdv_debug"
+        subprocess_name = "sdv_debug_test_binary_process_shell_cmd"
+        self.sdv_device.execute_shell_command_in_subprocess(
+            subprocess_name, command
+        )
+
+        report = self.sdv_device.execute_shell_command(
+            "cmd com.google.sdv.ISdvAgent/libsdv_debug_e2e_test "
+            "get < /dev/null"
+        )
+        asserts.assert_in("Current sum: 0", report)
+
+        cmd_output = self.sdv_device.execute_shell_command(
+            "cmd com.google.sdv.ISdvAgent/libsdv_debug_e2e_test "
+            "add < /dev/null"
+        )
+        asserts.assert_in("Adding 1 to the calculator state", cmd_output)
+        asserts.assert_in("New sum: 1", cmd_output)
+
+        report = self.sdv_device.execute_shell_command(
+            "cmd com.google.sdv.ISdvAgent/libsdv_debug_e2e_test "
+            "get < /dev/null"
+        )
+        asserts.assert_in("Current sum: 1", report)
+
+        cmd_output = self.sdv_device.execute_shell_command(
+            "printf 'add\\nsub\\n' | "
+            "cmd com.google.sdv.ISdvAgent/libsdv_debug_e2e_test"
+        )
+        asserts.assert_in("Adding 1 to the calculator state", cmd_output)
+        asserts.assert_in("New sum: 2", cmd_output)
+        asserts.assert_in(
+            "Subtracting 1 from the calculator state", cmd_output
+        )
+        asserts.assert_in("New sum: 1", cmd_output)
+
+        report = self.sdv_device.execute_shell_command(
+            "cmd com.google.sdv.ISdvAgent/libsdv_debug_e2e_test "
+            "get < /dev/null"
+        )
+        asserts.assert_in("Current sum: 1", report)
+
+        logging.info("Finished test_lib_sdv_on_shell_command")
+
+    def test_lib_sdv_debug_interactive_cli(self):
+        logging.info("Starting test_lib_sdv_debug_interactive_cli")
+
+        command = "com.sdv.google.sample.testing.sdv_debug"
+        subprocess_name = "sdv_debug_test_binary_interactive"
+        self.sdv_device.execute_shell_command_in_subprocess(
+            subprocess_name, command
+        )
+
+        session = self.sdv_device.interactive_session("interactive_cli")
+        try:
+            session.send_command(
+                "cmd com.google.sdv.ISdvAgent/libsdv_debug_e2e_test"
+            )
+
+            session.send_command_and_wait_for_outputs(
+                "get", ["Current sum: 0"]
+            )
+            session.send_command_and_wait_for_outputs(
+                "add", ["Adding 1 to the calculator state", "New sum: 1"]
+            )
+            session.send_command_and_wait_for_outputs(
+                "get", ["Current sum: 1"]
+            )
+            session.send_command_and_wait_for_outputs(
+                "sub", ["Subtracting 1 from the calculator state", "New sum: 0"]
+            )
+            session.send_command_and_wait_for_outputs(
+                "get", ["Current sum: 0"]
+            )
+            session.send_command_and_wait_for_outputs(
+                "invalid", ["Unknown command: invalid"]
+            )
+        finally:
+            session.close()
+
+        logging.info("Finished test_lib_sdv_debug_interactive_cli")
 
 
 if __name__ == '__main__':

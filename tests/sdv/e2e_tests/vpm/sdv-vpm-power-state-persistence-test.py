@@ -187,7 +187,7 @@ class SdvVpmPowerStateManager:
         session = self.__device_adb.interactive_session()
 
         # restart manually (VPM is a oneshot service, android init system does not restart it):
-        session.send_command('/system/system_ext/bin/sdv_vpm_agent')
+        session.send_command('/system/bin/sdv_vpm_agent')
 
         # wait for finished restarting:
         vpm_restored = False

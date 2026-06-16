@@ -12,8 +12,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""
-TODO(b/402089309): Migrate the original test and deprecate this test when:
+"""TODO(b/402089309): Migrate the original test and deprecate this test when:
+
     * adb can be enabled on user build - b/383592250
     * adb and orch configs can be passed by test config to CI/CD - b/403259181
 
@@ -30,52 +30,73 @@ Verifies:
  * Authorization enforcement for Service Discovery, Data Tunnel and RPC server.
 """
 
-from mobly import asserts
 import logging
 import re
 import time
 
 from absl.testing import parameterized
+from mobly import asserts
 from sdv_test_fw.test_execution import sdv_base_test, sdv_test_runner
 
-class SdvCujCore22UserBuildTest(sdv_base_test.SdvBaseTestClass, parameterized.TestCase):
 
-    LOGCAT_ARGS = '*:F com_android_sdv_sample_foo_ServiceBundleFoo_instance:* com_android_sdv_sample_bar_ServiceBundleBar_instance:* SdvServiceManagerServer:*'
+class SdvCujCore22UserBuildTest(
+    sdv_base_test.SdvBaseTestClass, parameterized.TestCase
+):
+
+    LOGCAT_ARGS = (
+        '*:F com_android_sdv_sample_foo_ServiceBundleFoo_instance:*'
+        ' com_android_sdv_sample_bar_ServiceBundleBar_instance:*'
+        ' SdvServiceManagerServer:*'
+    )
 
     # Test Parameters - logcat messages.
     RECEIVED_MESSAGE = 'Received.*FooMessage.*42'
-    RPC_REQUEST_RESPONSE = 'Request.*GetFooRequest.*2024.*Response.*GetFooResponse.*2024'
+    RPC_REQUEST_RESPONSE = (
+        'Request.*GetFooRequest.*2024.*Response.*GetFooResponse.*2024'
+    )
     RPC_CLIENT_STREAM_RESPONSE = 'fooClientStream Response: [0-9][0-9]*'
     RPC_SERVER_STREAM_RESPONSE = 'fooServerStream Response: [0-9][0-9]*'
 
     # Test Parameters - error messages.
-    ERROR_MESSAGE_FOO_MESSAGE_GREP = \
+    ERROR_MESSAGE_FOO_MESSAGE_GREP = (
         '\n[FAILURE]: Service Bundle expected to send/receive Foo Message.'
-    ERROR_MESSAGE_FOO_RPC_GREP = \
+    )
+    ERROR_MESSAGE_FOO_RPC_GREP = (
         '\n[FAILURE]: Service Bundle expected to call Foo RPC.'
-    ERROR_MESSAGE_FOO_RPC_STREAMING_GREP = \
+    )
+    ERROR_MESSAGE_FOO_RPC_STREAMING_GREP = (
         '\n[FAILURE]: Service Bundle expected to call Foo RPC Streaming.'
+    )
 
     ################################################
     ##            Utility functions.              ##
     ################################################
 
     def log_enter(self):
-        """ Unified logging enter test suit. """
-        logging.info(f"{self.get_suite_name()} :: Start test {self.current_test_info.name}")
+        """Unified logging enter test suit."""
+        logging.info(
+            f'{self.get_suite_name()} :: Start test'
+            f' {self.current_test_info.name}'
+        )
 
     def log_exit(self):
-        """ Unified logging exit test suit. """
-        logging.info(f"{self.get_suite_name()} :: Finished test {self.current_test_info.name}")
+        """Unified logging exit test suit."""
+        logging.info(
+            f'{self.get_suite_name()} :: Finished test'
+            f' {self.current_test_info.name}'
+        )
 
     # TODO(b/382058513): migrate to framework implementation `wait_for_logcat` when ready.
-    def wait_for_logcat(self, sdv_device, grep_text, timeout=30, poll_interval=0.1):
+    def wait_for_logcat(
+        self, sdv_device, grep_text, timeout=30, poll_interval=0.1
+    ):
         """Polls the logcat output for a specific text until found or timeout.
 
         Args:
             grep_text: The text to search for in the logcat output.
             timeout: The maximum time (in seconds) to wait.
             poll_interval: The time (in seconds) between polls.
+
         Returns:
             True if grep matched at least one logcat output
             False if grep matched no logcat output within the timeout
@@ -83,9 +104,9 @@ class SdvCujCore22UserBuildTest(sdv_base_test.SdvBaseTestClass, parameterized.Te
         deadline = time.perf_counter() + timeout
         while time.perf_counter() < deadline:
             logcat_grep_result = sdv_device.grep_from_logcat(
-                grep = grep_text,
-                logcat_args = self.LOGCAT_ARGS)
-            if logcat_grep_result != "":
+                grep=grep_text, logcat_args=self.LOGCAT_ARGS
+            )
+            if logcat_grep_result != '':
                 return True
             time.sleep(poll_interval)
         return False
@@ -102,11 +123,13 @@ class SdvCujCore22UserBuildTest(sdv_base_test.SdvBaseTestClass, parameterized.Te
             assert_msg: The failure assertion message.
         """
         if not self.wait_for_logcat(sdv_device, grep_text):
-            logcat_grep_result = sdv_device.grep_from_logcat(grep_text, self.LOGCAT_ARGS)
+            logcat_grep_result = sdv_device.grep_from_logcat(
+                grep_text, self.LOGCAT_ARGS
+            )
             asserts.assert_in(
                 grep_text,
                 logcat_grep_result,
-                assert_msg + "\n {logcat_grep_result}"
+                assert_msg + '\n {logcat_grep_result}',
             )
 
     def verify_logs_sequence(self, device_adb, grep_text, extract_fn):
@@ -115,7 +138,8 @@ class SdvCujCore22UserBuildTest(sdv_base_test.SdvBaseTestClass, parameterized.Te
         Args:
             device_adb: The SdvAdb object for the device.
             grep_text: The text/regex to search for in logcat.
-            extract_fn: A function to extract the sequence number from the log line.
+            extract_fn: A function to extract the sequence number from the log
+              line.
         """
         initial_timestamp = device_adb.get_current_device_timestamp()
         logcat_processor = device_adb.advance_logcat()
@@ -132,7 +156,7 @@ class SdvCujCore22UserBuildTest(sdv_base_test.SdvBaseTestClass, parameterized.Te
             n += 1
 
         if not messages:
-            raise AssertionError(f"No logs found matching: {grep_text}")
+            raise AssertionError(f'No logs found matching: {grep_text}')
 
         previous_val = None
         for msg in messages:
@@ -140,7 +164,8 @@ class SdvCujCore22UserBuildTest(sdv_base_test.SdvBaseTestClass, parameterized.Te
             if previous_val is not None:
                 if val != previous_val + 1:
                     raise AssertionError(
-                        f"Sequence broken: expected {previous_val + 1}, got {val}. Log: {msg}"
+                        f'Sequence broken: expected {previous_val + 1}, got'
+                        f' {val}. Log: {msg}'
                     )
             previous_val = val
 
@@ -148,30 +173,29 @@ class SdvCujCore22UserBuildTest(sdv_base_test.SdvBaseTestClass, parameterized.Te
         """Verify logs for Streaming RPC and check sequence."""
         # Verify Server Streaming on Client Device
         self.assert_logcat(
-            sdv_device = self.bar_adb_devices,
-            grep_text = self.RPC_SERVER_STREAM_RESPONSE,
-            assert_msg = self.ERROR_MESSAGE_FOO_RPC_STREAMING_GREP,
+            sdv_device=self.bar_adb_devices,
+            grep_text=self.RPC_SERVER_STREAM_RESPONSE,
+            assert_msg=self.ERROR_MESSAGE_FOO_RPC_STREAMING_GREP,
         )
 
         # Verify Client Streaming on Client Device (in this specific test)
         self.assert_logcat(
-            sdv_device = self.bar_adb_devices,
-            grep_text = self.RPC_CLIENT_STREAM_RESPONSE,
-            assert_msg = self.ERROR_MESSAGE_FOO_RPC_STREAMING_GREP,
+            sdv_device=self.bar_adb_devices,
+            grep_text=self.RPC_CLIENT_STREAM_RESPONSE,
+            assert_msg=self.ERROR_MESSAGE_FOO_RPC_STREAMING_GREP,
         )
 
         # Verify sequence
         self.verify_logs_sequence(
             self.bar_adb_devices,
             self.RPC_SERVER_STREAM_RESPONSE,
-            lambda msg: int(re.search(r'Response: ([0-9]+)', msg).group(1))
+            lambda msg: int(re.search(r'Response: ([0-9]+)', msg).group(1)),
         )
         self.verify_logs_sequence(
             self.bar_adb_devices,
             self.RPC_CLIENT_STREAM_RESPONSE,
-            lambda msg: int(re.search(r'Response: ([0-9]+)', msg).group(1))
+            lambda msg: int(re.search(r'Response: ([0-9]+)', msg).group(1)),
         )
-
 
     ##################################################
     ## Setup/teardown for the test suite and tests. ##
@@ -203,9 +227,9 @@ class SdvCujCore22UserBuildTest(sdv_base_test.SdvBaseTestClass, parameterized.Te
         self.log_enter()
         # FooMessage received by ServiceBundleBar
         self.assert_logcat(
-            sdv_device = self.bar_adb_devices,
-            grep_text = self.RECEIVED_MESSAGE,
-            assert_msg = self.ERROR_MESSAGE_FOO_MESSAGE_GREP,
+            sdv_device=self.bar_adb_devices,
+            grep_text=self.RECEIVED_MESSAGE,
+            assert_msg=self.ERROR_MESSAGE_FOO_MESSAGE_GREP,
         )
         self.log_exit()
 
@@ -230,9 +254,9 @@ class SdvCujCore22UserBuildTest(sdv_base_test.SdvBaseTestClass, parameterized.Te
         self.log_enter()
         # FooRPC::foo(GetFooRequest) and GetFooResponse are received.
         self.assert_logcat(
-            sdv_device = self.bar_adb_devices,
-            grep_text = self.RPC_REQUEST_RESPONSE,
-            assert_msg = self.ERROR_MESSAGE_FOO_RPC_GREP,
+            sdv_device=self.bar_adb_devices,
+            grep_text=self.RPC_REQUEST_RESPONSE,
+            assert_msg=self.ERROR_MESSAGE_FOO_RPC_GREP,
         )
         self.log_exit()
 
@@ -241,6 +265,7 @@ class SdvCujCore22UserBuildTest(sdv_base_test.SdvBaseTestClass, parameterized.Te
         # FooRPC::fooClientStream and fooServerStream are verified.
         self.verify_logs_streaming_rpc()
         self.log_exit()
+
 
 if __name__ == '__main__':
     # Start Test Execution Using SDV Test Framework ( STF )
