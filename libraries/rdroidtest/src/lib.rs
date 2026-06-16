@@ -38,45 +38,77 @@ macro_rules! test_main {
 #[macro_export]
 macro_rules! test {
     ($test_name:ident) => {
-        $crate::_paste::paste!(
-            #[$crate::_linkme::distributed_slice($crate::runner::RDROIDTEST_TESTS)]
-            fn [< __test_ $test_name >]() -> $crate::_libtest_mimic::Trial {
-                $crate::_libtest_mimic::Trial::test(
-                    $crate::_prepend_module_path!(::std::stringify!($test_name)),
-                    move || $crate::runner::run($test_name),
-                )
-            }
-        );
+        $crate::test!(custom, $test_name, move || $crate::runner::run($test_name));
     };
     ($test_name:ident, ignore_if: $ignore_expr:expr_2021) => {
-        $crate::_paste::paste!(
-            #[$crate::_linkme::distributed_slice($crate::runner::RDROIDTEST_TESTS)]
-            fn [< __test_ $test_name >]() -> $crate::_libtest_mimic::Trial {
-                $crate::_libtest_mimic::Trial::test(
-                    $crate::_prepend_module_path!(::std::stringify!($test_name)),
-                    move || $crate::runner::run($test_name),
-                ).with_ignored_flag($ignore_expr)
-            }
-        );
+        $crate::test!(custom, $test_name, move || $crate::runner::run($test_name), ignore_if: $ignore_expr);
     };
     (with_result, $test_name:ident) => {
+        $crate::test!(custom, $test_name, move || $crate::runner::run_with_result($test_name));
+    };
+    (with_result, $test_name:ident, ignore_if: $ignore_expr:expr_2021) => {
+        $crate::test!(custom, $test_name, move || $crate::runner::run_with_result($test_name), ignore_if: $ignore_expr);
+    };
+    (async, $test_name:ident) => {
+        $crate::test!(custom, $test_name, move || {
+            ::tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .unwrap()
+                .block_on($test_name());
+            ::std::result::Result::Ok(())
+        });
+    };
+    (async, $test_name:ident, ignore_if: $ignore_expr:expr) => {
+        $crate::test!(custom, $test_name, move || {
+            ::tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .unwrap()
+                .block_on($test_name());
+            ::std::result::Result::Ok(())
+        }, ignore_if: $ignore_expr);
+    };
+    (async, with_result, $test_name:ident) => {
+        $crate::test!(custom, $test_name, move || {
+            let result = ::tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .unwrap()
+                .block_on($test_name());
+            result.map_err(|e| ::std::format!("Test failed: {e:?}").into())
+        });
+    };
+    (async, with_result, $test_name:ident, ignore_if: $ignore_expr:expr) => {
+        $crate::test!(custom, $test_name, move || {
+            let result = ::tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .unwrap()
+                .block_on($test_name());
+            result.map_err(|e| ::std::format!("Test failed: {e:?}").into())
+        }, ignore_if: $ignore_expr);
+    };
+
+    // Internal implementation details that allow custom run expressions
+    (custom, $test_name:ident, $run_expr:expr) => {
         $crate::_paste::paste!(
             #[$crate::_linkme::distributed_slice($crate::runner::RDROIDTEST_TESTS)]
             fn [< __test_ $test_name >]() -> $crate::_libtest_mimic::Trial {
                 $crate::_libtest_mimic::Trial::test(
                     $crate::_prepend_module_path!(::std::stringify!($test_name)),
-                    move || $crate::runner::run_with_result($test_name),
+                    $run_expr,
                 )
             }
         );
     };
-    (with_result, $test_name:ident, ignore_if: $ignore_expr:expr_2021) => {
+    (custom, $test_name:ident, $run_expr:expr, ignore_if: $ignore_expr:expr) => {
         $crate::_paste::paste!(
             #[$crate::_linkme::distributed_slice($crate::runner::RDROIDTEST_TESTS)]
             fn [< __test_ $test_name >]() -> $crate::_libtest_mimic::Trial {
                 $crate::_libtest_mimic::Trial::test(
                     $crate::_prepend_module_path!(::std::stringify!($test_name)),
-                    move || $crate::runner::run_with_result($test_name),
+                    $run_expr,
                 ).with_ignored_flag($ignore_expr)
             }
         );
@@ -109,41 +141,60 @@ macro_rules! test {
 #[macro_export]
 macro_rules! ptest {
     ($test_name:ident, $param_gen:expr_2021) => {
-        $crate::_paste::paste!(
-            #[$crate::_linkme::distributed_slice($crate::runner::RDROIDTEST_PTESTS)]
-            fn [< __ptest_ $test_name >]() -> Vec<$crate::_libtest_mimic::Trial> {
-                $param_gen.into_iter().map(|(name, val)| {
-                    $crate::_libtest_mimic::Trial::test(
-                        format!(
-                            "{}/{}",
-                            $crate::_prepend_module_path!(::std::stringify!($test_name)),
-                            name
-                        ),
-                        move || $crate::runner::run(|| $test_name(val)),
-                    )
-                }).collect()
-            }
-        );
+        $crate::ptest!(custom, $test_name, $param_gen, |val| $crate::runner::run(|| $test_name(val)));
     };
     ($test_name:ident, $param_gen:expr_2021, ignore_if: $ignore_expr:expr_2021) => {
-        $crate::_paste::paste!(
-            #[$crate::_linkme::distributed_slice($crate::runner::RDROIDTEST_PTESTS)]
-            fn [< __ptest_ $test_name >]() -> Vec<$crate::_libtest_mimic::Trial> {
-                $param_gen.into_iter().map(|(name, val)| {
-                    let ignored = $ignore_expr(&val);
-                    $crate::_libtest_mimic::Trial::test(
-                        format!(
-                            "{}/{}",
-                            $crate::_prepend_module_path!(::std::stringify!($test_name)),
-                            name
-                        ),
-                        move || $crate::runner::run(|| $test_name(val)),
-                    ).with_ignored_flag(ignored)
-                }).collect()
-            }
-        );
+        $crate::ptest!(custom, $test_name, $param_gen, |val| $crate::runner::run(|| $test_name(val)), ignore_if: $ignore_expr);
     };
     (with_result, $test_name:ident, $param_gen:expr_2021) => {
+        $crate::ptest!(custom, $test_name, $param_gen, |val| $crate::runner::run_with_result(|| $test_name(val)));
+    };
+    (with_result, $test_name:ident, $param_gen:expr_2021, ignore_if: $ignore_expr:expr_2021) => {
+        $crate::ptest!(custom, $test_name, $param_gen, |val| $crate::runner::run_with_result(|| $test_name(val)), ignore_if: $ignore_expr);
+    };
+    (async, $test_name:ident, $param_gen:expr) => {
+        $crate::ptest!(custom, $test_name, $param_gen, |val| {
+            ::tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .unwrap()
+                .block_on($test_name(val));
+            ::std::result::Result::Ok(())
+        });
+    };
+    (async, $test_name:ident, $param_gen:expr, ignore_if: $ignore_expr:expr) => {
+        $crate::ptest!(custom, $test_name, $param_gen, |val| {
+            ::tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .unwrap()
+                .block_on($test_name(val));
+            ::std::result::Result::Ok(())
+        }, ignore_if: $ignore_expr);
+    };
+    (async, with_result, $test_name:ident, $param_gen:expr) => {
+        $crate::ptest!(custom, $test_name, $param_gen, |val| {
+            let result = ::tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .unwrap()
+                .block_on($test_name(val));
+            result.map_err(|e| ::std::format!("Test failed: {e:?}").into())
+        });
+    };
+    (async, with_result, $test_name:ident, $param_gen:expr, ignore_if: $ignore_expr:expr) => {
+        $crate::ptest!(custom, $test_name, $param_gen, |val| {
+            let result = ::tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .unwrap()
+                .block_on($test_name(val));
+            result.map_err(|e| ::std::format!("Test failed: {e:?}").into())
+        }, ignore_if: $ignore_expr);
+    };
+
+    // Internal implementation details that allow custom run expressions
+    (custom, $test_name:ident, $param_gen:expr, $run_fn:expr) => {
         $crate::_paste::paste!(
             #[$crate::_linkme::distributed_slice($crate::runner::RDROIDTEST_PTESTS)]
             fn [< __ptest_ $test_name >]() -> Vec<$crate::_libtest_mimic::Trial> {
@@ -154,13 +205,13 @@ macro_rules! ptest {
                             $crate::_prepend_module_path!(::std::stringify!($test_name)),
                             name
                         ),
-                        move || $crate::runner::run_with_result(|| $test_name(val)),
+                        move || $run_fn(val),
                     )
                 }).collect()
             }
         );
     };
-    (with_result, $test_name:ident, $param_gen:expr_2021, ignore_if: $ignore_expr:expr_2021) => {
+    (custom, $test_name:ident, $param_gen:expr, $run_fn:expr, ignore_if: $ignore_expr:expr) => {
         $crate::_paste::paste!(
             #[$crate::_linkme::distributed_slice($crate::runner::RDROIDTEST_PTESTS)]
             fn [< __ptest_ $test_name >]() -> Vec<$crate::_libtest_mimic::Trial> {
@@ -172,7 +223,7 @@ macro_rules! ptest {
                             $crate::_prepend_module_path!(::std::stringify!($test_name)),
                             name
                         ),
-                        move || $crate::runner::run_with_result(|| $test_name(val)),
+                        move || $run_fn(val),
                     ).with_ignored_flag(ignored)
                 }).collect()
             }
