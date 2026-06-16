@@ -14,12 +14,12 @@
 
 """Verify Health Monitor configurations."""
 
+import logging
 import re
 import time
-import logging
+from sdv_test_fw.device.sdv_property import SdvDeviceProperty
 from sdv_test_fw.test_execution import sdv_base_test, sdv_test_runner
 from sdv_test_fw.verification import polling
-from sdv_test_fw.device.sdv_property import SdvDeviceProperty
 
 
 class SdvHmConfigurationIntegrationTest(sdv_base_test.SdvBaseTestClass):
@@ -27,45 +27,58 @@ class SdvHmConfigurationIntegrationTest(sdv_base_test.SdvBaseTestClass):
 
     def setup_class(self):
         super().setup_class()
-        self.device = self.get_device('device1')
+        self.device = self.get_device("device1")
         self.hm_service_name = "sdv_health_monitor"
-        self.hm_config_path_property_original_value = self.device.adb().execute_shell_command(
-            f"getprop {self.HM_CONFIG_PATH_PROPERTY}"
+        self.hm_config_path_property_original_value = (
+            self.device.adb().execute_shell_command(
+                f"getprop {self.HM_CONFIG_PATH_PROPERTY}"
+            )
         )
 
-        self.sdv_authz_enable_value = self.device.adb().prop.get(SdvDeviceProperty.AUTHZ_ENABLE)
-        self.device.adb().prop.set(SdvDeviceProperty.AUTHZ_ENABLE, "permissions_only")
+        self.sdv_authz_enable_value = self.device.adb().prop.get(
+            SdvDeviceProperty.AUTHZ_ENABLE
+        )
+        self.device.adb().prop.set(
+            SdvDeviceProperty.AUTHZ_ENABLE, "permissions_only"
+        )
 
     def teardown_class(self):
-        self.device.adb().prop.set(SdvDeviceProperty.AUTHZ_ENABLE, self.sdv_authz_enable_value)
+        self.device.adb().prop.set(
+            SdvDeviceProperty.AUTHZ_ENABLE, self.sdv_authz_enable_value
+        )
         super().teardown_class()
 
     def teardown_test(self):
         super().teardown_test()
         # Reset to default after each test
-        self.set_hm_config_property(
-            self.hm_config_path_property_original_value)
+        self.set_hm_config_property(self.hm_config_path_property_original_value)
 
     def log_enter(self):
-        """ Unified logging enter test suit. """
+        """Unified logging enter test suit."""
         logging.info(
-            f"{self.get_suite_name()} :: Start test {self.current_test_info.name}")
+            f"{self.get_suite_name()} :: Start test"
+            f" {self.current_test_info.name}"
+        )
 
     def log_exit(self):
-        """ Unified logging exit test suit. """
+        """Unified logging exit test suit."""
         logging.info(
-            f"{self.get_suite_name()} :: Finished test {self.current_test_info.name}")
+            f"{self.get_suite_name()} :: Finished test"
+            f" {self.current_test_info.name}"
+        )
 
     def set_hm_config_property(self, value):
         self.device.adb().execute_shell_command(
-            f"setprop {self.HM_CONFIG_PATH_PROPERTY} '{value}'")
+            f"setprop {self.HM_CONFIG_PATH_PROPERTY} '{value}'"
+        )
         self.device.adb().clear_logcat()
         self.device.adb().reboot_device_and_verify_logcat()
 
     def get_period_ms(self, file_path):
-        file_content = self.device.adb(
-        ).execute_shell_command(f"cat {file_path}")
-        match = re.search(r"period_ms:\s*(\d+)", file_content)
+        file_content = self.device.adb().execute_shell_command(
+            f"cat {file_path}"
+        )
+        match = re.search(r"period_ms :\s*(\d+)", file_content)
         if match:
             return int(match.group(1))
         else:
@@ -73,7 +86,9 @@ class SdvHmConfigurationIntegrationTest(sdv_base_test.SdvBaseTestClass):
 
     def test_invalid_config_default_used(self):
         self.log_enter()
-        invalid_config_path = "/data/invalid_config.textproto"  # Example invalid path
+        invalid_config_path = (  # Example invalid path
+            "/data/invalid_config.textproto"
+        )
         # creates an empty file if it doesn't exist, and truncates it if it does
         self.device.adb().execute_shell_command(f"> {invalid_config_path}")
         self.set_hm_config_property(invalid_config_path)
@@ -95,18 +110,24 @@ class SdvHmConfigurationIntegrationTest(sdv_base_test.SdvBaseTestClass):
         polling.wait_and_verify_expected_logs(
             sdv_device=self.device.adb(),
             grep_text=expected_log,
-            assert_msg="Failed to find parsing error due to 'No such file error' for health configuration",
+            assert_msg=(
+                "Failed to find parsing error due to 'No such file error' for"
+                " health configuration"
+            ),
         )
         self.log_exit()
 
     def test_valid_config_used(self):
         self.log_enter()
         expected_period_ms = self.get_period_ms(
-            self.hm_config_path_property_original_value)
+            self.hm_config_path_property_original_value
+        )
 
-        self.set_hm_config_property(
-            self.hm_config_path_property_original_value)
-        expected_log = f"Successfully parsed health monitor config proto. Reporting timeout is {expected_period_ms} ms"
+        self.set_hm_config_property(self.hm_config_path_property_original_value)
+        expected_log = (
+            "Successfully parsed health monitor config proto. Reporting"
+            f" timeout is {expected_period_ms} ms"
+        )
         polling.wait_and_verify_expected_logs(
             sdv_device=self.device.adb(),
             grep_text=expected_log,
