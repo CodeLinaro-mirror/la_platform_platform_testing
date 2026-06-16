@@ -20,7 +20,7 @@ from pathlib import Path
 from time import sleep
 
 from sdv_telemetry_test_execution import expects, telemetry_base_test
-from sdv_telemetry_test_execution.telemetry_utils import shlex_join
+from sdv_telemetry_test_execution.telemetry_utils import parse_descriptor_protos, shlex_join
 from sdv_test_fw.device import sdv_device
 from sdv_test_fw.device.sdv_property import SdvDeviceProperty
 from sdv_test_fw.test_execution import sdv_test_runner
@@ -35,36 +35,22 @@ class SdvE2ETelemetryTimestampDurationTest(
     METRICS_CONFIG_FILE_NAME = 'timestamp_duration.textproto'
 
     def test_timestamp_and_duration(self):
-        simulator_out_dir = self.run_simulation(
+        simulation_result = self.run_simulation(
             device=self.sdv_device1,
             simulation_time=timedelta(seconds=60),
             metrics_config_file_names=[self.METRICS_CONFIG_FILE_NAME],
             max_report_count=1,
+            descriptor_protos=self.descriptor_protos,
         )
 
-        # Load Report
-        report_path = self.pull_report(
-            device=self.sdv_device1,
-            simulator_out_dir=simulator_out_dir,
+        report = simulation_result.get_report(
             config_uuid=self.METRICS_CONFIG_UUID,
             report_name=self.METRICS_CONFIG_REPORT_NAME,
             report_number=1,
         )
 
-        # Parse Binary Report
-        report = self.parse_binary_report(report_path)
-        # Parse Payload
-        report_payload = self.decode_report_payload(
-            self.descriptor_protos, report
-        )
-        # Evaluate payload
         expects.expect_equal(
-            report.metrics_config_uuid,
-            self.METRICS_CONFIG_UUID,
-            'Unexpected UUID',
-        )
-        expects.expect_equal(
-            report_payload.duration_rounded, 1, 'Unexpected Duration'
+            report.payload.duration_rounded, 1, 'Unexpected Duration'
         )
 
     def teardown_class(self):
@@ -87,7 +73,7 @@ class SdvE2ETelemetryTimestampDurationTest(
 
         self.sdv_device1.adb().root_device()
 
-        self.descriptor_protos = self.parse_descriptor_protos(
+        self.descriptor_protos = parse_descriptor_protos(
             Path(self.METRICS_CONFIG_FILE_NAME)
         )
 

@@ -17,7 +17,7 @@
 from datetime import timedelta
 from pathlib import Path
 from sdv_telemetry_test_execution import expects, telemetry_base_test
-from sdv_telemetry_test_execution.telemetry_utils import shlex_join
+from sdv_telemetry_test_execution.telemetry_utils import parse_descriptor_protos, shlex_join
 from sdv_test_fw.device import sdv_device
 from sdv_test_fw.device.sdv_property import SdvDeviceProperty
 from sdv_test_fw.test_execution import sdv_test_runner
@@ -47,7 +47,7 @@ class SdvE2ETelemetryAggregationTest(
         )
 
         self.sdv_device.adb().root_device()
-        self.descriptor_protos = self.parse_descriptor_protos(
+        self.descriptor_protos = parse_descriptor_protos(
             Path(self._METRICS_CONFIG_FILE_NAME)
         )
 
@@ -68,28 +68,20 @@ class SdvE2ETelemetryAggregationTest(
 
         super().teardown_test()
 
-    def _fetch_and_decode_report(self, report_number: int):
-        report_path = self.pull_report(
-            device=self.sdv_device,
-            simulator_out_dir=self.simulator_out_dir,
-            config_uuid=self.METRICS_CONFIG_UUID,
-            report_name=self._REPORT_NAME,
-            report_number=report_number,
-        )
-        report = self.parse_binary_report(report_path)
-        return self.decode_report_payload(self.descriptor_protos, report)
-
     def test_aggregations(self):
-        self.simulator_out_dir = self.run_simulation(
+        simulation_result = self.run_simulation(
             device=self.sdv_device,
             simulation_time=self.SIMULATION_TIME,
             metrics_config_file_names=[self._METRICS_CONFIG_FILE_NAME],
             publisher_config_file_names=[self._METRICS_PUBLISHER_FILE_NAME],
+            descriptor_protos=self.descriptor_protos,
+        )
+
+        reports = simulation_result.get_reports(
+            self.METRICS_CONFIG_UUID, self._REPORT_NAME, expected_count=2
         )
 
         # Verify Report 1 (empty)
-        report_1 = self._fetch_and_decode_report(report_number=1)
-
         absent_fields = [
             'meters_per_hour',
             'max_meters_per_hour',
@@ -100,38 +92,36 @@ class SdvE2ETelemetryAggregationTest(
         ]
         for field in absent_fields:
             expects.expect_false(
-                report_1.HasField(field), f'Unexpected field: {field}'
+                reports[1].payload.HasField(field), f'Unexpected field: {field}'
             )
 
         # Technically, `vec_meters_per_hour` should also not be present, but
         # it's a repeated field which can't be checked with `HasField`.
         expects.expect_equal(
-            report_1.vec_meters_per_hour,
+            reports[1].payload.vec_meters_per_hour,
             [],
             'Unexpected value for vec_meters_per_hour',
         )
         expects.expect_true(
-            report_1.HasField('count_meters_per_hour'),
+            reports[1].payload.HasField('count_meters_per_hour'),
             'Field count_meters_per_hour should be present',
         )
         expects.expect_equal(
-            report_1.count_meters_per_hour,
+            reports[1].payload.count_meters_per_hour,
             0,
             'Unexpected value for count_meters_per_hour',
         )
         expects.expect_true(
-            report_1.HasField('sum_meters_per_hour'),
+            reports[1].payload.HasField('sum_meters_per_hour'),
             'Field sum_meters_per_hour should be present',
         )
         expects.expect_equal(
-            report_1.sum_meters_per_hour,
+            reports[1].payload.sum_meters_per_hour,
             0,
             'Unexpected value for sum_meters_per_hour',
         )
 
         # Verify Report 2
-        report_2 = self._fetch_and_decode_report(report_number=2)
-
         expected_values = {
             'meters_per_hour': -20.0,
             'vec_meters_per_hour': [30.0, 10.0, -10.0, -20.0],
@@ -144,14 +134,14 @@ class SdvE2ETelemetryAggregationTest(
         }
 
         for field, expected_val in expected_values.items():
-            actual_val = getattr(report_2, field)
+            actual_val = getattr(reports[2].payload, field)
             expects.expect_equal(
                 actual_val, expected_val, f'Unexpected value for {field}'
             )
 
         # Validate stddev separately as it requires rounding
         expects.expect_equal(
-            round(report_2.stddev_meters_per_hour, 2),
+            round(reports[2].payload.stddev_meters_per_hour, 2),
             19.20,
             'Unexpected value for stddev_meters_per_hour',
         )

@@ -131,18 +131,17 @@ class SdvE2ETelemetryKpiScenarioTest(
 
     def test_run_telemetry_kpi_scenario(self):
         self.perfetto_collector.start_trace()
-        simulator_out_dir = self.run_simulation(
+        simulation_result = self.run_simulation(
             device=self.sdv_device,
             simulation_dir=self._simulation_config_dir,
             simulation_time=self.SIMULATION_TIME,
             metrics_config_file_names=self._metrics_config_names,
             publisher_config_file_names=self._simulation_publisher_names,
             simulation_actions_file_name=self._simulation_actions_file_name,
+            parse_reports=False,
         )
 
-        report_count = len(
-            self.find_report_paths(self.sdv_device, simulator_out_dir)
-        )
+        report_count = simulation_result.get_total_report_count()
         self.sdv_device.adb().log().info(
             f'Simulation produced {report_count} reports'
         )

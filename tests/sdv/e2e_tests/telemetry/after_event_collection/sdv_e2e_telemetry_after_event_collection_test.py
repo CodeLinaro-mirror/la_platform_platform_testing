@@ -18,7 +18,7 @@ from datetime import timedelta
 from pathlib import Path
 from mobly import asserts
 from sdv_telemetry_test_execution import telemetry_base_test
-from sdv_telemetry_test_execution.telemetry_utils import shlex_join
+from sdv_telemetry_test_execution.telemetry_utils import parse_descriptor_protos, shlex_join
 from sdv_test_fw.device import sdv_device
 from sdv_test_fw.device.sdv_property import SdvDeviceProperty
 from sdv_test_fw.test_execution import sdv_test_runner
@@ -52,7 +52,7 @@ class SdvE2ETelemetryAfterEventCollectionTest(
 
         self.sdv_device.adb().root_device()
 
-        self.descriptor_protos = self.parse_descriptor_protos(
+        self.descriptor_protos = parse_descriptor_protos(
             Path(self._METRICS_CONFIG_FILE_NAME)
         )
 
@@ -68,7 +68,7 @@ class SdvE2ETelemetryAfterEventCollectionTest(
         super().teardown_test()
 
     def test_non_overlapping_events_data_collection(self):
-        self.simulator_out_dir = self.run_simulation(
+        self.simulation_result = self.run_simulation(
             device=self.sdv_device,
             simulation_time=self._SIMULATION_TIME,
             metrics_config_file_names=[self._METRICS_CONFIG_FILE_NAME],
@@ -76,6 +76,7 @@ class SdvE2ETelemetryAfterEventCollectionTest(
                 self._SPEED_PUBLISHER_FILE_NAME,
                 self._NON_OVERLAPPING_EVENT_PUBLISHER_FILE_NAME,
             ],
+            descriptor_protos=self.descriptor_protos,
         )
 
         # Since events do not overlap (i.e. event publication timestamps differ
@@ -115,7 +116,7 @@ class SdvE2ETelemetryAfterEventCollectionTest(
         )
 
     def test_overlapping_events_data_collection(self):
-        self.simulator_out_dir = self.run_simulation(
+        self.simulation_result = self.run_simulation(
             device=self.sdv_device,
             simulation_time=self._SIMULATION_TIME,
             metrics_config_file_names=[self._METRICS_CONFIG_FILE_NAME],
@@ -123,6 +124,7 @@ class SdvE2ETelemetryAfterEventCollectionTest(
                 self._SPEED_PUBLISHER_FILE_NAME,
                 self._OVERLAPPING_EVENT_PUBLISHER_FILE_NAME,
             ],
+            descriptor_protos=self.descriptor_protos,
         )
 
         # As opposed to `after_series_*_event` collection which is only possible
@@ -183,23 +185,14 @@ class SdvE2ETelemetryAfterEventCollectionTest(
     def _validate_data_collection(
         self, collection_type, report_number, expected_data
     ):
-        # Load Report
-        report_path = self.pull_report(
-            device=self.sdv_device,
-            simulator_out_dir=self.simulator_out_dir,
+        report = self.simulation_result.get_report(
             config_uuid=self._METRICS_CONFIG_UUID,
             report_name=f"{collection_type}_collected_data",
             report_number=report_number,
         )
-        report = self.parse_binary_report(report_path)
-
-        # Decode Report
-        report_payload = self.decode_report_payload(
-            self.descriptor_protos, report
-        )
 
         asserts.assert_equal(
-            report_payload.speed_vector,
+            report.payload.speed_vector,
             expected_data,
             f"Unexpected data for report #{report_number} with collection_type"
             f" `{collection_type}`",
