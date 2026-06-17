@@ -68,10 +68,10 @@ class HardwareDHI(device_host_interaction.DeviceHostInteraction):
         self.log.info('Preparing VM for DHI interaction')
         try:
             # Host side preparation.
-            self._host_manager.prepare_vm(self._device_info.qvm_guest_name)
+            self._host_vm_manager.prepare_vm(self._device_info.qvm_guest_name)
 
             # Device side preparation to support powerbtn action.
-            cmd = self._host_manager.get_device_enable_powerbtn_cmd(
+            cmd = self._host_vm_manager.get_device_enable_powerbtn_cmd(
                 self._device_info.qvm_guest_name
             )
             self._adb_device.execute_shell_command(cmd)
@@ -90,7 +90,7 @@ class HardwareDHI(device_host_interaction.DeviceHostInteraction):
     def status(self) -> device_host_interaction.VMStatus:
         self.log.info('Checking status of VM')
         try:
-            qvm_status = self._host_manager.get_vm_status(
+            qvm_status = self._host_vm_manager.get_vm_status(
                 self._device_info.qvm_guest_name
             )
 
@@ -114,7 +114,7 @@ class HardwareDHI(device_host_interaction.DeviceHostInteraction):
             )
         self.log.info('Powerbtn event in VM')
         try:
-            self._host_manager.powerbtn(self._device_info.qvm_guest_name)
+            self._host_vm_manager.powerbtn(self._device_info.qvm_guest_name)
         except qvm_manager.QvmManagerError as e:
             raise device_host_interaction.DeviceHostInteractionError(
                 f'Failed to trigger power button on HW VM: {e}'
@@ -126,7 +126,9 @@ class HardwareDHI(device_host_interaction.DeviceHostInteraction):
     def checkpoint_no_silent_restart(self):
         self.log.info('Updating VM checkpoint.')
         try:
-            self._host_manager.update_vm_pid(self._device_info.qvm_guest_name)
+            self._host_vm_manager.update_vm_pid(
+                self._device_info.qvm_guest_name
+            )
         except qvm_manager.QvmManagerError as e:
             raise device_host_interaction.DeviceHostInteractionError(
                 f'Failed to set checkpoint for no silent restart check: {e}'
@@ -135,10 +137,10 @@ class HardwareDHI(device_host_interaction.DeviceHostInteraction):
     def verify_no_silent_restart(self):
         self.log.info('Verifying VM has not been silently restarted.')
         try:
-            current_pid = self._host_manager.get_current_vm_pid(
+            current_pid = self._host_vm_manager.get_current_vm_pid(
                 self._device_info.qvm_guest_name
             )
-            stored_pid = self._host_manager.get_stored_vm_pid(
+            stored_pid = self._host_vm_manager.get_stored_vm_pid(
                 self._device_info.qvm_guest_name
             )
 

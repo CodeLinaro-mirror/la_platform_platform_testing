@@ -85,18 +85,19 @@ class DeviceHostInteraction(abc.ABC):
         self,
         adb_device: sdv_adb.SdvAdb,
         device_info: sdv_info.SdvInfo,
-        host_manager: Any,
+        host_vm_manager: Any,
     ):
         """Initializes the Device Host Interaction interface.
 
         Args:
             adb_device: The SdvAdb object used to interact with the device.
             device_info: The SdvInfo object containing device details.
-            host_manager: The host manager instance used in the implementation.
+            host_vm_manager: The host manager instance used in the
+              implementation.
         """
         self._adb_device = adb_device
         self._device_info = device_info
-        self._host_manager = host_manager
+        self._host_vm_manager = host_vm_manager
         # Flag to track if the prepare() method has been called to raise error
         # in the DHI actions that require previous setup.
         self._prepared = False

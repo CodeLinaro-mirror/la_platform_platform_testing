@@ -25,7 +25,7 @@ import time
 from mobly import asserts
 from mobly import signals
 from mobly.controllers.android_device_lib import adb
-from sdv_test_fw.dhi import host_manager_factory
+from sdv_test_fw.dhi import host_vm_manager_factory
 
 
 class SdvBaselineHwSuspendResumeTestVerification:
@@ -37,7 +37,7 @@ class SdvBaselineHwSuspendResumeTestVerification:
         # ensures using QvmManager for HW and handles the connection and
         # disconnection. Therefore, we only need to retrieve it to access
         # qvm_manager functionality.
-        return host_manager_factory.get_host_manager()
+        return host_vm_manager_factory.get_host_vm_manager()
 
     def log_vm_info(self, device) -> str | None:
         """Log VM status and QVM pid for debugging.

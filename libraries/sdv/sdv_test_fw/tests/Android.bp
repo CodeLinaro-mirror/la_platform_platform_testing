@@ -21,7 +21,7 @@ python_library_host {
     name: "sdv_test_fw_mockers",
     srcs: [
         "mockers/device_mockers.py",
-        "mockers/sdv_host_manager_mockers.py",
+        "mockers/sdv_host_vm_manager_mockers.py",
     ],
 }
 
@@ -110,10 +110,10 @@ python_test_host {
 }
 
 python_test_host {
-    name: "sdv_host_test_framework_unit_dhi_host_manager_factory_test",
+    name: "sdv_host_test_framework_unit_dhi_host_vm_manager_factory_test",
     defaults: ["sdv_test_fw_unit_tests_defaults"],
-    srcs: ["dhi/host_manager_factory_test.py"],
-    main: "dhi/host_manager_factory_test.py",
+    srcs: ["dhi/host_vm_manager_factory_test.py"],
+    main: "dhi/host_vm_manager_factory_test.py",
     test_options: {
         unit_test: true,
     },

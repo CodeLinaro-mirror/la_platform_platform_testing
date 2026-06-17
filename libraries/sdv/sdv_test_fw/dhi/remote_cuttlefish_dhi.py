@@ -25,7 +25,7 @@ class RemoteCuttlefishDHI(device_host_interaction.DeviceHostInteraction):
         self,
         adb_device: sdv_adb.SdvAdb,
         device_info: sdv_info.SdvInfo,
-        host_manager: host_orchestrator.HostOrchestrator,
+        host_vm_manager: host_orchestrator.HostOrchestrator,
         is_multivm_request: bool,
     ):
         """Initializes the RemoteCuttlefishDHI implementation.
@@ -33,12 +33,12 @@ class RemoteCuttlefishDHI(device_host_interaction.DeviceHostInteraction):
         Args:
             adb_device: The SdvAdb object used to interact with the device.
             device_info: The SdvInfo object containing device details.
-            host_manager: Remote implementation expects HostOrchestrator
+            host_vm_manager: Remote implementation expects HostOrchestrator
               manager.
             is_multivm_request: Boolean indicating if the request targets a
               multi-VM environment.
         """
-        super().__init__(adb_device, device_info, host_manager)
+        super().__init__(adb_device, device_info, host_vm_manager)
         # Start/Stop actions are not fully functional in Host Orchestrator for
         # multiVM scenarios. Remove overridden initialization when all actions
         # are fully supported.
@@ -75,7 +75,7 @@ class RemoteCuttlefishDHI(device_host_interaction.DeviceHostInteraction):
 
         self.log.info('Stopping VM')
         try:
-            self._host_manager.stop(self._device_id)
+            self._host_vm_manager.stop(self._device_id)
         except host_orchestrator.HostOrchestratorError as e:
             raise device_host_interaction.DeviceHostInteractionError(
                 f'Failed to stop remote CF VM: {e}'
@@ -94,7 +94,7 @@ class RemoteCuttlefishDHI(device_host_interaction.DeviceHostInteraction):
 
         self.log.info('Starting VM')
         try:
-            self._host_manager.start(self._device_id)
+            self._host_vm_manager.start(self._device_id)
         except host_orchestrator.HostOrchestratorError as e:
             raise device_host_interaction.DeviceHostInteractionError(
                 f'Failed to start remote CF VM: {e}'
@@ -113,7 +113,7 @@ class RemoteCuttlefishDHI(device_host_interaction.DeviceHostInteraction):
 
         self.log.info('Restarting VM')
         try:
-            self._host_manager.restart(self._device_id)
+            self._host_vm_manager.restart(self._device_id)
         except host_orchestrator.HostOrchestratorError as e:
             raise device_host_interaction.DeviceHostInteractionError(
                 f'Failed to restart remote CF VM: {e}'
@@ -126,7 +126,7 @@ class RemoteCuttlefishDHI(device_host_interaction.DeviceHostInteraction):
     def powerbtn(self):
         self.log.info('Powerbtn event in VM')
         try:
-            self._host_manager.powerbtn(self._device_id)
+            self._host_vm_manager.powerbtn(self._device_id)
         except host_orchestrator.HostOrchestratorError as e:
             raise device_host_interaction.DeviceHostInteractionError(
                 f'Failed to trigger power button on remote CF VM: {e}'
