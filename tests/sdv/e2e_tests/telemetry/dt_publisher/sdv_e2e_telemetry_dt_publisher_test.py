@@ -18,7 +18,7 @@ from datetime import timedelta
 from pathlib import Path
 from mobly import asserts
 from sdv_telemetry_test_execution import expects, telemetry_base_test
-from sdv_telemetry_test_execution.telemetry_utils import shlex_join
+from sdv_telemetry_test_execution.telemetry_utils import parse_descriptor_protos, shlex_join
 from sdv_test_fw.device import sdv_device
 from sdv_test_fw.test_execution import sdv_test_runner
 
@@ -52,13 +52,13 @@ class SdvE2ETelemetryDtPublisherTest(
         self.sdv_device = self.get_device("device1")
         self.sdv_device.adb().root_device()
 
-        self.sdv_descriptor_protos = self.parse_descriptor_protos(
+        self.sdv_descriptor_protos = parse_descriptor_protos(
             Path(self._SDV_METRICS_CONFIG_FILE_NAME)
         )
-        self.sdv_vsidl_descriptor_protos = self.parse_descriptor_protos(
+        self.sdv_vsidl_descriptor_protos = parse_descriptor_protos(
             Path(self._SDV_VSIDL_METRICS_CONFIG_FILE_NAME)
         )
-        self.someip_descriptor_protos = self.parse_descriptor_protos(
+        self.someip_descriptor_protos = parse_descriptor_protos(
             Path(self._SOMEIP_METRICS_CONFIG_FILE_NAME)
         )
 
@@ -72,103 +72,79 @@ class SdvE2ETelemetryDtPublisherTest(
         super().teardown_test()
 
     def test_sdv_publisher(self):
-        simulator_out_dir = self.run_simulation(
+        simulation_result = self.run_simulation(
             device=self.sdv_device,
             simulation_time=timedelta(seconds=2),
             metrics_config_file_names=[self._SDV_METRICS_CONFIG_FILE_NAME],
+            descriptor_protos=self.sdv_descriptor_protos,
         )
 
-        # Load Report
-        report_path = self.pull_report(
-            device=self.sdv_device,
-            simulator_out_dir=simulator_out_dir,
+        report = simulation_result.get_report(
             config_uuid=self._SDV_METRICS_CONFIG_UUID,
             report_name="TirePressureReport",
             report_number=1,
         )
-        report = self.parse_binary_report(report_path)
-
-        # Decode Report
-        report_payload = self.decode_report_payload(
-            self.sdv_descriptor_protos, report
-        )
 
         expects.expect_equal(
-            report_payload.tire_pressure_fl, 42, "Unexpected report"
+            report.payload.tire_pressure_fl, 42, "Unexpected report"
         )
 
     def test_sdv_publisher_with_vsidl_metadata(self):
         # TODO(b/395067075): Update test to work with authz enabled
         self.enter_context(self.disable_authz(self.sdv_device))
         self._start_vsidl_metadata_service()
-        simulator_out_dir = self.run_simulation(
+        simulation_result = self.run_simulation(
             device=self.sdv_device,
             simulation_time=timedelta(seconds=2),
             metrics_config_file_names=[
                 self._SDV_VSIDL_METRICS_CONFIG_FILE_NAME
             ],
+            descriptor_protos=self.sdv_vsidl_descriptor_protos,
         )
 
-        # Load Report
-        report_path = self.pull_report(
-            device=self.sdv_device,
-            simulator_out_dir=simulator_out_dir,
+        report = simulation_result.get_report(
             config_uuid=self._SDV_VSIDL_METRICS_CONFIG_UUID,
             report_name="TirePressureReport",
             report_number=1,
         )
-        report = self.parse_binary_report(report_path)
-
-        # Decode Report
-        report_payload = self.decode_report_payload(
-            self.sdv_vsidl_descriptor_protos, report
-        )
 
         expects.expect_greater_equal(
-            report_payload.pressure,
+            report.payload.pressure,
             0,
-            f"Pressure value {report_payload.pressure} is too low (min 0)",
+            f"Pressure value {report.payload.pressure} is too low (min 0)",
         )
         expects.expect_less_equal(
-            report_payload.pressure,
+            report.payload.pressure,
             100,
-            f"Pressure value {report_payload.pressure} is too high (max 100)",
+            f"Pressure value {report.payload.pressure} is too high (max 100)",
         )
 
     def test_someip_publisher(self):
         # TODO(b/395067075): Update test to work with authz enabled
         self.enter_context(self.disable_authz(self.sdv_device))
         self._start_someip_service()
-        simulator_out_dir = self.run_simulation(
+        simulation_result = self.run_simulation(
             device=self.sdv_device,
             simulation_time=timedelta(seconds=10),
             metrics_config_file_names=[self._SOMEIP_METRICS_CONFIG_FILE_NAME],
+            descriptor_protos=self.someip_descriptor_protos,
         )
 
-        # Load Report
-        report_path = self.pull_report(
-            device=self.sdv_device,
-            simulator_out_dir=simulator_out_dir,
+        report = simulation_result.get_report(
             config_uuid=self._SOMEIP_METRICS_CONFIG_UUID,
             report_name="TirePressureReport",
             report_number=1,
         )
-        report = self.parse_binary_report(report_path)
-
-        # Decode Report
-        report_payload = self.decode_report_payload(
-            self.someip_descriptor_protos, report
-        )
 
         expects.expect_greater_equal(
-            report_payload.pressure,
+            report.payload.pressure,
             10,
-            f"Pressure value {report_payload.pressure} is too low (min 10)",
+            f"Pressure value {report.payload.pressure} is too low (min 10)",
         )
         expects.expect_less_equal(
-            report_payload.pressure,
+            report.payload.pressure,
             40,
-            f"Pressure value {report_payload.pressure} is too high (max 40)",
+            f"Pressure value {report.payload.pressure} is too high (max 40)",
         )
 
     def _start_someip_service(self):

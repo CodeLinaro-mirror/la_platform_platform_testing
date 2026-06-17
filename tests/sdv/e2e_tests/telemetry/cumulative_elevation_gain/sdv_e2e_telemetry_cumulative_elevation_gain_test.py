@@ -17,7 +17,7 @@
 from datetime import timedelta
 from pathlib import Path
 from sdv_telemetry_test_execution import expects, telemetry_base_test
-from sdv_telemetry_test_execution.telemetry_utils import shlex_join
+from sdv_telemetry_test_execution.telemetry_utils import parse_descriptor_protos, shlex_join
 from sdv_test_fw.device import sdv_device
 from sdv_test_fw.device.sdv_property import SdvDeviceProperty
 from sdv_test_fw.test_execution import sdv_test_runner
@@ -46,7 +46,7 @@ class SdvE2ETelemetryCumulativeElevationGainTest(
 
         self.sdv_device.adb().root_device()
 
-        self.descriptor_protos = self.parse_descriptor_protos(
+        self.descriptor_protos = parse_descriptor_protos(
             Path(self._METRICS_CONFIG_FILE_NAME)
         )
 
@@ -66,72 +66,47 @@ class SdvE2ETelemetryCumulativeElevationGainTest(
         super().teardown_test()
 
     def test_cumulative_elevation_gain(self):
-        self.simulator_out_dir = self.run_simulation(
+        simulation_result = self.run_simulation(
             device=self.sdv_device,
             simulation_time=self.SIMULATION_TIME,
             metrics_config_file_names=[self._METRICS_CONFIG_FILE_NAME],
             publisher_config_file_names=[self._METRICS_PUBLISHER_FILE_NAME],
+            descriptor_protos=self.descriptor_protos,
         )
 
-        self._validate_elevation_gain()
-        self._validate_elevation_loss()
+        self._validate_elevation_gain(simulation_result)
+        self._validate_elevation_loss(simulation_result)
 
-    def _validate_elevation_gain(self):
+    def _validate_elevation_gain(self, simulation_result):
         # Load Report
-        report_path = self.pull_report(
-            device=self.sdv_device,
-            simulator_out_dir=self.simulator_out_dir,
+        report = simulation_result.get_report(
             config_uuid=self.METRICS_CONFIG_UUID,
             report_name="cumulative_elevation_gain",
             report_number=4,
         )
-        report = self.parse_binary_report(report_path)
-
-        # Decode Report
-        report_payload = self.decode_report_payload(
-            self.descriptor_protos, report
-        )
 
         expects.expect_equal(
-            report.metrics_config_uuid,
-            self.METRICS_CONFIG_UUID,
-            "Unexpected UUID",
+            report.payload.deltas, [50, 120, 20, 70], "Unexpected gain deltas"
         )
         expects.expect_equal(
-            report_payload.deltas, [50, 120, 20, 70], "Unexpected gain deltas"
-        )
-        expects.expect_equal(
-            report_payload.cumulative_elevation_gain,
+            report.payload.cumulative_elevation_gain,
             260,
             "Unexpected cumulative_elevation_gain value",
         )
 
-    def _validate_elevation_loss(self):
+    def _validate_elevation_loss(self, simulation_result):
         # Load Report
-        report_path = self.pull_report(
-            device=self.sdv_device,
-            simulator_out_dir=self.simulator_out_dir,
+        report = simulation_result.get_report(
             config_uuid=self.METRICS_CONFIG_UUID,
             report_name="cumulative_elevation_loss",
             report_number=4,
         )
-        report = self.parse_binary_report(report_path)
-
-        # Decode Report
-        report_payload = self.decode_report_payload(
-            self.descriptor_protos, report
-        )
 
         expects.expect_equal(
-            report.metrics_config_uuid,
-            self.METRICS_CONFIG_UUID,
-            "Unexpected UUID",
+            report.payload.deltas, [80, 30, 50, 10], "Unexpected loss deltas"
         )
         expects.expect_equal(
-            report_payload.deltas, [80, 30, 50, 10], "Unexpected loss deltas"
-        )
-        expects.expect_equal(
-            report_payload.cumulative_elevation_loss,
+            report.payload.cumulative_elevation_loss,
             170,
             "Unexpected cumulative_elevation_loss value",
         )

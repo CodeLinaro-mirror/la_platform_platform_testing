@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import List, Optional
 from mobly import asserts, expects
 from sdv_telemetry_test_execution import telemetry_base_test
-from sdv_telemetry_test_execution.telemetry_utils import shlex_join
+from sdv_telemetry_test_execution.telemetry_utils import parse_descriptor_protos, shlex_join
 from sdv_test_fw.device import sdv_device
 from sdv_test_fw.test_execution import sdv_test_runner
 
@@ -164,28 +164,25 @@ class SdvE2ETelemetryTriggersTest(
     # aggregation, evaluate the underlying condition and generate the report
     # correspondingly.
     def test_act_on_start_trigger(self):
-        simulator_out_dir = self.run_simulation(
+        descriptor_protos = parse_descriptor_protos(
+            ActOnStartTriggerParams.HOST_METRICS_CONFIG_PATH
+        )
+        simulation_result = self.run_simulation(
             device=self.sdv_device,
             simulation_time=ActOnStartTriggerParams.SIMULATION_TIME,
             metrics_config_file_names=[
                 ActOnStartTriggerParams.METRICS_CONFIG_FILE_NAME
             ],
+            descriptor_protos=descriptor_protos,
         )
 
         for report_name in ActOnStartTriggerParams.METRICS_REPORT_NAMES:
-            report_count = len(
-                self.find_report_paths(
-                    device=self.sdv_device,
-                    simulator_out_dir=simulator_out_dir,
-                    config_uuid=ActOnStartTriggerParams.METRICS_CONFIG_UUID,
-                    report_name=report_name,
-                )
+            report_count = simulation_result.get_report_count(
+                config_uuid=ActOnStartTriggerParams.METRICS_CONFIG_UUID,
+                report_name=report_name,
             )
             expects.expect_equal(
-                report_count,
-                1,
-                "Expected to generate a single Metrics Report with name:"
-                f" {report_name}",
+                report_count, 1, f"Expected exactly 1 report for {report_name}"
             )
 
     # The test verifies that an Aggregation Publisher and Metrics Report
@@ -201,24 +198,27 @@ class SdvE2ETelemetryTriggersTest(
     # passes, append the current acceleration to this list, report it, and
     # finish the computations".
     def test_perform_aggregation_reporting_on_finish_trigger_firing(self):
-        self.simulator_out_dir = self.run_simulation(
+        descriptor_protos = parse_descriptor_protos(
+            AggregateReportFinishParams.HOST_METRICS_CONFIG_PATH
+        )
+        simulation_result = self.run_simulation(
             device=self.sdv_device,
             simulation_time=AggregateReportFinishParams.SIMULATION_TIME,
             metrics_config_file_names=[
                 AggregateReportFinishParams.METRICS_CONFIG_FILE_NAME
             ],
             publisher_config_file_names=AggregateReportFinishParams.METRICS_PUBLISHER_FILE_NAMES,
+            descriptor_protos=descriptor_protos,
         )
 
-        report_payload = self._read_report(
+        report = simulation_result.get_report(
             config_uuid=AggregateReportFinishParams.METRICS_CONFIG_UUID,
             report_name=AggregateReportFinishParams.METRICS_REPORT_NAME,
             report_number=1,
-            host_metrics_config_path=AggregateReportFinishParams.HOST_METRICS_CONFIG_PATH,
         )
 
         expects.expect_equal(
-            report_payload.value, [1, 1, -2, -2], "Unexpected report value"
+            report.payload.value, [1, 1, -2, -2], "Unexpected report value"
         )
 
     # Verifies the intended behavior of Start, End and Finish Triggers. In
@@ -245,50 +245,36 @@ class SdvE2ETelemetryTriggersTest(
     #    L------ message "0" is publisher at 50ms.
     #
     def test_lifecycle_triggers(self):
-        self.simulator_out_dir = self.run_simulation(
+        descriptor_protos = parse_descriptor_protos(
+            LifecycleTriggersParams.HOST_METRICS_CONFIG_PATH
+        )
+        simulation_result = self.run_simulation(
             device=self.sdv_device,
             simulation_time=LifecycleTriggersParams.SIMULATION_TIME,
             metrics_config_file_names=[
                 LifecycleTriggersParams.METRICS_CONFIG_FILE_NAME
             ],
             publisher_config_file_names=LifecycleTriggersParams.METRICS_PUBLISHER_FILE_NAMES,
+            descriptor_protos=descriptor_protos,
         )
 
-        # Validate that exactly 2 Metrics Report were generated
-        report_count = len(
-            self.find_report_paths(
-                device=self.sdv_device,
-                simulator_out_dir=self.simulator_out_dir,
-                config_uuid=LifecycleTriggersParams.METRICS_CONFIG_UUID,
-                report_name=LifecycleTriggersParams.METRICS_REPORT_NAME,
-            )
-        )
-        asserts.assert_equal(
-            report_count, 2, "Expected to generate two Metrics Reports"
+        # Validate that exactly 2 Metrics Report were generated and extract their payloads
+        reports = simulation_result.get_reports(
+            config_uuid=LifecycleTriggersParams.METRICS_CONFIG_UUID,
+            report_name=LifecycleTriggersParams.METRICS_REPORT_NAME,
+            expected_count=2,
         )
 
         # Validate the contents of the first Metrics Report
-        report_payload = self._read_report(
-            config_uuid=LifecycleTriggersParams.METRICS_CONFIG_UUID,
-            report_name=LifecycleTriggersParams.METRICS_REPORT_NAME,
-            report_number=1,
-            host_metrics_config_path=LifecycleTriggersParams.HOST_METRICS_CONFIG_PATH,
-        )
         expects.expect_equal(
-            report_payload.value,
+            reports[1].payload.value,
             [5, 6, 7, 8],
             "Unexpected report value",
         )
 
         # Validate the contents of the second Metrics Report
-        report_payload = self._read_report(
-            config_uuid=LifecycleTriggersParams.METRICS_CONFIG_UUID,
-            report_name=LifecycleTriggersParams.METRICS_REPORT_NAME,
-            report_number=2,
-            host_metrics_config_path=LifecycleTriggersParams.HOST_METRICS_CONFIG_PATH,
-        )
         expects.expect_equal(
-            report_payload.value,
+            reports[2].payload.value,
             [14, 15, 16, 17],
             "Unexpected report value",
         )
@@ -296,50 +282,36 @@ class SdvE2ETelemetryTriggersTest(
     # Similar to `test_lifecycle_triggers` but sets the `retain_aggregations_on_end` flag in MetricsConfig
     # to avoid resetting the vector aggregation on stop_trigger.
     def test_lifecycle_retaining_aggregators_triggers(self):
-        self.simulator_out_dir = self.run_simulation(
+        descriptor_protos = parse_descriptor_protos(
+            LifecycleTriggersRetainingAggregatorsParams.HOST_METRICS_CONFIG_PATH
+        )
+        simulation_result = self.run_simulation(
             device=self.sdv_device,
             simulation_time=LifecycleTriggersRetainingAggregatorsParams.SIMULATION_TIME,
             metrics_config_file_names=[
                 LifecycleTriggersRetainingAggregatorsParams.METRICS_CONFIG_FILE_NAME
             ],
             publisher_config_file_names=LifecycleTriggersRetainingAggregatorsParams.METRICS_PUBLISHER_FILE_NAMES,
+            descriptor_protos=descriptor_protos,
         )
 
-        # Validate that exactly 2 Metrics Report were generated
-        report_count = len(
-            self.find_report_paths(
-                device=self.sdv_device,
-                simulator_out_dir=self.simulator_out_dir,
-                config_uuid=LifecycleTriggersRetainingAggregatorsParams.METRICS_CONFIG_UUID,
-                report_name=LifecycleTriggersRetainingAggregatorsParams.METRICS_REPORT_NAME,
-            )
-        )
-        asserts.assert_equal(
-            report_count, 2, "Expected to generate two Metrics Reports"
+        # Validate that exactly 2 Metrics Report were generated and extract their payloads
+        reports = simulation_result.get_reports(
+            config_uuid=LifecycleTriggersRetainingAggregatorsParams.METRICS_CONFIG_UUID,
+            report_name=LifecycleTriggersRetainingAggregatorsParams.METRICS_REPORT_NAME,
+            expected_count=2,
         )
 
         # Validate the contents of the first Metrics Report
-        report_payload = self._read_report(
-            config_uuid=LifecycleTriggersRetainingAggregatorsParams.METRICS_CONFIG_UUID,
-            report_name=LifecycleTriggersRetainingAggregatorsParams.METRICS_REPORT_NAME,
-            report_number=1,
-            host_metrics_config_path=LifecycleTriggersRetainingAggregatorsParams.HOST_METRICS_CONFIG_PATH,
-        )
         expects.expect_equal(
-            report_payload.value,
+            reports[1].payload.value,
             [5, 6, 7, 8],
             "Unexpected report value",
         )
 
         # Validate the contents of the second Metrics Report
-        report_payload = self._read_report(
-            config_uuid=LifecycleTriggersRetainingAggregatorsParams.METRICS_CONFIG_UUID,
-            report_name=LifecycleTriggersRetainingAggregatorsParams.METRICS_REPORT_NAME,
-            report_number=2,
-            host_metrics_config_path=LifecycleTriggersRetainingAggregatorsParams.HOST_METRICS_CONFIG_PATH,
-        )
         expects.expect_equal(
-            report_payload.value,
+            reports[2].payload.value,
             [5, 6, 7, 8, 14, 15, 16, 17],
             "Unexpected report value",
         )
@@ -354,51 +326,49 @@ class SdvE2ETelemetryTriggersTest(
     # duration is 2 seconds, this trigger should only fire twice (at timestamps
     # 1000ms and 1600ms) producing 2 Metrics Reports.
     def test_periodic_triggers_activation_time(self):
-        simulator_out_dir = self.run_simulation(
+        descriptor_protos = parse_descriptor_protos(
+            PeriodicTriggerParams.HOST_METRICS_CONFIG_PATH
+        )
+        simulation_result = self.run_simulation(
             device=self.sdv_device,
             simulation_time=PeriodicTriggerParams.SIMULATION_TIME,
             metrics_config_file_names=[
                 PeriodicTriggerParams.METRICS_CONFIG_FILE_NAME
             ],
+            descriptor_protos=descriptor_protos,
         )
 
         # Validate that the Periodic Trigger has fired exactly twice.
-        report_count = len(
-            self.find_report_paths(
-                device=self.sdv_device,
-                simulator_out_dir=simulator_out_dir,
-                config_uuid=PeriodicTriggerParams.METRICS_CONFIG_UUID,
-                report_name=PeriodicTriggerParams.METRICS_REPORT_NAME,
-            )
+        report_count = simulation_result.get_report_count(
+            config_uuid=PeriodicTriggerParams.METRICS_CONFIG_UUID,
+            report_name=PeriodicTriggerParams.METRICS_REPORT_NAME,
         )
-        expects.expect_equal(
-            report_count,
-            2,
-            "The periodic trigger should have fired exactly twice "
-            "producing 2 Metrics Reports",
-        )
+        expects.expect_equal(report_count, 2, "Expected exactly 2 reports")
 
     # The corresponding Metrics Configuration represents the following scenario:
     # "Calculate the distance a vehicle traveled between journey start and end".
     # Aggregation Publisher subscribed to Start Trigger should be able to
     # perform the aggregation when the trigger fires.
     def test_distance_traveled(self):
-        self.simulator_out_dir = self.run_simulation(
+        descriptor_protos = parse_descriptor_protos(
+            DistanceTraveledParams.HOST_METRICS_CONFIG_PATH
+        )
+        simulation_result = self.run_simulation(
             device=self.sdv_device,
             simulation_time=DistanceTraveledParams.SIMULATION_TIME,
             metrics_config_file_names=[
                 DistanceTraveledParams.METRICS_CONFIG_FILE_NAME
             ],
             publisher_config_file_names=DistanceTraveledParams.METRICS_PUBLISHER_FILE_NAMES,
+            descriptor_protos=descriptor_protos,
         )
 
-        report_payload = self._read_report(
+        report = simulation_result.get_report(
             config_uuid=DistanceTraveledParams.METRICS_CONFIG_UUID,
             report_name=DistanceTraveledParams.METRICS_REPORT_NAME,
             report_number=1,
-            host_metrics_config_path=DistanceTraveledParams.HOST_METRICS_CONFIG_PATH,
         )
-        expects.expect_equal(report_payload.value, 7, "Unexpected report value")
+        expects.expect_equal(report.payload.value, 7, "Unexpected report value")
 
     # Test's metrics configuration contains a data source which publishes
     # current vehicle journey status. The test verifies that Telemetry Service
@@ -419,52 +389,23 @@ class SdvE2ETelemetryTriggersTest(
                 "Running test_journey_status with parameters:"
                 f" {params.__name__}"
             )
-            simulator_out_dir = self.run_simulation(
+            descriptor_protos = parse_descriptor_protos(
+                params.HOST_METRICS_CONFIG_PATH
+            )
+            simulation_result = self.run_simulation(
                 device=self.sdv_device,
                 simulation_time=params.SIMULATION_TIME,
                 metrics_config_file_names=[params.METRICS_CONFIG_FILE_NAME],
                 publisher_config_file_names=params.METRICS_PUBLISHER_FILE_NAMES,
                 simulation_actions_file_name=params.SIM_ACTIONS_FILE_NAME,
+                descriptor_protos=descriptor_protos,
             )
 
-            report_count = len(
-                self.find_report_paths(
-                    device=self.sdv_device,
-                    simulator_out_dir=simulator_out_dir,
-                    config_uuid=params.METRICS_CONFIG_UUID,
-                    report_name=params.METRICS_REPORT_NAME,
-                )
+            report_count = simulation_result.get_report_count(
+                config_uuid=params.METRICS_CONFIG_UUID,
+                report_name=params.METRICS_REPORT_NAME,
             )
-            expects.expect_equal(
-                report_count,
-                6,
-                "Expected 6 metrics reports: there are 3 intervals of data"
-                " collection, with reports produced on its start and end",
-            )
-
-    def _read_report(
-        self,
-        config_uuid: str,
-        report_name: str,
-        report_number: int,
-        host_metrics_config_path: Path,
-    ):
-        # Load Report
-        report_path = self.pull_report(
-            device=self.sdv_device,
-            simulator_out_dir=self.simulator_out_dir,
-            config_uuid=config_uuid,
-            report_name=report_name,
-            report_number=report_number,
-        )
-        report = self.parse_binary_report(report_path)
-
-        # Decode Report
-        descriptor_protos = self.parse_descriptor_protos(
-            host_metrics_config_path
-        )
-        report_payload = self.decode_report_payload(descriptor_protos, report)
-        return report_payload
+            expects.expect_equal(report_count, 6, "Expected exactly 6 reports")
 
 
 if __name__ == "__main__":

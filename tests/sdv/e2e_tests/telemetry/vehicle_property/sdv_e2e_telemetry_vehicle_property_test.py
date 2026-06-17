@@ -20,7 +20,7 @@ from android.hardware.automotive.vehicle import VehiclePropertyStatus_pb2
 from android.hardware.automotive.vehicle import VehiclePropValue_pb2
 from google.protobuf import descriptor_pb2
 from sdv_telemetry_test_execution import expects, telemetry_base_test
-from sdv_telemetry_test_execution.telemetry_utils import shlex_join
+from sdv_telemetry_test_execution.telemetry_utils import parse_descriptor_protos, shlex_join
 from sdv_test_fw.device import sdv_device
 from sdv_test_fw.test_execution import sdv_test_runner
 
@@ -41,7 +41,7 @@ class SdvE2ETelemetryVehiclePropertyTest(
 
         self.sdv_device.adb().root_device()
 
-        self.descriptor_protos = self.parse_descriptor_protos(
+        self.descriptor_protos = parse_descriptor_protos(
             Path(self._METRICS_CONFIG_FILE_NAME)
         )
 
@@ -64,17 +64,21 @@ class SdvE2ETelemetryVehiclePropertyTest(
         self._start_property_manager_client()
 
         # Run telemetry simulator
-        self.simulator_out_dir = self.run_simulation(
+        simulation_result = self.run_simulation(
             device=self.sdv_device,
             simulation_time=self._SIMULATION_TIME,
             metrics_config_file_names=[self._METRICS_CONFIG_FILE_NAME],
+            descriptor_protos=self.descriptor_protos,
         )
 
         # Pull and parse 4 reports for HVAC_FAN_SPEED
-        fan_speed_reports = self._extract_reports("HvacFanSpeedReport", 4)
+        fan_speed_reports = simulation_result.get_reports(
+            self._METRICS_CONFIG_UUID, "HvacFanSpeedReport", expected_count=4
+        )
 
         fan_speed_values = [
-            report.hvac_fan_speed[0] for report in fan_speed_reports
+            report.payload.hvac_fan_speed[0]
+            for report in fan_speed_reports.values()
         ]
         expects.expect_equal(
             fan_speed_values,
@@ -83,8 +87,12 @@ class SdvE2ETelemetryVehiclePropertyTest(
         )
 
         # Pull and parse 4 reports for HVAC_AC_ON
-        ac_on_reports = self._extract_reports("HvacAcOnReport", 4)
-        ac_on_values = [report.hvac_ac_on[0] for report in ac_on_reports]
+        ac_on_reports = simulation_result.get_reports(
+            self._METRICS_CONFIG_UUID, "HvacAcOnReport", expected_count=4
+        )
+        ac_on_values = [
+            report.payload.hvac_ac_on[0] for report in ac_on_reports.values()
+        ]
         expects.expect_equal(
             ac_on_values,
             [0, 1, 0, 1],
@@ -92,20 +100,22 @@ class SdvE2ETelemetryVehiclePropertyTest(
         )
 
         # Pull and parse 2 reports for vendor MIXED_TYPE_PROPERTY
-        vendor_reports = self._extract_reports("VendorMixedReport", 2)
+        vendor_reports = simulation_result.get_reports(
+            self._METRICS_CONFIG_UUID, "VendorMixedReport", expected_count=2
+        )
         expects.expect_equal(
             [
                 (
-                    vendor_reports[0].mixed_property.string_value,
-                    vendor_reports[0].mixed_property.int32_values,
-                    vendor_reports[0].mixed_property.float_values,
-                    vendor_reports[0].mixed_property_status,
+                    vendor_reports[1].payload.mixed_property.string_value,
+                    vendor_reports[1].payload.mixed_property.int32_values,
+                    vendor_reports[1].payload.mixed_property.float_values,
+                    vendor_reports[1].payload.mixed_property_status,
                 ),
                 (
-                    vendor_reports[1].mixed_property.string_value,
-                    vendor_reports[1].mixed_property.int32_values,
-                    vendor_reports[1].mixed_property.float_values,
-                    vendor_reports[1].mixed_property_status,
+                    vendor_reports[2].payload.mixed_property.string_value,
+                    vendor_reports[2].payload.mixed_property.int32_values,
+                    vendor_reports[2].payload.mixed_property.float_values,
+                    vendor_reports[2].payload.mixed_property_status,
                 ),
             ],
             [
@@ -116,23 +126,6 @@ class SdvE2ETelemetryVehiclePropertyTest(
             ],
             "Unexpected report values for property MIXED_TYPE_PROPERTY",
         )
-
-    def _extract_reports(self, report_name: str, report_count: int):
-        result = []
-        for report_number in range(1, report_count + 1):
-            report_path = self.pull_report(
-                device=self.sdv_device,
-                simulator_out_dir=self.simulator_out_dir,
-                config_uuid=self._METRICS_CONFIG_UUID,
-                report_name=report_name,
-                report_number=report_number,
-            )
-            report = self.parse_binary_report(report_path)
-            report_payload = self.decode_report_payload(
-                self.descriptor_protos, report
-            )
-            result.append(report_payload)
-        return result
 
     def _start_property_manager_client(self):
         # Temporarily exempt the property_manager_client app from background limits

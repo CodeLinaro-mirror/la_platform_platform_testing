@@ -22,8 +22,8 @@ Tests Telemetry Configurable Publisher on one SDV VM
 from pathlib import Path
 
 from mobly import asserts
-from sdv_telemetry_test_execution import telemetry_base_test
-from sdv_telemetry_test_execution.telemetry_utils import shlex_join
+from sdv_telemetry_test_execution import expects, telemetry_base_test
+from sdv_telemetry_test_execution.telemetry_utils import parse_descriptor_protos, shlex_join
 from sdv_test_fw.device import sdv_device
 from sdv_test_fw.test_execution import sdv_test_runner
 
@@ -33,7 +33,6 @@ class SdvSampleTelemetryConfigurablePublisherTest(
 ):
     METRICS_CONFIG_UUID = 'c6005cea-8fde-436a-9f29-c12f06a10c10'
     METRICS_CONFIG_REPORT_NAME = 'SampleReport'
-    SIMULATION_SUMMARY_FILE_NAME = f'{METRICS_CONFIG_UUID}_all_reports_for_{METRICS_CONFIG_REPORT_NAME.lower()}.txt'
 
     CONFIGURABLE_PUBLISHER_COMMAND = 'telemetry_sample_publisher'
 
@@ -43,6 +42,12 @@ class SdvSampleTelemetryConfigurablePublisherTest(
         self.sdv_device = self.get_device('device1')
         self.sdv_device.adb().root_device()
 
+        self.descriptor_protos = parse_descriptor_protos(
+            Path(
+                'sdv_sample_telemetry_configurable_publisher_test_metrics_config.textproto'
+            )
+        )
+
     def test_run_configurable_publisher(self):
         self.sdv_device.adb().log().info('Starting configurable publisher')
         configurable_publisher_log_file = (
@@ -51,12 +56,12 @@ class SdvSampleTelemetryConfigurablePublisherTest(
             )
         )
 
-        simulator_out_dir = self.run_simulation(
+        simulation_result = self.run_simulation(
             device=self.sdv_device,
             simulation_time=timedelta(seconds=20),
             metrics_config_file_names=['config.textproto'],
             max_report_count=1,
-            no_binary_reports=True,
+            descriptor_protos=self.descriptor_protos,
         )
 
         self.sdv_device.adb().log().info(
@@ -70,21 +75,13 @@ class SdvSampleTelemetryConfigurablePublisherTest(
             f' Log:\n{self.sdv_device.adb().read_file(configurable_publisher_log_file)}',
         )
 
-        actual_result = self.sdv_device.adb().read_file(
-            simulator_out_dir / self.SIMULATION_SUMMARY_FILE_NAME
+        report = simulation_result.get_report(
+            self.METRICS_CONFIG_UUID, self.METRICS_CONFIG_REPORT_NAME, 1
         )
 
-        expected_result_regex = (
-            r'Metrics config "config[.]textproto", UUID:'
-            rf' "{self.METRICS_CONFIG_UUID}"(?s:.*?)'
-            rf'Report configuration "{self.METRICS_CONFIG_REPORT_NAME}"(?s:.*?)'
-            r'Report #1 created on.*?\n+'
-            r'\s*sample_data: \d+'
-        )
-        asserts.assert_regex(
-            actual_result,
-            expected_result_regex,
-            'Unexpected report summary received.',
+        expects.expect_true(
+            report.payload.HasField('sample_data'),
+            'Expected report to contain sample_data field',
         )
 
 

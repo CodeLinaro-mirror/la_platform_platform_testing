@@ -17,12 +17,11 @@ from datetime import timedelta
 """SDV Telemetry APEX Update Test"""
 
 from pathlib import Path
-import re
 from time import sleep
 
 from mobly import asserts
 from sdv_telemetry_test_execution import expects, telemetry_base_test
-from sdv_telemetry_test_execution.telemetry_utils import shlex_join
+from sdv_telemetry_test_execution.telemetry_utils import parse_descriptor_protos, shlex_join
 from sdv_test_fw.device import sdv_device
 from sdv_test_fw.device.sdv_property import SdvDeviceProperty
 from sdv_test_fw.test_execution import sdv_test_runner
@@ -37,9 +36,7 @@ class SdvE2ETelemetryApexUpdateTest(
 
     METRICS_CONFIG_UUID = 'aa27883c-96a5-4a67-adad-d15e00c0f12a'
     DT_METRICS_CONFIG_REPORT_NAME = 'dt_tire_pressure'
-    DT_SIMULATION_SUMMARY_FILE_NAME = f'{METRICS_CONFIG_UUID}_all_reports_for_{DT_METRICS_CONFIG_REPORT_NAME.lower()}.txt'
     RPC_METRICS_CONFIG_REPORT_NAME = 'rpc_tire_pressure'
-    RPC_SIMULATION_SUMMARY_FILE_NAME = f'{METRICS_CONFIG_UUID}_all_reports_for_{RPC_METRICS_CONFIG_REPORT_NAME.lower()}.txt'
 
     # For some reason, this path cannot be in `/data/local/tmp`, because that
     # produces an error when trying to prepare the APEX:
@@ -65,41 +62,29 @@ class SdvE2ETelemetryApexUpdateTest(
         asserts.assert_in(expected_status, status_text)
 
     def run_metrics_config(self, sdv_device) -> None:
-        simulator_out_dir = self.run_simulation(
+        simulation_result = self.run_simulation(
             device=sdv_device,
             simulation_time=timedelta(seconds=15),
             metrics_config_file_names=[self._METRICS_CONFIG_FILE_NAME],
-            no_binary_reports=True,
+            descriptor_protos=self.descriptor_protos,
         )
 
-        dt_result = sdv_device.adb().read_file(
-            simulator_out_dir / self.DT_SIMULATION_SUMMARY_FILE_NAME
-        )
-        rpc_result = sdv_device.adb().read_file(
-            simulator_out_dir / self.RPC_SIMULATION_SUMMARY_FILE_NAME
-        )
-
-        def make_report_summary_regex(report_name: str) -> str:
-            return (
-                r'Metrics config'
-                rf' "{re.escape(self._METRICS_CONFIG_FILE_NAME)}",'
-                r' UUID:'
-                rf' "{re.escape(self.METRICS_CONFIG_UUID)}"(?s:.*?)'
-                rf'Report configuration "{re.escape(report_name)}"(?s:.*?)'
-                r'Report #1 created on.*?\n+'
-                r'\s*tire_pressure_fl: \d+'
+        for report_name in [
+            self.DT_METRICS_CONFIG_REPORT_NAME,
+            self.RPC_METRICS_CONFIG_REPORT_NAME,
+        ]:
+            reports = simulation_result.get_reports(
+                self.METRICS_CONFIG_UUID, report_name
             )
-
-        expects.expect_regex(
-            dt_result,
-            make_report_summary_regex(self.DT_METRICS_CONFIG_REPORT_NAME),
-            'Unexpected DT report summary received.',
-        )
-        expects.expect_regex(
-            rpc_result,
-            make_report_summary_regex(self.RPC_METRICS_CONFIG_REPORT_NAME),
-            'Unexpected RPC report summary received.',
-        )
+            asserts.assert_greater(
+                len(reports),
+                0,
+                f'No {report_name} reports were generated',
+            )
+            expects.expect_true(
+                reports[1].payload.HasField('tire_pressure_fl'),
+                'Expected report to contain tire_pressure_fl field',
+            )
 
     def kill_apex_if_it_is_running(self, sdv_device) -> None:
         process_id = None
@@ -117,8 +102,6 @@ class SdvE2ETelemetryApexUpdateTest(
         if process_id is None:
             # Apex still not running, all good.
             return
-
-        asserts.assert_is_not_none(process_id)
 
         sdv_device.adb().execute_shell_command(shlex_join(['kill', process_id]))
 
@@ -216,6 +199,10 @@ class SdvE2ETelemetryApexUpdateTest(
         )
         self.update_manager_client2 = UpdateManagerClient(
             self.sdv_device2.adb()
+        )
+
+        self.descriptor_protos = parse_descriptor_protos(
+            Path(self._METRICS_CONFIG_FILE_NAME)
         )
 
     def teardown_class(self):
