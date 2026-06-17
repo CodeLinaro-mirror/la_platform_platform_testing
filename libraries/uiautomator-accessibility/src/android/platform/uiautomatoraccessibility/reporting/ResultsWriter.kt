@@ -22,6 +22,8 @@ import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.platform.app.InstrumentationRegistry
 import com.google.android.apps.common.testing.accessibility.framework.AccessibilityCheckResult
 import com.google.android.apps.common.testing.accessibility.framework.AccessibilityHierarchyCheckResult
+import com.google.android.apps.common.testing.accessibility.framework.integrations.common.AccessibilityValidatorBase.AccessibilityCheckResults
+import com.google.android.apps.common.testing.accessibility.framework.utils.contrast.BitmapImage
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -42,6 +44,22 @@ class ResultsWriter {
     /** Sets the test description to be used for naming output files. */
     fun setTestDescription(description: Description) {
         testName = getClassAndMethodName(description)
+    }
+
+    /**
+     * Saves a report with the screenshot and accessibility hierarchy to disk.
+     *
+     * @param checkResults The check results record.
+     */
+    fun saveResults(
+        checkResults:
+            AccessibilityCheckResults<AccessibilityNodeInfo, AccessibilityHierarchyCheckResult>
+    ) {
+        saveResults(
+            checkResults.element,
+            checkResults.results,
+            (checkResults.parameters.screenCapture as? BitmapImage)?.bitmap,
+        )
     }
 
     /**

@@ -60,6 +60,9 @@ import org.junit.runner.RunWith
  * @property deferCheckExceptions If true, accessibility check exceptions will be collected and
  *   thrown after the test completes. Otherwise, exceptions will be thrown immediately when they
  *   occur.
+ * @property waitUntilStableTimeoutMs The timeout in milliseconds to wait for the UI to become
+ *   stable (e.g. for animations to complete). If 0, the screenshot will be taken immediately
+ *   without waiting for the UI to become stable.
  * @see UiAutomatorAccessibilityTestRule
  */
 class PlatformUiAutomatorAccessibilityTestRule
@@ -68,11 +71,13 @@ constructor(
     checkOnPaused: Boolean = true,
     runA11yCheckAfterTest: Boolean = true,
     deferCheckExceptions: Boolean = false,
+    waitUntilStableTimeoutMs: Long = 0L,
 ) :
     UiAutomatorAccessibilityTestRule<PlatformUiAutomatorAccessibilityTestRule>(
         checkOnPaused,
         runA11yCheckAfterTest,
         deferCheckExceptions,
+        waitUntilStableTimeoutMs,
     ) {
 
     private val resultsWriter =
