@@ -3,7 +3,7 @@
 # Filter for python files in any sdv folder
 FILES=()
 for file in "$@"; do
-    if [[ "$file" == *.py && "$file" == *"/sdv/"* ]]; then
+    if [[ "$file" == *.py && "$file" == *"/sdv/"* && -f "$file" ]]; then
         FILES+=("$file")
     fi
 done
