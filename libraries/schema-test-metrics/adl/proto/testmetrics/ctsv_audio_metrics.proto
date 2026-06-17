@@ -30,7 +30,7 @@ option java_outer_classname = "CtsVerifierAudioTestCasesProto";
 // Next Id: 41
 message CtsVerifierAudioTestCases {
   // Status of a test or a sub-test.
-  // Next Id: 7
+  // Next Id: 9
   enum TestStatus {
     // Unspecified status.
     TEST_STATUS_UNSPECIFIED = 0;
@@ -52,12 +52,23 @@ message CtsVerifierAudioTestCases {
     // (e.g., not handheld, lacks peripheral support, or is an emulator).
     TEST_STATUS_SKIPPED_UNSUPPORTED_DEVICE = 5 [deprecated = true];
 
+    // Deprecated. Use TEST_STATUS_FAILED_NOT_YET_MANDATED instead.
     // Indicates that the test encountered a failure, but the failure is ignored
     // because the test requirement is not yet strictly mandated.
     // This acts as a "soft fail" — it allows the test to pass
     // (aligning with FAILED_NOT_YET_MANDATED in ITS or ASSUMPTION_FAILURE in
     // CTS), while still recording the failure details for future tracking.
-    TEST_STATUS_PASSED_ON_COMPLETION = 6;
+    TEST_STATUS_PASSED_ON_COMPLETION = 6 [deprecated = true];
+
+    // Indicates that the test encountered a failure, but the failure is ignored
+    // because the test requirement is not yet strictly mandated.
+    // Corresponds to FAIL* in Camera ITS and ARTS status reporting.
+    TEST_STATUS_FAILED_NOT_YET_MANDATED = 7;
+
+    // The test passed marginally (e.g., passed but hit a warning threshold).
+    // Corresponds to PASS* in Camera ITS and ARTS status reporting.
+
+    TEST_STATUS_MARGINAL_PASSED = 8;
   }
 
   // Common information across all test types.
@@ -118,7 +129,7 @@ message CtsVerifierAudioTestCases {
   }
 
   // Next Id: 40
-  message AudioMetricsRecord {
+  export message AudioMetricsRecord {
     AudioTestInfo test_info = 1;
 
     oneof metrics_record {
