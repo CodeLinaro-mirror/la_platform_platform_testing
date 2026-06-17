@@ -37,6 +37,13 @@ public interface IAutoHomeHelper extends IAppHelper {
     /**
      * Setup expectations: Should be on home screen.
      *
+     * <p>Checks if a Control Center display exists.
+     */
+    boolean hasControlCenterDisplay();
+
+    /**
+     * Setup expectations: Should be on home screen.
+     *
      * <p>Checks if exists a bluetooth widget.
      */
     boolean hasBluetoothButton();
