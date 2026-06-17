@@ -13,7 +13,6 @@
 # limitations under the License.
 
 import unittest
-from unittest import mock
 
 from mockers import device_mockers
 from sdv_test_fw.device import sdv_property

@@ -16,8 +16,7 @@
 
 from unittest import mock
 
-DEFAULT_MOCK_SERIAL = "mock_serial"
-DEFAULT_MOCK_ADB_SERIAL = "192.168.1.100:5555"
+DEFAULT_MOCK_SERIAL = "192.168.1.100:5555"
 DEFAULT_MOCK_BUILD_FLAVOR = "sdv_core_cf-userdebug"
 DEFAULT_MOCK_BUILD_VERSION = "1.0.0"
 DEFAULT_MOCK_HW_LAB = "false"
@@ -47,7 +46,9 @@ def MockAndroidDevice():
 
     # Map the adb query directly to the dict's get method (returning "" if missing)
     android_device.adb.getprop.side_effect = (
-        lambda prop: android_device.mock_properties.get(prop, "")
+        lambda prop: android_device.mock_properties.get(
+            prop.value if hasattr(prop, "value") else prop, ""
+        )
     )
 
     return android_device
@@ -65,7 +66,10 @@ def MockSdvAdb():
     sdv_adb.prop.get.side_effect = lambda prop: sdv_adb.mock_properties.get(
         prop.value if hasattr(prop, "value") else prop, ""
     )
-    sdv_adb.get_device_serial.return_value = DEFAULT_MOCK_ADB_SERIAL
+    sdv_adb.getprop.side_effect = lambda prop: sdv_adb.mock_properties.get(
+        prop.value if hasattr(prop, "value") else prop, ""
+    )
+    sdv_adb.get_device_serial.return_value = DEFAULT_MOCK_SERIAL
     return sdv_adb
 
 
