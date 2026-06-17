@@ -17,11 +17,20 @@ package {
     default_applicable_licenses: ["sdv_tests_license"],
 }
 
+python_library_host {
+    name: "sdv_test_fw_mockers",
+    srcs: [
+        "mockers/device_mockers.py",
+        "mockers/sdv_host_manager_mockers.py",
+    ],
+}
+
 // Unit tests
 python_defaults {
     name: "sdv_test_fw_unit_tests_defaults",
     libs: [
         "sdv_test_fw_lib",
+        "sdv_test_fw_mockers",
     ],
     test_suites: [
         "automotive-sdv-tests",
@@ -35,6 +44,26 @@ python_test_host {
     defaults: ["sdv_test_fw_unit_tests_defaults"],
     srcs: ["context_test.py"],
     main: "context_test.py",
+    test_options: {
+        unit_test: true,
+    },
+}
+
+python_test_host {
+    name: "sdv_host_test_framework_unit_device_test",
+    defaults: ["sdv_test_fw_unit_tests_defaults"],
+    srcs: ["device/sdv_device_test.py"],
+    main: "device/sdv_device_test.py",
+    test_options: {
+        unit_test: true,
+    },
+}
+
+python_test_host {
+    name: "sdv_host_test_framework_unit_device_adb_test",
+    defaults: ["sdv_test_fw_unit_tests_defaults"],
+    srcs: ["device/sdv_adb_test.py"],
+    main: "device/sdv_adb_test.py",
     test_options: {
         unit_test: true,
     },

@@ -15,6 +15,7 @@
 import unittest
 from unittest import mock
 
+from mockers import device_mockers
 from sdv_test_fw.dhi import device_host_interaction
 from sdv_test_fw.dhi import host_manager_factory
 
@@ -22,23 +23,22 @@ from sdv_test_fw.dhi import host_manager_factory
 class HostManagerFactoryTest(unittest.TestCase):
 
     def setUp(self):
-        self.mock_device_info = mock.MagicMock()
-        self.mock_device_info.ip = '192.168.1.1'
+        self.sdv_info_mock = device_mockers.MockSdvInfo()
+        self.sdv_info_mock.ip = '192.168.1.1'
         self.user_params = {}
         # Reset the singleton for isolation
         host_manager_factory._host_manager = None
 
     @mock.patch('sdv_test_fw.dhi.host_manager_factory.qvm_manager.QvmManager')
     def test_get_host_manager_hardware_returns_qvm(self, mock_qvm_class):
-        self.mock_device_info.is_hardware = True
-        self.mock_device_info.is_cuttlefish = False
+        self.sdv_info_mock.set_hw()
 
         manager = host_manager_factory.get_host_manager(
-            self.mock_device_info, self.user_params
+            self.sdv_info_mock, self.user_params
         )
 
         mock_qvm_class.assert_called_once_with(
-            hypervisor_ip=self.mock_device_info.ip, is_local_run=mock.ANY
+            hypervisor_ip=self.sdv_info_mock.ip, is_local_run=mock.ANY
         )
         mock_qvm_class.return_value.connect.assert_called_once()
         self.assertEqual(manager, mock_qvm_class.return_value)
@@ -48,12 +48,11 @@ class HostManagerFactoryTest(unittest.TestCase):
     def test_get_host_manager_local_cf_returns_cvd(
         self, mock_is_local, mock_cvd_class
     ):
-        self.mock_device_info.is_cuttlefish = True
-        self.mock_device_info.is_hardware = False
+        self.sdv_info_mock.set_cf()
         mock_is_local.return_value = True
 
         manager = host_manager_factory.get_host_manager(
-            self.mock_device_info, self.user_params
+            self.sdv_info_mock, self.user_params
         )
 
         mock_cvd_class.assert_called_once()
@@ -66,13 +65,12 @@ class HostManagerFactoryTest(unittest.TestCase):
     def test_get_host_manager_remote_cf_returns_ho(
         self, mock_is_local, mock_ho_class
     ):
-        self.mock_device_info.is_cuttlefish = True
-        self.mock_device_info.is_hardware = False
+        self.sdv_info_mock.set_cf()
         mock_is_local.return_value = False
         self.user_params['ho_base_url'] = 'http://ho.api'
 
         manager = host_manager_factory.get_host_manager(
-            self.mock_device_info, self.user_params
+            self.sdv_info_mock, self.user_params
         )
 
         mock_ho_class.assert_called_once_with('http://ho.api')
@@ -82,28 +80,26 @@ class HostManagerFactoryTest(unittest.TestCase):
     def test_get_host_manager_remote_cf_no_url_raises_error(
         self, mock_is_local
     ):
-        self.mock_device_info.is_cuttlefish = True
-        self.mock_device_info.is_hardware = False
+        self.sdv_info_mock.set_cf()
         mock_is_local.return_value = False
 
         with self.assertRaisesRegex(
             device_host_interaction.DeviceHostInteractionError, 'ho_base_url'
         ):
             host_manager_factory.get_host_manager(
-                self.mock_device_info, self.user_params
+                self.sdv_info_mock, self.user_params
             )
 
     def test_get_host_manager_singleton_behavior(self):
-        self.mock_device_info.is_hardware = True
-        self.mock_device_info.is_cuttlefish = False
+        self.sdv_info_mock.set_hw()
         with mock.patch(
             'sdv_test_fw.dhi.host_manager_factory.qvm_manager.QvmManager'
         ) as mock_qvm:
             manager1 = host_manager_factory.get_host_manager(
-                self.mock_device_info, self.user_params
+                self.sdv_info_mock, self.user_params
             )
             manager2 = host_manager_factory.get_host_manager(
-                self.mock_device_info, self.user_params
+                self.sdv_info_mock, self.user_params
             )
 
             self.assertEqual(mock_qvm.call_count, 1)

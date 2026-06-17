@@ -17,7 +17,6 @@ import re
 import time
 from mobly import asserts
 
-
 POLL_INTERVAL = 0.1
 DEFAULT_TIMEOUT = 30
 
@@ -159,11 +158,14 @@ def wait_and_verify_expected_logs(
         timeout: The maximum time in seconds to wait for a non-None return.
           Avoid increasing this unless absolutely necessary.
 
+    Raises:
+        asserts.signals.TestFailure: If grep matched no logcat output within the
+        timeout.
+
     Returns:
-        True if grep matched at least one logcat output
-        False if grep matched no logcat output within the timeout
+        True if grep matched at least one logcat output.
     """
-    wait_for_true(
+    return wait_for_true(
         _grep_expected_result,
         sdv_device,
         grep_text,

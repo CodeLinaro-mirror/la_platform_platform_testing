@@ -25,36 +25,35 @@ class CvdProxyTest(unittest.TestCase):
     def setUp(self):
         self.proxy = cvd.CvdProxy()
 
-    @mock.patch.object(utils, 'run_command')
-    def test_start_success(self, mock_run_command):
-        """Tests successful execution for start command."""
-        mock_run_command.return_value = (0, 'output', 'stderr')
+        patcher = mock.patch.object(utils, 'run_command')
+        self.mock_run_command = patcher.start()
+        # Defaults to success execution.
+        self.mock_run_command.return_value = (0, 'output', 'stderr')
+        self.addCleanup(patcher.stop)
 
+    def test_start_success(self):
+        """Tests successful execution for start command."""
         self.proxy.start('1')
-        mock_run_command.assert_called_once_with(
+        self.mock_run_command.assert_called_once_with(
             ['cvd', '--instance_name=1', 'start'], universal_newlines=True
         )
 
-    @mock.patch.object(utils, 'run_command')
-    def test_start_success_with_extra_args(self, mock_run_command):
+    def test_start_success_with_extra_args(self):
         """Tests successful execution for start command with extra arguments."""
-        mock_run_command.return_value = (0, 'output', 'stderr')
-
         self.proxy.start('1', extra_args=['--config=auto', '--flag'])
-        mock_run_command.assert_called_once_with(
+        self.mock_run_command.assert_called_once_with(
             ['cvd', '--instance_name=1', 'start', '--config=auto', '--flag'],
             universal_newlines=True,
         )
 
-    @mock.patch.object(utils, 'run_command')
-    def test_start_failure(self, mock_run_command):
+    def test_start_failure(self):
         """Tests execution failure handling for start command."""
-        mock_run_command.return_value = (1, 'output', 'error')
+        self.mock_run_command.return_value = (1, 'output', 'error')
 
         with self.assertRaises(cvd.CvdError) as cm:
             self.proxy.start('2')
 
-        mock_run_command.assert_called_once_with(
+        self.mock_run_command.assert_called_once_with(
             ['cvd', '--instance_name=2', 'start'], universal_newlines=True
         )
         self.assertIn(
@@ -63,44 +62,34 @@ class CvdProxyTest(unittest.TestCase):
         )
         self.assertIn('return code 1', str(cm.exception))
 
-    @mock.patch.object(utils, 'run_command')
-    def test_stop_success(self, mock_run_command):
+    def test_stop_success(self):
         """Tests successful execution of stop command."""
-        mock_run_command.return_value = (0, 'output', 'stderr')
-
         self.proxy.stop('1')
-        mock_run_command.assert_called_once_with(
+        self.mock_run_command.assert_called_once_with(
             ['cvd', '--instance_name=1', 'stop'], universal_newlines=True
         )
 
-    @mock.patch.object(utils, 'run_command')
-    def test_restart_success(self, mock_run_command):
+    def test_restart_success(self):
         """Tests successful execution of restart command."""
-        mock_run_command.return_value = (0, 'output', 'stderr')
-
         self.proxy.restart('1')
-        mock_run_command.assert_called_once_with(
+        self.mock_run_command.assert_called_once_with(
             ['cvd', '--instance_name=1', 'restart'], universal_newlines=True
         )
 
-    @mock.patch.object(utils, 'run_command')
-    def test_powerbutton_returns_output(self, mock_run_command):
+    def test_powerbutton_returns_output(self):
         """Tests successful execution of powerbutton command."""
-        mock_run_command.return_value = (0, 'output', 'stderr')
-
         self.proxy.powerbutton('1')
-        mock_run_command.assert_called_once_with(
+        self.mock_run_command.assert_called_once_with(
             ['cvd', '--instance_name=1', 'powerbtn'], universal_newlines=True
         )
 
-    @mock.patch.object(utils, 'run_command')
-    def test_status_returns_output(self, mock_run_command):
+    def test_status_returns_output(self):
         """Tests that status returns the command output."""
         expected_output = 'status output'
-        mock_run_command.return_value = (0, expected_output, '')
+        self.mock_run_command.return_value = (0, expected_output, '')
 
         actual_output = self.proxy.status('1')
-        mock_run_command.assert_called_once_with(
+        self.mock_run_command.assert_called_once_with(
             ['cvd', '--instance_name=1', 'status', '--print'],
             universal_newlines=True,
         )

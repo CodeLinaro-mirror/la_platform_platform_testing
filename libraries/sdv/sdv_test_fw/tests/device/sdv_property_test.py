@@ -15,6 +15,7 @@
 import unittest
 from unittest import mock
 
+from mockers import device_mockers
 from sdv_test_fw.device import sdv_property
 
 
@@ -22,28 +23,31 @@ class SdvPropertyTests(unittest.TestCase):
 
     def setUp(self):
         super().setUp()
-        self.mock_device = mock.MagicMock()
-        self.sdv_prop = sdv_property.SdvProperty(self.mock_device)
+        self.android_device_mock = device_mockers.MockAndroidDevice()
+        self.sdv_prop = sdv_property.SdvProperty(self.android_device_mock)
 
     def test_get_property_value_present(self):
-        self.mock_device.adb.getprop.return_value = "some_value"
+        prop_key = sdv_property.SdvDeviceProperty.INSTANCE_NAME.value
+        self.android_device_mock.mock_properties[prop_key] = "some_value"
         result = self.sdv_prop.get(sdv_property.SdvDeviceProperty.INSTANCE_NAME)
         self.assertEqual(result, "some_value")
-        self.mock_device.adb.getprop.assert_called_once_with(
+        self.android_device_mock.adb.getprop.assert_called_once_with(
             "ro.boot.sdv.instance_name"
         )
 
     def test_get_property_value_empty(self):
-        self.mock_device.adb.getprop.return_value = None
+        prop_key = sdv_property.SdvDeviceProperty.INSTANCE_NAME.value
+        self.android_device_mock.mock_properties[prop_key] = None
         result = self.sdv_prop.get(sdv_property.SdvDeviceProperty.INSTANCE_NAME)
         self.assertEqual(result, "")
 
     def test_set_property_success(self):
-        self.mock_device.adb.getprop.return_value = "new_value"
+        prop_key = sdv_property.SdvDeviceProperty.AUTHZ_ENABLE.value
+        self.android_device_mock.mock_properties[prop_key] = "new_value"
         self.sdv_prop.set(
             sdv_property.SdvDeviceProperty.AUTHZ_ENABLE, "new_value"
         )
-        self.mock_device.adb.shell.assert_called_once_with(
+        self.android_device_mock.adb.shell.assert_called_once_with(
             "setprop sdv.authz.enable new_value"
         )
 
@@ -52,7 +56,8 @@ class SdvPropertyTests(unittest.TestCase):
             self.sdv_prop.set(sdv_property.SdvDeviceProperty.AUTHZ_ENABLE, None)
 
     def test_set_property_raises_error_when_verification_fails(self):
-        self.mock_device.adb.getprop.return_value = "old_value"
+        prop_key = sdv_property.SdvDeviceProperty.AUTHZ_ENABLE.value
+        self.android_device_mock.mock_properties[prop_key] = "old_value"
         with self.assertRaisesRegex(Exception, "value did not set correctly"):
             self.sdv_prop.set(
                 sdv_property.SdvDeviceProperty.AUTHZ_ENABLE, "new_value"
@@ -60,13 +65,13 @@ class SdvPropertyTests(unittest.TestCase):
 
     def test_set_property_clears_on_empty_string(self):
         self.sdv_prop.set(sdv_property.SdvDeviceProperty.AUTHZ_ENABLE, "")
-        self.mock_device.adb.shell.assert_called_once_with(
+        self.android_device_mock.adb.shell.assert_called_once_with(
             'setprop sdv.authz.enable ""'
         )
 
     def test_clear_property(self):
         self.sdv_prop.clear(sdv_property.SdvDeviceProperty.AUTHZ_ENABLE)
-        self.mock_device.adb.shell.assert_called_once_with(
+        self.android_device_mock.adb.shell.assert_called_once_with(
             'setprop sdv.authz.enable ""'
         )
 
