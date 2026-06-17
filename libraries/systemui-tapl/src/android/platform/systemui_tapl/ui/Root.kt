@@ -262,18 +262,6 @@ class Root private constructor(val displayId: Int = DEFAULT_DISPLAY) {
         }
     }
 
-    /** Opens the notification shade via two fingers wipe. */
-    fun openNotificationShadeViaTwoFingersSwipe(): NotificationShade {
-        assertWithMessage(
-                "two finger swipe is only supported on the default display, because it relies on " +
-                    "UiObject#performTwoPointerGesture, and UiObject has no concept of displayId " +
-                    "(unlike UiObject2)"
-            )
-            .that(displayId)
-            .isEqualTo(DEFAULT_DISPLAY)
-        return openNotificationShadeViaTwoFingersSwipe(Duration.ofMillis(300))
-    }
-
     /** Opens the notification shade via slow swipe. */
     fun openNotificationShadeViaSlowSwipe(): NotificationShade {
         return openNotificationShadeViaSwipe(Duration.ofMillis(3000))
@@ -321,10 +309,14 @@ class Root private constructor(val displayId: Int = DEFAULT_DISPLAY) {
         return NotificationShade(displayId, displayContext)
     }
 
-    /** Opens the notification shade via swipe. */
-    private fun openNotificationShadeViaTwoFingersSwipe(
-        swipeDuration: Duration
-    ): NotificationShade {
+    /** Opens quick settings shade via two fingers swipe. */
+    private fun openQuickSettingsShadeViaTwoFingersSwipe(swipeDuration: Duration): QuickSettings {
+        performTwoFingersSwipe(swipeDuration)
+        waitForQuickSettingsToOpen()
+        return QuickSettings(displayId)
+    }
+
+    private fun performTwoFingersSwipe(swipeDuration: Duration) {
         val device = uiDevice
         val width = device.displayWidth
         val distance = device.displayHeight / 3 * 2
@@ -341,8 +333,6 @@ class Root private constructor(val displayId: Int = DEFAULT_DISPLAY) {
             Point(width / 3 * 2, distance),
             steps,
         )
-        waitForShadeToOpen()
-        return NotificationShade(displayId, displayContext)
     }
 
     /** Opens notification shade via 3-finger swipe on trackpad */
@@ -501,6 +491,18 @@ class Root private constructor(val displayId: Int = DEFAULT_DISPLAY) {
         // that are trying to find the location of the footer will get incorrect coordinates
         device.waitForIdle(LONG_TIMEOUT)
         return QuickSettings(displayId)
+    }
+
+    /** Opens quick settings shade via two fingers swipe. */
+    fun openQuickSettingsShadeViaTwoFingersSwipe(): QuickSettings {
+        assertWithMessage(
+                "two finger swipe is only supported on the default display, because it relies on " +
+                    "UiObject#performTwoPointerGesture, and UiObject has no concept of displayId " +
+                    "(unlike UiObject2)"
+            )
+            .that(displayId)
+            .isEqualTo(DEFAULT_DISPLAY)
+        return openQuickSettingsShadeViaTwoFingersSwipe(Duration.ofMillis(300))
     }
 
     /** Collapses any open shade, i.e. either Notifications or QS. */
