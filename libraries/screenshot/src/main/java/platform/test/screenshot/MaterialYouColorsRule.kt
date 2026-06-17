@@ -37,8 +37,31 @@ class MaterialYouColorsRule(private val colors: MaterialYouColors = MaterialYouC
     override fun apply(base: Statement, description: Description): Statement {
         return object : Statement() {
             override fun evaluate() {
-                colors.apply(InstrumentationRegistry.getInstrumentation().targetContext)
-                base.evaluate()
+                val context = InstrumentationRegistry.getInstrumentation().targetContext
+                val colorResources = RemoteViews.ColorResources.create(context, colors.colors)
+                colorResources?.apply(context)
+                try {
+                    base.evaluate()
+                } finally {
+                    if (colorResources != null) {
+                        runCatching {
+                                val loaderField =
+                                    colorResources.javaClass.getDeclaredField("mLoader")
+                                loaderField.isAccessible = true
+                                val loader =
+                                    loaderField.get(colorResources)
+                                        as android.content.res.loader.ResourcesLoader
+                                context.resources.removeLoaders(loader)
+                            }
+                            .onFailure { e ->
+                                android.util.Log.w(
+                                    "MaterialYouColorsRule",
+                                    "Failed to remove color resources loader",
+                                    e,
+                                )
+                            }
+                    }
+                }
             }
         }
     }
