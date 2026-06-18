@@ -34,8 +34,7 @@ def MockQvmManager():
     manager.get_current_vm_pid.return_value = "1234"
     manager.get_stored_vm_pid.return_value = "1234"
     manager.get_device_enable_powerbtn_cmd.return_value = (
-        "mock_enable_powerbtn_cmd",
-        False,
+        "mock_enable_powerbtn_cmd"
     )
     manager.get_vm_status.return_value = qvm_manager.QvmStatus.RUNNING
     return manager

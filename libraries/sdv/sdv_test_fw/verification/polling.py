@@ -153,10 +153,10 @@ def wait_and_verify_expected_logs(
         grep_args: Arguments for grep.
         assert_msg: Error message displayed when logs not found.
         poll_interval: The time in seconds to wait between consecutive calls to
-          func. Consider increasing this for computationally expensive function
-          to reduce resource consumption.
-        timeout: The maximum time in seconds to wait for a non-None return.
-          Avoid increasing this unless absolutely necessary.
+          the condition. Consider increasing this for computationally expensive
+          conditions to reduce resource consumption.
+        timeout: The maximum time in seconds to wait for a log grep match. Avoid
+          increasing this unless absolutely necessary.
 
     Raises:
         asserts.signals.TestFailure: If grep matched no logcat output within the

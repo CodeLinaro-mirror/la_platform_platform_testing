@@ -33,7 +33,7 @@ class SdvBaselineHwSuspendResumeTestVerification:
 
     def _get_qvm_manager(self):
         # Requires DHI preparation in setup_class, which takes care of
-        # initializing the host manager, common to all VMs. The framework
+        # initializing the host VM manager, common to all VMs. The framework
         # ensures using QvmManager for HW and handles the connection and
         # disconnection. Therefore, we only need to retrieve it to access
         # qvm_manager functionality.

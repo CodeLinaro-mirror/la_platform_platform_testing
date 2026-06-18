@@ -27,7 +27,7 @@ class CvdProxyTest(unittest.TestCase):
 
         patcher = mock.patch.object(utils, 'run_command')
         self.mock_run_command = patcher.start()
-        # Defaults to success execution.
+        # Defaults to successful execution.
         self.mock_run_command.return_value = (0, 'output', 'stderr')
         self.addCleanup(patcher.stop)
 
