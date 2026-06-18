@@ -605,6 +605,10 @@ class Root private constructor(val displayId: Int = DEFAULT_DISPLAY) {
     val primaryBouncer: Bouncer
         get() = Bouncer(null)
 
+    /** Gets QuickSettings. Fails if QuickSettings is not visible. */
+    val quickSettings: QuickSettings
+        get() = QuickSettings(displayId)
+
     /** Gets Aod. Fails if Aod is not visible. */
     val aod: Aod
         get() = Aod(displayId)
