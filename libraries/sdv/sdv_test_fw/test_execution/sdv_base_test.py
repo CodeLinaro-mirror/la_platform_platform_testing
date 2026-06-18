@@ -27,7 +27,7 @@ from sdv_test_fw import context
 from sdv_test_fw.device import sdv_device
 from sdv_test_fw.device import sdv_info
 from sdv_test_fw.device.sdv_property import SdvDeviceProperty
-from sdv_test_fw.dhi import host_manager_factory
+from sdv_test_fw.dhi import host_vm_manager_factory
 from sdv_test_fw.feature_flags import sdv_feature_flags
 
 
@@ -218,7 +218,7 @@ class SdvBaseTestClass(base_test.BaseTestClass):
         # Clean up Host Manager if it has been instantiated by DHI usage.
         # Host Manager is common to all devices so we clean it up once when we
         # are sure it is not required anymore.
-        host_manager_factory.cleanup_host_manager()
+        host_vm_manager_factory.cleanup_host_vm_manager()
 
         logging.info('[TFW] End test class teardown')
 

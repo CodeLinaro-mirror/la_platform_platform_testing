@@ -503,6 +503,10 @@
       "VALUE": "bottom_card",
       "PACKAGE": "com.android.car.carlauncher"
     },
+    "CONTROL_CENTER_DISPLAY": {
+      "TYPE": "RESOURCE_ID",
+      "VALUE": "control_center_nav"
+    },
     "HOME_MAP_CARD": {
       "TYPE": "RESOURCE_ID",
       "VALUE": "scene_card"

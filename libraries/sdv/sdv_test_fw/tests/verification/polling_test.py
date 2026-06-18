@@ -16,8 +16,8 @@ import logging
 import time
 import unittest
 from unittest import mock
-
 from mobly import asserts
+from mockers import device_mockers
 from sdv_test_fw.verification import polling
 
 
@@ -283,6 +283,67 @@ class TestWaitForCondition(unittest.TestCase):
         with self.assertRaises(Exception):
             polling.wait_for_true_or_raise_exception(
                 test_function_with_args, 5, 6, timeout=0.1
+            )
+
+    def test_wait_and_verify_expected_logs_success_no_regex(self):
+        sdv_adb_mock = device_mockers.MockSdvAdb()
+        sdv_adb_mock.grep_from_logcat.return_value = 'some matched line'
+
+        result = polling.wait_and_verify_expected_logs(
+            sdv_device=sdv_adb_mock,
+            grep_text='some string',
+            poll_interval=0.01,
+            timeout=0.1,
+        )
+        self.assertTrue(result)
+        sdv_adb_mock.grep_from_logcat.assert_called_with(
+            'some string', None, None
+        )
+
+    def test_wait_and_verify_expected_logs_success_with_regex(self):
+        sdv_adb_mock = device_mockers.MockSdvAdb()
+        sdv_adb_mock.grep_from_logcat.return_value = 'some matched line 1234'
+
+        result = polling.wait_and_verify_expected_logs(
+            sdv_device=sdv_adb_mock,
+            grep_text='some string',
+            expected_result=r'line \d+',
+            poll_interval=0.01,
+            timeout=0.1,
+        )
+        self.assertTrue(result)
+
+    def test_wait_and_verify_expected_logs_failure_empty(self):
+        sdv_adb_mock = device_mockers.MockSdvAdb()
+        sdv_adb_mock.grep_from_logcat.return_value = ''
+
+        with self.assertRaisesRegex(
+            asserts.signals.TestFailure,
+            'Message not found in logcat within timeout',
+        ):
+            polling.wait_and_verify_expected_logs(
+                sdv_device=sdv_adb_mock,
+                grep_text='some string',
+                poll_interval=0.01,
+                timeout=0.1,
+            )
+
+    def test_wait_and_verify_expected_logs_failure_regex_mismatch(self):
+        sdv_adb_mock = device_mockers.MockSdvAdb()
+        sdv_adb_mock.grep_from_logcat.return_value = (
+            'some matched line without numbers'
+        )
+
+        with self.assertRaisesRegex(
+            asserts.signals.TestFailure,
+            'Message not found in logcat within timeout',
+        ):
+            polling.wait_and_verify_expected_logs(
+                sdv_device=sdv_adb_mock,
+                grep_text='some string',
+                expected_result=r'line \d+',
+                poll_interval=0.01,
+                timeout=0.1,
             )
 
 

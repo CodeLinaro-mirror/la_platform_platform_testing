@@ -15,6 +15,7 @@
 import unittest
 from unittest import mock
 
+from mockers import device_mockers
 from sdv_test_fw.dhi import device_host_interaction
 from sdv_test_fw.dhi import dhi_factory
 
@@ -22,31 +23,33 @@ from sdv_test_fw.dhi import dhi_factory
 class DhiFactoryTest(unittest.TestCase):
 
     def setUp(self):
-        self.mock_adb_device = mock.MagicMock()
-        self.mock_device_info = mock.MagicMock()
+        self.sdv_adb_mock = device_mockers.MockSdvAdb()
+        self.mock_device_info = device_mockers.MockSdvInfo()
         self.user_params = {}
-        self.mock_host_manager = mock.MagicMock()
+        self.mock_host_vm_manager = mock.MagicMock()
 
         self.patcher_get_manager = mock.patch(
-            'sdv_test_fw.dhi.host_manager_factory.get_host_manager'
+            'sdv_test_fw.dhi.host_vm_manager_factory.get_host_vm_manager'
         )
         self.mock_get_host_mgr = self.patcher_get_manager.start()
-        self.mock_get_host_mgr.return_value = self.mock_host_manager
+        self.mock_get_host_mgr.return_value = self.mock_host_vm_manager
         self.addCleanup(self.patcher_get_manager.stop)
 
     @mock.patch('sdv_test_fw.dhi.hardware_dhi.HardwareDHI')
     def test_create_hardware_dhi_controller(self, mock_hw_dhi_class):
-        self.mock_device_info.is_hardware = True
+        self.mock_device_info.set_hw()
 
         result = dhi_factory.create_dhi_controller(
-            self.mock_adb_device, self.mock_device_info, self.user_params
+            self.sdv_adb_mock, self.mock_device_info, self.user_params
         )
 
         self.mock_get_host_mgr.assert_called_once_with(
             self.mock_device_info, self.user_params
         )
         mock_hw_dhi_class.assert_called_once_with(
-            self.mock_adb_device, self.mock_device_info, self.mock_host_manager
+            self.sdv_adb_mock,
+            self.mock_device_info,
+            self.mock_host_vm_manager,
         )
         self.assertEqual(result, mock_hw_dhi_class.return_value)
 
@@ -55,16 +58,16 @@ class DhiFactoryTest(unittest.TestCase):
     def test_create_local_cuttlefish_dhi_controller(
         self, mock_is_local, mock_local_cf_class
     ):
-        self.mock_device_info.is_hardware = False
-        self.mock_device_info.is_cuttlefish = True
         mock_is_local.return_value = True
 
         result = dhi_factory.create_dhi_controller(
-            self.mock_adb_device, self.mock_device_info, self.user_params
+            self.sdv_adb_mock, self.mock_device_info, self.user_params
         )
 
         mock_local_cf_class.assert_called_once_with(
-            self.mock_adb_device, self.mock_device_info, self.mock_host_manager
+            self.sdv_adb_mock,
+            self.mock_device_info,
+            self.mock_host_vm_manager,
         )
         self.assertEqual(result, mock_local_cf_class.return_value)
 
@@ -73,18 +76,16 @@ class DhiFactoryTest(unittest.TestCase):
     def test_create_remote_cuttlefish_dhi_controller(
         self, mock_is_local, mock_remote_cf_class
     ):
-        self.mock_device_info.is_hardware = False
-        self.mock_device_info.is_cuttlefish = True
         mock_is_local.return_value = False
 
         result = dhi_factory.create_dhi_controller(
-            self.mock_adb_device, self.mock_device_info, self.user_params
+            self.sdv_adb_mock, self.mock_device_info, self.user_params
         )
 
         mock_remote_cf_class.assert_called_once_with(
-            self.mock_adb_device,
+            self.sdv_adb_mock,
             self.mock_device_info,
-            self.mock_host_manager,
+            self.mock_host_vm_manager,
             mock.ANY,  # is_multivm_request does not matter for this test.
         )
         self.assertEqual(result, mock_remote_cf_class.return_value)
@@ -98,7 +99,7 @@ class DhiFactoryTest(unittest.TestCase):
             'Unknown device architecture.',
         ):
             dhi_factory.create_dhi_controller(
-                self.mock_adb_device, self.mock_device_info, self.user_params
+                self.sdv_adb_mock, self.mock_device_info, self.user_params
             )
 
 

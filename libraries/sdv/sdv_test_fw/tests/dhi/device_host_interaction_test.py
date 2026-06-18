@@ -16,6 +16,8 @@ import unittest
 from unittest import mock
 
 from mobly.controllers.android_device_lib import adb
+from mockers import device_mockers
+from mockers import sdv_host_vm_manager_mockers
 from sdv_test_fw.dhi import device_host_interaction
 from sdv_test_fw.dhi import hardware_dhi
 from sdv_test_fw.dhi import local_cuttlefish_dhi
@@ -61,11 +63,10 @@ class DhiBaseLogicTest(unittest.TestCase):
         """Minimal concrete class to allow testing of base methods."""
 
         def __init__(self):
-            mock_device_info = mock.MagicMock()
-            mock_device_info.instance_name = 'instance1'
-
             super().__init__(
-                mock.MagicMock(), mock_device_info, mock.MagicMock()
+                device_mockers.MockAndroidDevice(),
+                device_mockers.MockSdvInfo(),
+                mock.MagicMock(),
             )
 
             self.fake_status = device_host_interaction.VMStatus.UNKNOWN
@@ -159,10 +160,9 @@ class DhiTestCase(unittest.TestCase):
 
     def setUp(self):
         super().setUp()
-        self.mock_adb_device = mock.MagicMock()
-        self.mock_device_info = mock.MagicMock()
-        self.mock_device_info.instance_number = 1
-        self.mock_host_manager = mock.MagicMock()
+        self.sdv_adb_mock = device_mockers.MockSdvAdb()
+        self.sdv_info_mock = device_mockers.MockSdvInfo()
+        self.host_vm_manager_mock = mock.MagicMock()
 
     def get_time_advancer(self, step):
         """Returns a stateful function to simulate advancing time."""
@@ -216,21 +216,21 @@ class HardwareTest(DhiTestCase):
     def setUp(self):
         super().setUp()
 
-        self.mock_device_info.qvm_guest_name = 'sdv-1'
+        self.sdv_info_mock.set_hw()
+        self.host_vm_manager_mock = sdv_host_vm_manager_mockers.MockQvmManager()
         self.dhi = hardware_dhi.HardwareDHI(
-            self.mock_adb_device, self.mock_device_info, self.mock_host_manager
-        )
-        self.mock_host_manager.get_vm_status.return_value = (
-            qvm_manager.QvmStatus.RUNNING
+            self.sdv_adb_mock,
+            self.sdv_info_mock,
+            self.host_vm_manager_mock,
         )
         self.implemented_methods = [
             {
                 'name': 'status',
-                'host_method': self.mock_host_manager.get_vm_status,
+                'host_method': self.host_vm_manager_mock.get_vm_status,
             },
             {
                 'name': 'powerbtn',
-                'host_method': self.mock_host_manager.powerbtn,
+                'host_method': self.host_vm_manager_mock.powerbtn,
             },
         ]
 
@@ -247,17 +247,17 @@ class HardwareTest(DhiTestCase):
         self.assertEqual(self.dhi.implementation_info, 'hardware')
 
     def test_prepare(self):
-        self.mock_host_manager.get_device_enable_powerbtn_cmd.return_value = (
+        self.host_vm_manager_mock.get_device_enable_powerbtn_cmd.return_value = (
             'mock_cmd'
         )
 
         self.dhi.prepare()
 
-        self.mock_host_manager.prepare_vm.assert_called_once_with('sdv-1')
-        self.mock_host_manager.get_device_enable_powerbtn_cmd.assert_called_once_with(
+        self.host_vm_manager_mock.prepare_vm.assert_called_once_with('sdv-1')
+        self.host_vm_manager_mock.get_device_enable_powerbtn_cmd.assert_called_once_with(
             'sdv-1'
         )
-        self.mock_adb_device.execute_shell_command.assert_called_once_with(
+        self.sdv_adb_mock.execute_shell_command.assert_called_once_with(
             'mock_cmd'
         )
         self.assertTrue(self.dhi._prepared)
@@ -268,7 +268,7 @@ class HardwareTest(DhiTestCase):
         self.assert_methods_called_with(self.implemented_methods, 'sdv-1')
 
     def test_status_returns_running(self):
-        self.mock_host_manager.get_vm_status.return_value = (
+        self.host_vm_manager_mock.get_vm_status.return_value = (
             qvm_manager.QvmStatus.RUNNING
         )
         self.assertEqual(
@@ -276,7 +276,7 @@ class HardwareTest(DhiTestCase):
         )
 
     def test_status_returns_suspended(self):
-        self.mock_host_manager.get_vm_status.return_value = (
+        self.host_vm_manager_mock.get_vm_status.return_value = (
             qvm_manager.QvmStatus.SUSPENDED
         )
         self.assertEqual(
@@ -284,7 +284,7 @@ class HardwareTest(DhiTestCase):
         )
 
     def test_status_returns_stopped_when_not_available(self):
-        self.mock_host_manager.get_vm_status.return_value = (
+        self.host_vm_manager_mock.get_vm_status.return_value = (
             qvm_manager.QvmStatus.NOT_AVAILABLE
         )
         self.assertEqual(
@@ -292,7 +292,7 @@ class HardwareTest(DhiTestCase):
         )
 
     def test_status_returns_unknown(self):
-        self.mock_host_manager.get_vm_status.return_value = (
+        self.host_vm_manager_mock.get_vm_status.return_value = (
             qvm_manager.QvmStatus.UNKNOWN
         )
         self.assertEqual(
@@ -316,10 +316,10 @@ class HardwareTest(DhiTestCase):
 
     def test_checkpoint_no_silent_restart_success(self):
         self.dhi.checkpoint_no_silent_restart()
-        self.mock_host_manager.update_vm_pid.assert_called_once_with('sdv-1')
+        self.host_vm_manager_mock.update_vm_pid.assert_called_once_with('sdv-1')
 
     def test_checkpoint_no_silent_restart_raises_error_on_qvm_error(self):
-        self.mock_host_manager.update_vm_pid.side_effect = (
+        self.host_vm_manager_mock.update_vm_pid.side_effect = (
             qvm_manager.QvmManagerError('test error')
         )
         with self.assertRaises(
@@ -328,19 +328,19 @@ class HardwareTest(DhiTestCase):
             self.dhi.checkpoint_no_silent_restart()
 
     def test_verify_no_silent_restart_success(self):
-        self.mock_host_manager.get_current_vm_pid.return_value = '1234'
-        self.mock_host_manager.get_stored_vm_pid.return_value = '1234'
+        self.host_vm_manager_mock.get_current_vm_pid.return_value = '1234'
+        self.host_vm_manager_mock.get_stored_vm_pid.return_value = '1234'
         self.dhi.verify_no_silent_restart()
-        self.mock_host_manager.get_current_vm_pid.assert_called_once_with(
+        self.host_vm_manager_mock.get_current_vm_pid.assert_called_once_with(
             'sdv-1'
         )
-        self.mock_host_manager.get_stored_vm_pid.assert_called_once_with(
+        self.host_vm_manager_mock.get_stored_vm_pid.assert_called_once_with(
             'sdv-1'
         )
 
     def test_verify_no_silent_restart_failure(self):
-        self.mock_host_manager.get_current_vm_pid.return_value = '5678'
-        self.mock_host_manager.get_stored_vm_pid.return_value = '1234'
+        self.host_vm_manager_mock.get_current_vm_pid.return_value = '5678'
+        self.host_vm_manager_mock.get_stored_vm_pid.return_value = '1234'
         with self.assertRaisesRegex(
             device_host_interaction.DeviceHostInteractionError,
             'VM sdv-1 restarted silently.',
@@ -348,7 +348,7 @@ class HardwareTest(DhiTestCase):
             self.dhi.verify_no_silent_restart()
 
     def test_verify_no_silent_restart_raises_error_on_qvm_error(self):
-        self.mock_host_manager.get_current_vm_pid.side_effect = (
+        self.host_vm_manager_mock.get_current_vm_pid.side_effect = (
             qvm_manager.QvmManagerError('test error')
         )
         with self.assertRaises(
@@ -381,28 +381,37 @@ class LocalCuttlefishTest(DhiTestCase):
     def setUp(self):
         super().setUp()
 
-        self.mock_cvd_proxy = self.mock_host_manager
+        self.host_vm_manager_mock = sdv_host_vm_manager_mockers.MockCvdProxy()
 
         self.dhi = local_cuttlefish_dhi.LocalCuttlefishDHI(
-            self.mock_adb_device, self.mock_device_info, self.mock_cvd_proxy
+            self.sdv_adb_mock,
+            self.sdv_info_mock,
+            self.host_vm_manager_mock,
         )
 
-        self.mock_device_info.default_local_config_name = 'sdv_core_instance1'
-        # Default to an empty JSON array so json.loads() does not throw a TypeError
-        self.mock_cvd_proxy.status.return_value = '[]'
+        self.sdv_info_mock.default_local_config_name = 'sdv_core_instance1'
         self.implemented_methods = [
-            {'name': 'stop', 'host_method': self.mock_cvd_proxy.stop},
+            {
+                'name': 'stop',
+                'host_method': self.host_vm_manager_mock.stop,
+            },
             {
                 'name': 'start',
-                'host_method': self.mock_cvd_proxy.start,
+                'host_method': self.host_vm_manager_mock.start,
                 'kwargs': {'extra_args': ['--config=sdv_core_instance1']},
             },
-            {'name': 'restart', 'host_method': self.mock_cvd_proxy.restart},
+            {
+                'name': 'restart',
+                'host_method': self.host_vm_manager_mock.restart,
+            },
             {
                 'name': 'powerbtn',
-                'host_method': self.mock_cvd_proxy.powerbutton,
+                'host_method': self.host_vm_manager_mock.powerbutton,
             },
-            {'name': 'status', 'host_method': self.mock_cvd_proxy.status},
+            {
+                'name': 'status',
+                'host_method': self.host_vm_manager_mock.status,
+            },
         ]
 
     def test_implementation(self):
@@ -421,27 +430,27 @@ class LocalCuttlefishTest(DhiTestCase):
         self.assert_methods_called_with(self.implemented_methods, '1')
 
     def test_status_return_value(self):
-        self.mock_cvd_proxy.status.return_value = '[{"status": "Running"}]'
-        self.mock_adb_device.is_shell_reachable.return_value = True
+        self.sdv_adb_mock.is_shell_reachable.return_value = True
         self.assertEqual(
             self.dhi.status(), device_host_interaction.VMStatus.RUNNING
         )
 
     def test_status_returns_suspended_when_running_but_unreachable(self):
-        self.mock_cvd_proxy.status.return_value = '[{"status": "Running"}]'
-        self.mock_adb_device.is_shell_reachable.return_value = False
+        self.sdv_adb_mock.is_shell_reachable.return_value = False
         self.assertEqual(
             self.dhi.status(), device_host_interaction.VMStatus.SUSPENDED
         )
 
     def test_status_return_value_empty(self):
-        self.mock_cvd_proxy.status.return_value = '[]'
+        self.host_vm_manager_mock.status.return_value = '[]'
         self.assertEqual(
             self.dhi.status(), device_host_interaction.VMStatus.UNKNOWN
         )
 
     def test_status_return_no_status(self):
-        self.mock_cvd_proxy.status.return_value = '[{"no_status": "value"}]'
+        self.host_vm_manager_mock.status.return_value = (
+            '[{"no_status": "value"}]'
+        )
         self.assertEqual(
             self.dhi.status(), device_host_interaction.VMStatus.UNKNOWN
         )
@@ -471,20 +480,34 @@ class RemoteCuttlefishTest(DhiTestCase):
     def setUp(self):
         super().setUp()
 
-        self.mock_ho = self.mock_host_manager
+        self.host_vm_manager_mock = (
+            sdv_host_vm_manager_mockers.MockHostOrchestrator()
+        )
 
         self.dhi = remote_cuttlefish_dhi.RemoteCuttlefishDHI(
-            self.mock_adb_device,
-            self.mock_device_info,
-            self.mock_ho,
+            self.sdv_adb_mock,
+            self.sdv_info_mock,
+            self.host_vm_manager_mock,
             is_multivm_request=False,
         )
 
         self.implemented_methods = [
-            {'name': 'stop', 'host_method': self.mock_ho.stop},
-            {'name': 'start', 'host_method': self.mock_ho.start},
-            {'name': 'restart', 'host_method': self.mock_ho.restart},
-            {'name': 'powerbtn', 'host_method': self.mock_ho.powerbtn},
+            {
+                'name': 'stop',
+                'host_method': self.host_vm_manager_mock.stop,
+            },
+            {
+                'name': 'start',
+                'host_method': self.host_vm_manager_mock.start,
+            },
+            {
+                'name': 'restart',
+                'host_method': self.host_vm_manager_mock.restart,
+            },
+            {
+                'name': 'powerbtn',
+                'host_method': self.host_vm_manager_mock.powerbtn,
+            },
         ]
 
     def test_not_implemented_methods_raise_error(self):
@@ -528,9 +551,9 @@ class RemoteCuttlefishTest(DhiTestCase):
 
     def test_restart_raises_error_on_multivm_request(self):
         multivm_dhi = remote_cuttlefish_dhi.RemoteCuttlefishDHI(
-            self.mock_adb_device,
-            self.mock_device_info,
-            self.mock_ho,
+            self.sdv_adb_mock,
+            self.sdv_info_mock,
+            self.host_vm_manager_mock,
             is_multivm_request=True,
         )
         with self.assertRaisesRegex(
@@ -541,9 +564,9 @@ class RemoteCuttlefishTest(DhiTestCase):
 
     def test_start_raises_error_on_multivm_request(self):
         multivm_dhi = remote_cuttlefish_dhi.RemoteCuttlefishDHI(
-            self.mock_adb_device,
-            self.mock_device_info,
-            self.mock_ho,
+            self.sdv_adb_mock,
+            self.sdv_info_mock,
+            self.host_vm_manager_mock,
             is_multivm_request=True,
         )
         with self.assertRaisesRegex(
@@ -554,9 +577,9 @@ class RemoteCuttlefishTest(DhiTestCase):
 
     def test_stop_raises_error_on_multivm_request(self):
         multivm_dhi = remote_cuttlefish_dhi.RemoteCuttlefishDHI(
-            self.mock_adb_device,
-            self.mock_device_info,
-            self.mock_ho,
+            self.sdv_adb_mock,
+            self.sdv_info_mock,
+            self.host_vm_manager_mock,
             is_multivm_request=True,
         )
         with self.assertRaisesRegex(

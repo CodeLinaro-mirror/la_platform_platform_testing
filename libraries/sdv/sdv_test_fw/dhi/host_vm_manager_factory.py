@@ -22,10 +22,10 @@ from sdv_test_fw.host import qvm_manager
 
 # Private singleton instance. The host manager is common to all devices so it is
 # only required to be instantiated once per test execution.
-_host_manager = None
+_host_vm_manager = None
 
 
-def get_host_manager(device_info=None, user_params=None):
+def get_host_vm_manager(device_info=None, user_params=None):
     """Returns the singleton host manager based on the environment.
 
     This method creates and caches a single host manager instance to be shared
@@ -47,28 +47,28 @@ def get_host_manager(device_info=None, user_params=None):
         required arguments or if it is a remote CF execution and
         'ho_base_url' is missing from user_params.
     """
-    global _host_manager
-    if _host_manager is not None:
-        return _host_manager
+    global _host_vm_manager
+    if _host_vm_manager is not None:
+        return _host_vm_manager
 
     if device_info is None or user_params is None:
         raise device_host_interaction.DeviceHostInteractionError(
             'device_info and user_params must be provided on the first call '
-            'to get_host_manager.'
+            'to get_host_vm_manager.'
         )
 
     if device_info.is_hardware:
         logging.info('[DHI] HW host manager: QvmManager')
-        _host_manager = qvm_manager.QvmManager(
+        _host_vm_manager = qvm_manager.QvmManager(
             hypervisor_ip=device_info.ip,
             is_local_run=context.is_local_run(user_params),
         )
-        _host_manager.connect()
+        _host_vm_manager.connect()
 
     elif device_info.is_cuttlefish:
         if context.is_local_run(user_params):
             logging.info('[DHI] Local CF host manager: CvdProxy')
-            _host_manager = cvd.CvdProxy()
+            _host_vm_manager = cvd.CvdProxy()
         else:
             # Requires a Host Orchestrator URL that should be provided by user_params
             logging.info('[DHI] Remote CF host manager: Host Orchestrator')
@@ -79,24 +79,24 @@ def get_host_manager(device_info=None, user_params=None):
                     ' Please ensure the test is being run in the right'
                     ' environment and setup.'
                 )
-            _host_manager = host_orchestrator.HostOrchestrator(ho_api_url)
+            _host_vm_manager = host_orchestrator.HostOrchestrator(ho_api_url)
 
-    return _host_manager
+    return _host_vm_manager
 
 
-def cleanup_host_manager():
+def cleanup_host_vm_manager():
     """Cleans up the host manager singleton.
 
     Disconnects the host manager if it supports disconnection and resets the
     singleton instance to None.
     """
-    global _host_manager
-    if _host_manager is None:
+    global _host_vm_manager
+    if _host_vm_manager is None:
         return
 
     logging.info('[DHI] Cleaning up host manager')
 
-    if hasattr(_host_manager, 'disconnect'):
-        _host_manager.disconnect()
+    if hasattr(_host_vm_manager, 'disconnect'):
+        _host_vm_manager.disconnect()
 
-    _host_manager = None
+    _host_vm_manager = None

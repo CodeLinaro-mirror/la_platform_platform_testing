@@ -15,6 +15,7 @@
 import unittest
 from unittest import mock
 
+from mockers import device_mockers
 from sdv_test_fw.device import sdv_info
 from sdv_test_fw.device import sdv_property
 
@@ -69,17 +70,8 @@ class SdvInfoProperties(unittest.TestCase):
 
     def setUp(self):
         super().setUp()
-        mock_adb_device = mock.MagicMock()
-        # Explicitly mock each queried property so constructor initializes cleanly.
-        mock_adb_device.prop.get.side_effect = lambda prop: {
-            sdv_property.SdvDeviceProperty.BUILD_FLAVOR: (
-                "sdv_core_cf-userdebug"
-            ),
-            sdv_property.SdvDeviceProperty.HW_LAB: "false",
-            sdv_property.SdvDeviceProperty.INSTANCE_NAME: "instance1",
-        }.get(prop, "")
-        mock_adb_device.get_device_serial.return_value = "192.168.1.100:5555"
-        self.info = sdv_info.SdvInfo(mock_adb_device)
+        sdv_adb_mock = device_mockers.MockSdvAdb()
+        self.info = sdv_info.SdvInfo(sdv_adb_mock)
         self.set_info_members()
 
     def set_info_members(self, target=DEFAULT_TARGET, vm=DEFAULT_VM):

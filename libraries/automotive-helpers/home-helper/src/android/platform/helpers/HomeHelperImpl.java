@@ -130,6 +130,15 @@ public class HomeHelperImpl extends AbstractStandardAppHelper implements IAutoHo
 
     /** {@inheritDoc} */
     @Override
+    public boolean hasControlCenterDisplay() {
+        BySelector controlCenterSelector =
+                getUiElementFromConfig(AutomotiveConfigConstants.CONTROL_CENTER_DISPLAY);
+        getSpectatioUiUtil().waitForUiObject(controlCenterSelector, WAIT_MS);
+        return (getSpectatioUiUtil().hasUiElement(controlCenterSelector));
+    }
+
+    /** {@inheritDoc} */
+    @Override
     public void openBrightnessPalette() {
         BySelector brightnesButtonSelector =
                 getUiElementFromConfig(AutomotiveConfigConstants.STATUS_BAR_BRIGHTNESS_BUTTON);

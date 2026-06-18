@@ -82,13 +82,21 @@ class ApiClientTest(unittest.TestCase):
         super().setUp()
         self.client = api_client.ApiClient(self._BASE_URL)
 
-    def _setup_success_response(self, mock_urlopen, content_str):
+        urlopen_patcher = mock.patch("urllib.request.urlopen")
+        self.mock_urlopen = urlopen_patcher.start()
+        self.addCleanup(urlopen_patcher.stop)
+
+        logger_patcher = mock.patch("logging.error")
+        self.mock_error_logger = logger_patcher.start()
+        self.addCleanup(logger_patcher.stop)
+
+    def _setup_success_response(self, content_str):
         """Configures the mock to return a successful 200 OK response."""
         mock_resp = mock.MagicMock()
         mock_resp.read.return_value = content_str.encode("utf-8")
-        mock_urlopen.return_value.__enter__.return_value = mock_resp
+        self.mock_urlopen.return_value.__enter__.return_value = mock_resp
 
-    def _setup_error_response(self, mock_urlopen, status_code, content_str):
+    def _setup_error_response(self, status_code, content_str):
         """Configures the mock to raise an HTTPError."""
         error = urllib.error.HTTPError(
             url="http://mock",
@@ -98,26 +106,24 @@ class ApiClientTest(unittest.TestCase):
             fp=mock.MagicMock(),
         )
         error.read = mock.MagicMock(return_value=content_str.encode("utf-8"))
-        mock_urlopen.side_effect = error
+        self.mock_urlopen.side_effect = error
 
-    @mock.patch("urllib.request.urlopen")
-    def test_execute_get_request(self, mock_urlopen):
+    def test_execute_get_request(self):
         """Verifies a simple GET request is formed and parsed correctly."""
         request = api_client.ApiRequest(path="list")
 
         expected_resp = {"status": "ok"}
-        self._setup_success_response(mock_urlopen, json.dumps(expected_resp))
+        self._setup_success_response(json.dumps(expected_resp))
 
         result = self.client.execute(request)
 
         self.assertEqual(result, expected_resp)
 
         # Verify URL construction
-        sent_request = mock_urlopen.call_args[0][0]
+        sent_request = self.mock_urlopen.call_args[0][0]
         self.assertEqual(sent_request.full_url, f"{self._BASE_URL}/list")
 
-    @mock.patch("urllib.request.urlopen")
-    def test_execute_post_with_payload(self, mock_urlopen):
+    def test_execute_post_with_payload(self):
         """Verifies a POST request with JSON payload is sent correctly."""
         payload = {"foo": "bar"}
         request = api_client.ApiRequest(
@@ -125,78 +131,60 @@ class ApiClientTest(unittest.TestCase):
         )
 
         expected_resp = {"status": "ok"}
-        self._setup_success_response(mock_urlopen, json.dumps(expected_resp))
+        self._setup_success_response(json.dumps(expected_resp))
 
         result = self.client.execute(request)
 
         self.assertEqual(result, expected_resp)
 
         # Verify payload serialization
-        sent_request = mock_urlopen.call_args[0][0]
+        sent_request = self.mock_urlopen.call_args[0][0]
         self.assertEqual(sent_request.data, json.dumps(payload).encode("utf-8"))
 
-    @mock.patch("logging.error")
-    @mock.patch("urllib.request.urlopen")
-    def test_execute_handles_http_error(self, mock_urlopen, mock_error_logger):
+    def test_execute_handles_http_error(self):
         """Verifies that server errors (e.g. 404) raise HttpError."""
         request = api_client.ApiRequest(path="test")
 
-        self._setup_error_response(
-            mock_urlopen, status_code=404, content_str="Not Found"
-        )
+        self._setup_error_response(status_code=404, content_str="Not Found")
 
         with self.assertRaises(api_client.HttpError) as cm:
             self.client.execute(request)
 
         self.assertEqual(cm.exception.status_code, 404)
-        mock_error_logger.assert_called_once()
+        self.mock_error_logger.assert_called_once()
 
-    @mock.patch("logging.error")
-    @mock.patch("urllib.request.urlopen")
-    def test_execute_handles_invalid_json(
-        self, mock_urlopen, mock_error_logger
-    ):
+    def test_execute_handles_invalid_json(self):
         """Verifies that malformed JSON responses raise ApiClientError."""
         request = api_client.ApiRequest(path="test")
 
-        self._setup_success_response(
-            mock_urlopen, content_str="<html>Not JSON</html>"
-        )
+        self._setup_success_response(content_str="<html>Not JSON</html>")
 
         with self.assertRaises(api_client.ApiClientError):
             self.client.execute(request)
 
-        mock_error_logger.assert_called_once()
+        self.mock_error_logger.assert_called_once()
 
-    @mock.patch("logging.error")
-    @mock.patch("urllib.request.urlopen")
-    def test_execute_handles_network_error(
-        self, mock_urlopen, mock_error_logger
-    ):
+    def test_execute_handles_network_error(self):
         """Verifies that connection failures raise NetworkError."""
         request = api_client.ApiRequest(path="test")
 
-        mock_urlopen.side_effect = urllib.error.URLError(reason="Refused")
+        self.mock_urlopen.side_effect = urllib.error.URLError(reason="Refused")
 
         with self.assertRaises(api_client.NetworkError):
             self.client.execute(request)
 
-        mock_error_logger.assert_called_once()
+        self.mock_error_logger.assert_called_once()
 
-    @mock.patch("logging.error")
-    @mock.patch("urllib.request.urlopen")
-    def test_execute_handles_timeout_error(
-        self, mock_urlopen, mock_error_logger
-    ):
+    def test_execute_handles_timeout_error(self):
         """Verifies that timeouts raise NetworkError."""
         request = api_client.ApiRequest(path="test")
 
-        mock_urlopen.side_effect = TimeoutError
+        self.mock_urlopen.side_effect = TimeoutError
 
         with self.assertRaises(api_client.NetworkError):
             self.client.execute(request)
 
-        mock_error_logger.assert_called_once()
+        self.mock_error_logger.assert_called_once()
 
 
 if __name__ == "__main__":

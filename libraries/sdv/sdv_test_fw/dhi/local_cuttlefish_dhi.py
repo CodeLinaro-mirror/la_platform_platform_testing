@@ -42,7 +42,7 @@ class LocalCuttlefishDHI(device_host_interaction.DeviceHostInteraction):
         """
         self.log.info('Checking status of VM')
         try:
-            status_output = self._host_manager.status(self._instance_id)
+            status_output = self._host_vm_manager.status(self._instance_id)
             status_json = json.loads(status_output)
 
             if not status_json:
@@ -81,7 +81,7 @@ class LocalCuttlefishDHI(device_host_interaction.DeviceHostInteraction):
     def stop(self):
         self.log.info('Stopping VM')
         try:
-            self._host_manager.stop(self._instance_id)
+            self._host_vm_manager.stop(self._instance_id)
         except cvd.CvdError as e:
             raise device_host_interaction.DeviceHostInteractionError(
                 f'Failed to stop local CF VM: {e}'
@@ -107,7 +107,7 @@ class LocalCuttlefishDHI(device_host_interaction.DeviceHostInteraction):
         default_config_name = self._device_info.default_local_config_name
 
         try:
-            self._host_manager.start(
+            self._host_vm_manager.start(
                 self._instance_id,
                 extra_args=[f'--config={default_config_name}'],
             )
@@ -132,7 +132,7 @@ class LocalCuttlefishDHI(device_host_interaction.DeviceHostInteraction):
         # We need to verify the device is online and responsive to ensure
         # restarting has been completed.
         try:
-            self._host_manager.restart(self._instance_id)
+            self._host_vm_manager.restart(self._instance_id)
         except cvd.CvdError as e:
             raise device_host_interaction.DeviceHostInteractionError(
                 f'Failed to restart local CF VM: {e}'
@@ -148,7 +148,7 @@ class LocalCuttlefishDHI(device_host_interaction.DeviceHostInteraction):
     def powerbtn(self):
         self.log.info('Powerbtn event in VM')
         try:
-            self._host_manager.powerbutton(self._instance_id)
+            self._host_vm_manager.powerbutton(self._instance_id)
         except cvd.CvdError as e:
             raise device_host_interaction.DeviceHostInteractionError(
                 f'Failed to trigger power button on local CF VM: {e}'
