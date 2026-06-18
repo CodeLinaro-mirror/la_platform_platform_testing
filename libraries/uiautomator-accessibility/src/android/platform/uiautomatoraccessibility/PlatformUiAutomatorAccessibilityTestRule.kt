@@ -71,7 +71,7 @@ constructor(
     checkOnPaused: Boolean = true,
     runA11yCheckAfterTest: Boolean = true,
     deferCheckExceptions: Boolean = false,
-    waitUntilStableTimeoutMs: Long = 0L,
+    waitUntilStableTimeoutMs: Long = 5000L,
 ) :
     UiAutomatorAccessibilityTestRule<PlatformUiAutomatorAccessibilityTestRule>(
         checkOnPaused,
