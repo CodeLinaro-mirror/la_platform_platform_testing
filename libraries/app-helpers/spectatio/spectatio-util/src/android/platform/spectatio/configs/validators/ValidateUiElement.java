@@ -50,6 +50,7 @@ public class ValidateUiElement implements JsonDeserializer<UiElement> {
                     JsonConfigConstants.TEXT_MATCHES,
                     JsonConfigConstants.DESCRIPTION,
                     JsonConfigConstants.DESCRIPTION_CONTAINS,
+                    JsonConfigConstants.DESCRIPTION_MATCHES,
                     JsonConfigConstants.CLASS,
                     JsonConfigConstants.DISPLAY_ID,
                     JsonConfigConstants.HAS_ANCESTOR,
@@ -262,7 +263,8 @@ public class ValidateUiElement implements JsonDeserializer<UiElement> {
             throw new RuntimeException(
                     String.format(
                             "UI Element TYPE %s in Spectatio JSON Config is invalid. Supported"
-                                + " Types: [ RESOURCE_ID, TEXT, TEXT_CONTAINS, DESCRIPTION, CLASS,"
+                                + " Types: [ RESOURCE_ID, TEXT, TEXT_CONTAINS, TEXT_MATCHES,"
+                                + " DESCRIPTION, DESCRIPTION_CONTAINS, DESCRIPTION_MATCHES, CLASS,"
                                 + " MULTIPLE, HAS_ANCESTOR, HAS_DESCENDANT ]",
                             type));
         }
