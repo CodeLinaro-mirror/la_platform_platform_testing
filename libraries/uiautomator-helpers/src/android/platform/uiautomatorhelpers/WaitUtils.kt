@@ -216,6 +216,10 @@ object WaitUtils {
                     val newValue =
                         try {
                             supplier()
+                        } catch (e: StaleObjectException) {
+                            log("Supplier threw StaleObjectException, ignoring this sample")
+                            sleep(POLLING_WAIT.toMillis())
+                            continue
                         } catch (t: Throwable) {
                             if (previousValueSet) {
                                 Trace.endSection()
