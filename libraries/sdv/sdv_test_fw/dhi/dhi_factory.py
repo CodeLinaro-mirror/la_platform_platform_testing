@@ -37,8 +37,8 @@ def create_dhi_controller(adb_device, device_info, user_params):
 
     This factory method resolves the right Device Host Interaction
     implementation (Local CF, Remote CF, or HW) based on the device's
-    architecture and the test environment. It injects the singleton host manager
-    into the controller.
+    architecture and the test environment. It injects the singleton host VM
+    manager into the controller.
 
     Args:
         adb_device: The SdvAdb object used to interact with the device.
@@ -49,7 +49,7 @@ def create_dhi_controller(adb_device, device_info, user_params):
         An instance of a subclass of DeviceHostInteraction.
 
     Raises:
-        DeviceHostInteractionError: If the underlying host manager creation
+        DeviceHostInteractionError: If the underlying host VM manager creation
         fails.
     """
     # Ensure the singleton host_vm_manager is retrieved (or created)

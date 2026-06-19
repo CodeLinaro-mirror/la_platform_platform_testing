@@ -30,7 +30,7 @@ class LocalCuttlefishDHI(device_host_interaction.DeviceHostInteraction):
     def _cvd_status(self) -> device_host_interaction.VMStatus:
         """Retrieves the current status of the VM from cvd.
 
-        Queries the host manager for the status of the specific instance and
+        Queries the host VM manager for the status of the specific instance and
         parses the JSON response to determine the VM status.
 
         Returns:

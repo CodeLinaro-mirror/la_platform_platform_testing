@@ -36,6 +36,7 @@ import android.platform.uiautomatorhelpers.scrollUntilFound
 import android.view.Display.DEFAULT_DISPLAY
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
+import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.UiSelector
 import java.util.regex.Pattern
@@ -105,6 +106,10 @@ class QuickSettings internal constructor(val displayId: Int = DEFAULT_DISPLAY) {
     /** Returns the brightness slider. */
     val brightnessSlider: BrightnessSlider
         get() = BrightnessSlider(displayId)
+
+    /** Returns the Edit Mode button. */
+    val editModeButton: UiObject2
+        get() = waitForObj(sysuiResSelector(EDIT_MODE_BTN_RES_ID, displayId))
 
     /** Returns the QS header. */
     val header: QSHeader

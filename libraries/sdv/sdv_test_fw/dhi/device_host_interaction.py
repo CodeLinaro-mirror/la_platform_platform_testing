@@ -92,7 +92,7 @@ class DeviceHostInteraction(abc.ABC):
         Args:
             adb_device: The SdvAdb object used to interact with the device.
             device_info: The SdvInfo object containing device details.
-            host_vm_manager: The host manager instance used in the
+            host_vm_manager: The host VM manager instance used in the
               implementation.
         """
         self._adb_device = adb_device

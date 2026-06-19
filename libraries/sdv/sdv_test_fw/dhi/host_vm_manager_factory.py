@@ -20,27 +20,29 @@ from sdv_test_fw.host import cvd
 from sdv_test_fw.host import host_orchestrator
 from sdv_test_fw.host import qvm_manager
 
-# Private singleton instance. The host manager is common to all devices so it is
-# only required to be instantiated once per test execution.
+# Private singleton instance. The host VM manager is common to all devices so it
+# is only required to be instantiated once per test execution.
 _host_vm_manager = None
 
 
 def get_host_vm_manager(device_info=None, user_params=None):
-    """Returns the singleton host manager based on the environment.
+    """Returns the singleton host VM manager based on the environment.
 
-    This method creates and caches a single host manager instance to be shared
-    across all devices in the test run, avoiding multiple redundant connections.
+    This method creates and caches a single host VM manager instance to be
+    shared across all devices in the test run, avoiding multiple redundant
+    connections.
 
-    Arguments are optional for subsequent calls after the host manager has been
-    initialized.
+    Arguments are optional for subsequent calls after the host VM manager has
+    been initialized.
 
     Args:
         device_info: The SdvInfo object containing device architecture details.
         user_params: The Mobly test user parameters dictionary.
 
     Returns:
-        The instantiated host manager object (e.g., CvdProxy, HostOrchestrator)
-        or None if the architecture does not yet support a shared host manager.
+        The instantiated host VM manager object (e.g., CvdProxy,
+        HostOrchestrator) or None if the architecture does not yet support a
+        shared host VM manager.
 
     Raises:
         DeviceHostInteractionError: If called for the first time without
@@ -58,7 +60,7 @@ def get_host_vm_manager(device_info=None, user_params=None):
         )
 
     if device_info.is_hardware:
-        logging.info('[DHI] HW host manager: QvmManager')
+        logging.info('[DHI] HW host VM manager: QvmManager')
         _host_vm_manager = qvm_manager.QvmManager(
             hypervisor_ip=device_info.ip,
             is_local_run=context.is_local_run(user_params),
@@ -67,11 +69,11 @@ def get_host_vm_manager(device_info=None, user_params=None):
 
     elif device_info.is_cuttlefish:
         if context.is_local_run(user_params):
-            logging.info('[DHI] Local CF host manager: CvdProxy')
+            logging.info('[DHI] Local CF host VM manager: CvdProxy')
             _host_vm_manager = cvd.CvdProxy()
         else:
             # Requires a Host Orchestrator URL that should be provided by user_params
-            logging.info('[DHI] Remote CF host manager: Host Orchestrator')
+            logging.info('[DHI] Remote CF host VM manager: Host Orchestrator')
             ho_api_url = user_params.get('ho_base_url')
             if not ho_api_url:
                 raise device_host_interaction.DeviceHostInteractionError(
@@ -85,16 +87,16 @@ def get_host_vm_manager(device_info=None, user_params=None):
 
 
 def cleanup_host_vm_manager():
-    """Cleans up the host manager singleton.
+    """Cleans up the host VM manager singleton.
 
-    Disconnects the host manager if it supports disconnection and resets the
+    Disconnects the host VM manager if it supports disconnection and resets the
     singleton instance to None.
     """
     global _host_vm_manager
     if _host_vm_manager is None:
         return
 
-    logging.info('[DHI] Cleaning up host manager')
+    logging.info('[DHI] Cleaning up host VM manager')
 
     if hasattr(_host_vm_manager, 'disconnect'):
         _host_vm_manager.disconnect()
