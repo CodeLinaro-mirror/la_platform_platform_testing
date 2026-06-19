@@ -38,7 +38,6 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 @RunWith(AndroidJUnit4.class)
-@RequiresFlagsEnabled(com.android.car.settings.Flags.FLAG_MICROPHONE_PRIVACY_UPDATES)
 public class MicroPhoneSettingTest {
     private static final String USE_MICROPHONE_TXT = "Use microphone";
     private static final String MICROPHONE_OFF_TXT = "Microphone is off.";
