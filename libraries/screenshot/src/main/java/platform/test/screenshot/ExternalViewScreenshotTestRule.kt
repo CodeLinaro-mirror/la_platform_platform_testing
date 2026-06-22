@@ -27,6 +27,8 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
 import androidx.test.platform.app.InstrumentationRegistry
+import com.android.systemui.dynamiccolors.DynamicColorsTestRule
+import com.android.systemui.dynamiccolors.DynamicColorsVersion
 import java.util.concurrent.TimeUnit
 import org.junit.rules.RuleChain
 import org.junit.rules.TestRule
@@ -40,9 +42,10 @@ class ExternalViewScreenshotTestRule(
     emulationSpec: DeviceEmulationSpec,
     pathManager: GoldenPathManager,
     private val screenshotRule: ScreenshotTestRule = ScreenshotTestRule(pathManager),
+    private val dynamicColorsVersion: DynamicColorsVersion = DynamicColorsVersion.LEGACY,
 ) : TestRule, BitmapDiffer by screenshotRule, ScreenshotAsserterFactory by screenshotRule {
 
-    private val colorsRule = MaterialYouColorsRule()
+    private val colorsRule = DynamicColorsTestRule(dynamicColorsVersion)
     private val deviceEmulationRule = DeviceEmulationRule(emulationSpec)
     private val roboRule = RuleChain.outerRule(deviceEmulationRule).around(screenshotRule)
     private val delegateRule = RuleChain.outerRule(colorsRule).around(roboRule)
