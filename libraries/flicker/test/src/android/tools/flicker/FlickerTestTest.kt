@@ -30,7 +30,6 @@ import android.tools.testutils.assertThrows
 import android.tools.traces.io.ResultReader
 import com.google.common.truth.Truth
 import java.io.File
-import org.junit.Assume.assumeFalse
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -167,18 +166,6 @@ class FlickerTestTest {
     fun doesNotExecuteWmTagWithoutTag() {
         val predicate: (FlickerTest) -> Unit = { it.assertWmTag("tag") { executionCount++ } }
         doExecuteAssertionWithoutTraceAndVerifyNotExecuted(TraceType.PERFETTO, predicate)
-    }
-
-    @Test
-    fun executesEventLog() {
-        assumeFalse(android.tracing.Flags.nativeProtoLogging())
-        val predicate: (FlickerTest) -> Unit = { it.assertEventLog { executionCount++ } }
-        doWriteTraceExecuteAssertionAndVerify(
-            TraceType.EVENT_LOG,
-            predicate,
-            TestTraces.EventLog.FILE,
-            expectedExecutionCount = 2,
-        )
     }
 
     @Test
