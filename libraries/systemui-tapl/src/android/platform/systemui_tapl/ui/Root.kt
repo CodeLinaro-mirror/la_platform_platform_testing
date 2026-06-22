@@ -238,6 +238,7 @@ class Root private constructor(val displayId: Int = DEFAULT_DISPLAY) {
                 waitForObj(notificationContainerSelector)
                 WaitUtils.waitForValueToSettle(
                     description = "NotificationShade bounds idle",
+                    minimumSettleTime = Duration.ofMillis(200),
                     timeout = NOTIFICATION_SHADE_OPEN_TIMEOUT,
                 ) {
                     uiDevice.findObject(notificationContainerSelector)?.visibleBounds
