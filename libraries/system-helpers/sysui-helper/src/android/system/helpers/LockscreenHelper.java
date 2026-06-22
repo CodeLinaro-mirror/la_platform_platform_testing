@@ -63,6 +63,12 @@ public class LockscreenHelper {
     private static final String HOTSEAT = "hotseat";
     private static final BySelector DONE_BUTTON =
             By.res("com.android.settings", "redaction_done_button");
+    private static final String SYSTEMUI_PACKAGE = "com.android.systemui";
+    private static final Pattern LOCK_PATTERN_RES_PATTERN =
+            Pattern.compile(
+                    String.format(
+                            "%s:id/(%s|%s)",
+                            SYSTEMUI_PACKAGE, "lockPatternView", "bouncer_pattern_root"));
 
     private static LockscreenHelper sInstance = null;
     private Context mContext = null;
@@ -348,9 +354,11 @@ public class LockscreenHelper {
      */
     public void enterInvalidPattern() throws Exception {
         // Get coordinates for left top dot
-        UiObject2 lockPattern = mDevice.wait(Until.findObject
-                (By.res("com.android.systemui:id/lockPatternView")),
-                LONG_TIMEOUT);
+        UiObject2 lockPattern = mDevice.wait(Until.findObject(
+                By.res(LOCK_PATTERN_RES_PATTERN)), LONG_TIMEOUT);
+        if (lockPattern == null) {
+            throw new NullPointerException("Failed to find pattern lock view.");
+        }
         // Get coordinates for left side dots
         int xCoordinate =(int) (lockPattern.getVisibleBounds().left +
                  lockPattern.getVisibleBounds().left*0.16);
@@ -372,10 +380,15 @@ public class LockscreenHelper {
     public void unlockDeviceWithPattern(String unlockPattern) throws Exception {
         mDeviceHelper.sleepAndWakeUpDevice();
         unlockScreenSwipeUp();
+        UiObject2 lockPattern = mDevice.wait(Until.findObject(
+                By.res(LOCK_PATTERN_RES_PATTERN)), LONG_TIMEOUT);
+        if (lockPattern == null) {
+            throw new NullPointerException("Failed to find pattern lock view.");
+        }
         Point[] coordinateArray = new Point[unlockPattern.length()];
         for (int i=0; i < unlockPattern.length(); i++) {
             coordinateArray[i] = calculateCoordinatesForPatternDot(unlockPattern.charAt(i),
-                                 "com.android.systemui:id/lockPatternView");
+                                 lockPattern);
         }
         // Note: 50 controls the speed of the pattern drawing.
         mDevice.swipe(coordinateArray, 50);
@@ -391,10 +404,16 @@ public class LockscreenHelper {
      */
     public void enterPatternLockOnceForSettingLock(String unlockPattern)
             throws InterruptedException {
+        UiObject2 lockPattern = mDevice.wait(Until.findObject(
+                By.res("com.android.settings:id/lockPattern")), LONG_TIMEOUT);
+        if (lockPattern == null) {
+            throw new NullPointerException(
+                    "Failed to find pattern lock view with resource id: com.android.settings:id/lockPattern");
+        }
         Point[] coordinateArray = new Point[unlockPattern.length()];
         for (int i=0; i < unlockPattern.length(); i++) {
             coordinateArray[i] = calculateCoordinatesForPatternDot(unlockPattern.charAt(i),
-                                 "com.android.settings:id/lockPattern");
+                                 lockPattern);
         }
         // Note: 50 controls the speed of the pattern drawing.
         mDevice.swipe(coordinateArray, 50);
@@ -432,9 +451,7 @@ public class LockscreenHelper {
      * this is consistent with the set-pattern command
      * to avoid confusion.
      */
-    private Point calculateCoordinatesForPatternDot(char dotNumber, String lockPatternResId) {
-        UiObject2 lockPattern = mDevice.wait(Until.findObject
-                (By.res(lockPatternResId)), LONG_TIMEOUT);
+    private Point calculateCoordinatesForPatternDot(char dotNumber, UiObject2 lockPattern) {
         // Calculate x coordinate
         int xCoordinate = 0;
         int deltaX = (int) ((lockPattern.getVisibleBounds().right -
