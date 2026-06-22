@@ -27,6 +27,8 @@ import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import androidx.activity.ComponentActivity
 import androidx.test.ext.junit.rules.ActivityScenarioRule
+import com.android.systemui.dynamiccolors.DynamicColorsTestRule
+import com.android.systemui.dynamiccolors.DynamicColorsVersion
 import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertEquals
 import org.junit.rules.RuleChain
@@ -42,8 +44,9 @@ open class ViewScreenshotTestRule(
     private val matcher: BitmapMatcher = UnitTestBitmapMatcher,
     private val decorFitsSystemWindows: Boolean = false,
     protected val screenshotRule: ScreenshotTestRule = ScreenshotTestRule(pathManager),
+    private val dynamicColorsVersion: DynamicColorsVersion = DynamicColorsVersion.LEGACY,
 ) : TestRule, BitmapDiffer by screenshotRule, ScreenshotAsserterFactory by screenshotRule {
-    private val colorsRule = MaterialYouColorsRule()
+    private val colorsRule = DynamicColorsTestRule(dynamicColorsVersion)
     private val fontsRule = FontsRule()
     private val timeZoneRule = TimeZoneRule()
     private val hardwareRenderingRule = HardwareRenderingRule()
@@ -52,7 +55,7 @@ open class ViewScreenshotTestRule(
     private val commonRule =
         RuleChain.outerRule(deviceEmulationRule).around(screenshotRule).around(activityRule)
 
-    // As denoted in `MaterialYouColorsRule` and `FontsRule`, these two rules need to come first,
+    // As denoted in `DynamicColorsTestRule` and `FontsRule`, these two rules need to come first,
     // though their relative orders are not critical.
     private val deviceRule = RuleChain.outerRule(colorsRule).around(commonRule)
     private val roboRule =

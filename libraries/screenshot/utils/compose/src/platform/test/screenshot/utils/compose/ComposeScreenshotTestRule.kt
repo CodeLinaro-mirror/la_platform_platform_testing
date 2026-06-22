@@ -49,6 +49,8 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.core.text.TextUtilsCompat
 import androidx.test.ext.junit.rules.ActivityScenarioRule
 import com.android.compose.theme.PlatformTheme
+import com.android.systemui.dynamiccolors.DynamicColorsTestRule
+import com.android.systemui.dynamiccolors.DynamicColorsVersion
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.CoroutineContext
@@ -63,7 +65,6 @@ import platform.test.screenshot.DeviceEmulationSpec
 import platform.test.screenshot.FontsRule
 import platform.test.screenshot.GoldenPathManager
 import platform.test.screenshot.HardwareRenderingRule
-import platform.test.screenshot.MaterialYouColorsRule
 import platform.test.screenshot.PerfectMatcher
 import platform.test.screenshot.ScreenshotActivity
 import platform.test.screenshot.ScreenshotAsserterFactory
@@ -85,6 +86,7 @@ fun createComposeScreenshotTestRule(
     pathManager: GoldenPathManager,
     enforcePerfectPixelMatch: Boolean = false,
     effectContext: CoroutineContext = EmptyCoroutineContext,
+    dynamicColorsVersion: DynamicColorsVersion = DynamicColorsVersion.LEGACY,
 ): ComposeScreenshotTestRule {
 
     return ComposeScreenshotTestRule(
@@ -93,6 +95,7 @@ fun createComposeScreenshotTestRule(
         useV2ComposeTestRule = true,
         effectContext = effectContext,
         customMatcher = if (enforcePerfectPixelMatch) PerfectMatcher else null,
+        dynamicColorsVersion = dynamicColorsVersion,
     )
 }
 
@@ -102,6 +105,7 @@ class ComposeScreenshotTestRule(
     useV2ComposeTestRule: Boolean,
     effectContext: CoroutineContext = EmptyCoroutineContext,
     customMatcher: BitmapMatcher? = null,
+    private val dynamicColorsVersion: DynamicColorsVersion = DynamicColorsVersion.LEGACY,
 ) : TestRule, BitmapDiffer by screenshotRule, ScreenshotAsserterFactory by screenshotRule {
     /**
      * A rule for Compose screenshot diff tests.
@@ -141,7 +145,7 @@ class ComposeScreenshotTestRule(
     )
 
     private val timeZoneRule = TimeZoneRule()
-    private val colorsRule = MaterialYouColorsRule()
+    private val colorsRule = DynamicColorsTestRule(dynamicColorsVersion)
     private val fontsRule = FontsRule()
     private val hardwareRenderingRule = HardwareRenderingRule()
     private val deviceEmulationRule = DeviceEmulationRule(emulationSpec)
