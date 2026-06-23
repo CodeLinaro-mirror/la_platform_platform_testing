@@ -31,12 +31,6 @@ cc_defaults {
         "dts",
     ],
     test_config_template: "igt_config_template.xml",
-    // igt-gpu-tools is not currently built for riscv64.
-    arch: {
-        riscv64: {
-            enabled: false,
-        },
-    },
 }
 
 cc_test {
