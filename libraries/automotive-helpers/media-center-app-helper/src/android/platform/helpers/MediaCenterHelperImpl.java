@@ -463,9 +463,9 @@ public class MediaCenterHelperImpl extends AbstractStandardAppHelper implements 
 
     @Override
     public boolean isRadioAppLaunched() {
-        BySelector radioAppSelector =
-                getUiElementFromConfig(AutomotiveConfigConstants.RADIO_APP_TITLE);
-        return getSpectatioUiUtil().hasUiElement(radioAppSelector);
+        return mAppGridHelper
+                .get()
+                .checkPackageInForeground(AutomotiveConfigConstants.RADIO_PACKAGE);
     }
 
     /**

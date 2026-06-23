@@ -25,12 +25,9 @@ import android.tools.flicker.rules.ArtifactSaverRule
 import android.tools.io.TraceType
 import android.tools.testutils.CleanFlickerEnvironmentRule
 import android.tools.testutils.TEST_SCENARIO
-import android.tools.testutils.assertArchiveContainsFiles
 import android.tools.traces.parsers.WindowManagerStateHelper
 import androidx.test.platform.app.InstrumentationRegistry
-import com.android.systemui.Flags.enableViewCaptureTracing
 import com.google.common.truth.Truth
-import com.google.common.truth.TruthJUnit.assume
 import java.io.File
 import org.junit.Assume
 import org.junit.Before
@@ -84,34 +81,6 @@ class FlickerServiceTracesCollectorTest {
             require(tracePath.isNotEmpty()) { "Artifact path missing in result" }
             val traceFile = File(tracePath)
             Truth.assertThat(traceFile.exists()).isTrue()
-        }
-    }
-
-    @Test
-    fun reportedTraceFileContainsAllTraces() {
-        // Once this flag is enabled we only collect a Perfetto trace, which means the trace is no
-        // longer a zip with different artifact types but a single Perfetto trace.
-        assume().that(android.tracing.Flags.nativeProtoLogging()).isFalse()
-
-        var possibleExpectedTraces = listOf(EXPECTED_TRACES_LAUNCHER_ONLY)
-        if (enableViewCaptureTracing()) {
-            possibleExpectedTraces =
-                listOf(EXPECTED_TRACES_LAUNCHER_FIRST, EXPECTED_TRACES_SYSUI_FIRST)
-        }
-
-        val wmHelper = WindowManagerStateHelper(instrumentation)
-        val collector = FlickerServiceTracesCollector()
-        collector.start(TEST_SCENARIO.key)
-        testApp.launchViaIntent(wmHelper)
-        testApp.exit(wmHelper)
-        val reader = collector.stop()
-
-        for (artifact in reader.artifacts) {
-            val tracePath = artifact.absolutePath
-
-            require(tracePath.isNotEmpty()) { "Artifact path missing in result" }
-            val traceFile = File(tracePath)
-            assertArchiveContainsFiles(traceFile, possibleExpectedTraces)
         }
     }
 

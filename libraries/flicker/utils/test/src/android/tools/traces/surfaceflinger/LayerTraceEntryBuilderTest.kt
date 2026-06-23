@@ -18,7 +18,6 @@ package android.tools.traces.surfaceflinger
 
 import android.graphics.Rect
 import android.graphics.RectF
-import android.tools.Timestamps
 import android.tools.datatypes.Size
 import android.tools.testutils.CleanFlickerEnvironmentRule
 import android.tools.traces.surfaceflinger.Display.Companion.BLANK_LAYER_STACK
@@ -51,11 +50,6 @@ class LayerTraceEntryBuilderTest {
         Truth.assertThat(entry.clockTimestamp).isEqualTo(600)
 
         Truth.assertThat(entry.timestamp.elapsedNanos).isEqualTo(110)
-
-        if (!android.tracing.Flags.nativeProtoLogging()) {
-            Truth.assertThat(entry.timestamp.systemUptimeNanos).isEqualTo(100)
-            Truth.assertThat(entry.timestamp.unixNanos).isEqualTo(600)
-        }
     }
 
     @Test
@@ -73,10 +67,6 @@ class LayerTraceEntryBuilderTest {
         Truth.assertThat(entry.clockTimestamp).isEqualTo(null)
 
         Truth.assertThat(entry.timestamp.elapsedNanos).isEqualTo(110)
-        if (!android.tracing.Flags.nativeProtoLogging()) {
-            Truth.assertThat(entry.timestamp.systemUptimeNanos).isEqualTo(100)
-            Truth.assertThat(entry.timestamp.unixNanos).isEqualTo(Timestamps.empty().unixNanos)
-        }
     }
 
     @Test

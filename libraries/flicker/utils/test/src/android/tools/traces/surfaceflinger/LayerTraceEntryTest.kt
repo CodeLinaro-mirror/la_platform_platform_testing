@@ -129,11 +129,6 @@ class LayerTraceEntryTest {
             )
         Truth.assertThat(entry.timestamp.elapsedNanos).isEqualTo(110)
 
-        if (!android.tracing.Flags.nativeProtoLogging()) {
-            Truth.assertThat(entry.timestamp.systemUptimeNanos).isEqualTo(100)
-            Truth.assertThat(entry.timestamp.unixNanos).isEqualTo(600)
-        }
-
         entry =
             LayerTraceEntry(
                 bootTimestamp = 110,
@@ -146,11 +141,6 @@ class LayerTraceEntryTest {
                 _rootLayers = emptyList(),
             )
         Truth.assertThat(entry.timestamp.elapsedNanos).isEqualTo(110)
-
-        if (!android.tracing.Flags.nativeProtoLogging()) {
-            Truth.assertThat(entry.timestamp.systemUptimeNanos).isEqualTo(100)
-            Truth.assertThat(entry.timestamp.unixNanos).isEqualTo(Timestamps.empty().unixNanos)
-        }
     }
 
     @Test

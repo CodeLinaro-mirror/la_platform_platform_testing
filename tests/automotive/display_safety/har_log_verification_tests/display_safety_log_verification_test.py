@@ -13,6 +13,7 @@
 # limitations under the License.
 
 import logging
+import time
 
 from display_safety_test.test_base import display_safety_test_base
 from spectatio_host_tf.core import test_runner
@@ -21,9 +22,7 @@ from spectatio_host_tf.core import test_runner
 class DisplaySafetyLogVerificationTest(
     display_safety_test_base.DisplaySafetyBaseTestClass
 ):
-  """
-    Verifies that vehicle data is correctly processed by checking logs.
-  """
+  """Verifies that vehicle data is correctly processed by checking logs."""
 
   _CLIENT_LOGCAT_GREP_TEXT: str = 'CI_TEST_INFO'
 
@@ -39,14 +38,13 @@ class DisplaySafetyLogVerificationTest(
     self.device1.adb.clear_logcat()
 
   def _post_and_verify_log(self, client_method, expected_log_msg, **kwargs):
-    """
-      Calls a client method and verifies the resulting logcat entry.
-    """
+    """Calls a client method and verifies the resulting logcat entry."""
     # Post data.
     status = client_method(**kwargs)
     success_status = 1
     self.asserts.assert_equal(
-        status, success_status, f'Failed to post data with args: {kwargs}')
+        status, success_status, f'Failed to post data with args: {kwargs}'
+    )
 
     # Poll logcat for the expected log message.
     is_found = self.device1.adb.poll_logcat_with_grep_text_and_check_for_expected_result(
@@ -62,11 +60,10 @@ class DisplaySafetyLogVerificationTest(
     )
 
   def test_vehicle_speed_logs(self):
-    """
-      Verifies vehicle speed data is correctly logged.
-    """
+    """Verifies vehicle speed data is correctly logged."""
     logging.info(
-        f'{self.test_class_name}: Running test: {self.current_test_info.name}')
+        f'{self.test_class_name}: Running test: {self.current_test_info.name}'
+    )
     speed = 25.5555
     with self.display_safety_client() as client:
       self._post_and_verify_log(
@@ -77,14 +74,14 @@ class DisplaySafetyLogVerificationTest(
       )
 
     logging.info(
-        f'{self.test_class_name}: Completed test: {self.current_test_info.name}')
+        f'{self.test_class_name}: Completed test: {self.current_test_info.name}'
+    )
 
   def test_vehicle_gear_logs(self):
-    """
-      Verifies vehicle gear data is correctly logged.
-    """
+    """Verifies vehicle gear data is correctly logged."""
     logging.info(
-        f'{self.test_class_name}: Running test: {self.current_test_info.name}')
+        f'{self.test_class_name}: Running test: {self.current_test_info.name}'
+    )
     gear = self.Gear.DRIVE.value
     with self.display_safety_client() as client:
       self._post_and_verify_log(
@@ -94,14 +91,14 @@ class DisplaySafetyLogVerificationTest(
           gear_value=gear,
       )
     logging.info(
-        f'{self.test_class_name}: Completed test: {self.current_test_info.name}')
+        f'{self.test_class_name}: Completed test: {self.current_test_info.name}'
+    )
 
   def test_telltale_logs(self):
-    """
-      Verifies telltale status data is correctly logged.
-    """
+    """Verifies telltale status data is correctly logged."""
     logging.info(
-        f'{self.test_class_name}: Running test: {self.current_test_info.name}')
+        f'{self.test_class_name}: Running test: {self.current_test_info.name}'
+    )
     telltale = 'seatbelt_passenger'
     is_on = True
     with self.display_safety_client() as client:
@@ -112,27 +109,27 @@ class DisplaySafetyLogVerificationTest(
           is_on=is_on,
       )
     logging.info(
-        f'{self.test_class_name}: Completed test: {self.current_test_info.name}')
+        f'{self.test_class_name}: Completed test: {self.current_test_info.name}'
+    )
 
   def test_tire_pressure_logs(self):
-    """
-      Verifies tire pressure data is correctly logged.
-    """
+    """Verifies tire pressure data is correctly logged."""
     logging.info(
-        f'{self.test_class_name}: Running test: {self.current_test_info.name}')
+        f'{self.test_class_name}: Running test: {self.current_test_info.name}'
+    )
     pressure = 36
     with self.display_safety_client() as client:
       status = client.post_tire_pressure(topic='front-left', value=pressure)
       self.asserts.assert_equal(status, 1, 'Failed to post tire pressure.')
     logging.info(
-        f'{self.test_class_name}: Completed test: {self.current_test_info.name}')
+        f'{self.test_class_name}: Completed test: {self.current_test_info.name}'
+    )
 
   def test_engine_rpm_logs(self):
-    """
-      Verifies engine RPM data is correctly logged.
-    """
+    """Verifies engine RPM data is correctly logged."""
     logging.info(
-        f'{self.test_class_name}: Running test: {self.current_test_info.name}')
+        f'{self.test_class_name}: Running test: {self.current_test_info.name}'
+    )
     rpm = 1235
     with self.display_safety_client() as client:
       self._post_and_verify_log(
@@ -142,7 +139,27 @@ class DisplaySafetyLogVerificationTest(
           value=rpm,
       )
     logging.info(
-        f'{self.test_class_name}: Completed test: {self.current_test_info.name}')
+        f'{self.test_class_name}: Completed test: {self.current_test_info.name}'
+    )
+
+  def test_test_harness_property_via_getprop(self):
+    """Verifies test harness vendor property directly via ADB getprop."""
+    logging.info(
+        f'{self.test_class_name}: Running test: {self.current_test_info.name}'
+    )
+    time.sleep(15)
+    persist_val = self.device1.adb.getprop(
+        'persist.vendor.harplatform.test_harness'
+    )
+    is_set = persist_val in ('1', 'true')
+    self.asserts.assert_true(
+        is_set,
+        'Expected persist.vendor.harplatform.test_harness to be 1 or true, got'
+        f' "{persist_val}"',
+    )
+    logging.info(
+        f'{self.test_class_name}: Completed test: {self.current_test_info.name}'
+    )
 
 
 if __name__ == '__main__':
