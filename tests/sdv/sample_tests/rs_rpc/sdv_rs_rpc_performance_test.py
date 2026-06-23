@@ -55,10 +55,12 @@ class SdvRsRpcPerformanceTest(sdv_base_test.SdvBaseTestClass):
     self.sdv_device_1.execute_shell_command('setprop sdv.authz.enable false')
     self.sdv_device_2.execute_shell_command('setprop sdv.authz.enable false')
 
-    # Start the rpc server. RPC server should run unlimited time. Because of
-    # that start it in sub process to continue execution of the test.
+  def setup_test(self):
+    super().setup_test()
     logging.info('Start RPC server')
-    self.sdv_device_2.execute_shell_command_in_subprocess(self.RPC_SERVER_NAME,self.START_RPC_SERVER)
+    self.sdv_device_2.execute_shell_command_in_subprocess(
+        self.RPC_SERVER_NAME, self.START_RPC_SERVER
+    )
 
   def test_rs_rpc_cross_vm_throughput_test(self):
     logging.info('Start Cross VM Throughput Test')
