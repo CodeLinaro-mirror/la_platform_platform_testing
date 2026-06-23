@@ -169,8 +169,19 @@ class FlickerTestTest {
     }
 
     @Test
-    fun doesNotExecuteEventLogWithoutEventLog() {
-        val predicate: (FlickerTest) -> Unit = { it.assertEventLog { executionCount++ } }
+    fun executesFocus() {
+        val predicate: (FlickerTest) -> Unit = { it.assertFocus { executionCount++ } }
+        doWriteTraceExecuteAssertionAndVerify(
+            TraceType.PERFETTO,
+            predicate,
+            TestTraces.ProtoLogTrace.FILE,
+            expectedExecutionCount = 2,
+        )
+    }
+
+    @Test
+    fun doesNotExecuteFocusWithoutProtoLog() {
+        val predicate: (FlickerTest) -> Unit = { it.assertFocus { executionCount++ } }
         val flickerWrapper = FlickerTest()
         val scenario = flickerWrapper.initialize(TEST_SCENARIO_KEY)
         newTestCachedResultWriter(scenario.key).write()

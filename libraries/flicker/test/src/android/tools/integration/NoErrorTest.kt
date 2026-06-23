@@ -209,8 +209,8 @@ class NoErrorTest {
     }
 
     @Test
-    fun assertEventLog() {
-        assertPredicatePasses { testParam.assertEventLog { assertionExecuted = true } }
+    fun assertFocus() {
+        assertPredicatePasses { testParam.assertFocus { assertionExecuted = true } }
     }
 
     private fun assertPredicatePasses(predicate: () -> Unit) {

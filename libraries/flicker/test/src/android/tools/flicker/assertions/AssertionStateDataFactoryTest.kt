@@ -17,8 +17,8 @@
 package android.tools.flicker.assertions
 
 import android.tools.Tag
-import android.tools.flicker.subject.events.EventLogSubject
 import android.tools.flicker.subject.layers.LayerTraceEntrySubject
+import android.tools.flicker.subject.protolog.ProtoLogSubject
 import android.tools.flicker.subject.wm.WindowManagerStateSubject
 import android.tools.testutils.CleanFlickerEnvironmentRule
 import com.google.common.truth.Truth
@@ -34,8 +34,8 @@ open class AssertionStateDataFactoryTest {
     protected open val layersAssertionFactory
         get() = AssertionStateDataFactory(LayerTraceEntrySubject::class)
 
-    protected open val eventLogAssertionFactory
-        get() = AssertionStateDataFactory(EventLogSubject::class)
+    protected open val protoLogAssertionFactory
+        get() = AssertionStateDataFactory(ProtoLogSubject::class)
 
     @Test
     open fun checkBuildsStartAssertion() {
@@ -50,8 +50,8 @@ open class AssertionStateDataFactoryTest {
             Tag.START,
         )
         validate(
-            eventLogAssertionFactory.createStartStateAssertion {},
-            EventLogSubject::class,
+            protoLogAssertionFactory.createStartStateAssertion {},
+            ProtoLogSubject::class,
             Tag.START,
         )
     }
@@ -69,8 +69,8 @@ open class AssertionStateDataFactoryTest {
             Tag.END,
         )
         validate(
-            eventLogAssertionFactory.createEndStateAssertion {},
-            EventLogSubject::class,
+            protoLogAssertionFactory.createEndStateAssertion {},
+            ProtoLogSubject::class,
             Tag.END,
         )
     }
@@ -87,7 +87,7 @@ open class AssertionStateDataFactoryTest {
             LayerTraceEntrySubject::class,
             TAG,
         )
-        validate(eventLogAssertionFactory.createTagAssertion(TAG) {}, EventLogSubject::class, TAG)
+        validate(protoLogAssertionFactory.createTagAssertion(TAG) {}, ProtoLogSubject::class, TAG)
     }
 
     protected fun validate(
