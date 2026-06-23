@@ -135,10 +135,7 @@ class SdvE2EOrchestrationModesResetOnRebootTest(sdv_base_test.SdvBaseTestClass):
         not_expected_dump = [
             r"Vehicle\s+PARK\s+-",
             r"Power\s+ON\s+-",
-            (
-                r'Custom\("E2E-TESTS"\)\s+recover-custom-mode\s+\d+ \(scs\) \d+'
-                r" \(ns\)"
-            ),
+            r'Custom\("E2E-TESTS"\)\s+recover-custom-mode\s+-',
             r"Started\s+com.android.sdv.test.orchestrator/OrchestratorE2ETestsBundle/recover-custom-mode",
             r"Started\s+com.android.sdv.test.orchestrator/OrchestratorE2ETestsBundle/recover-vehicle-mode",
             r"Started\s+com.android.sdv.test.orchestrator/OrchestratorE2ETestsBundle/recover-power-mode",
