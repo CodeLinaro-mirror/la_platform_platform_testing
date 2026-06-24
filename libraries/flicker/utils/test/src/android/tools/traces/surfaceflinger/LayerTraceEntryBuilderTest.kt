@@ -49,7 +49,7 @@ class LayerTraceEntryBuilderTest {
         Truth.assertThat(entry.monotonicTimestamp).isEqualTo(100)
         Truth.assertThat(entry.clockTimestamp).isEqualTo(600)
 
-        Truth.assertThat(entry.timestamp.elapsedNanos).isEqualTo(110)
+        Truth.assertThat(entry.timestamp.bootTimeNanos).isEqualTo(110)
     }
 
     @Test
@@ -66,7 +66,7 @@ class LayerTraceEntryBuilderTest {
         Truth.assertThat(entry.monotonicTimestamp).isEqualTo(100)
         Truth.assertThat(entry.clockTimestamp).isEqualTo(null)
 
-        Truth.assertThat(entry.timestamp.elapsedNanos).isEqualTo(110)
+        Truth.assertThat(entry.timestamp.bootTimeNanos).isEqualTo(110)
     }
 
     @Test

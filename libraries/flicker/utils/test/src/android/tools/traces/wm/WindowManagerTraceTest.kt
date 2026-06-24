@@ -47,7 +47,7 @@ class WindowManagerTraceTest {
     @Test
     fun canDetectAppWindow() {
         val appWindows =
-            trace.getEntryExactlyAt(Timestamps.from(elapsedNanos = 9213763541297L)).appWindows
+            trace.getEntryExactlyAt(Timestamps.from(bootTimeNanos = 9213763541297L)).appWindows
         assertWithMessage("Unable to detect app windows").that(appWindows.size).isEqualTo(2)
     }
 
@@ -106,7 +106,7 @@ class WindowManagerTraceTest {
 
     @Test
     fun canDetectValidState() {
-        val entry = trace.getEntryExactlyAt(Timestamps.from(elapsedNanos = 9213763541297))
+        val entry = trace.getEntryExactlyAt(Timestamps.from(bootTimeNanos = 9213763541297))
         assertWithMessage("${entry.timestamp}: ${entry.getIsIncompleteReason()}")
             .that(entry.isIncomplete())
             .isFalse()
@@ -114,7 +114,7 @@ class WindowManagerTraceTest {
 
     @Test
     fun canDetectInvalidState() {
-        val entry = trace.getEntryExactlyAt(Timestamps.from(elapsedNanos = 9215511235586))
+        val entry = trace.getEntryExactlyAt(Timestamps.from(bootTimeNanos = 9215511235586))
         assertWithMessage("${entry.timestamp}: ${entry.getIsIncompleteReason()}")
             .that(entry.isIncomplete())
             .isTrue()
@@ -133,8 +133,8 @@ class WindowManagerTraceTest {
         val trace = reader.readWmTrace() ?: error("Unable to read WM trace")
 
         assertThat(trace.entries).isNotEmpty()
-        assertThat(trace.entries.first().timestamp.elapsedNanos).isEqualTo(9215722107221)
-        assertThat(trace.entries.last().timestamp.elapsedNanos).isEqualTo(9215945175160)
+        assertThat(trace.entries.first().timestamp.bootTimeNanos).isEqualTo(9215722107221)
+        assertThat(trace.entries.last().timestamp.bootTimeNanos).isEqualTo(9215945175160)
     }
 
     @Test
@@ -151,7 +151,7 @@ class WindowManagerTraceTest {
 
     @Test
     fun getLastVisibleTimestamp() {
-        val entry = trace.getEntryExactlyAt(Timestamps.from(elapsedNanos = 9215511235586))
+        val entry = trace.getEntryExactlyAt(Timestamps.from(bootTimeNanos = 9215511235586))
         val component =
             entry.windowStates
                 .first { it.isVisible }
@@ -160,20 +160,20 @@ class WindowManagerTraceTest {
 
         val lastVisibleTimestamp = trace.getLastVisibleTimestamp(component, timestamp)
         assertThat(lastVisibleTimestamp).isNotNull()
-        assertThat(lastVisibleTimestamp!!.elapsedNanos).isLessThan(timestamp.elapsedNanos)
+        assertThat(lastVisibleTimestamp!!.bootTimeNanos).isLessThan(timestamp.bootTimeNanos)
         assertThat(trace.getEntryExactlyAt(lastVisibleTimestamp).isVisible(component)).isTrue()
     }
 
     @Test
     fun getLastInvisibleTimestamp() {
-        val entry = trace.getEntryExactlyAt(Timestamps.from(elapsedNanos = 9215511235586))
+        val entry = trace.getEntryExactlyAt(Timestamps.from(bootTimeNanos = 9215511235586))
         val component =
             android.tools.traces.component.ComponentNameMatcher("", "com.android.chrome")
         val timestamp = entry.timestamp
 
         val lastInvisibleTimestamp = trace.getLastInvisibleTimestamp(component, timestamp)
         assertThat(lastInvisibleTimestamp).isNotNull()
-        assertThat(lastInvisibleTimestamp!!.elapsedNanos).isLessThan(timestamp.elapsedNanos)
+        assertThat(lastInvisibleTimestamp!!.bootTimeNanos).isLessThan(timestamp.bootTimeNanos)
         assertThat(trace.getEntryExactlyAt(lastInvisibleTimestamp).isVisible(component)).isFalse()
     }
 

@@ -16,7 +16,6 @@
 
 package android.tools.traces.wm
 
-import android.tools.Timestamps
 import android.tools.testutils.CleanFlickerEnvironmentRule
 import android.tools.testutils.newEmptyRootContainer
 import com.google.common.truth.Truth
@@ -52,7 +51,7 @@ class WindowManagerTraceEntryBuilderTest {
         Truth.assertThat(entry.elapsedTimestamp).isEqualTo(100)
         Truth.assertThat(entry.clockTimestamp).isEqualTo(600)
 
-        Truth.assertThat(entry.timestamp.elapsedNanos).isEqualTo(100)
+        Truth.assertThat(entry.timestamp.bootTimeNanos).isEqualTo(100)
     }
 
     @Test
@@ -72,10 +71,7 @@ class WindowManagerTraceEntryBuilderTest {
         Truth.assertThat(entry.elapsedTimestamp).isEqualTo(100)
         Truth.assertThat(entry.clockTimestamp).isEqualTo(null)
 
-        Truth.assertThat(entry.timestamp.elapsedNanos).isEqualTo(100)
-        Truth.assertThat(entry.timestamp.systemUptimeNanos)
-            .isEqualTo(Timestamps.empty().systemUptimeNanos)
-        Truth.assertThat(entry.timestamp.unixNanos).isEqualTo(Timestamps.empty().unixNanos)
+        Truth.assertThat(entry.timestamp.bootTimeNanos).isEqualTo(100)
     }
 
     companion object {

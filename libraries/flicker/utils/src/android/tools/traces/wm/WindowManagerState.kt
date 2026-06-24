@@ -46,8 +46,7 @@ class WindowManagerState(
     val root: RootWindowContainer,
     val keyguardControllerState: KeyguardControllerState,
 ) : TraceEntry {
-    override val timestamp =
-        Timestamps.from(elapsedNanos = elapsedTimestamp, unixNanos = clockTimestamp)
+    override val timestamp = Timestamps.from(bootTimeNanos = elapsedTimestamp)
 
     val isVisible: Boolean = true
 

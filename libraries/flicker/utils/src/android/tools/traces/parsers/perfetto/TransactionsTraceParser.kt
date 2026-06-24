@@ -81,7 +81,7 @@ class TransactionsTraceParser :
             val sql =
                 """
                 SELECT count(*) FROM surfaceflinger_transactions;
-            """
+                """
                     .trimIndent()
             return session.query(sql) { rows ->
                 require(rows.size == 1) { "Expected one row with count of trace entries." }
@@ -120,7 +120,7 @@ class TransactionsTraceParser :
             val traceEntry =
                 TransactionsTraceEntry(
                     CrossPlatform.timestamp.from(
-                        elapsedNanos = args.getChild("elapsed_realtime_nanos")?.getLong() ?: 0,
+                        bootTimeNanos = args.getChild("elapsed_realtime_nanos")?.getLong() ?: 0,
                         elapsedOffsetNanos = realToMonotonicTimeOffsetNs,
                     ),
                     args.getChild("vsync_id")?.getLong() ?: -1,

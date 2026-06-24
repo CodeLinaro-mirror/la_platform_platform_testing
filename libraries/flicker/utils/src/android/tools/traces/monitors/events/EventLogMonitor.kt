@@ -16,7 +16,6 @@
 
 package android.tools.traces.monitors.events
 
-import android.tools.Timestamp
 import android.tools.io.TraceType
 import android.tools.traces.events.EventLog
 import android.tools.traces.executeShellCommand
@@ -26,6 +25,7 @@ import android.tools.traces.now
 import android.util.Log
 import java.io.File
 import java.io.FileOutputStream
+import java.time.Instant
 
 /** Collects event logs during transitions. */
 open class EventLogMonitor : TraceMonitor() {
@@ -42,20 +42,23 @@ open class EventLogMonitor : TraceMonitor() {
     final override var isEnabled = false
         private set
 
-    private var traceStartTime: Timestamp? = null
+    private var traceStartTime: Long = 0L
 
     override fun doStart() {
         require(!isEnabled) { "Trace already running" }
         isEnabled = true
-        traceStartTime = now()
+        val now = Instant.now()
+        traceStartTime = now.epochSecond * 1000000000L + now.nano
     }
 
     override fun doStop(): File {
         require(isEnabled) { "Trace not running" }
         isEnabled = false
-        val sinceTime = traceStartTime?.unixNanosToLogFormat() ?: error("Missing start timestamp")
+        val seconds = traceStartTime / 1000000000L
+        val nanos = traceStartTime % 1000000000L
+        val sinceTime = "$seconds.${nanos.toString().padStart(9, '0')}"
 
-        traceStartTime = null
+        traceStartTime = 0L
         val outputFile = File.createTempFile(TraceType.EVENT_LOG.fileName, "")
 
         FileOutputStream(outputFile).use {

@@ -38,16 +38,14 @@ object TestUtils {
     }
 
     private fun validateEqualTo(time: Timestamp, name: String, expectedValue: Timestamp) {
-
-        Truth.assertWithMessage("$name - elapsedNanos")
-            .that(time.elapsedNanos)
-            .isEqualTo(expectedValue.elapsedNanos)
+        Truth.assertWithMessage("$name - bootTimeNanos")
+            .that(time.bootTimeNanos)
+            .isEqualTo(expectedValue.bootTimeNanos)
     }
 
     private fun validateTimeGreaterThan(time: Timestamp, name: String, minValue: Timestamp) {
-
-        Truth.assertWithMessage("$name - elapsedNanos")
-            .that(time.elapsedNanos)
-            .isGreaterThan(minValue.elapsedNanos)
+        Truth.assertWithMessage("$name - bootTimeNanos")
+            .that(time.bootTimeNanos)
+            .isGreaterThan(minValue.bootTimeNanos)
     }
 }

@@ -17,9 +17,9 @@
 package android.tools
 
 class TimestampFactory(private val realTimestampFormatter: (Long) -> String = { it.toString() }) {
-    private val empty by lazy { Timestamp(0L, 0L, 0L, realTimestampFormatter) }
-    private val min by lazy { Timestamp(1, 0, 0, realTimestampFormatter) }
-    private val max by lazy { Timestamp(Long.MAX_VALUE, 0, 0, realTimestampFormatter) }
+    private val empty by lazy { Timestamp(0L, realTimestampFormatter) }
+    private val min by lazy { Timestamp(1L, realTimestampFormatter) }
+    private val max by lazy { Timestamp(Long.MAX_VALUE, realTimestampFormatter) }
 
     fun min(): Timestamp = min
 
@@ -28,34 +28,34 @@ class TimestampFactory(private val realTimestampFormatter: (Long) -> String = { 
     fun empty(): Timestamp = empty
 
     fun from(
-        elapsedNanos: Long? = null,
+        bootTimeNanos: Long? = null,
         systemUptimeNanos: Long? = null,
         unixNanos: Long? = null,
     ): Timestamp {
-        require(elapsedNanos != null) { "Elapsed timestamp should be provided" }
-        return Timestamp(elapsedNanos, 0L, 0L, realTimestampFormatter)
+        require(bootTimeNanos != null) { "Elapsed timestamp should be provided" }
+        return Timestamp(bootTimeNanos, realTimestampFormatter)
     }
 
     fun from(
-        elapsedNanos: String? = null,
+        bootTimeNanos: String? = null,
         systemUptimeNanos: String? = null,
         unixNanos: String? = null,
     ): Timestamp {
         return from(
-            (elapsedNanos ?: "0").toLong(),
+            (bootTimeNanos ?: "0").toLong(),
             (systemUptimeNanos ?: "0").toLong(),
             (unixNanos ?: "0").toLong(),
         )
     }
 
-    fun from(elapsedNanos: Long, elapsedOffsetNanos: Long): Timestamp {
-        return Timestamp(elapsedNanos, 0L, 0L, realTimestampFormatter)
+    fun from(bootTimeNanos: Long, elapsedOffsetNanos: Long): Timestamp {
+        return Timestamp(bootTimeNanos, realTimestampFormatter)
     }
 
-    fun from(elapsedNanos: String, elapsedOffsetNanos: String): Timestamp {
-        val elapsedNanosLong = elapsedNanos.toLong()
+    fun from(bootTimeNanos: String, elapsedOffsetNanos: String): Timestamp {
+        val elapsedNanosLong = bootTimeNanos.toLong()
         return from(
-            elapsedNanos = elapsedNanosLong,
+            bootTimeNanos = elapsedNanosLong,
             unixNanos = elapsedNanosLong + elapsedOffsetNanos.toLong(),
         )
     }

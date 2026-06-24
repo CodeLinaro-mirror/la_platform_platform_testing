@@ -32,5 +32,5 @@ class ResultReaderParseLayersTest : BaseResultReaderTestParseTrace() {
 
     override fun doParse(reader: ResultReader) = reader.readLayersTrace()
 
-    override fun getTime(traceTime: Timestamp) = traceTime.systemUptimeNanos
+    override fun getTime(traceTime: Timestamp) = traceTime.bootTimeNanos
 }

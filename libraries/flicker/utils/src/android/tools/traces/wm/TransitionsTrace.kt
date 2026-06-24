@@ -41,15 +41,15 @@ data class TransitionsTrace(override val entries: Collection<Transition>) : Trac
     }
 
     override fun slice(startTimestamp: Timestamp, endTimestamp: Timestamp): TransitionsTrace {
-        require(startTimestamp.hasElapsedTimestamp && endTimestamp.hasElapsedTimestamp)
-        return sliceElapsed(startTimestamp.elapsedNanos, endTimestamp.elapsedNanos)
+        require(!startTimestamp.isEmpty && !endTimestamp.isEmpty)
+        return sliceElapsed(startTimestamp.bootTimeNanos, endTimestamp.bootTimeNanos)
     }
 
     private fun sliceElapsed(from: Long, to: Long): TransitionsTrace {
         return TransitionsTrace(
             this.entries
-                .dropWhile { it.sendTime.elapsedNanos < from }
-                .dropLastWhile { it.createTime.elapsedNanos > to }
+                .dropWhile { it.sendTime.bootTimeNanos < from }
+                .dropLastWhile { it.createTime.bootTimeNanos > to }
         )
     }
 }

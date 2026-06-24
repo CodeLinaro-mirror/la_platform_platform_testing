@@ -27,7 +27,6 @@ import android.tools.io.Reader
 import android.tools.traces.events.ICujType
 import android.tools.traces.wm.Transition
 import android.tools.withTracing
-
 import java.lang.IllegalStateException
 
 data class ScenarioInstanceImpl
@@ -57,9 +56,9 @@ constructor(
     override fun generateAssertions(): Collection<ScenarioAssertion> =
         withTracing("generateAssertions") {
             val assertionExtraData =
-                mutableMapOf<String, String>().apply {
-                    this["Scenario Start"] = startTimestamp.toString()
-                    this["Scenario End"] = endTimestamp.toString()
+                mutableMapOf<String, Any>().apply {
+                    this["Scenario Start"] = startTimestamp
+                    this["Scenario End"] = endTimestamp
                     this["Associated CUJ"] = associatedCuj.toString()
                     this["Associated Transition"] = associatedTransition.toString()
                 }
@@ -91,7 +90,8 @@ constructor(
 
                 val displayAtStart =
                     Utils.getOnDisplayFor(
-                        layersTrace.getFirstEntryWithOnDisplayAfter(startTimestamp))
+                        layersTrace.getFirstEntryWithOnDisplayAfter(startTimestamp)
+                    )
                 val displayAtEnd =
                     Utils.getOnDisplayFor(layersTrace.getLastEntryWithOnDisplayBefore(endTimestamp))
 
@@ -107,8 +107,8 @@ constructor(
                 )
             } catch (e: Exception) {
                 throw IllegalStateException(
-                    "Failed to create scenario (${config.scenarioId.name}) instance from slice: "
-                        + traceSlice,
+                    "Failed to create scenario (${config.scenarioId.name}) instance from slice: " +
+                        traceSlice,
                     e,
                 )
             }

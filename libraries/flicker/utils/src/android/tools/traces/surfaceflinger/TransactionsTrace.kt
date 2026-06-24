@@ -27,7 +27,7 @@ class TransactionsTrace(override val entries: Collection<TransactionsTraceEntry>
         val failIndex =
             entriesList
                 .zipWithNext { prev, next ->
-                    prev.timestamp.elapsedNanos <= next.timestamp.elapsedNanos
+                    prev.timestamp.bootTimeNanos <= next.timestamp.bootTimeNanos
                 }
                 .indexOfFirst { !it }
 

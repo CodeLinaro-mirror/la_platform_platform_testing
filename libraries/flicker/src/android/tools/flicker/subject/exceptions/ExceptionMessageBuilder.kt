@@ -83,6 +83,9 @@ class ExceptionMessageBuilder {
     }
 
     fun setReader(value: Reader) = apply {
+        if (this.reader == value) {
+            return@apply
+        }
         this.reader = value
         for (artifact in value.artifacts) {
             addExtraDescription("${artifact.type} Artifact", artifact)
@@ -107,8 +110,8 @@ class ExceptionMessageBuilder {
             appendLine("Where?")
             val converter = reader?.getTimestampConverter()
             val realtime =
-                if (converter != null && timestamp.hasElapsedTimestamp) {
-                    converter.toRealTime(timestamp.elapsedNanos)
+                if (converter != null && !timestamp.isEmpty) {
+                    converter.toRealTime(timestamp.bootTimeNanos)
                 } else {
                     null
                 }
