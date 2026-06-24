@@ -148,14 +148,14 @@ class DisplaySafetyLogVerificationTest(
         f'{self.test_class_name}: Running test: {self.current_test_info.name}'
     )
     time.sleep(15)
-    persist_val = self.device1.adb.getprop(
-        'persist.vendor.harplatform.test_harness'
+    prop_val = self.device1.adb.getprop(
+        'ro.boot.sdv.harplatform.test_harness'
     )
-    is_set = persist_val in ('1', 'true')
+    is_set = prop_val in ('1', 'true')
     self.asserts.assert_true(
         is_set,
-        'Expected persist.vendor.harplatform.test_harness to be 1 or true, got'
-        f' "{persist_val}"',
+        'Expected ro.boot.sdv.harplatform.test_harness to be 1 or true, got'
+        f' "{prop_val}"',
     )
     logging.info(
         f'{self.test_class_name}: Completed test: {self.current_test_info.name}'
