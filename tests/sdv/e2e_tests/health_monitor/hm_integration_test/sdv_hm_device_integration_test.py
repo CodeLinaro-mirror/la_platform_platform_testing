@@ -14,13 +14,13 @@
 
 """SDV Hm Device Integration Test"""
 
-from mobly import asserts
 import logging
 import time
 
+from mobly import asserts
+from sdv_test_fw.device.sdv_property import SdvDeviceProperty
 from sdv_test_fw.test_execution import sdv_base_test, sdv_test_runner
 from sdv_test_fw.verification import polling
-from sdv_test_fw.device.sdv_property import SdvDeviceProperty
 
 
 class SdvHmDeviceIntegrationTest(sdv_base_test.SdvBaseTestClass):
@@ -51,22 +51,32 @@ class SdvHmDeviceIntegrationTest(sdv_base_test.SdvBaseTestClass):
         super().setup_class()
         self.sdv_device = self.get_device(self.DEVICE_NAME).adb()
 
-        self.sdv_authz_enable_value = self.sdv_device.prop.get(SdvDeviceProperty.AUTHZ_ENABLE)
-        self.sdv_device.prop.set(SdvDeviceProperty.AUTHZ_ENABLE, "permissions_only")
+        self.sdv_authz_enable_value = self.sdv_device.prop.get(
+            SdvDeviceProperty.AUTHZ_ENABLE
+        )
+        self.sdv_device.prop.set(
+            SdvDeviceProperty.AUTHZ_ENABLE, "permissions_only"
+        )
 
     def teardown_class(self):
-        self.sdv_device.prop.set(SdvDeviceProperty.AUTHZ_ENABLE, self.sdv_authz_enable_value)
+        self.sdv_device.prop.set(
+            SdvDeviceProperty.AUTHZ_ENABLE, self.sdv_authz_enable_value
+        )
         super().teardown_class()
 
     def log_enter(self):
-        """ Unified logging enter test suit. """
+        """Unified logging enter test suit."""
         logging.info(
-            f"{self.get_suite_name()} :: Start test {self.current_test_info.name}")
+            f"{self.get_suite_name()} :: Start test"
+            f" {self.current_test_info.name}"
+        )
 
     def log_exit(self):
-        """ Unified logging exit test suit. """
+        """Unified logging exit test suit."""
         logging.info(
-            f"{self.get_suite_name()} :: Finished test {self.current_test_info.name}")
+            f"{self.get_suite_name()} :: Finished test"
+            f" {self.current_test_info.name}"
+        )
 
     def log_is_empty(self, log):
         return len(self.sdv_device.read_file(log)) == 0
@@ -89,8 +99,11 @@ class SdvHmDeviceIntegrationTest(sdv_base_test.SdvBaseTestClass):
         self.log_enter()
         self.sdv_device.clear_logcat()
 
-        self.assert_successful_execution(self.HEALTH_COMMAND.format(
-            action=self.START, service=self.MONITORED))
+        self.assert_successful_execution(
+            self.HEALTH_COMMAND.format(
+                action=self.START, service=self.MONITORED
+            )
+        )
 
         polling.wait_and_verify_expected_logs(
             sdv_device=self.sdv_device,
@@ -105,8 +118,11 @@ class SdvHmDeviceIntegrationTest(sdv_base_test.SdvBaseTestClass):
         )
         self.sdv_device.clear_logcat()
 
-        self.assert_successful_execution(self.HEALTH_COMMAND.format(
-            action=self.START, service=self.MONITORING))
+        self.assert_successful_execution(
+            self.HEALTH_COMMAND.format(
+                action=self.START, service=self.MONITORING
+            )
+        )
 
         polling.wait_and_verify_expected_logs(
             sdv_device=self.sdv_device,
@@ -115,18 +131,25 @@ class SdvHmDeviceIntegrationTest(sdv_base_test.SdvBaseTestClass):
         )
         self.sdv_device.clear_logcat()
 
-        self.assert_successful_execution(self.HEALTH_COMMAND.format(
-            action=self.STOP, service=self.MONITORED))
-        self.assert_successful_execution(self.HEALTH_COMMAND.format(
-            action=self.STOP, service=self.MONITORING))
+        self.assert_successful_execution(
+            self.HEALTH_COMMAND.format(action=self.STOP, service=self.MONITORED)
+        )
+        self.assert_successful_execution(
+            self.HEALTH_COMMAND.format(
+                action=self.STOP, service=self.MONITORING
+            )
+        )
         self.log_exit()
 
-    def test_hm_reregister_fo_monitoring_after_crash_succeeds(self):
+    def test_hm_reregister_for_monitoring_after_crash_succeeds(self):
         self.log_enter()
         self.sdv_device.clear_logcat()
 
-        self.assert_successful_execution(self.HEALTH_COMMAND.format(
-            action=self.START, service=self.MONITORED))
+        self.assert_successful_execution(
+            self.HEALTH_COMMAND.format(
+                action=self.START, service=self.MONITORED
+            )
+        )
 
         polling.wait_and_verify_expected_logs(
             sdv_device=self.sdv_device,
@@ -141,8 +164,11 @@ class SdvHmDeviceIntegrationTest(sdv_base_test.SdvBaseTestClass):
         )
         self.sdv_device.clear_logcat()
 
-        self.assert_successful_execution(self.HEALTH_COMMAND.format(
-            action=self.START, service=self.MONITORING))
+        self.assert_successful_execution(
+            self.HEALTH_COMMAND.format(
+                action=self.START, service=self.MONITORING
+            )
+        )
 
         polling.wait_and_verify_expected_logs(
             sdv_device=self.sdv_device,
@@ -151,7 +177,10 @@ class SdvHmDeviceIntegrationTest(sdv_base_test.SdvBaseTestClass):
         )
         self.sdv_device.clear_logcat()
 
-        self.assert_successful_execution(self.KILL_COMMAND)
+        # Execute kill command directly to avoid self-killing shell pipeline.
+        # self.sdv_device.execute_shell_command_in_subprocess_log does not work
+        # well with pkill: by wrapping the call, it leads to pkill killing itself
+        self.sdv_device.execute_shell_command(self.KILL_COMMAND)
         self.assert_successful_execution(self.PS_COMMAND)
         polling.wait_and_verify_expected_logs(
             sdv_device=self.sdv_device,
@@ -160,8 +189,11 @@ class SdvHmDeviceIntegrationTest(sdv_base_test.SdvBaseTestClass):
         )
         self.sdv_device.clear_logcat()
 
-        self.assert_successful_execution(self.HEALTH_COMMAND.format(
-            action=self.START, service=self.MONITORED))
+        self.assert_successful_execution(
+            self.HEALTH_COMMAND.format(
+                action=self.START, service=self.MONITORED
+            )
+        )
 
         polling.wait_and_verify_expected_logs(
             sdv_device=self.sdv_device,
@@ -175,16 +207,18 @@ class SdvHmDeviceIntegrationTest(sdv_base_test.SdvBaseTestClass):
             assert_msg="VM is not healthy",
         )
 
-        self.assert_successful_execution(self.HEALTH_COMMAND.format(
-            action=self.STOP, service=self.MONITORED))
-        self.assert_successful_execution(self.HEALTH_COMMAND.format(
-            action=self.STOP, service=self.MONITORING))
+        self.assert_successful_execution(
+            self.HEALTH_COMMAND.format(action=self.STOP, service=self.MONITORED)
+        )
+        self.assert_successful_execution(
+            self.HEALTH_COMMAND.format(
+                action=self.STOP, service=self.MONITORING
+            )
+        )
         self.log_exit()
 
     def _dump_report_contains(self, chunk: str) -> bool:
-        return chunk in self.sdv_device.dumpsys(
-            "com.google.sdv.ISdvAgent/hm"
-        )
+        return chunk in self.sdv_device.dumpsys("com.google.sdv.ISdvAgent/hm")
 
     def test_instances_of_same_bundle_are_monitored_separately(self):
         monitored_fqin1 = "instance1:com.android.sdv.sample.oem.health.monitored.SampleHMBundle/instance1"
@@ -199,33 +233,40 @@ class SdvHmDeviceIntegrationTest(sdv_base_test.SdvBaseTestClass):
 
         polling.wait_for_true(
             lambda: self._dump_report_contains(
-                f"{monitored_fqin1}\nis_healthy: Healthy"),
+                f"{monitored_fqin1}\nis_healthy: Healthy"
+            ),
             timeout=5,
-            assert_msg="HM dump report does not report a healthy instance1"
+            assert_msg="HM dump report does not report a healthy instance1",
         )
         polling.wait_for_true(
             lambda: self._dump_report_contains(
-                f"{monitored_fqin2}\nis_healthy: Healthy"),
+                f"{monitored_fqin2}\nis_healthy: Healthy"
+            ),
             timeout=5,
-            assert_msg="HM dump report does not report a healthy instance2"
+            assert_msg="HM dump report does not report a healthy instance2",
         )
 
-        self.sdv_device.execute_shell_command(
-            f"pkill -f {monitored_fqin2}")
+        self.sdv_device.execute_shell_command(f"pkill -f {monitored_fqin2}")
 
         polling.wait_for_true(
             lambda: self._dump_report_contains(
-                f"{monitored_fqin1}\nis_healthy: Healthy"),
+                f"{monitored_fqin1}\nis_healthy: Healthy"
+            ),
             timeout=5,
-            assert_msg="HM dump report does not report a healthy instance1,"
-            " although was healthy before"
+            assert_msg=(
+                "HM dump report does not report a healthy instance1,"
+                " although was healthy before"
+            ),
         )
         polling.wait_for_true(
             lambda: self._dump_report_contains(
-                f"{monitored_fqin2}\nis_healthy: Unhealthy"),
+                f"{monitored_fqin2}\nis_healthy: Unhealthy"
+            ),
             timeout=5,
-            assert_msg="HM dump report does not report an unhealthy instance2"
-            " although we have just killed its process"
+            assert_msg=(
+                "HM dump report does not report an unhealthy instance2"
+                " although we have just killed its process"
+            ),
         )
 
         # vm unhealthy, needs reboot

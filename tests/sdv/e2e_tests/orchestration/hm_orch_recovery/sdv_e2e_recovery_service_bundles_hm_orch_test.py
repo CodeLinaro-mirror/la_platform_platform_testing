@@ -53,8 +53,8 @@ class SdvE2ERecoveryServiceBundlesHmOrchTest(sdv_base_test.SdvBaseTestClass):
 
     VM_HEALTHY_HM_LOG = "VM is HEALTHY"
     VM_UNHEALTHY_HM_LOG = "VM is UNHEALTHY"
-    ALL_SERVICES_ALIVE_HM_LOG = "All service bundles are ALIVE"
-    NOT_ALL_SERVICES_ALIVE_HM_LOG = "Not all service bundles are ALIVE"
+    ALL_SERVICES_ALIVE_HM_LOG = r"all_service_bundles_alive: true"
+    NOT_ALL_SERVICES_ALIVE_HM_LOG = r"all_service_bundles_alive: false"
     LIST_CRASHING_SERVICES_HM_LOG = (
         r"List of crashing services in VM"
         r' .*:.*".*:{package}.{bundle}/{instance}".*'
@@ -468,14 +468,14 @@ class SdvE2ERecoveryServiceBundlesHmOrchTest(sdv_base_test.SdvBaseTestClass):
         polling.wait_and_verify_expected_logs(
             sdv_device=self.sdv_device,
             grep_text=self.HEALTH_SAMPLE_LOG_NAME,
-            expected_result=self.VM_HEALTHY_HM_LOG,
-            assert_msg="VM is not healthy",
+            expected_result=self.VM_UNHEALTHY_HM_LOG,
+            assert_msg="VM is healthy, although a bundle is crashed",
         )
-        # Check that the VM did not become unhealthy
+        # Check that the VM did not become healthy
         asserts.assert_not_in(
-            self.VM_UNHEALTHY_HM_LOG,
+            self.VM_HEALTHY_HM_LOG,
             log,
-            f"Not expected logcat result found: {self.VM_UNHEALTHY_HM_LOG}",
+            f"Not expected logcat result found: {self.VM_HEALTHY_HM_LOG}",
         )
 
         logging.info(
