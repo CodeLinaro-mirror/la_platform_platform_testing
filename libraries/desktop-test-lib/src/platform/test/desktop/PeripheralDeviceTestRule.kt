@@ -19,6 +19,7 @@ package platform.test.desktop
 import android.view.Display
 import com.android.server.testutils.TestUtils
 import com.google.common.truth.Truth.assertWithMessage
+import kotlin.jvm.JvmOverloads
 import kotlin.test.assertEquals
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
@@ -105,8 +106,14 @@ data class DisplayMode(
  *
  * TODO(b/449222961): Update `DeviceState` with a specific property that describes this limitation.
  */
-open class DisplayPeripheral(override val type: PeripheralType, open val size: DisplaySize) :
-    Peripheral
+open class DisplayPeripheral
+@JvmOverloads
+constructor(
+    override val type: PeripheralType,
+    open val size: DisplaySize,
+    // TODO(b/527413737): Consider showing system decorations by default.
+    open val shouldShowSystemDecorations: Boolean = false,
+) : Peripheral
 
 // Display peripheral supporting multiple display modes to be set up, could only be requested for
 // SIMULATED display
