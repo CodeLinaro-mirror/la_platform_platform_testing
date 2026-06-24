@@ -193,7 +193,7 @@ class SdvHmMetricsCollectionTest(sdv_base_test.SdvBaseTestClass):
 
         Some metrics are computed before and after this instant
         """
-        QUERY = """SELECT * FROM slice WHERE name LIKE '%register_for_health_monitoring%'"""
+        QUERY = """SELECT * FROM slice WHERE name LIKE '%implicit_health_monitoring_registration%'"""
         r = trace_processor.query(QUERY)
         return int(max((m.ts + m.dur for m in r)))
 
@@ -209,7 +209,7 @@ class SdvHmMetricsCollectionTest(sdv_base_test.SdvBaseTestClass):
         return metrics
 
     def _extract_hm_bundle_registration_metrics(self, trace_processor):
-        QUERY = """SELECT * FROM slice WHERE name LIKE '%register_for_health_monitoring%'"""
+        QUERY = """SELECT * FROM slice WHERE name LIKE '%implicit_health_monitoring_registration%'"""
         r = trace_processor.query(QUERY)
         r = list(r)
         for m in r:
@@ -220,7 +220,9 @@ class SdvHmMetricsCollectionTest(sdv_base_test.SdvBaseTestClass):
         )
 
         def fqin_from_perfetto_entry(entry):
-            return entry.name.split('fqin = "')[1].split('",')[0]
+            return (
+                entry.name.split("fqin = ")[1].split(",")[0].strip().strip('"')
+            )
 
         r_sorted_by_fqin = sorted(r, key=fqin_from_perfetto_entry)
         r_grouped_per_fqin = list(
