@@ -138,4 +138,63 @@ fn ignore_all(param: u32) {
     panic!("parameterized test ({param}) shouldn't run");
 }
 
+#[rdroidtest]
+async fn async_one_plus_one() {
+    let result = 1 + 1;
+    assert_eq!(result, 2);
+}
+
+#[rdroidtest]
+async fn async_one_plus_one_with_result() -> Result<()> {
+    let result = 1 + 1;
+    assert_eq!(result, 2);
+    Ok(())
+}
+
+#[rdroidtest]
+#[ignore_if(feeling_happy())]
+async fn async_grumble() {
+    let result = 1 + 1;
+    assert_eq!(result, 2);
+}
+
+#[rdroidtest]
+#[ignore_if(feeling_happy())]
+async fn async_grumble_with_result() -> Result<()> {
+    let result = 1 + 1;
+    assert_eq!(result, 2);
+    Ok(())
+}
+
+#[rdroidtest]
+#[ignore_if(!feeling_happy())]
+async fn async_clap_hands() {
+    let result = 1 + 1;
+    assert_eq!(result, 3);
+}
+
+#[rdroidtest(my_instances())]
+async fn async_is_less_than_five(param: u32) {
+    assert!(param < 5);
+}
+
+#[rdroidtest(my_instances())]
+#[ignore_if(feeling_odd)]
+async fn async_is_even(param: u32) {
+    assert_eq!(param % 2, 0);
+}
+
+#[rdroidtest(my_instances())]
+async fn async_is_less_than_five_with_result(param: u32) -> Result<()> {
+    assert!(param < 5);
+    Ok(())
+}
+
+#[rdroidtest(my_instances())]
+#[ignore_if(feeling_odd)]
+async fn async_is_even_with_result(param: u32) -> Result<()> {
+    assert_eq!(param % 2, 0);
+    Ok(())
+}
+
 rdroidtest::test_main!();

@@ -64,5 +64,6 @@ rust_test {
     defaults: ["rdroidtest.defaults"],
     rustlibs: [
         "libanyhow",
+        "libtokio",
     ],
 }
