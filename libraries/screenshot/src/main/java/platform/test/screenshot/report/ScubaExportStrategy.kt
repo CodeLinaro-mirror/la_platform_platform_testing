@@ -38,6 +38,9 @@ class ExportToScubaStrategy(private val goldenPathManager: GoldenPathManager) :
     private val imageExtension = ".png"
     private val resultBinaryProtoFileSuffix = "goldResult.pb"
 
+    // Track files written in the current session to avoid redundant disk writes
+    private val writtenFilePaths = HashSet<String>()
+
     // This is used in CI to identify the files.
     private val resultProtoFileSuffix = "goldResult.textproto"
 
@@ -182,12 +185,14 @@ class ExportToScubaStrategy(private val goldenPathManager: GoldenPathManager) :
         }
 
         val file = getPathOnDeviceFor(fileType, goldenIdentifier, testIdentifier)
-        if (!file.exists()) {
+        val filePath = file.absolutePath
+        if (filePath !in writtenFilePaths) {
             // file typically exists when in one test, the same golden image was repeatedly
             // compared with. In this scenario, multiple actual/expected/diff images with same
             // names will be attempted to write to the device.
             try {
                 FileOutputStream(file).use { writeAction(it) }
+                writtenFilePaths.add(filePath)
             } catch (e: Exception) {
                 throw IOException(
                     "Could not write file to storage (path: ${file.absolutePath}). ",
