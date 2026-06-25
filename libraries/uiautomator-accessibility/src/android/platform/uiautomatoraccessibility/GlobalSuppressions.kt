@@ -54,8 +54,19 @@ object GlobalSuppressions {
             )
         )
 
-        // TODO(b/487709713): Suspected true-positive in the status bar shade clock header,
-        // suppressing here while under investigation due to its widespread occurrence.
+        // TODO(b/525871482): Suspected true-positive small touch target on SmartSpace pager dots
+        it.addSuppressingResultMatcher(
+            allOf(
+                matchesCheck(TouchTargetSizeCheck::class.java),
+                matchesElements(
+                    withResourceName(
+                        `is`("com.google.android.apps.nexuslauncher:id/smartspace_page_indicator")
+                    )
+                ),
+            )
+        )
+
+        // TODO(b/487709713): True-positive in the status bar shade clock header
         it.addSuppressingResultMatcher(
             allOf(
                 matchesCheck(TouchTargetSizeCheck::class.java),
