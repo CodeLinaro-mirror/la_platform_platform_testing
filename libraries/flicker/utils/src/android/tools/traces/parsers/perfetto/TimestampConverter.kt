@@ -31,35 +31,50 @@ class TimestampConverter(private val snapshots: List<ClockSnapshot>) {
         val monotonic: Long?,
     )
 
-    fun toRealTime(elapsedNanos: Long): Long? {
+    fun toRealTime(bootTimeNanos: Long): Long? {
         if (snapshots.isEmpty()) return null
 
-        // Find the latest snapshot that is <= elapsedNanos, or fallback to the first snapshot
+        // Find the latest snapshot that is <= bootTimeNanos, or fallback to the first snapshot
         // This mirrors the `std::prev(upper_bound())` search used in Perfetto's ClockTracker
         val validSnapshots = snapshots.filter { it.boottime != null && it.realtime != null }
         if (validSnapshots.isEmpty()) return null
 
         val targetSnapshot =
-            validSnapshots.filter { it.boottime!! <= elapsedNanos }.maxByOrNull { it.boottime!! }
+            validSnapshots.filter { it.boottime!! <= bootTimeNanos }.maxByOrNull { it.boottime!! }
                 ?: validSnapshots.minByOrNull { it.boottime!! }
                 ?: return null
 
         val offset = targetSnapshot.realtime!! - targetSnapshot.boottime!!
-        return elapsedNanos + offset
+        return bootTimeNanos + offset
     }
 
-    fun toMonotonicTime(elapsedNanos: Long): Long? {
+    fun toBootTime(realTimeNanos: Long): Long? {
+        if (snapshots.isEmpty()) return null
+
+        val validSnapshots = snapshots.filter { it.boottime != null && it.realtime != null }
+        if (validSnapshots.isEmpty()) return null
+
+        val targetSnapshot =
+            validSnapshots.filter { it.realtime!! <= realTimeNanos }.maxByOrNull { it.realtime!! }
+                ?: validSnapshots.minByOrNull { it.realtime!! }
+                ?: return null
+
+        val offset = targetSnapshot.boottime!! - targetSnapshot.realtime!!
+        return realTimeNanos + offset
+    }
+
+    fun toMonotonicTime(bootTimeNanos: Long): Long? {
         if (snapshots.isEmpty()) return null
 
         val validSnapshots = snapshots.filter { it.boottime != null && it.monotonic != null }
         if (validSnapshots.isEmpty()) return null
 
         val targetSnapshot =
-            validSnapshots.filter { it.boottime!! <= elapsedNanos }.maxByOrNull { it.boottime!! }
+            validSnapshots.filter { it.boottime!! <= bootTimeNanos }.maxByOrNull { it.boottime!! }
                 ?: validSnapshots.minByOrNull { it.boottime!! }
                 ?: return null
 
         val offset = targetSnapshot.monotonic!! - targetSnapshot.boottime!!
-        return elapsedNanos + offset
+        return bootTimeNanos + offset
     }
 }

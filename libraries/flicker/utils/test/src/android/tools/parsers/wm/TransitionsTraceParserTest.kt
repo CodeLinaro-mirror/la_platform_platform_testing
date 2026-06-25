@@ -55,20 +55,20 @@ class TransitionsTraceParserTest {
             val trace = TransitionsTraceParser().parse(session)
 
             Truth.assertWithMessage("Has elapsed timestamps")
-                .that(trace.entries.first().timestamp.elapsedNanos)
+                .that(trace.entries.first().timestamp.bootTimeNanos)
                 .isEqualTo(479583450794L)
         }
     }
 
     @Test
     fun filtersTransitionWithDispatchTimeBeforeFrom() {
-        val from = Timestamps.from(elapsedNanos = 100)
-        val to = Timestamps.from(elapsedNanos = 200)
+        val from = Timestamps.from(bootTimeNanos = 100)
+        val to = Timestamps.from(bootTimeNanos = 200)
         val transition =
             createMockTransition(
                 id = 1,
-                dispatchTime = Timestamps.from(elapsedNanos = 99), // Before 'from'
-                finishTime = Timestamps.from(elapsedNanos = 150),
+                dispatchTime = Timestamps.from(bootTimeNanos = 99), // Before 'from'
+                finishTime = Timestamps.from(bootTimeNanos = 150),
             )
         val parser = MockableTransitionsTraceParser(listOf(transition))
         val trace = parser.parse(MockTraceProcessorSession(), from, to)
@@ -77,13 +77,13 @@ class TransitionsTraceParserTest {
 
     @Test
     fun filtersTransitionWithSendTimeBeforeFrom() {
-        val from = Timestamps.from(elapsedNanos = 100)
-        val to = Timestamps.from(elapsedNanos = 200)
+        val from = Timestamps.from(bootTimeNanos = 100)
+        val to = Timestamps.from(bootTimeNanos = 200)
         val transition =
             createMockTransition(
                 id = 1,
-                sendTime = Timestamps.from(elapsedNanos = 99), // Before 'from'
-                finishTime = Timestamps.from(elapsedNanos = 150),
+                sendTime = Timestamps.from(bootTimeNanos = 99), // Before 'from'
+                finishTime = Timestamps.from(bootTimeNanos = 150),
             )
         val parser = MockableTransitionsTraceParser(listOf(transition))
         val trace = parser.parse(MockTraceProcessorSession(), from, to)
@@ -92,13 +92,13 @@ class TransitionsTraceParserTest {
 
     @Test
     fun filtersTransitionWithFinishTimeAfterTo() {
-        val from = Timestamps.from(elapsedNanos = 100)
-        val to = Timestamps.from(elapsedNanos = 200)
+        val from = Timestamps.from(bootTimeNanos = 100)
+        val to = Timestamps.from(bootTimeNanos = 200)
         val transition =
             createMockTransition(
                 id = 1,
-                dispatchTime = Timestamps.from(elapsedNanos = 110),
-                finishTime = Timestamps.from(elapsedNanos = 201), // After 'to'
+                dispatchTime = Timestamps.from(bootTimeNanos = 110),
+                finishTime = Timestamps.from(bootTimeNanos = 201), // After 'to'
             )
         val parser = MockableTransitionsTraceParser(listOf(transition))
         val trace = parser.parse(MockTraceProcessorSession(), from, to)
@@ -107,13 +107,13 @@ class TransitionsTraceParserTest {
 
     @Test
     fun filtersTransitionWithWmAbortTimeAfterTo() {
-        val from = Timestamps.from(elapsedNanos = 100)
-        val to = Timestamps.from(elapsedNanos = 200)
+        val from = Timestamps.from(bootTimeNanos = 100)
+        val to = Timestamps.from(bootTimeNanos = 200)
         val transition =
             createMockTransition(
                 id = 1,
-                dispatchTime = Timestamps.from(elapsedNanos = 110),
-                wmAbortTime = Timestamps.from(elapsedNanos = 201), // After 'to'
+                dispatchTime = Timestamps.from(bootTimeNanos = 110),
+                wmAbortTime = Timestamps.from(bootTimeNanos = 201), // After 'to'
             )
         val parser = MockableTransitionsTraceParser(listOf(transition))
         val trace = parser.parse(MockTraceProcessorSession(), from, to)
@@ -122,13 +122,13 @@ class TransitionsTraceParserTest {
 
     @Test
     fun filtersTransitionWithShellAbortTimeAfterTo() {
-        val from = Timestamps.from(elapsedNanos = 100)
-        val to = Timestamps.from(elapsedNanos = 200)
+        val from = Timestamps.from(bootTimeNanos = 100)
+        val to = Timestamps.from(bootTimeNanos = 200)
         val transition =
             createMockTransition(
                 id = 1,
-                dispatchTime = Timestamps.from(elapsedNanos = 110),
-                shellAbortTime = Timestamps.from(elapsedNanos = 201), // After 'to'
+                dispatchTime = Timestamps.from(bootTimeNanos = 110),
+                shellAbortTime = Timestamps.from(bootTimeNanos = 201), // After 'to'
             )
         val parser = MockableTransitionsTraceParser(listOf(transition))
         val trace = parser.parse(MockTraceProcessorSession(), from, to)
@@ -137,13 +137,13 @@ class TransitionsTraceParserTest {
 
     @Test
     fun filtersTransitionWithMergeTimeAfterTo() {
-        val from = Timestamps.from(elapsedNanos = 100)
-        val to = Timestamps.from(elapsedNanos = 200)
+        val from = Timestamps.from(bootTimeNanos = 100)
+        val to = Timestamps.from(bootTimeNanos = 200)
         val transition =
             createMockTransition(
                 id = 1,
-                dispatchTime = Timestamps.from(elapsedNanos = 110),
-                mergeTime = Timestamps.from(elapsedNanos = 201), // After 'to'
+                dispatchTime = Timestamps.from(bootTimeNanos = 110),
+                mergeTime = Timestamps.from(bootTimeNanos = 201), // After 'to'
             )
         val parser = MockableTransitionsTraceParser(listOf(transition))
         val trace = parser.parse(MockTraceProcessorSession(), from, to)
@@ -152,8 +152,8 @@ class TransitionsTraceParserTest {
 
     @Test
     fun includesValidTransition() {
-        val from = Timestamps.from(elapsedNanos = 100)
-        val to = Timestamps.from(elapsedNanos = 200)
+        val from = Timestamps.from(bootTimeNanos = 100)
+        val to = Timestamps.from(bootTimeNanos = 200)
         val transition = createMockTransition(id = 1, dispatchTime = from, finishTime = to)
         val parser = MockableTransitionsTraceParser(listOf(transition))
         val trace = parser.parse(MockTraceProcessorSession(), from, to)

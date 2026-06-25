@@ -31,7 +31,7 @@ class SubjectsParserTestLayers : BaseSubjectsParserTest() {
     override val subjectName = "SF Trace"
     override val traceType = TraceType.PERFETTO
 
-    override fun getTime(timestamp: Timestamp) = timestamp.systemUptimeNanos
+    override fun getTime(timestamp: Timestamp) = timestamp.bootTimeNanos
 
     override fun doParseTrace(parser: TestSubjectsParser): FlickerTraceSubject<*>? =
         parser.doGetLayersTraceSubject()

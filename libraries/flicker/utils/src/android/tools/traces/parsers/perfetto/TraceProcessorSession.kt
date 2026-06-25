@@ -40,27 +40,31 @@ interface TraceProcessorSession {
         fun <T> loadPerfettoTrace(trace: ByteArray, predicate: (TraceProcessorSession) -> T): T {
             return withTracing("TraceProcessorSession#loadPerfettoTrace") {
                 val traceFile = File.createTempFile(TraceType.PERFETTO.fileName, "")
-                FileOutputStream(traceFile).use { it.write(trace) }
-                val result =
-                    TraceProcessor.runServer(
-                        serverLifecycleManager = ShellServerLifecycleManager(),
-                        eventCallback =
-                            object : TraceProcessor.EventCallback {
-                                override fun onLoadTraceFailure(
-                                    trace: PerfettoTrace,
-                                    throwable: Throwable,
-                                ) {
-                                    Log.e(FLICKER_TAG, "Unable to load trace", throwable)
-                                    throw throwable
-                                }
-                            },
-                        tracer = TraceProcessor.Tracer(),
-                    ) {
-                        loadTrace(PerfettoTrace(traceFile.absolutePath)) {
-                            predicate(TraceProcessorSessionImpl(this))
+                try {
+                    FileOutputStream(traceFile).use { it.write(trace) }
+                    val result =
+                        TraceProcessor.runServer(
+                            serverLifecycleManager = ShellServerLifecycleManager(),
+                            eventCallback =
+                                object : TraceProcessor.EventCallback {
+                                    override fun onLoadTraceFailure(
+                                        trace: PerfettoTrace,
+                                        throwable: Throwable,
+                                    ) {
+                                        Log.e(FLICKER_TAG, "Unable to load trace", throwable)
+                                        throw throwable
+                                    }
+                                },
+                            tracer = TraceProcessor.Tracer(),
+                        ) {
+                            loadTrace(PerfettoTrace(traceFile.absolutePath)) {
+                                predicate(TraceProcessorSessionImpl(this))
+                            }
                         }
-                    }
-                result
+                    result
+                } finally {
+                    traceFile.delete()
+                }
             }
         }
     }

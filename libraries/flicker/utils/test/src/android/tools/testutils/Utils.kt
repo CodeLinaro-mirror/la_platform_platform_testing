@@ -143,8 +143,8 @@ fun getWmTraceReaderFromAsset(
             WindowManagerTraceParser()
                 .parse(
                     session,
-                    Timestamps.from(elapsedNanos = from),
-                    Timestamps.from(elapsedNanos = to),
+                    Timestamps.from(bootTimeNanos = from),
+                    Timestamps.from(bootTimeNanos = to),
                 )
         }
     return ParsedTracesReader(

@@ -1,8 +1,8 @@
 //! Attribute proc macro for rdroidtest instances.
 use proc_macro::TokenStream;
 use proc_macro2::TokenStream as TokenStream2;
-use quote::{quote, ToTokens};
-use syn::{parse_macro_input, ItemFn, Meta, ReturnType};
+use quote::{ToTokens, quote};
+use syn::{ItemFn, Meta, ReturnType, parse_macro_input};
 
 /// Macro to mark an `rdroidtest` test function.  Can take one optional argument, an expression that
 /// evaluates to a `Vec` of parameter (name, value) pairs.
@@ -48,22 +48,49 @@ pub fn rdroidtest(args: TokenStream, item: TokenStream) -> TokenStream {
         });
     }
 
+    let is_async = item.sig.asyncness.is_some();
+
     // Build up an invocation of the appropriate `rdroidtest` declarative macro.
-    let invocation = match (param_gen, ignore_if, has_result) {
-        (Some(pg), Some(ii), false) => {
+    let invocation = match (param_gen, ignore_if, has_result, is_async) {
+        // Non-async cases
+        (Some(pg), Some(ii), false, false) => {
             quote! { ::rdroidtest::ptest!( #fn_name, #pg, ignore_if: #ii ); }
         }
-        (Some(pg), None, false) => quote! { ::rdroidtest::ptest!( #fn_name, #pg ); },
-        (None, Some(ii), false) => quote! { ::rdroidtest::test!( #fn_name, ignore_if: #ii ); },
-        (None, None, false) => quote! { ::rdroidtest::test!( #fn_name ); },
-        (Some(pg), Some(ii), true) => {
+        (Some(pg), None, false, false) => quote! { ::rdroidtest::ptest!( #fn_name, #pg ); },
+        (None, Some(ii), false, false) => {
+            quote! { ::rdroidtest::test!( #fn_name, ignore_if: #ii ); }
+        }
+        (None, None, false, false) => quote! { ::rdroidtest::test!( #fn_name ); },
+        (Some(pg), Some(ii), true, false) => {
             quote! { ::rdroidtest::ptest!( with_result, #fn_name, #pg, ignore_if: #ii ); }
         }
-        (Some(pg), None, true) => quote! { ::rdroidtest::ptest!( with_result, #fn_name, #pg ); },
-        (None, Some(ii), true) => {
+        (Some(pg), None, true, false) => {
+            quote! { ::rdroidtest::ptest!( with_result, #fn_name, #pg ); }
+        }
+        (None, Some(ii), true, false) => {
             quote! { ::rdroidtest::test!( with_result, #fn_name, ignore_if: #ii ); }
         }
-        (None, None, true) => quote! { ::rdroidtest::test!( with_result, #fn_name ); },
+        (None, None, true, false) => quote! { ::rdroidtest::test!( with_result, #fn_name ); },
+
+        // Async cases
+        (Some(pg), Some(ii), false, true) => {
+            quote! { ::rdroidtest::ptest!( async, #fn_name, #pg, ignore_if: #ii ); }
+        }
+        (Some(pg), None, false, true) => quote! { ::rdroidtest::ptest!( async, #fn_name, #pg ); },
+        (None, Some(ii), false, true) => {
+            quote! { ::rdroidtest::test!( async, #fn_name, ignore_if: #ii ); }
+        }
+        (None, None, false, true) => quote! { ::rdroidtest::test!( async, #fn_name ); },
+        (Some(pg), Some(ii), true, true) => {
+            quote! { ::rdroidtest::ptest!( async, with_result, #fn_name, #pg, ignore_if: #ii ); }
+        }
+        (Some(pg), None, true, true) => {
+            quote! { ::rdroidtest::ptest!( async, with_result, #fn_name, #pg ); }
+        }
+        (None, Some(ii), true, true) => {
+            quote! { ::rdroidtest::test!( async, with_result, #fn_name, ignore_if: #ii ); }
+        }
+        (None, None, true, true) => quote! { ::rdroidtest::test!( async, with_result, #fn_name ); },
     };
 
     let mut stream = TokenStream2::new();

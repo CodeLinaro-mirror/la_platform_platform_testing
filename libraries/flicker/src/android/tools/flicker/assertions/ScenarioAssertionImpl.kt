@@ -30,7 +30,7 @@ data class ScenarioAssertionImpl(
     private val reader: Reader,
     private val assertionData: Collection<AssertionData>,
     override val stabilityGroup: AssertionInvocationGroup,
-    private val assertionExtraData: Map<String, String>,
+    private val assertionExtraData: Map<String, Any>,
     private val assertionRunner: AssertionRunner = ReaderAssertionRunner(reader),
 ) : ScenarioAssertion {
     init {
@@ -58,6 +58,7 @@ data class ScenarioAssertionImpl(
 
             val assertionErrors = assertionExceptions.filterIsInstance<FlickerAssertionError>()
             assertionErrors.forEach { assertion ->
+                assertion.messageBuilder.setReader(reader)
                 assertionExtraData.forEach { (key, value) ->
                     assertion.messageBuilder.addExtraDescription(key, value)
                 }

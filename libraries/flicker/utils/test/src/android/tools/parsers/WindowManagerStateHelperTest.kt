@@ -158,7 +158,7 @@ class WindowManagerStateHelperTest {
      */
     private fun WindowManagerTrace.asSupplier(startingTimestamp: Long = 0): () -> DeviceStateDump {
         val iterator =
-            this.entries.dropWhile { it.timestamp.elapsedNanos < startingTimestamp }.iterator()
+            this.entries.dropWhile { it.timestamp.bootTimeNanos < startingTimestamp }.iterator()
         return {
             if (iterator.hasNext()) {
                 val wmState = iterator.next()
@@ -226,7 +226,7 @@ class WindowManagerStateHelperTest {
             wmState,
             staticSupplier,
             numRetries = 1,
-            retryIntervalMs = 1
+            retryIntervalMs = 1,
         )
     }
 
@@ -374,7 +374,8 @@ class WindowManagerStateHelperTest {
         val trace = reader.readWmTrace() ?: error("Unable to read WM trace")
         val initialTimestamp = 69443918698679
         val supplier = trace.asSupplier(startingTimestamp = initialTimestamp)
-        val initialEntry = trace.getEntryExactlyAt(Timestamps.from(elapsedNanos = initialTimestamp))
+        val initialEntry =
+            trace.getEntryExactlyAt(Timestamps.from(bootTimeNanos = initialTimestamp))
         val helper =
             TestWindowManagerStateHelper(
                 initialEntry,

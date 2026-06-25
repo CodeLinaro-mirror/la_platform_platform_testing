@@ -269,6 +269,18 @@ open class ResultReader(result: IResultData) : Reader {
         }
     }
 
+    @Throws(IOException::class)
+    override fun hasProtoLogMessages(): Boolean {
+        return withTracing("hasProtoLogMessages") {
+            val traceData = readBytes(ResultArtifactDescriptor(TraceType.PERFETTO))
+            traceData?.let {
+                loadPerfettoTrace(it) { session ->
+                    session.query("SELECT ts FROM protolog LIMIT 1;") { rows -> rows.isNotEmpty() }
+                }
+            } ?: false
+        }
+    }
+
     /**
      * {@inheritDoc}
      *
@@ -279,7 +291,7 @@ open class ResultReader(result: IResultData) : Reader {
         return withTracing("readEventLogTrace") {
             val descriptor = ResultArtifactDescriptor(TraceType.EVENT_LOG)
             readBytes(descriptor)?.let {
-                EventLogParser()
+                EventLogParser(getTimestampConverter())
                     .parseSlice(it, from = transitionTimeRange.start, to = transitionTimeRange.end)
             }
         }

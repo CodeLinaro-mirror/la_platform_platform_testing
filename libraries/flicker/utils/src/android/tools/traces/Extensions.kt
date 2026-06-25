@@ -19,13 +19,11 @@
 package android.tools.traces
 
 import android.os.SystemClock
-import android.tools.SECOND_AS_NANOSECONDS
 import android.tools.Timestamp
 import android.tools.Timestamps
 import android.tools.traces.parsers.perfetto.TraceProcessorSession
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
-import java.time.Instant
 
 /**
  * Gets the default flicker output dir. By default, the data is stored in /sdcard/flicker instead of
@@ -36,12 +34,7 @@ fun getDefaultFlickerOutputDir() =
 
 /** @return the current timestamp as [Timestamp] */
 fun now(): Timestamp {
-    val now = Instant.now()
-    return Timestamps.from(
-        elapsedNanos = SystemClock.elapsedRealtimeNanos(),
-        systemUptimeNanos = SystemClock.uptimeNanos(),
-        unixNanos = now.epochSecond * SECOND_AS_NANOSECONDS + now.nano,
-    )
+    return Timestamps.from(bootTimeNanos = SystemClock.elapsedRealtimeNanos())
 }
 
 fun File.deleteIfExists(): Boolean =
@@ -56,13 +49,5 @@ fun Long.toTimestamp(input: TraceProcessorSession): Timestamp? {
         return null
     }
 
-    val ts = this
-    return input.query("SELECT TO_REALTIME($ts) as real_ts, TO_MONOTONIC($ts) as monotonic_ts") {
-        require(it.size == 1)
-        Timestamps.from(
-            unixNanos = it[0]["real_ts"] as Long,
-            systemUptimeNanos = it[0]["monotonic_ts"] as Long,
-            elapsedNanos = this,
-        )
-    }
+    return Timestamps.from(bootTimeNanos = this)
 }

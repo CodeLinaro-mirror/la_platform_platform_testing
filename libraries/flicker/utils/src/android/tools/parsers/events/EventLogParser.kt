@@ -23,10 +23,12 @@ import android.tools.traces.events.Event
 import android.tools.traces.events.EventLog
 import android.tools.traces.events.EventLog.Companion.MAGIC_NUMBER
 import android.tools.traces.events.FocusEvent
+import android.tools.traces.parsers.perfetto.TimestampConverter
 
 operator fun <T> List<T>.component6(): T = get(5)
 
-class EventLogParser : AbstractParser<Collection<String>, EventLog>() {
+class EventLogParser(private val timestampConverter: TimestampConverter? = null) :
+    AbstractParser<Collection<String>, EventLog>() {
     override val traceName: String = "Event Log"
 
     override fun doDecodeByteArray(bytes: ByteArray): Collection<String> {
@@ -47,11 +49,12 @@ class EventLogParser : AbstractParser<Collection<String>, EventLog>() {
                     val (rawTimestamp, uid, pid, tid, priority, tag) =
                         metaData.split(" ").filter { it.isNotEmpty() }
 
-                    val timestamp =
-                        Timestamps.from(unixNanos = rawTimestamp.replace(".", "").toLong())
+                    val rawTime = rawTimestamp.replace(".", "").toLong()
+                    val bootTime = timestampConverter?.toBootTime(rawTime) ?: rawTime
+                    val timestamp = Timestamps.from(bootTimeNanos = bootTime)
                     parseEvent(timestamp, pid.toInt(), uid, tid.toInt(), tag, eventData)
                 }
-                .sortedBy { it.timestamp.unixNanos }
+                .sortedBy { it.timestamp.bootTimeNanos }
 
         return EventLog(events)
     }
@@ -87,20 +90,21 @@ class EventLogParser : AbstractParser<Collection<String>, EventLog>() {
     }
 
     fun parseSlice(bytes: ByteArray, from: Timestamp, to: Timestamp): EventLog {
-        require(from.unixNanos < to.unixNanos) { "'to' needs to be greater than 'from'" }
-        require(from.hasUnixTimestamp && to.hasUnixTimestamp) { "Missing required timestamp type" }
+        require(from.bootTimeNanos < to.bootTimeNanos) { "'to' needs to be greater than 'from'" }
         return doParse(
             this.doDecodeByteArray(bytes)
-                .sortedBy { getTimestampFromRawEntry(it).unixNanos }
-                .dropWhile { getTimestampFromRawEntry(it).unixNanos < from.unixNanos }
-                .dropLastWhile { getTimestampFromRawEntry(it).unixNanos > to.unixNanos }
+                .sortedBy { getTimestampFromRawEntry(it).bootTimeNanos }
+                .dropWhile { getTimestampFromRawEntry(it).bootTimeNanos < from.bootTimeNanos }
+                .dropLastWhile { getTimestampFromRawEntry(it).bootTimeNanos > to.bootTimeNanos }
         )
     }
 
     private fun getTimestampFromRawEntry(entry: String): Timestamp {
         val (metaData, _) = entry.split(":", limit = 2).map { it.trim() }
         val (rawTimestamp, _, _, _, _, _) = metaData.split(" ").filter { it.isNotEmpty() }
-        return Timestamps.from(unixNanos = rawTimestamp.replace(".", "").toLong())
+        val rawTime = rawTimestamp.replace(".", "").toLong()
+        val bootTime = timestampConverter?.toBootTime(rawTime) ?: rawTime
+        return Timestamps.from(bootTimeNanos = bootTime)
     }
 
     companion object {

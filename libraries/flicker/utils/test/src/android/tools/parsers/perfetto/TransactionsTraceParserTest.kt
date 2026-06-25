@@ -42,7 +42,7 @@ class TransactionsTraceParserTest {
             }
         Truth.assertWithMessage("Trace").that(trace.entries).isNotEmpty()
         Truth.assertWithMessage("Trace contains entries")
-            .that(trace.entries.map { it.timestamp.elapsedNanos })
+            .that(trace.entries.map { it.timestamp.bootTimeNanos })
             .contains(1556111744859L)
     }
 

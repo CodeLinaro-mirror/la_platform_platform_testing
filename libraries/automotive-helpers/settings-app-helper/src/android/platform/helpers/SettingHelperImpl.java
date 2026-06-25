@@ -133,6 +133,7 @@ public class SettingHelperImpl extends AbstractStandardAppHelper implements IAut
     @Override
     public void openSetting(String setting) {
         executeWorkflow(setting);
+        getSpectatioUiUtil().waitForIdle();
     }
 
     /** {@inheritDoc} */

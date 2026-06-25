@@ -267,7 +267,8 @@ public class AppGridHelperImpl extends AbstractStandardAppHelper implements IAut
     @Override
     public boolean checkPackageInForeground(String packageName) {
         String foregroundPackage = getPackageFromConfig(packageName);
-        return getSpectatioUiUtil().hasPackageInForeground(foregroundPackage);
+        return getSpectatioUiUtil().waitForUiObject(By.pkg(foregroundPackage).depth(0), APP_GRID_WAIT_TIME)
+                != null;
     }
 
     @Override

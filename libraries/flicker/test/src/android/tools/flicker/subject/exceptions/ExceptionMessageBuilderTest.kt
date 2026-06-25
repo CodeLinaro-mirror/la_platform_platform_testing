@@ -51,7 +51,7 @@ class ExceptionMessageBuilderTest {
         val builder = ExceptionMessageBuilder()
         builder.setReader(reader)
         // Set an elapsed timestamp so the hasElapsedTimestamp check passes
-        builder.setTimestamp(Timestamps.from(elapsedNanos = 100_000_000L))
+        builder.setTimestamp(Timestamps.from(bootTimeNanos = 100_000_000L))
 
         val message = builder.build()
 
@@ -65,7 +65,7 @@ class ExceptionMessageBuilderTest {
 
         val builder = ExceptionMessageBuilder()
         builder.setReader(reader)
-        builder.setTimestamp(Timestamps.from(elapsedNanos = 100_000_000L))
+        builder.setTimestamp(Timestamps.from(bootTimeNanos = 100_000_000L))
 
         val message = builder.build()
 

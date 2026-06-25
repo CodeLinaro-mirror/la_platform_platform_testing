@@ -187,7 +187,13 @@ constructor(
      * @return `true` if any pop-up was found and dismissed, `false` otherwise.
      */
     fun closePopupsIfNeeded(device: UiDevice): Boolean {
-        if (device.hasObject(By.text(NOTIFICATION_PERMISSION_TEXT))) {
+        // Allow time for app to load when checking for first popup
+        val notificationPopup =
+            device.wait(
+                Until.findObject(By.text(NOTIFICATION_PERMISSION_TEXT)),
+                WAIT_TIME_IN_MILLISECONDS,
+            )
+        if (notificationPopup != null) {
             val negativeButton = device.findObject(By.res(packageName, NEGATIVE_BUTTON_ID))
             negativeButton?.click()
             Log.d(TAG, "Dismiss grant notification pop-up")

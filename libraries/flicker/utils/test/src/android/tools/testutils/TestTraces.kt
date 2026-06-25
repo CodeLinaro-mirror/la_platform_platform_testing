@@ -21,36 +21,36 @@ import android.tools.Timestamps
 object TestTraces {
     object LayerTrace {
         private const val ASSET = "layers_trace.perfetto-trace"
-        val START_TIME = Timestamps.from(elapsedNanos = 1618663562444)
-        val SLICE_TIME = Timestamps.from(elapsedNanos = 1618715108595)
-        val END_TIME = Timestamps.from(elapsedNanos = 1620770824112)
+        val START_TIME = Timestamps.from(bootTimeNanos = 1618663562444)
+        val SLICE_TIME = Timestamps.from(bootTimeNanos = 1618715108595)
+        val END_TIME = Timestamps.from(bootTimeNanos = 1620770824112)
         val FILE
             get() = readAssetAsFile(ASSET)
     }
 
     object WMTrace {
         private const val ASSET = "wm_trace.perfetto-trace"
-        val START_TIME = Timestamps.from(elapsedNanos = 1618650751245)
-        val SLICE_TIME = Timestamps.from(elapsedNanos = 1618730362295)
-        val END_TIME = Timestamps.from(elapsedNanos = 1620756218174)
+        val START_TIME = Timestamps.from(bootTimeNanos = 1618650751245)
+        val SLICE_TIME = Timestamps.from(bootTimeNanos = 1618730362295)
+        val END_TIME = Timestamps.from(bootTimeNanos = 1620756218174)
         val FILE
             get() = readAssetAsFile(ASSET)
     }
 
     object LegacyWMTrace {
         private const val ASSET = "wm_trace.winscope"
-        val START_TIME = Timestamps.from(elapsedNanos = 1618650751245)
-        val SLICE_TIME = Timestamps.from(elapsedNanos = 1618730362295)
-        val END_TIME = Timestamps.from(elapsedNanos = 1620756218174)
+        val START_TIME = Timestamps.from(bootTimeNanos = 1618650751245)
+        val SLICE_TIME = Timestamps.from(bootTimeNanos = 1618730362295)
+        val END_TIME = Timestamps.from(bootTimeNanos = 1620756218174)
         val FILE
             get() = readAssetAsFile(ASSET)
     }
 
     object EventLog {
         private const val ASSET = "eventlog.winscope"
-        val START_TIME = Timestamps.from(elapsedNanos = -1L, unixNanos = 1670594369069951546)
-        val SLICE_TIME = Timestamps.from(elapsedNanos = -1L, unixNanos = 1670594384516466159)
-        val END_TIME = Timestamps.from(elapsedNanos = -1L, unixNanos = 1670594389958451901)
+        val START_TIME = Timestamps.from(bootTimeNanos = -1L, unixNanos = 1670594369069951546)
+        val SLICE_TIME = Timestamps.from(bootTimeNanos = -1L, unixNanos = 1670594384516466159)
+        val END_TIME = Timestamps.from(bootTimeNanos = -1L, unixNanos = 1670594389958451901)
         val FILE
             get() = readAssetAsFile(ASSET)
     }
@@ -58,13 +58,16 @@ object TestTraces {
     object TransactionTrace {
         private const val ASSET = "transactions_trace.perfetto-trace"
         val START_TIME =
-            Timestamps.from(systemUptimeNanos = 1556111744859, elapsedNanos = 1556111744859)
+            Timestamps.from(systemUptimeNanos = 1556111744859, bootTimeNanos = 1556111744859)
         val VALID_SLICE_TIME =
-            Timestamps.from(systemUptimeNanos = 1556147625539, elapsedNanos = 1556147625539)
+            Timestamps.from(systemUptimeNanos = 1556147625539, bootTimeNanos = 1556147625539)
         val INVALID_SLICE_TIME =
-            Timestamps.from(systemUptimeNanos = 1622127714039 + 1, elapsedNanos = 1622127714039 + 1)
+            Timestamps.from(
+                systemUptimeNanos = 1622127714039 + 1,
+                bootTimeNanos = 1622127714039 + 1,
+            )
         val END_TIME =
-            Timestamps.from(systemUptimeNanos = 1622127714039, elapsedNanos = 1622127714039)
+            Timestamps.from(systemUptimeNanos = 1622127714039, bootTimeNanos = 1622127714039)
         val FILE
             get() = readAssetAsFile(ASSET)
     }
@@ -80,17 +83,17 @@ object TestTraces {
         private const val SHELL_ASSET = "shell_transition_trace.winscope"
 
         val START_TIME =
-            Timestamps.from(elapsedNanos = 760760231809, systemUptimeNanos = 0, unixNanos = 0)
+            Timestamps.from(bootTimeNanos = 760760231809, systemUptimeNanos = 0, unixNanos = 0)
         val VALID_SLICE_TIME =
             Timestamps.from(
-                elapsedNanos = 2770105426934 - 1000,
+                bootTimeNanos = 2770105426934 - 1000,
                 systemUptimeNanos = 0,
                 unixNanos = 0,
             )
         val INVALID_SLICE_TIME =
-            Timestamps.from(elapsedNanos = 2770105426934 + 1, systemUptimeNanos = 0, unixNanos = 0)
+            Timestamps.from(bootTimeNanos = 2770105426934 + 1, systemUptimeNanos = 0, unixNanos = 0)
         val END_TIME =
-            Timestamps.from(elapsedNanos = 2770105426934, systemUptimeNanos = 0, unixNanos = 0)
+            Timestamps.from(bootTimeNanos = 2770105426934, systemUptimeNanos = 0, unixNanos = 0)
 
         val WM_FILE
             get() = readAssetAsFile(WM_ASSET)
@@ -103,13 +106,13 @@ object TestTraces {
         private const val ASSET = "transitions.perfetto-trace"
 
         val START_TIME =
-            Timestamps.from(elapsedNanos = 479583450794, systemUptimeNanos = 0, unixNanos = 0)
+            Timestamps.from(bootTimeNanos = 479583450794, systemUptimeNanos = 0, unixNanos = 0)
         val VALID_SLICE_TIME =
-            Timestamps.from(elapsedNanos = 480124777862, systemUptimeNanos = 0, unixNanos = 0)
+            Timestamps.from(bootTimeNanos = 480124777862, systemUptimeNanos = 0, unixNanos = 0)
         val INVALID_SLICE_TIME =
-            Timestamps.from(elapsedNanos = 487330863192 + 1, systemUptimeNanos = 0, unixNanos = 0)
+            Timestamps.from(bootTimeNanos = 487330863192 + 1, systemUptimeNanos = 0, unixNanos = 0)
         val END_TIME =
-            Timestamps.from(elapsedNanos = 487330863192, systemUptimeNanos = 0, unixNanos = 0)
+            Timestamps.from(bootTimeNanos = 487330863192, systemUptimeNanos = 0, unixNanos = 0)
 
         val FILE
             get() = readAssetAsFile(ASSET)
@@ -119,17 +122,17 @@ object TestTraces {
         private const val ASSET = "protolog.perfetto-trace"
 
         val START_TIME =
-            Timestamps.from(elapsedNanos = 3663230963946, systemUptimeNanos = 0, unixNanos = 0)
+            Timestamps.from(bootTimeNanos = 3663230963946, systemUptimeNanos = 0, unixNanos = 0)
         val VALID_SLICE_TIME =
             Timestamps.from(
-                elapsedNanos = 3663230963946 + 5000,
+                bootTimeNanos = 3663230963946 + 5000,
                 systemUptimeNanos = 0,
                 unixNanos = 0,
             )
         val INVALID_SLICE_TIME =
-            Timestamps.from(elapsedNanos = 3672045108074 + 1, systemUptimeNanos = 0, unixNanos = 0)
+            Timestamps.from(bootTimeNanos = 3672045108074 + 1, systemUptimeNanos = 0, unixNanos = 0)
         val END_TIME =
-            Timestamps.from(elapsedNanos = 3672045108074, systemUptimeNanos = 0, unixNanos = 0)
+            Timestamps.from(bootTimeNanos = 3672045108074, systemUptimeNanos = 0, unixNanos = 0)
 
         val FILE
             get() = readAssetAsFile(ASSET)

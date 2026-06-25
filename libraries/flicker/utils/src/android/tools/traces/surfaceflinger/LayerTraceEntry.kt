@@ -38,12 +38,7 @@ class LayerTraceEntry(
     val vSyncId: Long,
     _rootLayers: Collection<Layer>,
 ) : TraceEntry {
-    override val timestamp =
-        Timestamps.from(
-            elapsedNanos = bootTimestamp,
-            systemUptimeNanos = monotonicTimestamp,
-            unixNanos = clockTimestamp,
-        )
+    override val timestamp = Timestamps.from(bootTimeNanos = bootTimestamp)
 
     val stableId: String = this::class.simpleName ?: error("Unable to determine class")
 

@@ -70,9 +70,7 @@ class TaggedScenarioExtractor(
                 return@mapNotNull null
             }
 
-            require(
-                cujEntry.startTimestamp.hasAllTimestamps && cujEntry.endTimestamp.hasAllTimestamps
-            )
+            require(!cujEntry.startTimestamp.isEmpty && !cujEntry.endTimestamp.isEmpty)
 
             Log.d(
                 LOG_TAG,
@@ -106,22 +104,12 @@ class TaggedScenarioExtractor(
             }
 
         return Timestamps.from(
-            elapsedNanos =
+            bootTimeNanos =
                 min(
-                    cujEntry.startTimestamp.elapsedNanos,
-                    interpolatedStartTimestamp?.elapsedNanos ?: cujEntry.startTimestamp.elapsedNanos,
-                ),
-            systemUptimeNanos =
-                min(
-                    cujEntry.startTimestamp.systemUptimeNanos,
-                    interpolatedStartTimestamp?.systemUptimeNanos
-                        ?: cujEntry.startTimestamp.systemUptimeNanos,
-                ),
-            unixNanos =
-                min(
-                    cujEntry.startTimestamp.unixNanos,
-                    interpolatedStartTimestamp?.unixNanos ?: cujEntry.startTimestamp.unixNanos,
-                ),
+                    cujEntry.startTimestamp.bootTimeNanos,
+                    interpolatedStartTimestamp?.bootTimeNanos
+                        ?: cujEntry.startTimestamp.bootTimeNanos,
+                )
         )
     }
 
@@ -144,14 +132,8 @@ class TaggedScenarioExtractor(
             }
 
         return Timestamps.from(
-            elapsedNanos =
-                max(cujEntry.endTimestamp.elapsedNanos, interpolatedEndTimestamp.elapsedNanos),
-            systemUptimeNanos =
-                max(
-                    cujEntry.endTimestamp.systemUptimeNanos,
-                    interpolatedEndTimestamp.systemUptimeNanos,
-                ),
-            unixNanos = max(cujEntry.endTimestamp.unixNanos, interpolatedEndTimestamp.unixNanos),
+            bootTimeNanos =
+                max(cujEntry.endTimestamp.bootTimeNanos, interpolatedEndTimestamp.bootTimeNanos)
         )
     }
 }

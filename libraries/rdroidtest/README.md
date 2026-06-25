@@ -128,6 +128,26 @@ fn feeling_odd(param: &u32) -> bool {
 }
 ```
 
+## Asynchronous Tests
+
+`rdroidtest` supports `async fn` test methods (both normal and parameterized). When `#[rdroidtest]`
+detects an async function definition, it automatically wraps the test execution in a single-threaded
+Tokio runtime.
+
+```rust
+use rdroidtest::{ignore_if, rdroidtest};
+
+#[rdroidtest]
+#[ignore_if(!server_available())]
+async fn test_async_fetch() {
+    let resp = fetch_data().await;
+    assert!(resp.is_ok());
+}
+```
+
+Note: Because `#[rdroidtest]` generates Tokio runtime calls for async test methods, any test crate
+defining async tests must include `"libtokio"` in its `Android.bp` `rustlibs`.
+
 ## Summary Table
 
 |               |  Normal              | Conditionally Ignore                          |

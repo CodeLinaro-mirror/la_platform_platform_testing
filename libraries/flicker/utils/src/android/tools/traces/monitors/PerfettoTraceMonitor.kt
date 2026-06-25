@@ -137,6 +137,12 @@ open class PerfettoTraceMonitor(
         private var incrementalTimeoutMs: Int? = null
         private var uniqueSessionName: String? = null
         private var jankCujEnabled = false
+        private var systemConfigEnabled = true
+        private var bufferSizeKb: Int = TRACE_BUFFER_SIZE_KB
+
+        fun disableSystemConfig(): Builder = apply { systemConfigEnabled = false }
+
+        fun setBufferSizeKb(sizeKb: Int): Builder = apply { bufferSizeKb = sizeKb }
 
         fun enableInputTrace(): Builder = apply {
             val config =
@@ -314,8 +320,10 @@ open class PerfettoTraceMonitor(
                 configBuilder.setUniqueSessionName(uniqueSessionName)
             }
 
-            dataSourceConfigs.add(createProcessStatsDataSourceConfig())
-            dataSourceConfigs.add(createFtraceDataSourceConfig())
+            if (systemConfigEnabled) {
+                dataSourceConfigs.add(createProcessStatsDataSourceConfig())
+                dataSourceConfigs.add(createFtraceDataSourceConfig())
+            }
 
             for (dataSourceConfig in dataSourceConfigs) {
                 configBuilder.addDataSources(createDataSourceWithConfig(dataSourceConfig))

@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2024 The Android Open Source Project
+ * Copyright (C) 2023 The Android Open Source Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,46 +19,20 @@ package android.tools
 import kotlin.math.max
 
 /**
- * Time interface with all available timestamp types
+ * Represents a single timestamp.
  *
- * @param elapsedNanos Nanoseconds since boot, including time spent in sleep.
- * @param systemUptimeNanos Nanoseconds since boot, not counting time spent in deep sleep
- * @param unixNanos Nanoseconds since Unix epoch
+ * This is a generic object that is reused by both Flicker and Winscope and cannot access internal
+ * Java/Android functionality
  */
 data class Timestamp
 internal constructor(
-    val elapsedNanos: Long = 0L,
-    @Deprecated("Moving to store a single timestamp for simplicity")
-    val systemUptimeNanos: Long = 0L,
-    @Deprecated("Moving to store a single timestamp for simplicity") val unixNanos: Long = 0L,
+    val bootTimeNanos: Long = 0L,
     private val realTimestampFormatter: (Long) -> String,
 ) : Comparable<Timestamp> {
-    init {
-        // Only support elapsedNanos, we want to unify to a single timestamp
-        require(systemUptimeNanos == 0L && unixNanos == 0L) {
-            "We are deprecating support for multiple timestamps. " +
-                "Only elapsedNanos should be used."
-        }
-    }
+    val isMin = bootTimeNanos == 1L
+    val isMax = bootTimeNanos == Long.MAX_VALUE
 
-    val hasElapsedTimestamp = elapsedNanos != 0L
-    @Deprecated("Moving to store a single timestamp for simplicity")
-    val hasSystemUptimeTimestamp = systemUptimeNanos != 0L
-    @Deprecated("Moving to store a single timestamp for simplicity")
-    val hasUnixTimestamp = unixNanos != 0L
-    val isEmpty = !hasElapsedTimestamp && !hasSystemUptimeTimestamp && !hasUnixTimestamp
-    val hasAllTimestamps = hasUnixTimestamp && hasSystemUptimeTimestamp && hasElapsedTimestamp
-    val isMin = elapsedNanos == 1L && systemUptimeNanos == 1L && unixNanos == 1L
-    val isMax =
-        elapsedNanos == Long.MAX_VALUE &&
-            systemUptimeNanos == Long.MAX_VALUE &&
-            unixNanos == Long.MAX_VALUE
-
-    fun unixNanosToLogFormat(): String {
-        val seconds = unixNanos / SECOND_AS_NANOSECONDS
-        val nanos = unixNanos % SECOND_AS_NANOSECONDS
-        return "$seconds.${nanos.toString().padStart(9, '0')}"
-    }
+    val isEmpty = bootTimeNanos == 0L
 
     override fun toString(): String {
         if (isEmpty) {
@@ -75,72 +49,20 @@ internal constructor(
 
         return buildString {
             append("Timestamp(")
-            append(
-                mutableListOf<String>()
-                    .apply {
-                        if (hasElapsedTimestamp) {
-                            add(
-                                "ELAPSED=${formatElapsedTimestamp(elapsedNanos)}(${elapsedNanos}ns)"
-                            )
-                        } else {
-                            add("ELAPSED=${elapsedNanos}ns")
-                        }
-                    }
-                    .joinToString()
-            )
+            append("ELAPSED=${formatElapsedTimestamp(bootTimeNanos)}(${bootTimeNanos}ns)")
             append(")")
         }
     }
 
     operator fun minus(nanos: Long): Timestamp {
-        val elapsedNanos = max(this.elapsedNanos - nanos, 0L)
-        val systemUptimeNanos = max(this.systemUptimeNanos - nanos, 0L)
-        val unixNanos = max(this.unixNanos - nanos, 0L)
-        return Timestamp(elapsedNanos, systemUptimeNanos, unixNanos, realTimestampFormatter)
+        val bootTimeNanos = max(this.bootTimeNanos - nanos, 0L)
+        return Timestamp(bootTimeNanos, realTimestampFormatter)
     }
 
     operator fun minus(timestamp: Timestamp): Timestamp {
-        val elapsedNanos =
-            if (this.hasElapsedTimestamp && timestamp.hasElapsedTimestamp) {
-                this.elapsedNanos - timestamp.elapsedNanos
-            } else {
-                0L
-            }
-        val systemUptimeNanos =
-            if (this.hasSystemUptimeTimestamp && timestamp.hasSystemUptimeTimestamp) {
-                this.systemUptimeNanos - timestamp.systemUptimeNanos
-            } else {
-                0L
-            }
-        val unixNanos =
-            if (this.hasUnixTimestamp && timestamp.hasUnixTimestamp) {
-                this.unixNanos - timestamp.unixNanos
-            } else {
-                0L
-            }
-        return Timestamp(elapsedNanos, systemUptimeNanos, unixNanos, realTimestampFormatter)
+        val bootTimeNanos = this.bootTimeNanos - timestamp.bootTimeNanos
+        return Timestamp(bootTimeNanos, realTimestampFormatter)
     }
-
-    @Deprecated("Moving to store a single timestamp for simplicity")
-    enum class PreferredType {
-        ELAPSED,
-        SYSTEM_UPTIME,
-        UNIX,
-        ANY,
-    }
-
-    @Deprecated("Moving to store a single timestamp for simplicity")
-    // The preferred and most accurate time type to use when running Timestamp operations or
-    // comparisons
-    private val preferredType: PreferredType
-        get() =
-            when {
-                hasElapsedTimestamp && hasSystemUptimeTimestamp -> PreferredType.ANY
-                hasElapsedTimestamp -> PreferredType.ELAPSED
-                hasSystemUptimeTimestamp -> PreferredType.SYSTEM_UPTIME
-                hasUnixTimestamp -> PreferredType.UNIX
-                else -> error("No valid timestamp available: $this")
-            }
 
     override fun equals(other: Any?): Boolean {
         if (other !is Timestamp) {
@@ -150,41 +72,11 @@ internal constructor(
     }
 
     override fun compareTo(other: Timestamp): Int {
-        var useType = PreferredType.ANY
-        if (other.preferredType == this.preferredType) {
-            useType = this.preferredType
-        } else if (this.preferredType == PreferredType.ANY) {
-            useType = other.preferredType
-        } else if (other.preferredType == PreferredType.ANY) {
-            useType = this.preferredType
-        }
-
-        return when (useType) {
-            PreferredType.ELAPSED -> this.elapsedNanos.compareTo(other.elapsedNanos)
-            PreferredType.SYSTEM_UPTIME -> this.systemUptimeNanos.compareTo(other.systemUptimeNanos)
-            PreferredType.UNIX,
-            PreferredType.ANY -> {
-                when {
-                    // If preferred timestamps don't match then comparing UNIX timestamps is
-                    // probably most accurate
-                    this.hasUnixTimestamp && other.hasUnixTimestamp ->
-                        this.unixNanos.compareTo(other.unixNanos)
-                    // Assumes timestamps are collected from the same device
-                    this.hasElapsedTimestamp && other.hasElapsedTimestamp ->
-                        this.elapsedNanos.compareTo(other.elapsedNanos)
-                    this.hasSystemUptimeTimestamp && other.hasSystemUptimeTimestamp ->
-                        this.systemUptimeNanos.compareTo(other.systemUptimeNanos)
-                    else -> error("Timestamps $this and $other are not comparable")
-                }
-            }
-        }
+        return this.bootTimeNanos.compareTo(other.bootTimeNanos)
     }
 
     override fun hashCode(): Int {
-        var result = elapsedNanos.hashCode()
-        result = 31 * result + systemUptimeNanos.hashCode()
-        result = 31 * result + unixNanos.hashCode()
-        return result
+        return bootTimeNanos.hashCode()
     }
 
     companion object {

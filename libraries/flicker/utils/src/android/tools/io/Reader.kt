@@ -61,6 +61,9 @@ interface Reader {
     /** @return a [ProtoLogTrace] for the part of the trace we want to run the assertions on */
     fun readProtoLogTrace(): ProtoLogTrace?
 
+    /** @return true if the trace contains ProtoLog messages */
+    fun hasProtoLogMessages(): Boolean = readProtoLogTrace()?.messages?.isNotEmpty() ?: false
+
     /**
      * @return the timestamp converter loaded with clock snapshots from the trace, or null if
      *   unknown
