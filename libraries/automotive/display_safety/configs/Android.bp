@@ -24,11 +24,6 @@ filegroup {
 }
 
 filegroup {
-    name: "display_safety_test_config_one_device_with_harness",
-    srcs: ["test_config/display-safety-one-device-with-harness.xml"],
-}
-
-filegroup {
     name: "display_safety_test_config_two_devices",
     srcs: ["test_config/display-safety-two-devices.xml"],
 }
