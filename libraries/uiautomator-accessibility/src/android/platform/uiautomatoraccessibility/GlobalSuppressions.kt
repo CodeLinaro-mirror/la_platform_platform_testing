@@ -18,17 +18,12 @@ package android.platform.uiautomatoraccessibility
 import com.google.android.apps.common.testing.accessibility.framework.AccessibilityCheckResultUtils.matchesCheck
 import com.google.android.apps.common.testing.accessibility.framework.AccessibilityCheckResultUtils.matchesElements
 import com.google.android.apps.common.testing.accessibility.framework.AccessibilityHierarchyCheckResult
-import com.google.android.apps.common.testing.accessibility.framework.checks.DuplicateClickableBoundsCheck
-import com.google.android.apps.common.testing.accessibility.framework.checks.SpeakableTextPresentCheck
 import com.google.android.apps.common.testing.accessibility.framework.checks.TouchTargetSizeCheck
 import com.google.android.apps.common.testing.accessibility.framework.integrations.common.Suppressor
 import com.google.android.apps.common.testing.accessibility.framework.matcher.ElementMatchers.isDescendantOfA
-import com.google.android.apps.common.testing.accessibility.framework.matcher.ElementMatchers.withContentDescription
 import com.google.android.apps.common.testing.accessibility.framework.matcher.ElementMatchers.withResourceName
-import com.google.android.apps.common.testing.accessibility.framework.matcher.ElementMatchers.withTestTag
 import org.hamcrest.Matchers.allOf
 import org.hamcrest.Matchers.anyOf
-import org.hamcrest.Matchers.containsString
 import org.hamcrest.Matchers.endsWith
 import org.hamcrest.Matchers.`is`
 import org.hamcrest.Matchers.oneOf
@@ -39,20 +34,6 @@ import org.hamcrest.Matchers.oneOf
 object GlobalSuppressions {
     /** Add all suppressions to the given suppressor */
     fun addAll(it: Suppressor<AccessibilityHierarchyCheckResult>) {
-        // TODO(b/466187499): True-positive decoy long-clickable views in launcher's SmartSpace UI
-        it.addSuppressingResultMatcher(
-            allOf(
-                matchesCheck(DuplicateClickableBoundsCheck::class.java),
-                matchesElements(
-                    withResourceName(
-                        anyOf(
-                            containsString("search_container_workspace"),
-                            containsString("smartspace_card_pager"),
-                        )
-                    )
-                ),
-            )
-        )
 
         // TODO(b/525871482): Suspected true-positive small touch target on SmartSpace pager dots
         it.addSuppressingResultMatcher(
