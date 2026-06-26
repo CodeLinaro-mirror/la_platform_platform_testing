@@ -14,13 +14,24 @@
 
 """SDV Device Class"""
 
+from typing import Any, Dict
+
+from mobly.controllers import android_device as mobly_android_device
 from sdv_test_fw.device import sdv_info
 from sdv_test_fw.device.sdv_adb import SdvAdb
+from sdv_test_fw.dhi import device_host_interaction
 from sdv_test_fw.dhi import dhi_factory
+from sdv_test_fw.pwm import power_management
+from sdv_test_fw.pwm import power_management_factory
+
 
 class SdvDevice:
 
-    def __init__(self, android_device, user_params):
+    def __init__(
+        self,
+        android_device: mobly_android_device.AndroidDevice,
+        user_params: Dict[str, Any],
+    ) -> None:
         self.__adb = SdvAdb(android_device)
         self.__services = android_device.services
 
@@ -30,9 +41,10 @@ class SdvDevice:
         # Save parameters for lazy initialization.
         self._user_params = user_params
         self._vm_instance = None
+        self._pwm_instance = None
 
     @property
-    def vm(self):
+    def vm(self) -> device_host_interaction.DeviceHostInteraction:
         """Lazy-loaded Device Host Controller (DHI).
 
         Initializes the controller only when accessed. This avoids raising
@@ -45,10 +57,26 @@ class SdvDevice:
             )
         return self._vm_instance
 
+    @property
+    def pwm(self) -> power_management.PowerManagement:
+        """Lazy-loaded Power Management Controller (PWM).
+
+        Initializes the controller only when accessed. This avoids raising
+        infrastructure-related errors during setup for tests that do not
+        require the Power Management component.
+        """
+        if self._pwm_instance is None:
+            self._pwm_instance = (
+                power_management_factory.create_power_management_controller(
+                    self.vm, self.__adb, self.info
+                )
+            )
+        return self._pwm_instance
+
     # Get ADB
-    def adb(self):
+    def adb(self) -> SdvAdb:
         return self.__adb
 
     # Get Logcat
-    def services(self):
+    def services(self) -> Any:
         return self.__services

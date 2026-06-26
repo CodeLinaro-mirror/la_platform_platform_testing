@@ -36,15 +36,6 @@ class PowerManagementIvi(power_management.PowerManagement):
 
     # Not implemented methods must raise an error to ensure they are not used.
     # Move methods up once supported.
-    def setup(self) -> None:
-        """Sets up the required components for power management."""
-        # TODO(b/528248737): Support Power Management on IVI.
-        self._not_implemented_error('setup')
-
-    def status(self) -> power_management.PWMStatus:
-        """Retrieves the current power management status of the device."""
-        # TODO(b/528248737): Support Power Management on IVI.
-        self._not_implemented_error('status')
 
     def prepare_to_suspend_to_ram(self) -> None:
         """Prepares the device to suspend to RAM."""

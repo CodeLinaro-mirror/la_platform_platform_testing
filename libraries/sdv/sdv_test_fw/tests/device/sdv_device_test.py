@@ -72,6 +72,33 @@ class SdvDevicePropertyTest(BaseSdvDeviceTest):
         mock_create_dhi_controller.assert_called_once()
         self.assertEqual(vm1, vm2)
 
+    @mock.patch(
+        "sdv_test_fw.device.sdv_device.power_management_factory.create_power_management_controller"
+    )
+    @mock.patch(
+        "sdv_test_fw.device.sdv_device.dhi_factory.create_dhi_controller"
+    )
+    def test_pwm_lazy_loading(
+        self, mock_create_dhi_controller, mock_create_pwm_controller
+    ):
+        """Tests that the pwm property initializes the PWM controller lazily."""
+        # First access
+        pwm1 = self.sdv_device.pwm
+
+        mock_create_pwm_controller.assert_called_once_with(
+            self.sdv_device.vm,
+            self.sdv_device.adb(),
+            self.sdv_device.info,
+        )
+        self.assertEqual(pwm1, mock_create_pwm_controller.return_value)
+
+        # Second access
+        pwm2 = self.sdv_device.pwm
+
+        # Ensure it was not called again
+        mock_create_pwm_controller.assert_called_once()
+        self.assertEqual(pwm1, pwm2)
+
     def test_services_accessor(self):
         """Tests the services() accessor."""
         self.assertEqual(

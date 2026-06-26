@@ -46,12 +46,6 @@ class PwmBaseLogicTest(unittest.TestCase):
         def implementation_info(self) -> str:
             return "Mock"
 
-        def setup(self) -> None:
-            self._not_implemented_error("setup")
-
-        def status(self) -> power_management.PWMStatus:
-            return power_management.PWMStatus.ACTIVE
-
         def suspend_to_ram(self) -> None:
             self.suspend_to_ram_called = True
 
@@ -89,9 +83,20 @@ class PwmBaseLogicTest(unittest.TestCase):
         """Verifies that _not_implemented_error raises a correctly formatted error."""
         with self.assertRaisesRegex(
             NotImplementedError,
-            "setup has not been implemented for Mock.",
+            "fake_method has not been implemented for Mock.",
         ):
-            self.pwm.setup()
+            self.pwm._not_implemented_error("fake_method")
+
+    def test_setup(self) -> None:
+        """Verifies setup calls DHI prepare."""
+        pwm = self.MockPWM()
+        pwm.setup()
+        pwm._dhi.prepare.assert_called_once()
+
+    def test_status(self) -> None:
+        """Verifies status defaults to ACTIVE after initialization."""
+        pwm = self.MockPWM()
+        self.assertEqual(pwm.status(), power_management.PWMStatus.ACTIVE)
 
     @mock.patch("time.sleep")
     def test_suspend_resume_ram(self, mock_sleep) -> None:

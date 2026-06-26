@@ -65,6 +65,7 @@ class PowerManagement(abc.ABC):
         self._dhi = dhi
         self._adb = adb
         self._info = device_info
+        self._status = PWMStatus.ACTIVE
 
         self.log = PwmLoggerAdapter(
             logging.getLogger(__name__),
@@ -84,19 +85,20 @@ class PowerManagement(abc.ABC):
             ' environment'
         )
 
-    @abc.abstractmethod
     def setup(self) -> None:
         """Sets up the required components for power management."""
-        pass
+        self.log.info('Setting up power management.')
 
-    @abc.abstractmethod
+        # Performs the one-time VM setup required before executing Power Management actions
+        self._dhi.prepare()
+
     def status(self) -> PWMStatus:
         """Retrieves the current power management status of the device.
 
         Returns:
             PWMStatus: The standardized power management state of the device.
         """
-        pass
+        return self._status
 
     @abc.abstractmethod
     def prepare_to_suspend_to_ram(self) -> None:

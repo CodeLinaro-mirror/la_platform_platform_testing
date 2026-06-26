@@ -38,8 +38,6 @@ class PowerManagementSdvTest(unittest.TestCase):
     def test_not_implemented_methods_raise_error(self) -> None:
         """Verifies abstract methods raise NotImplementedError initially."""
         methods = [
-            'setup',
-            'status',
             'prepare_to_suspend_to_ram',
             'prepare_to_suspend_to_disk',
             'prepare_to_power_off',
