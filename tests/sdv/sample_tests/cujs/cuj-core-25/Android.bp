@@ -21,7 +21,6 @@ python_test_host {
     name: "SdvSampleCujCore25Test",
     main: "sdv_sample_cuj_core_25_test.py",
     srcs: ["sdv_sample_cuj_core_25_test.py"],
-    libs: ["sdv_cuj_utils"],
     data: [":sdv_test_fw_device_configs"],
     // SDV Test Framework python test defaults.
     defaults: ["sdv_test_fw_defaults"],
