@@ -52,7 +52,7 @@ cc_defaults {
         "libtonemap",
     ],
     header_libs: [
-        "android.hardware.graphics.composer3-command-buffer-V5",
+        "android.hardware.graphics.composer3-command-buffer-latest",
     ],
 }
 
