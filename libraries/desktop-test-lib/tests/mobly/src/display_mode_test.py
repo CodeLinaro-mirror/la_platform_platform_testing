@@ -21,9 +21,9 @@ from desktop_test_lib.mobly.desktop_test_base import DesktopTestBase, TestOption
 _LOG = logging.getLogger(__name__)
 
 
-class DisplayModeDowngradeTest(DesktopTestBase, unittest.TestCase):
-    """Integration test for mode downgrade that covers DisplayManager and SurfaceFlinger
-    using VKMS. We need a host-side test wrapper since VKMS setup triggers a device reboot.
+class DisplayModeSelectionTest(DesktopTestBase, unittest.TestCase):
+    """Integration test for mode downgrade and hotplug that covers DisplayManager and SurfaceFlinger
+    using VKMS. We need a host-side test wrapper since VKMS setup triggers soft device reboot.
     """
 
     def __init__(self, configs: Dict[str, Any]) -> None:
@@ -33,16 +33,27 @@ class DisplayModeDowngradeTest(DesktopTestBase, unittest.TestCase):
             package='platform.test.desktop.tests'
         )
 
+    def test_hotplug_preserves_user_preferred_display_mode_single_display(self):
+        self.run_instrumentation_test(
+            'platform.test.desktop.DisplayModeHotplugTest#testSetUserPreferredDisplayMode_persistsAcrossHotplug'
+        )
+
+    def test_hotplug_preserves_user_preferred_display_mode_multiple_displays(self):
+        self.run_instrumentation_test(
+            'platform.test.desktop.DisplayModeHotplugTest#testSetUserPreferredDisplayMode_multipleDisplaysPersistsAcrossHotplug'
+        )
+
     def test_display_mode_downgrade(self):
         self.run_instrumentation_test(
             'platform.test.desktop.DisplayModeDowngradeTest#testSetUserPreferredDisplayMode_downgradesWhenRejected'
         )
-        self.assert_overall_result()
 
     def run_instrumentation_test(self,
             test_name: str,
             options: List[TestOption] = []) -> Dict[str, Any]:
-        return super().run_instrumentation_test(
+        result = super().run_instrumentation_test(
             test_name,
             options + [self.user_params.get("run_type", TestOption.ENABLE_AUTOMATED)]
         )
+        self.assert_overall_result()
+        return result
