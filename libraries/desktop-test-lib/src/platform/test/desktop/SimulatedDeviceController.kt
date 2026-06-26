@@ -89,7 +89,12 @@ class SimulatedDeviceController : PeripheralsController {
                             "${size.width}x${size.height}/$DEFAULT_DENSITY@${mode.refreshRate}"
                         }
                     val uniqueId = createUniqueId(peripheral, peripherals)
-                    "$modeString,external,unique_id=$uniqueId,disable_window_interaction"
+                    val systemDecors =
+                        if (peripheral.shouldShowSystemDecorations)
+                            ",should_show_system_decorations"
+                        else ""
+                    "$modeString,external,unique_id=$uniqueId" +
+                        ",disable_window_interaction$systemDecors"
                 }
             if (timeout.isPositive()) {
                 Settings.Global.putString(
