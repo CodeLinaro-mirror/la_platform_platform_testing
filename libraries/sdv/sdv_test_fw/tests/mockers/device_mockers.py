@@ -16,6 +16,8 @@
 
 from unittest import mock
 
+from mockers import dhi_mockers
+
 DEFAULT_MOCK_SERIAL = "192.168.1.100:5555"
 DEFAULT_MOCK_BUILD_FLAVOR = "sdv_core_cf-userdebug"
 DEFAULT_MOCK_BUILD_VERSION = "1.0.0"
@@ -85,7 +87,7 @@ def MockSdvDevice():
     sdv_device.info = MockSdvInfo()
 
     # Configure vm property
-    sdv_device.vm = mock.MagicMock()
+    sdv_device.vm = dhi_mockers.MockDhi()
 
     # Configure services
     sdv_device.services.return_value = mock.MagicMock()

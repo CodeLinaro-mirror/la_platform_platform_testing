@@ -59,21 +59,21 @@ class VMStatusTest(unittest.TestCase):
 class DhiBaseLogicTest(unittest.TestCase):
     """Tests the shared boolean logic in the DeviceHostInteraction base class."""
 
-    class MockDHI(device_host_interaction.DeviceHostInteraction):
+    class FakeDHI(device_host_interaction.DeviceHostInteraction):
         """Minimal concrete class to allow testing of base methods."""
 
         def __init__(self):
             super().__init__(
                 device_mockers.MockAndroidDevice(),
                 device_mockers.MockSdvInfo(),
-                mock.MagicMock(),
+                sdv_host_vm_manager_mockers.MockQvmManager(),
             )
 
-            self.fake_status = device_host_interaction.VMStatus.UNKNOWN
+            self.fake_status = device_host_interaction.VMStatus.RUNNING
 
         @property
         def implementation_info(self):
-            return 'mock'
+            return 'fake_dhi'
 
         def status(self) -> device_host_interaction.VMStatus:
             return self.fake_status
@@ -101,7 +101,7 @@ class DhiBaseLogicTest(unittest.TestCase):
             pass
 
     def setUp(self):
-        self.dhi = self.MockDHI()
+        self.dhi = self.FakeDHI()
 
     def test_is_running(self):
         self.dhi.fake_status = device_host_interaction.VMStatus.RUNNING
@@ -162,7 +162,7 @@ class DhiTestCase(unittest.TestCase):
         super().setUp()
         self.sdv_adb_mock = device_mockers.MockSdvAdb()
         self.sdv_info_mock = device_mockers.MockSdvInfo()
-        self.host_vm_manager_mock = mock.MagicMock()
+        self.host_vm_manager_mock = sdv_host_vm_manager_mockers.MockQvmManager()
 
     def get_time_advancer(self, step):
         """Returns a stateful function to simulate advancing time."""
@@ -182,11 +182,7 @@ class DhiTestCase(unittest.TestCase):
                     getattr(self.dhi, method_name)()
 
     def assert_methods_called_with(self, methods, expected_arg):
-        with mock.patch.object(
-            self.dhi, '_device_goes_offline'
-        ), mock.patch.object(
-            self.dhi, '_device_goes_online_and_responds'
-        ), mock.patch(
+        with mock.patch(
             'sdv_test_fw.verification.polling.wait_for_true_or_raise_exception'
         ):
             for method_info in methods:
@@ -235,7 +231,9 @@ class HardwareTest(DhiTestCase):
         ]
 
     def assert_methods_called_with(self, methods, expected_arg):
-        with mock.patch.object(self.dhi, '_device_wakes_up'):
+        with mock.patch(
+            'sdv_test_fw.verification.polling.wait_for_true_or_raise_exception'
+        ):
             super().assert_methods_called_with(methods, expected_arg)
 
     def test_not_implemented_methods_raise_error(self):
@@ -357,8 +355,8 @@ class HardwareTest(DhiTestCase):
             self.dhi.verify_no_silent_restart()
 
     def test_device_wakes_up_success(self):
-        with mock.patch.object(self.dhi, 'is_running', return_value=True):
-            self.dhi._device_wakes_up()
+        self.dhi.fake_status = device_host_interaction.VMStatus.RUNNING
+        self.dhi._device_wakes_up()
 
     @mock.patch('sdv_test_fw.verification.polling.time.time')
     @mock.patch('sdv_test_fw.verification.polling.time.sleep')
@@ -368,12 +366,12 @@ class HardwareTest(DhiTestCase):
         # Explicitly setting the start time and the increment step
         mock_time.side_effect = self.get_time_advancer(step=31)
 
-        with mock.patch.object(self.dhi, 'is_running', return_value=False):
-            with self.assertRaisesRegex(
-                device_host_interaction.DeviceHostInteractionError,
-                'Device did not wake up after powerbtn',
-            ):
-                self.dhi._device_wakes_up()
+        self.dhi.fake_status = device_host_interaction.VMStatus.SUSPENDED
+        with self.assertRaisesRegex(
+            device_host_interaction.DeviceHostInteractionError,
+            'Device did not wake up after powerbtn',
+        ):
+            self.dhi._device_wakes_up()
 
 
 class LocalCuttlefishTest(DhiTestCase):

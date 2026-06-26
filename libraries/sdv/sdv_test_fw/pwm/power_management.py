@@ -15,6 +15,7 @@
 import abc
 import enum
 import logging
+import time
 
 from mobly import signals
 from sdv_test_fw.device import sdv_adb
@@ -99,7 +100,14 @@ class PowerManagement(abc.ABC):
 
     @abc.abstractmethod
     def prepare_to_suspend_to_ram(self) -> None:
-        """Prepares the device to suspend to RAM."""
+        """Prepares the device to suspend to RAM.
+
+        Raises:
+            mobly.signals.TestFailure: If the device fails to acknowledge the
+              preparation commands.
+            device_host_interaction.DeviceHostInteractionError: If the restart
+              checkpoint fails.
+        """
         pass
 
     @abc.abstractmethod
@@ -119,12 +127,25 @@ class PowerManagement(abc.ABC):
 
     @abc.abstractmethod
     def suspend_to_ram(self) -> None:
-        """Suspends the device to RAM."""
+        """Suspends the device to RAM.
+
+        This method automatically executes the required preparation steps
+        prior to issuing the final suspend command.
+
+        Raises:
+            mobly.signals.TestFailure: If the device does not enter the
+              suspended state within the timeout.
+        """
         pass
 
     @abc.abstractmethod
     def resume_from_ram(self) -> None:
-        """Resumes a suspended device from RAM."""
+        """Resumes a suspended device from RAM.
+
+        Raises:
+            device_host_interaction.DeviceHostInteractionError: If waking up
+              the device fails, or a silent restart is detected.
+        """
         pass
 
     @abc.abstractmethod
@@ -147,17 +168,35 @@ class PowerManagement(abc.ABC):
         """Powers on the device."""
         pass
 
-    @abc.abstractmethod
     def suspend_resume_ram(self, suspension_time: int = 0) -> None:
-        """Suspends to RAM, waits, and resumes."""
-        pass
+        """Suspends to RAM, waits, and resumes.
 
-    @abc.abstractmethod
+        Args:
+            suspension_time: The time to wait in seconds before resuming.
+        """
+        self.suspend_to_ram()
+        if suspension_time > 0:
+            time.sleep(suspension_time)
+        self.resume_from_ram()
+
     def suspend_resume_disk(self, suspension_time: int = 0) -> None:
-        """Suspends to disk, waits, and resumes."""
-        pass
+        """Suspends to disk, waits, and resumes.
 
-    @abc.abstractmethod
+        Args:
+            suspension_time: The time to wait in seconds before resuming.
+        """
+        self.suspend_to_disk()
+        if suspension_time > 0:
+            time.sleep(suspension_time)
+        self.resume_from_disk()
+
     def power_off_on(self, suspension_time: int = 0) -> None:
-        """Powers off, waits, and powers back on."""
-        pass
+        """Powers off, waits, and powers back on.
+
+        Args:
+            suspension_time: The time to wait in seconds before powering on.
+        """
+        self.power_off()
+        if suspension_time > 0:
+            time.sleep(suspension_time)
+        self.power_on()

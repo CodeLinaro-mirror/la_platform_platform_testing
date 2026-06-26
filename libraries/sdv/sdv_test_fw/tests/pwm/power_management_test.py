@@ -17,6 +17,7 @@ from unittest import mock
 
 from mobly import signals
 from mockers import device_mockers
+from mockers import dhi_mockers
 from sdv_test_fw.pwm import power_management
 
 
@@ -30,10 +31,16 @@ class PwmBaseLogicTest(unittest.TestCase):
             mock_info = device_mockers.MockSdvInfo()
             mock_info.instance_name = "instance1"
             super().__init__(
-                mock.MagicMock(),
+                dhi_mockers.MockDhi(),
                 device_mockers.MockSdvAdb(),
                 mock_info,
             )
+            self.suspend_to_ram_called = False
+            self.resume_from_ram_called = False
+            self.suspend_to_disk_called = False
+            self.resume_from_disk_called = False
+            self.power_off_called = False
+            self.power_on_called = False
 
         @property
         def implementation_info(self) -> str:
@@ -46,7 +53,7 @@ class PwmBaseLogicTest(unittest.TestCase):
             return power_management.PWMStatus.ACTIVE
 
         def suspend_to_ram(self) -> None:
-            pass
+            self.suspend_to_ram_called = True
 
         def prepare_to_suspend_to_ram(self) -> None:
             pass
@@ -61,28 +68,19 @@ class PwmBaseLogicTest(unittest.TestCase):
             pass
 
         def resume_from_ram(self) -> None:
-            pass
+            self.resume_from_ram_called = True
 
         def suspend_to_disk(self) -> None:
-            pass
+            self.suspend_to_disk_called = True
 
         def resume_from_disk(self) -> None:
-            pass
+            self.resume_from_disk_called = True
 
         def power_off(self) -> None:
-            pass
+            self.power_off_called = True
 
         def power_on(self) -> None:
-            pass
-
-        def suspend_resume_ram(self, suspension_time: int = 0) -> None:
-            pass
-
-        def suspend_resume_disk(self, suspension_time: int = 0) -> None:
-            pass
-
-        def power_off_on(self, suspension_time: int = 0) -> None:
-            pass
+            self.power_on_called = True
 
     def setUp(self) -> None:
         self.pwm = self.MockPWM()
@@ -95,6 +93,39 @@ class PwmBaseLogicTest(unittest.TestCase):
         ):
             self.pwm.setup()
 
+    @mock.patch("time.sleep")
+    def test_suspend_resume_ram(self, mock_sleep) -> None:
+        """Verifies suspend_resume_ram calls abstract methods and sleep."""
+        pwm = self.MockPWM()
+
+        pwm.suspend_resume_ram(suspension_time=5)
+
+        self.assertTrue(pwm.suspend_to_ram_called)
+        mock_sleep.assert_called_once_with(5)
+        self.assertTrue(pwm.resume_from_ram_called)
+
+    @mock.patch("time.sleep")
+    def test_suspend_resume_disk(self, mock_sleep) -> None:
+        """Verifies suspend_resume_disk calls abstract methods and sleep."""
+        pwm = self.MockPWM()
+
+        pwm.suspend_resume_disk(suspension_time=10)
+
+        self.assertTrue(pwm.suspend_to_disk_called)
+        mock_sleep.assert_called_once_with(10)
+        self.assertTrue(pwm.resume_from_disk_called)
+
+    @mock.patch("time.sleep")
+    def test_power_off_on(self, mock_sleep) -> None:
+        """Verifies power_off_on calls abstract methods and sleep."""
+        pwm = self.MockPWM()
+
+        pwm.power_off_on(suspension_time=2)
+
+        self.assertTrue(pwm.power_off_called)
+        mock_sleep.assert_called_once_with(2)
+        self.assertTrue(pwm.power_on_called)
+
 
 class PowerManagementTest(unittest.TestCase):
 
@@ -102,7 +133,9 @@ class PowerManagementTest(unittest.TestCase):
         """Verifies that PowerManagement cannot be instantiated directly."""
         with self.assertRaises(TypeError):
             power_management.PowerManagement(
-                mock.MagicMock(), mock.MagicMock(), mock.MagicMock()
+                dhi_mockers.MockDhi(),
+                device_mockers.MockSdvAdb(),
+                device_mockers.MockSdvInfo(),
             )
 
     def test_status_enum_values(self) -> None:
