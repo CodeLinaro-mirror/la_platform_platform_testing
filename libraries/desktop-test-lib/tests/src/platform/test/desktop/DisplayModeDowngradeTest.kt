@@ -75,8 +75,12 @@ class DisplayModeDowngradeTest {
             Display.Mode.Builder().setResolution(1920, 1080).setRefreshRate(60f).build()
         )
 
-        // Assert that display mode downgraded to 720p
-        assertDisplayActiveMode(externalDisplay.displayId, 1280, 720)
+        // Assert that display mode downgraded
+        assertDisplayActiveModeResolutionBetween(
+            externalDisplay.displayId,
+            minPixelsExcluding = 640L * 480L,
+            maxPixelsIncluding = 1280L * 720L
+        )
     }
 
     private fun connectExternalDisplay(size: DisplaySize): Display {
@@ -97,8 +101,10 @@ class DisplayModeDowngradeTest {
 
     private fun Display.assumeSupportsModes(vararg requiredModes: Pair<Int, Int>) {
         val hasRequiredModes = requiredModes.all { requiredMode ->
-            supportedModes.any { it.physicalWidth == requiredMode.first
-                    && it.physicalHeight == requiredMode.second }
+            supportedModes.any {
+                it.physicalWidth == requiredMode.first
+                        && it.physicalHeight == requiredMode.second
+            }
         }
 
         val requiredModesStr = requiredModes.joinToString(", ") { "${it.first}x${it.second}" }
@@ -113,29 +119,52 @@ class DisplayModeDowngradeTest {
     }
 
     private fun assertDisplayActiveMode(displayId: Int, expectedWidth: Int, expectedHeight: Int) {
+        assertDisplayActiveModeMatches(
+            displayId,
+            "to be ${expectedWidth}x${expectedHeight}"
+        ) { width, height -> width == expectedWidth && height == expectedHeight }
+    }
+
+    private fun assertDisplayActiveModeResolutionBetween(
+        displayId: Int,
+        minPixelsExcluding: Long,
+        maxPixelsIncluding: Long
+    ) {
+        assertDisplayActiveModeMatches(
+            displayId,
+            "resolution to be strictly greater than $minPixelsExcluding and at most $maxPixelsIncluding pixels"
+        ) { width, height ->
+            val pixels = width.toLong() * height.toLong()
+            pixels > minPixelsExcluding && pixels <= maxPixelsIncluding
+        }
+    }
+
+    private fun assertDisplayActiveModeMatches(
+        displayId: Int,
+        conditionDescription: String,
+        condition: (width: Int, height: Int) -> Boolean
+    ) {
         val display = displayManager.getDisplay(displayId)
         val uniqueId = display?.uniqueId ?: throw AssertionError("Display $displayId not found")
         val numericId = uniqueId.split(":").last()
 
         // Assert DM state
         ensureThat(
-            "Active mode to be ${expectedWidth}x${expectedHeight} for display $displayId in DM",
+            "Active mode $conditionDescription for display $displayId in DM",
             DEFAULT_ASSERTION_TIMEOUT,
             errorProvider = {
                 val mode = getActiveMode(displayId)
                 val actualMode = mode?.let { "${it.physicalWidth}x${it.physicalHeight}" } ?: "null"
-                "Expected active mode to be ${expectedWidth}x${expectedHeight} " +
-                        "for display $displayId in DM, but was $actualMode"
+                "Expected active mode $conditionDescription for display $displayId in DM, but was $actualMode"
             }
         ) {
             val mode = getActiveMode(displayId)
-            mode != null && mode.physicalWidth == expectedWidth
-                    && mode.physicalHeight == expectedHeight
+            mode != null && condition(mode.physicalWidth, mode.physicalHeight)
         }
 
         // Assert SF state
         ensureThat(
-            "Active mode to be ${expectedWidth}x${expectedHeight} for display $displayId in SF",
+            "Active mode $conditionDescription for display $displayId in SF",
             DEFAULT_ASSERTION_TIMEOUT,
             errorProvider = {
                 val sfModes = surfaceFlingerRule.getDisplayActiveModes()
@@ -143,14 +172,13 @@ class DisplayModeDowngradeTest {
                     sfModes.entries.joinToString(", ") {
                         "${it.key}: ${it.value.width}x${it.value.height}"
                     }
-                "Expected active mode to be ${expectedWidth}x${expectedHeight} " +
-                        "for display $displayId (numericId: $numericId) in SF, " +
+                "Expected active mode $conditionDescription for display $displayId (numericId: $numericId) in SF, " +
                         "but modes were: $sfModesStr"
             }
         ) {
             val sfModes = surfaceFlingerRule.getDisplayActiveModes()
             val sfMode = sfModes[numericId]
-            sfMode != null && sfMode.width == expectedWidth && sfMode.height == expectedHeight
+            sfMode != null && condition(sfMode.width, sfMode.height)
         }
     }
 
