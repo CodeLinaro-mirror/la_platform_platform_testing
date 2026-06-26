@@ -92,3 +92,19 @@ Ensure you are sync and have built most recent version.
     ```bash
     NOTIFY_AS_NATIVE=0.0.0.0:6520,0.0.0.0:6521,0.0.0.0:6522 ./out/host/linux-x86/catbox/android-catbox/tools/catbox-tradefed run commandAndExit <test_name> --{device1}serial 0.0.0.0:6520 --{device2}serial 0.0.0.0:6521 --{device3}serial 0.0.0.0:6522 --mobly-config-file-name sdv_three_devices_config_local.yaml
     ```
+
+### User-build tests
+
+User-build tests are designed to run on devices without root access.
+
+#### Running locally with atest
+
+To run user-build tests locally using `atest`, you need to disable the root access requirement by passing `force-root:false` as a module argument.
+
+```bash
+atest <moduleName> -- --module-arg <moduleName>:force-root:false
+```
+
+#### CI/CD Configuration
+
+To configure user-build tests for CI/CD, you must create a Tradefed configuration XML file under `platform_testing/libraries/sdv/sdv_catbox/res/config/` and use the appropriate `noroot` device configuration template under `/sdv-device-config/userbuild/`.
