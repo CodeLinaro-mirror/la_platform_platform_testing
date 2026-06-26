@@ -75,7 +75,7 @@ message CtsVerifierAudioTestCases {
   // Next Id: 7
   message AudioTestInfo {
     // Reason for skipping a test.
-    // Next Id: 24
+    // Next Id: 28
     enum SkipReason {
       HDMI_UNSUPPORTED = 0;
       PRO_AUDIO_UNSUPPORTED = 1;
@@ -84,8 +84,8 @@ message CtsVerifierAudioTestCases {
       BELOW_REQUIRED_MPC = 4;
       LOW_LATENCY_AUDIO_UNSUPPORTED = 5;
       MIDI_UNSUPPORTED = 6;
-      USB_HOST_UNSUPPORTED = 7;
-      USB_PERIPHERAL_UNSUPPORTED = 8;
+      USB_HOST_MODE_UNSUPPORTED = 7;
+      USB_ACCESSORY_MODE_UNSUPPORTED = 8;
       AEC_UNSUPPORTED = 9;
       MMAP_OFFLOAD_UNSUPPORTED = 10;
       MULTICHANNEL_UNSUPPORTED = 11;
@@ -101,6 +101,10 @@ message CtsVerifierAudioTestCases {
       DEVICE_IS_WATCH = 21;
       WIRED_PERIPHERAL_UNSUPPORTED = 22;
       UNPROCESSED_SOURCE_UNSUPPORTED = 23;
+      NON_MANDATED_TEST = 24;
+      USB_MIC_UNSUPPORTED = 25;
+      MIC_NEAR_ULTRASOUND_UNSUPPORTED = 26;
+      SPEAKER_NEAR_ULTRASOUND_UNSUPPORTED = 27;
     }
 
     // The test harness used to execute the test.
