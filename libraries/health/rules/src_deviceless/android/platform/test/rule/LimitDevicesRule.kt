@@ -210,9 +210,12 @@ class LimitDevicesRule(
 
         private val DESKTOP_DEVICE_PRODUCTS =
             setOf(
+                // Cuttlefish:
                 DeviceProduct.CF_DESKTOP.product,
+                // Physical:
                 DeviceProduct.BRYA.product,
                 DeviceProduct.MOONSTONE.product,
+                DeviceProduct.REDRIX.product,
                 DeviceProduct.SAPPHIRE.product,
             )
 
@@ -233,21 +236,25 @@ class LimitDevicesRule(
 }
 
 enum class DeviceProduct(val product: String) {
+    // Cuttlefish:
+    CF_ARM_PHONE("cf_arm64_only_phone"),
+    CF_AUTO("cf_x86_64_auto"),
+    CF_COMET("cf_x86_64_comet"),
+    CF_DESKTOP("cf_x86_64_desktop"),
+    CF_FOLDABLE("cf_x86_64_foldable"),
     CF_PHONE("cf_x86_64_phone"),
     CF_TABLET("cf_x86_64_tablet"),
-    CF_FOLDABLE("cf_x86_64_foldable"),
-    CF_COMET("cf_x86_64_comet"),
-    CF_AUTO("cf_x86_64_auto"),
-    CF_ARM_PHONE("cf_arm64_only_phone"),
-    CF_DESKTOP("cf_x86_64_desktop"),
-    TANGORPRO("tangorpro"),
-    FELIX("felix"),
-    ROBOLECTRIC("robolectric"),
-    COMET("comet"),
-    CHEETAH("cheetah"),
+    // Physical:
     BRYA("brya"),
+    CHEETAH("cheetah"),
+    COMET("comet"),
+    FELIX("felix"),
     MOONSTONE("moonstone"),
+    REDRIX("redrix"),
     SAPPHIRE("sapphire"),
+    TANGORPRO("tangorpro"),
+    // Deviceless:
+    ROBOLECTRIC("robolectric"),
 }
 
 private fun makeAssumptionViolatedStatement(errorMessage: String): Statement =
