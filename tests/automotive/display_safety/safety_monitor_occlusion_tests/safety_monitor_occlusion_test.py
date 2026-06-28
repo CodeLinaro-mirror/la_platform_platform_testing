@@ -30,7 +30,7 @@ class SafetyMonitorOcclusionTest(
 
   _SAFETY_MONITOR_BINARY = 'har_safety_monitor'
   _LOG_TAG = 'har-safety-monitor'
-  _DATA_JSON_PATH = '/data/vendor/com.google.display_safety.har/assets/common/artifacts/display-1/data.json'
+  _DATA_JSON_PATH = '/data/product/com.google.display_safety.har/assets/common/artifacts/display-1/data.json'
 
   def setup_test(self):
     super().setup_test()
