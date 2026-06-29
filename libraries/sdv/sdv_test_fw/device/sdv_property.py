@@ -31,9 +31,6 @@ class SdvDeviceProperty(enum.Enum):
     # Read-only
     AUDIO_MIXER_CONFIG = "ro.boot.sdv.audio_mixer_config"
     BOOT_MODE = "ro.boot.sdv.boot_mode"
-    HEALTH_MONITOR_AGENT_STARTUP_TIMEOUT_SEC = (
-        "ro.boot.sdv.health_monitor.agent_startup_timeout_sec"
-    )
     HW_LAB = "ro.boot.sdv.hw_lab"
     HYPERVISOR = "ro.boot.sdv.hypervisor"
     IGNORE_AVB_STATE = "ro.boot.sdv.ignore_avb_state"
