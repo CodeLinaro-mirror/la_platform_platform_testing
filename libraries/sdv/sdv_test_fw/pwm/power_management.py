@@ -109,6 +109,7 @@ class PowerManagement(abc.ABC):
               preparation commands.
             device_host_interaction.DeviceHostInteractionError: If the restart
               checkpoint fails.
+            PowerManagementError: If PWM is not in the ACTIVE state.
         """
         pass
 
@@ -131,12 +132,15 @@ class PowerManagement(abc.ABC):
     def suspend_to_ram(self) -> None:
         """Suspends the device to RAM.
 
-        This method automatically executes the required preparation steps
-        prior to issuing the final suspend command.
+        If PWM is in the ACTIVE state, this method automatically executes
+        the required preparation steps prior to issuing the final suspend
+        command.
 
         Raises:
             mobly.signals.TestFailure: If the device does not enter the
               suspended state within the timeout.
+            PowerManagementError: If PWM is not ACTIVE or in the
+              PREPARED_FOR_RAM_SUSPEND state.
         """
         pass
 
@@ -147,6 +151,8 @@ class PowerManagement(abc.ABC):
         Raises:
             device_host_interaction.DeviceHostInteractionError: If waking up
               the device fails, or a silent restart is detected.
+            PowerManagementError: If PWM is not in the SUSPENDED_TO_RAM
+              state.
         """
         pass
 
@@ -175,6 +181,9 @@ class PowerManagement(abc.ABC):
 
         Args:
             suspension_time: The time to wait in seconds before resuming.
+
+        Raises:
+            mobly.signals.TestFailure: If the device fails to suspend or resume.
         """
         self.suspend_to_ram()
         if suspension_time > 0:

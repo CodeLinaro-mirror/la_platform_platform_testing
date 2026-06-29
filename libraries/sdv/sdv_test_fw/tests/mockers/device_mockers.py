@@ -17,6 +17,7 @@
 from unittest import mock
 
 from mockers import dhi_mockers
+from mockers import session_mockers
 
 DEFAULT_MOCK_SERIAL = "192.168.1.100:5555"
 DEFAULT_MOCK_BUILD_FLAVOR = "sdv_core_cf-userdebug"
@@ -72,6 +73,9 @@ def MockSdvAdb():
         prop.value if hasattr(prop, "value") else prop, ""
     )
     sdv_adb.get_device_serial.return_value = DEFAULT_MOCK_SERIAL
+    sdv_adb.interactive_session.return_value = (
+        session_mockers.MockInteractiveSession()
+    )
     return sdv_adb
 
 

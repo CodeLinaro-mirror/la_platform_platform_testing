@@ -13,20 +13,15 @@
 # limitations under the License.
 
 import unittest
-from unittest import mock
 
-from mockers import device_mockers
-from mockers import dhi_mockers
+from pwm import pwm_test_case
 from sdv_test_fw.pwm import power_management_ivi
 
 
-class PowerManagementIviTest(unittest.TestCase):
+class PowerManagementIviTest(pwm_test_case.PwmTestCase):
 
     def setUp(self) -> None:
-        self.mock_dhi = dhi_mockers.MockDhi()
-        self.mock_adb = device_mockers.MockSdvAdb()
-        self.mock_info = device_mockers.MockSdvInfo()
-        self.mock_info.instance_name = 'instance1'
+        super().setUp()
         self.pwm = power_management_ivi.PowerManagementIvi(
             self.mock_dhi, self.mock_adb, self.mock_info
         )
@@ -50,14 +45,10 @@ class PowerManagementIviTest(unittest.TestCase):
             'power_on',
         ]
 
-        for method in methods:
-            with self.subTest(method=method):
-                with self.assertRaisesRegex(
-                    NotImplementedError,
-                    f'{method} has not been implemented for'
-                    ' PowerManagementIvi.',
-                ):
-                    getattr(self.pwm, method)()
+        self.assert_not_implemented_methods(
+            methods,
+            'PowerManagementIvi',
+        )
 
 
 if __name__ == '__main__':

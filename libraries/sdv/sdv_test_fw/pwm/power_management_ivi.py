@@ -38,51 +38,41 @@ class PowerManagementIvi(power_management.PowerManagement):
     # Move methods up once supported.
 
     def prepare_to_suspend_to_ram(self) -> None:
-        """Prepares the device to suspend to RAM."""
         # TODO(b/505352922): Support suspend and resume from RAM on IVI.
         self._not_implemented_error('prepare_to_suspend_to_ram')
 
     def prepare_to_suspend_to_disk(self) -> None:
-        """Prepares the device to suspend to disk."""
         # TODO(b/525021559): Support suspend and resume from disk on IVI.
         self._not_implemented_error('prepare_to_suspend_to_disk')
 
     def prepare_to_power_off(self) -> None:
-        """Prepares the device to power-off."""
         # TODO(b/525021182): Support power-off and power-on on IVI.
         self._not_implemented_error('prepare_to_power_off')
 
     def cancel(self) -> None:
-        """Cancels any Power Management preparation."""
         # TODO(b/528248265): Support canceling power management preparation.
         self._not_implemented_error('cancel')
 
     def suspend_to_ram(self) -> None:
-        """Suspends the device to RAM."""
         # TODO(b/505352922): Support suspend and resume from RAM on IVI.
         self._not_implemented_error('suspend_to_ram')
 
     def suspend_to_disk(self) -> None:
-        """Suspends the device to disk."""
         # TODO(b/525021559): Support suspend and resume from disk on IVI.
         self._not_implemented_error('suspend_to_disk')
 
     def resume_from_ram(self) -> None:
-        """Resumes the device from RAM."""
         # TODO(b/505352922): Support suspend and resume from RAM on IVI.
         self._not_implemented_error('resume_from_ram')
 
     def resume_from_disk(self) -> None:
-        """Resumes the device from disk."""
         # TODO(b/525021559): Support suspend and resume from disk on IVI.
         self._not_implemented_error('resume_from_disk')
 
     def power_off(self) -> None:
-        """Powers off the device."""
         # TODO(b/525021182): Support power-off and power-on on IVI.
         self._not_implemented_error('power_off')
 
     def power_on(self) -> None:
-        """Powers on the device."""
         # TODO(b/525021182): Support power-off and power-on on IVI.
         self._not_implemented_error('power_on')
