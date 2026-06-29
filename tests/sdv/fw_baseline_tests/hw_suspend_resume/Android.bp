@@ -23,7 +23,6 @@ python_test_host {
     main: "sdv_baseline_hw_suspend_resume_1vm_test.py",
     srcs: [
         "sdv_baseline_hw_suspend_resume_1vm_test.py",
-        "sdv_baseline_hw_suspend_resume_mixin.py",
         "sdv_baseline_hw_suspend_resume_test_verification.py",
     ],
     data: [
@@ -44,7 +43,6 @@ python_test_host {
     main: "sdv_baseline_hw_suspend_resume_2vm_test.py",
     srcs: [
         "sdv_baseline_hw_suspend_resume_2vm_test.py",
-        "sdv_baseline_hw_suspend_resume_mixin.py",
         "sdv_baseline_hw_suspend_resume_test_verification.py",
     ],
     data: [

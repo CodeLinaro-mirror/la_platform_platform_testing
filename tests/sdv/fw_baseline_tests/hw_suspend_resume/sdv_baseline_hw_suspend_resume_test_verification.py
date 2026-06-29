@@ -154,23 +154,3 @@ class SdvBaselineHwSuspendResumeTestVerification:
         command = f'echo "{self.VERIFY_CONNECTION_TEXT}"'
         output = device.adb().execute_shell_command(command)
         asserts.assert_equal(output, self.VERIFY_CONNECTION_TEXT)
-
-    def verify_device_suspend_resume(self, device, pwm_session, idle_seconds):
-        """Verifies the suspend and resume flow for a specific VM.
-
-        Executes the suspend-to-RAM sequence, waits for the specified idle time,
-        and then triggers the resume sequence.
-
-        Args:
-            device: The device being tested.
-            pwm_session: The open session for power management.
-            idle_seconds: The duration in seconds to wait while the device is
-              suspended.
-        """
-        self.pwm_suspend_to_ram(pwm_session, device)
-
-        logging.info(f"Do nothing for {idle_seconds} seconds.")
-        time.sleep(idle_seconds)
-        logging.info(f"{idle_seconds} seconds passed.")
-
-        self.pwm_resume(pwm_session, device)

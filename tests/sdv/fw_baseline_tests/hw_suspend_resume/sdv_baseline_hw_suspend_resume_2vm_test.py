@@ -29,7 +29,6 @@ The test verifies:
 import logging
 
 from absl.testing import parameterized
-import sdv_baseline_hw_suspend_resume_mixin as hw_suspend_resume
 import sdv_baseline_hw_suspend_resume_test_verification as test_verification
 from sdv_test_fw.test_execution import sdv_base_test
 from sdv_test_fw.test_execution import sdv_test_runner
@@ -37,7 +36,6 @@ from sdv_test_fw.test_execution import sdv_test_runner
 
 class SdvBaselineHwSuspendResumeTwoVMTest(
     sdv_base_test.SdvBaseTestClass,
-    hw_suspend_resume.SdvBaselineHwSuspendResumeMixin,
     test_verification.SdvBaselineHwSuspendResumeTestVerification,
     parameterized.TestCase,
 ):
@@ -48,9 +46,9 @@ class SdvBaselineHwSuspendResumeTwoVMTest(
         self.sdv_device1 = self.get_device("device1")
         self.sdv_device2 = self.get_device("device2")
 
-        # Prepare VMs for Device Host Interaction functionality.
-        self.sdv_device1.vm.prepare()
-        self.sdv_device2.vm.prepare()
+        # Prepare Power Management functionality.
+        self.sdv_device1.pwm.setup()
+        self.sdv_device2.pwm.setup()
 
     def setup_test(self):
         logging.info("Setting up before test case.")
@@ -63,14 +61,6 @@ class SdvBaselineHwSuspendResumeTwoVMTest(
         self.log_vm_info(self.sdv_device1)
         self.log_vm_info(self.sdv_device2)
 
-        # Open sessions for Power Management
-        self.sdv_device1_pwm_session = (
-            self.sdv_device1.adb().interactive_session(label="PWM")
-        )
-        self.sdv_device2_pwm_session = (
-            self.sdv_device2.adb().interactive_session(label="PWM")
-        )
-
     def teardown_test(self):
         logging.info("Cleaning up after test case.")
 
@@ -78,9 +68,6 @@ class SdvBaselineHwSuspendResumeTwoVMTest(
         self.log_vm_info(self.sdv_device1)
         self.log_vm_info(self.sdv_device2)
 
-        # end Power Management session
-        self.sdv_device1_pwm_session.close()
-        self.sdv_device2_pwm_session.close()
         super().teardown_test()
 
     def teardown_class(self):
@@ -117,12 +104,8 @@ class SdvBaselineHwSuspendResumeTwoVMTest(
         },
     )
     def test_suspend_resume_hw(self, idle_seconds):
-        self.verify_device_suspend_resume(
-            self.sdv_device1, self.sdv_device1_pwm_session, idle_seconds
-        )
-        self.verify_device_suspend_resume(
-            self.sdv_device2, self.sdv_device2_pwm_session, idle_seconds
-        )
+        self.sdv_device1.pwm.suspend_resume_ram(suspension_time=idle_seconds)
+        self.sdv_device2.pwm.suspend_resume_ram(suspension_time=idle_seconds)
 
 
 if __name__ == "__main__":
