@@ -16,7 +16,7 @@
 
 package android.tools.flicker.assertions
 
-import android.tools.flicker.subject.events.EventLogSubject
+import android.tools.flicker.subject.events.FocusEventSubject
 import android.tools.flicker.subject.layers.LayerTraceEntrySubject
 import android.tools.flicker.subject.layers.LayersTraceSubject
 import android.tools.flicker.subject.region.RegionTraceSubject
@@ -114,9 +114,9 @@ abstract class BaseFlickerChecker(
         }
     }
 
-    override fun assertEventLog(assertion: EventLogSubject.() -> Unit) {
-        withTracing("assertEventLog") {
-            val assertionData = assertionFactory.createEventLogAssertion(assertion)
+    override fun assertFocus(assertion: FocusEventSubject.() -> Unit) {
+        withTracing("assertFocus") {
+            val assertionData = assertionFactory.createFocusAssertion(assertion)
             doProcess(assertionData)
         }
     }

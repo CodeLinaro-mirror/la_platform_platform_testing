@@ -18,7 +18,6 @@ package android.tools.flicker.assertions
 
 import android.tools.Tag
 import android.tools.flicker.subject.FlickerSubject
-import android.tools.flicker.subject.events.EventLogSubject
 import android.tools.flicker.subject.layers.LayerTraceEntrySubject
 import android.tools.flicker.subject.layers.LayersTraceSubject
 import android.tools.flicker.subject.protolog.ProtoLogSubject
@@ -47,7 +46,6 @@ open class SubjectsParser(private val resultReader: Reader) {
                 wmTraceSubject
             tag == Tag.ALL && expectedSubjectClass == LayersTraceSubject::class ->
                 layersTraceSubject
-            expectedSubjectClass == EventLogSubject::class -> eventLogSubject
             expectedSubjectClass == WindowManagerStateSubject::class -> getWmStateSubject(tag)
             expectedSubjectClass == LayerTraceEntrySubject::class -> getLayerTraceEntrySubject(tag)
             expectedSubjectClass == ProtoLogSubject::class -> protoLogSubject
@@ -108,17 +106,8 @@ open class SubjectsParser(private val resultReader: Reader) {
     }
 
     /** Truth subject that corresponds to a list of [FocusEvent] */
-    val eventLogSubject: EventLogSubject?
-        get() = doGetEventLogSubject()
-
-    /** Truth subject that corresponds to a list of [FocusEvent] */
     val protoLogSubject: ProtoLogSubject?
         get() = doGetProtoLogSubject()
-
-    protected open fun doGetEventLogSubject(): EventLogSubject? {
-        val trace = resultReader.readEventLogTrace() ?: return null
-        return EventLogSubject(trace, resultReader)
-    }
 
     protected open fun doGetProtoLogSubject(): ProtoLogSubject? {
         val trace = resultReader.readProtoLogTrace() ?: return null

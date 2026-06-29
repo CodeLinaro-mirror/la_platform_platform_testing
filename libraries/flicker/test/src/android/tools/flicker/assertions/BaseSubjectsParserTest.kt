@@ -20,7 +20,6 @@ import android.tools.Tag
 import android.tools.Timestamp
 import android.tools.flicker.subject.FlickerSubject
 import android.tools.flicker.subject.FlickerTraceSubject
-import android.tools.flicker.subject.events.EventLogSubject
 import android.tools.flicker.subject.layers.LayerTraceEntrySubject
 import android.tools.flicker.subject.layers.LayersTraceSubject
 import android.tools.flicker.subject.wm.WindowManagerStateSubject
@@ -114,7 +113,6 @@ abstract class BaseSubjectsParserTest {
 
     /** Wrapper for [SubjectsParser] with looser visibility */
     inner class TestSubjectsParser(resultReader: ResultReader) : SubjectsParser(resultReader) {
-        public override fun doGetEventLogSubject(): EventLogSubject? = super.doGetEventLogSubject()
 
         public override fun doGetWmTraceSubject(): WindowManagerTraceSubject? =
             super.doGetWmTraceSubject()

@@ -60,6 +60,6 @@ class FocusChanges(
                     .packageName
             }
 
-        flicker.assertEventLog { focusChanges(fromPackage, toPackage) }
+        flicker.assertFocus { focusChanges(fromPackage, toPackage) }
     }
 }

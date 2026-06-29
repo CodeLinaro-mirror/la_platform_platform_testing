@@ -19,9 +19,10 @@ package android.tools.flicker.assertions
 import android.tools.Tag
 import android.tools.flicker.subject.FlickerSubject
 import android.tools.flicker.subject.FlickerTraceSubject
-import android.tools.flicker.subject.events.EventLogSubject
+import android.tools.flicker.subject.events.FocusEventSubject
 import android.tools.flicker.subject.layers.LayerTraceEntrySubject
 import android.tools.flicker.subject.layers.LayersTraceSubject
+import android.tools.flicker.subject.protolog.ProtoLogSubject
 import android.tools.flicker.subject.region.RegionTraceSubject
 import android.tools.flicker.subject.wm.WindowManagerStateSubject
 import android.tools.flicker.subject.wm.WindowManagerTraceSubject
@@ -34,7 +35,7 @@ class AssertionFactory {
         AssertionDataFactory(WindowManagerStateSubject::class, WindowManagerTraceSubject::class)
     private val layersAssertionFactory =
         AssertionDataFactory(LayerTraceEntrySubject::class, LayersTraceSubject::class)
-    private val eventLogAssertionFactory = AssertionStateDataFactory(EventLogSubject::class)
+    private val protoLogAssertionFactory = AssertionStateDataFactory(ProtoLogSubject::class)
 
     /**
      * Create an [assertion] on the initial state of a WM trace (before transition)
@@ -186,13 +187,13 @@ class AssertionFactory {
         }
 
     /**
-     * Create an [assertion] on a sequence of event logs
+     * Create an [assertion] on a sequence of focus events
      *
      * @param assertion Assertion predicate
      */
-    fun createEventLogAssertion(assertion: EventLogSubject.() -> Unit): AssertionData =
-        withTracing("createEventLogAssertion") {
-            eventLogAssertionFactory.createTagAssertion(
+    fun createFocusAssertion(assertion: FocusEventSubject.() -> Unit): AssertionData =
+        withTracing("createFocusAssertion") {
+            protoLogAssertionFactory.createTagAssertion(
                 Tag.ALL,
                 assertion as FlickerSubject.() -> Unit,
             )

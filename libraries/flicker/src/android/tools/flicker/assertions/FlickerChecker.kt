@@ -16,7 +16,7 @@
 
 package android.tools.flicker.assertions
 
-import android.tools.flicker.subject.events.EventLogSubject
+import android.tools.flicker.subject.events.FocusEventSubject
 import android.tools.flicker.subject.layers.LayerTraceEntrySubject
 import android.tools.flicker.subject.layers.LayersTraceSubject
 import android.tools.flicker.subject.region.RegionTraceSubject
@@ -104,9 +104,9 @@ interface FlickerChecker {
     )
 
     /**
-     * Execute [assertion] on a sequence of event logs
+     * Execute [assertion] on a sequence of focus events
      *
      * @param assertion Assertion predicate
      */
-    fun assertEventLog(assertion: EventLogSubject.() -> Unit)
+    fun assertFocus(assertion: FocusEventSubject.() -> Unit)
 }
