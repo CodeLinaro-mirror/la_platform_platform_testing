@@ -40,7 +40,7 @@ class PwmBaseLogicTest(unittest.TestCase):
         def implementation_info(self) -> str:
             return "Mock"
 
-        def suspend_to_ram(self) -> None:
+        def _commit_suspend_to_ram(self) -> None:
             pass
 
         def prepare_to_suspend_to_ram(self) -> None:
@@ -55,19 +55,19 @@ class PwmBaseLogicTest(unittest.TestCase):
         def cancel(self) -> None:
             pass
 
-        def resume_from_ram(self) -> None:
+        def _finalize_resume_from_ram(self) -> None:
             pass
 
-        def suspend_to_disk(self) -> None:
+        def _commit_suspend_to_disk(self) -> None:
             pass
 
-        def resume_from_disk(self) -> None:
+        def _finalize_resume_from_disk(self) -> None:
             pass
 
-        def power_off(self) -> None:
+        def _commit_power_off(self) -> None:
             pass
 
-        def power_on(self) -> None:
+        def _finalize_power_on(self) -> None:
             pass
 
     def setUp(self) -> None:

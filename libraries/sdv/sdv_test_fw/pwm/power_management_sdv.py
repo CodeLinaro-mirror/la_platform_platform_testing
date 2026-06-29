@@ -51,6 +51,10 @@ class PowerManagementSdv(power_management.PowerManagement):
         """String with information about the implementation class."""
         return "PowerManagementSdv"
 
+    # --------------------------------------------------------------------------
+    # Internal Helpers
+    # --------------------------------------------------------------------------
+
     def _open_pwm_session(self) -> None:
         """Opens a new interactive session for PWM commands."""
         if self._pwm_session is not None:
@@ -73,6 +77,18 @@ class PowerManagementSdv(power_management.PowerManagement):
 
         self._pwm_session.close()
         self._pwm_session = None
+
+    # --------------------------------------------------------------------------
+    # Base Overrides
+    # --------------------------------------------------------------------------
+
+    def cancel(self) -> None:
+        # TODO(b/528248265): Support canceling power management preparation.
+        self._not_implemented_error("cancel")
+
+    # --------------------------------------------------------------------------
+    # Suspend / Resume RAM
+    # --------------------------------------------------------------------------
 
     def prepare_to_suspend_to_ram(self) -> None:
         self.log.info("Preparing for RAM suspend.")
@@ -109,49 +125,14 @@ class PowerManagementSdv(power_management.PowerManagement):
         self._status = power_management.PWMStatus.PREPARED_FOR_RAM_SUSPEND
         self.log.info("Prepared successfully for RAM Suspend.")
 
-    def suspend_to_ram(self) -> None:
-        self.log.info("Suspending to RAM.")
-
-        if self._status == power_management.PWMStatus.ACTIVE:
-            self.prepare_to_suspend_to_ram()
-
-        if self._status != power_management.PWMStatus.PREPARED_FOR_RAM_SUSPEND:
-            raise power_management.PowerManagementError(
-                "Cannot suspend to RAM from current state. Current status:"
-                f" {self._status.name}"
-            )
-
+    def _commit_suspend_to_ram(self) -> None:
         # The command is expected to hang the session as the device will
         # suspend.
         self._pwm_session.send_command(
             self.VEPSM_POWER_STATE.format(vpm_action="finish ram")
         )
 
-        # Waiting for the device to suspend before carrying out any other
-        # action is vital to avoid unexpected behavior and ensure reliability in
-        # suspend and resume testing.
-        self.log.info("Waiting for device to suspend.")
-        polling.wait_for_true(
-            self._dhi.is_suspended,
-            timeout=30,
-            assert_msg="VM did not suspend",
-        )
-
-        self._status = power_management.PWMStatus.SUSPENDED_TO_RAM
-        self.log.info("Suspended successfully.")
-
-    def resume_from_ram(self) -> None:
-        self.log.info("Waking up from host.")
-
-        if self._status != power_management.PWMStatus.SUSPENDED_TO_RAM:
-            raise power_management.PowerManagementError(
-                "PWM is not suspended to RAM. Current status:"
-                f" {self._status.name}"
-            )
-
-        self._dhi.powerbtn()
-        self._status = power_management.PWMStatus.ACTIVE
-
+    def _finalize_resume_from_ram(self) -> None:
         resume_output = self.VEPSM_POWER_STATE_OUTPUT.format(
             vpm_status="SUSPEND_TO_RAM_EXIT"
         )
@@ -169,37 +150,31 @@ class PowerManagementSdv(power_management.PowerManagement):
 
         self._close_pwm_session()
 
-        # Required to detect if the VM restarted silently during suspend/resume
-        # cycle. See b/484317350 for more information.
-        self._dhi.verify_no_silent_restart()
-
-        self.log.info("Resumed successfully.")
-
-    # Not implemented methods must raise an error to ensure they are not used.
-    # Move methods up once supported.
+    # --------------------------------------------------------------------------
+    # Power Off / On
+    # --------------------------------------------------------------------------
 
     def prepare_to_power_off(self) -> None:
         # TODO(b/505352921): Support power-off and power-on on SDV.
         self._not_implemented_error("prepare_to_power_off")
 
-    def cancel(self) -> None:
-        # TODO(b/528248265): Support canceling power management preparation.
-        self._not_implemented_error("cancel")
-
-    def power_off(self) -> None:
+    def _commit_power_off(self) -> None:
         # TODO(b/505352921): Support power-off and power-on on SDV.
-        self._not_implemented_error("power_off")
+        self._not_implemented_error("_commit_power_off")
 
-    def power_on(self) -> None:
+    def _finalize_power_on(self) -> None:
         # TODO(b/505352921): Support power-off and power-on on SDV.
-        self._not_implemented_error("power_on")
+        self._not_implemented_error("_finalize_power_on")
 
-    # The following methods are not supported on this platform.
+    # --------------------------------------------------------------------------
+    # Suspend / Resume DISK not supported on this platform.
+    # --------------------------------------------------------------------------
+
     def prepare_to_suspend_to_disk(self) -> None:
         self._not_implemented_error("prepare_to_suspend_to_disk")
 
-    def suspend_to_disk(self) -> None:
-        self._not_implemented_error("suspend_to_disk")
+    def _commit_suspend_to_disk(self) -> None:
+        self._not_implemented_error("_commit_suspend_to_disk")
 
-    def resume_from_disk(self) -> None:
-        self._not_implemented_error("resume_from_disk")
+    def _finalize_resume_from_disk(self) -> None:
+        self._not_implemented_error("_finalize_resume_from_disk")

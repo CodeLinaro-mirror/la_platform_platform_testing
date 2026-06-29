@@ -33,14 +33,12 @@ class PowerManagementIviTest(pwm_test_case.PwmTestCase):
     def test_not_implemented_methods_raise_error(self) -> None:
         """Verifies abstract methods raise NotImplementedError initially."""
         methods = [
+            'cancel',
             'prepare_to_suspend_to_ram',
             'prepare_to_suspend_to_disk',
-            'prepare_to_power_off',
-            'cancel',
-            'suspend_to_ram',
             'suspend_to_disk',
-            'resume_from_ram',
             'resume_from_disk',
+            'prepare_to_power_off',
             'power_off',
             'power_on',
         ]

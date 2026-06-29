@@ -39,11 +39,11 @@ class PowerManagementSdvTest(pwm_test_case.PwmTestCase):
         """Verifies abstract methods raise NotImplementedError initially."""
         self.assert_not_implemented_methods(
             [
-                'prepare_to_suspend_to_disk',
-                'prepare_to_power_off',
                 'cancel',
+                'prepare_to_suspend_to_disk',
                 'suspend_to_disk',
                 'resume_from_disk',
+                'prepare_to_power_off',
                 'power_off',
                 'power_on',
             ],
