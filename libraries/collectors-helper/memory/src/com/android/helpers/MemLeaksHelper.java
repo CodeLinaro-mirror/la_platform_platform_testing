@@ -190,6 +190,10 @@ public class MemLeaksHelper implements ICollectorHelper<Long> {
             }
         } else if (mProcessNames.length > 0) {
             for (int i = 0; i < mProcessNames.length; i++) {
+                if ("init".equals(mProcessNames[i])) {
+                    pids.put(1, mProcessNames[i]);
+                    continue;
+                }
                 try {
                     mPidOutput = executeShellCommand(String.format(PIDOF_CMD, mProcessNames[i]));
                 } catch (IOException ioe) {
