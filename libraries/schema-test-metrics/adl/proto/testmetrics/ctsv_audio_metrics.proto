@@ -137,7 +137,7 @@ message CtsVerifierAudioTestCases {
     string test_detail = 6 [(optional_field) = true];
   }
 
-  // Next Id: 40
+  // Next Id: 41
   export message AudioMetricsRecord {
     AudioTestInfo test_info = 1;
 
@@ -218,6 +218,8 @@ message CtsVerifierAudioTestCases {
       AudioCommunicationLatencyActivity audio_communication_latency_activity =
           38;
       PlaybackParamsActivity playback_params_activity = 39 [(cdd) = "5.5.5"];
+      AudioMmapOffloadTest mmap_offload_test = 40
+          [(cdd) = "5.5.4/C-1-1", (cdd) = "5.5.4/C-1-2"];
     }
   }
 
@@ -765,6 +767,18 @@ message CtsVerifierAudioTestCases {
     int32 result_code = 1;
     float correlation = 2;
     float correlation_offload = 3;
+  }
+
+  // Next Id: 2
+  message AudioMmapOffloadTest {
+    // Next Id: 4
+    message RunnerResult {
+      string test_path = 1;
+      int32 result_code = 2;
+      int32 buffer_capacity_in_frames = 3;
+    }
+
+    repeated RunnerResult runner_results = 1;
   }
 
   // ===========================================================================
