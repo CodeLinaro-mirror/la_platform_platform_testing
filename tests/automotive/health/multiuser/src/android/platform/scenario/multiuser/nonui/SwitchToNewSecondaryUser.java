@@ -94,9 +94,9 @@ public class SwitchToNewSecondaryUser {
         Assume.assumeTrue(
                 String.format(
                         Locale.US,
-                        "Target user id is %d but must be greater than 10",
+                        "Target user id is %d but must be greater than or equal to 10",
                         mTargetUserId),
-                mTargetUserId > 10);
+                mTargetUserId >= 10);
         mMultiUserHelper.switchToUserId(mTargetUserId);
     }
 
