@@ -29,7 +29,7 @@ import org.mockito.Mockito
 class ScenarioAssertionTest {
     @Test
     fun addsExtraDataToFlickerAssertionMessage() {
-        val mockReader = Mockito.mock(Reader::class.java)
+        val mockReader = mockReader()
         val mockAssertionData = Mockito.mock(AssertionData::class.java)
         val mockAssertionRunner = Mockito.mock(AssertionRunner::class.java)
 
@@ -57,7 +57,7 @@ class ScenarioAssertionTest {
 
     @Test
     fun supportsRunningAssertionsWithTruthAssertions() {
-        val mockReader = Mockito.mock(Reader::class.java)
+        val mockReader = mockReader()
         val mockScenarioInstance = Mockito.mock(ScenarioInstance::class.java)
 
         val assertionTemplate =
@@ -90,7 +90,7 @@ class ScenarioAssertionTest {
 
     @Test
     fun supportsRunningAssertionsWithAssumptionViolations() {
-        val mockReader = Mockito.mock(Reader::class.java)
+        val mockReader = mockReader()
         val mockScenarioInstance = Mockito.mock(ScenarioInstance::class.java)
 
         val assertionTemplate =
@@ -123,7 +123,7 @@ class ScenarioAssertionTest {
 
     @Test
     fun addsHintToFlickerAssertionMessage() {
-        val mockReader = Mockito.mock(Reader::class.java)
+        val mockReader = mockReader()
         val mockScenarioInstance = Mockito.mock(ScenarioInstance::class.java)
 
         val assertionTemplate =
@@ -154,5 +154,12 @@ class ScenarioAssertionTest {
         val assertionMessage = result.assertionErrors.first().message
         Truth.assertThat(assertionMessage).contains("My specific hint string")
         Truth.assertThat(assertionMessage).contains("Error")
+    }
+
+    private fun mockReader(): Reader {
+        val mockReader = Mockito.mock(Reader::class.java)
+        val mockArtifact = android.tools.testutils.TestArtifact("TestArtifact")
+        Mockito.`when`(mockReader.artifacts).thenReturn(arrayOf(mockArtifact))
+        return mockReader
     }
 }
