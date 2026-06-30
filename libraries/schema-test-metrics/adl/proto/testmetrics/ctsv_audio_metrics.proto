@@ -75,7 +75,7 @@ message CtsVerifierAudioTestCases {
   // Next Id: 7
   message AudioTestInfo {
     // Reason for skipping a test.
-    // Next Id: 28
+    // Next Id: 30
     enum SkipReason {
       HDMI_UNSUPPORTED = 0;
       PRO_AUDIO_UNSUPPORTED = 1;
@@ -105,6 +105,8 @@ message CtsVerifierAudioTestCases {
       USB_MIC_UNSUPPORTED = 25;
       MIC_NEAR_ULTRASOUND_UNSUPPORTED = 26;
       SPEAKER_NEAR_ULTRASOUND_UNSUPPORTED = 27;
+      USB_HEADSET_UNSUPPORTED = 28;
+      USB_INTERFACE_UNSUPPORTED = 29;
     }
 
     // The test harness used to execute the test.
