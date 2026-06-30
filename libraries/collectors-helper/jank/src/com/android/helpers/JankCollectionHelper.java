@@ -46,6 +46,7 @@ public class JankCollectionHelper implements ICollectorHelper<Double> {
     @VisibleForTesting
     static final String FAILED_PACKAGES_COUNT_METRIC =
             GFXINFO_METRICS_PREFIX + "_failed_packages_count";
+
     // Shell dump commands to get and reset the tracked gfxinfo metrics.
     @VisibleForTesting static final String GFXINFO_COMMAND_GET = "dumpsys gfxinfo %s";
     @VisibleForTesting static final String GFXINFO_COMMAND_RESET = GFXINFO_COMMAND_GET + " reset";
@@ -110,9 +111,7 @@ public class JankCollectionHelper implements ICollectorHelper<Double> {
                 "frame_render_time_percentile_99"),
         // Example: "Number Missed Vsync: 0"
         NUM_MISSED_VSYNC(
-                Pattern.compile("Number Missed Vsync: (\\d+)", Pattern.DOTALL),
-                1,
-                "missed_vsync"),
+                Pattern.compile("Number Missed Vsync: (\\d+)", Pattern.DOTALL), 1, "missed_vsync"),
         // Example: "Number High input latency: 0"
         NUM_HIGH_INPUT_LATENCY(
                 Pattern.compile("Number High input latency: (\\d+)", Pattern.DOTALL),
@@ -308,7 +307,26 @@ public class JankCollectionHelper implements ICollectorHelper<Double> {
             Map<String, Double> result = new HashMap<>();
             // Skip the 1st section, which contains only header information.
             for (int i = 1; i < pkgMetricSections.length; i++) {
-                result.putAll(parseGfxInfoMetrics(pkgMetricSections[i]));
+                Map<String, Double> sectionResult = parseGfxInfoMetrics(pkgMetricSections[i]);
+                String totalFramesKey = null;
+                for (String key : sectionResult.keySet()) {
+                    if (key.endsWith(GfxInfoMetric.TOTAL_FRAMES.getMetricId())) {
+                        totalFramesKey = key;
+                        break;
+                    }
+                }
+
+                if (totalFramesKey != null) {
+                    double frames = sectionResult.get(totalFramesKey);
+                    // In Android Auto Headless System User Mode (HSUM), SystemUI can run in
+                    // multiple users concurrently (e.g. User 0 and foreground user). dumpsys
+                    // gfxinfo dumps metrics for all PIDs. We only keep the metrics for the active
+                    // foreground process, which we identify as the one that renders the most
+                    // frames.
+                    if (frames > result.getOrDefault(totalFramesKey, -1.0)) {
+                        result.putAll(sectionResult);
+                    }
+                }
             }
             return result;
         } catch (IOException e) {
