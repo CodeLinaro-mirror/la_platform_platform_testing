@@ -488,7 +488,7 @@
     },
     "DIALER_VIEW": {
       "TYPE": "RESOURCE_ID",
-      "VALUE": "no_hfp_error_container",
+      "VALUE": "no_bluetooth_calling_error_container",
       "PACKAGE": "com.android.car.dialer"
     },
     "HOME_TOP_CARD": {
