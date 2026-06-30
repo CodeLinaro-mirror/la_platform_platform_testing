@@ -16,12 +16,19 @@
 
 package android.tools
 
+import android.graphics.Rect
+import android.tools.datatypes.Size
+import android.tools.flicker.extractors.Utils
 import android.tools.io.DumpType
 import android.tools.testutils.CleanFlickerEnvironmentRule
 import android.tools.traces.NullableDeviceStateDump
 import android.tools.traces.getCurrentState
 import android.tools.traces.getCurrentStateDumpNullable
+import android.tools.traces.surfaceflinger.Display
+import android.tools.traces.surfaceflinger.LayerTraceEntry
+import android.tools.traces.surfaceflinger.Transform
 import com.google.common.truth.Truth
+import org.junit.Assert.assertThrows
 import org.junit.ClassRule
 import org.junit.FixMethodOrder
 import org.junit.Test
@@ -40,6 +47,38 @@ class UtilsTest {
         vararg dumpTypes: DumpType = arrayOf(DumpType.SF, DumpType.WM)
     ): NullableDeviceStateDump {
         return getCurrentStateDumpNullable(arrayOf(*dumpTypes), clearCacheAfterParsing = false)
+    }
+
+    private fun createDisplay(
+        id: Long = 1L,
+        name: String = "Display 1",
+        layerStackId: Int = 0,
+        isVirtual: Boolean = false,
+    ): Display {
+        return Display.from(
+            id = id,
+            name = name,
+            layerStackId = layerStackId,
+            size = Size.from(1080, 1920),
+            layerStackSpace = Rect(0, 0, 1080, 1920),
+            transform = Transform.EMPTY,
+            isVirtual = isVirtual,
+            dpiX = 400.0,
+            dpiY = 400.0,
+        )
+    }
+
+    private fun createLayerTraceEntry(displays: List<Display>): LayerTraceEntry {
+        return LayerTraceEntry(
+            bootTimestamp = 1L,
+            monotonicTimestamp = 1L,
+            clockTimestamp = null,
+            hwcBlob = "",
+            where = "",
+            displays = displays,
+            vSyncId = 1,
+            _rootLayers = emptyList(),
+        )
     }
 
     @Test
@@ -75,6 +114,44 @@ class UtilsTest {
         val layersArray = currState.layerState?.asTrace()?.entries ?: emptyList()
         Truth.assertThat(layersArray).hasSize(1)
         Truth.assertThat(layersArray.first().flattenedLayers).isNotEmpty()
+    }
+
+    @Test
+    fun getOnDisplayFor_returnsCorrectDisplay() {
+        val display1 = createDisplay()
+        val entry = createLayerTraceEntry(listOf(display1))
+        val result = Utils.getOnDisplayFor(entry)
+        Truth.assertThat(result).isEqualTo(display1)
+    }
+
+    @Test
+    fun getOnDisplayFor_ignoresVirtualDisplays() {
+        val displayVirtual = createDisplay(name = "Virtual Display", isVirtual = true)
+        val entry = createLayerTraceEntry(listOf(displayVirtual))
+        val error =
+            assertThrows(IllegalArgumentException::class.java) { Utils.getOnDisplayFor(entry) }
+        Truth.assertThat(error)
+            .hasMessageThat()
+            .contains("Failed to get a display for provided entry")
+    }
+
+    @Test
+    fun getOnDisplayFor_ignoresOffDisplays() {
+        val displayOff = createDisplay(layerStackId = Display.BLANK_LAYER_STACK)
+        val entry = createLayerTraceEntry(listOf(displayOff))
+        val error =
+            assertThrows(IllegalArgumentException::class.java) { Utils.getOnDisplayFor(entry) }
+        Truth.assertThat(error).hasMessageThat().contains("No on displays found for entry")
+    }
+
+    @Test
+    fun getOnDisplayFor_failsIfMultipleOnDisplays() {
+        val display1 = createDisplay(id = 1L, name = "Display 1", layerStackId = 0)
+        val display2 = createDisplay(id = 2L, name = "Display 2", layerStackId = 1)
+        val entry = createLayerTraceEntry(listOf(display1, display2))
+        val error =
+            assertThrows(IllegalArgumentException::class.java) { Utils.getOnDisplayFor(entry) }
+        Truth.assertThat(error).hasMessageThat().contains("More than one on display found!")
     }
 
     companion object {
