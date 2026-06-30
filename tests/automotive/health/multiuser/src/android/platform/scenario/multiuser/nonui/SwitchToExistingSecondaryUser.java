@@ -26,7 +26,6 @@ import android.util.Log;
 
 import androidx.test.platform.app.InstrumentationRegistry;
 
-
 import org.junit.After;
 import org.junit.Assume;
 import org.junit.Before;
@@ -93,9 +92,9 @@ public class SwitchToExistingSecondaryUser {
         Assume.assumeTrue(
                 String.format(
                         Locale.US,
-                        "Target user id is %d but must be greater than 10",
+                        "Target user id is %d but must be greater than or equal to 10",
                         mTargetUserId),
-                mTargetUserId > 10);
+                mTargetUserId >= 10);
 
         UserInfo currentForegroundUser = mMultiUserHelper.getCurrentForegroundUserInfo();
 

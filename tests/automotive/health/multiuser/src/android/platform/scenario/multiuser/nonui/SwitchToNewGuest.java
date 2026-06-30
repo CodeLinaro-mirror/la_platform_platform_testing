@@ -83,8 +83,10 @@ public class SwitchToNewGuest {
         }
         Assume.assumeTrue(
                 String.format(
-                        Locale.US, "Target user id is %d but must be greater than 10", mGuestId),
-                mGuestId > 10);
+                        Locale.US,
+                        "Target user id is %d but must be greater than or equal to 10",
+                        mGuestId),
+                mGuestId >= 10);
         mMultiUserHelper.switchToUserId(mGuestId);
     }
 
