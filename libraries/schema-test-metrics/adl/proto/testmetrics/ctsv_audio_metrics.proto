@@ -27,7 +27,7 @@ option java_package = "com.google.android.testmetrics.adl.proto";
 option java_outer_classname = "CtsVerifierAudioTestCasesProto";
 
 // Test metrics collected from CTS-Verifier gts module.
-// Next Id: 41
+// Next Id: 43
 message CtsVerifierAudioTestCases {
   // Status of a test or a sub-test.
   // Next Id: 9
@@ -137,7 +137,7 @@ message CtsVerifierAudioTestCases {
     string test_detail = 6 [(optional_field) = true];
   }
 
-  // Next Id: 41
+  // Next Id: 43
   export message AudioMetricsRecord {
     AudioTestInfo test_info = 1;
 
@@ -220,6 +220,8 @@ message CtsVerifierAudioTestCases {
       PlaybackParamsActivity playback_params_activity = 39 [(cdd) = "5.5.5"];
       AudioMmapOffloadTest mmap_offload_test = 40
           [(cdd) = "5.5.4/C-1-1", (cdd) = "5.5.4/C-1-2"];
+      DataPathList data_paths_usb_multichannel_output = 41 [(cdd) = "5.6/H-1-10"];
+      DataPathList data_paths_usb_multichannel_input = 42 [(cdd) = "5.6/H-1-11"];
     }
   }
 
@@ -413,12 +415,12 @@ message CtsVerifierAudioTestCases {
     int32 in_device_rate = 10;
     int32 in_device_chans = 11;
     int32 in_preset = 12;
-    float magnitude = 13;
-    float max_magnitude = 14;
-    float phase = 15;
-    float phase_jitter = 16;
-    float criteria_magnitude = 17;
-    float criteria_jitter = 18;
+    float magnitude = 13 [(optional_field) = true];
+    float max_magnitude = 14 [(optional_field) = true];
+    float phase = 15 [(optional_field) = true];
+    float phase_jitter = 16 [(optional_field) = true];
+    float criteria_magnitude = 17 [(optional_field) = true];
+    float criteria_jitter = 18 [(optional_field) = true];
   }
 
   // Next Id: 3
@@ -896,6 +898,10 @@ message CtsVerifierAudioTestCases {
       [deprecated = true];
   PlaybackParamsActivity playback_params_activity = 39
       [(cdd) = "5.5.5", deprecated = true];
+  DataPathList data_paths_usb_multichannel_output = 41
+      [(cdd) = "5.6/H-1-10", deprecated = true];
+  DataPathList data_paths_usb_multichannel_input = 42
+      [(cdd) = "5.6/H-1-11", deprecated = true];
 
   // ===========================================================================
   // Unified array of all audio test metrics (After Android 17).
