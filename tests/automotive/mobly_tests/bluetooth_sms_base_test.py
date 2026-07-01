@@ -10,7 +10,7 @@ from mobly.controllers import android_device
 from utilities import bt_utils
 from utilities import spectatio_utils
 from utilities.main_utils import common_main
-from utilities.video_utils_service import VideoRecording
+from utilities import screen_recorder
 
 
 class BluetoothSMSBaseTest(bluetooth_base_test.BluetoothBaseTest):
@@ -40,19 +40,12 @@ class BluetoothSMSBaseTest(bluetooth_base_test.BluetoothBaseTest):
     self.call_utils = spectatio_utils.CallUtils(self.discoverer)
     self.bt_utils = bt_utils.BTUtils(self.discoverer, self.target)
 
-    logging.info('Initializing video services')
-    self.video_utils_service = VideoRecording(
-        self.discoverer,
-        self.__class__.__name__,
-    )
-    self.video_utils_service_target = VideoRecording(
-        self.target,
-        self.__class__.__name__,
-    )
-    self.video_utils_service_phone_notpaired = VideoRecording(
-        self.phone_notpaired,
-        self.__class__.__name__,
-    )
+    logging.info('Registering Mobly ScreenRecorder service on HU, Target and phone_notpaired')
+    recorder_configs = screen_recorder.Configs(prefix=self.__class__.__name__)
+    self.discoverer.services.register('screen_recorder', screen_recorder.ScreenRecorder, recorder_configs)
+    self.target.services.register('screen_recorder', screen_recorder.ScreenRecorder, recorder_configs)
+    self.phone_notpaired.services.register('screen_recorder', screen_recorder.ScreenRecorder, recorder_configs)
+
     self.call_utils.press_phone_home_icon_using_adb_command(
         self.phone_notpaired
     )
@@ -60,16 +53,12 @@ class BluetoothSMSBaseTest(bluetooth_base_test.BluetoothBaseTest):
   def hu_recording_handler(self):
     super().hu_recording_handler()
     logging.info("Stopping the screen recording on phone_notpaired")
-    self.video_utils_service_phone_notpaired.stop_screen_recording()
-    logging.info("Pull the screen recording from phone_notpaired")
-    self.video_utils_service_phone_notpaired.pull_recording_file(self.log_path)
-    logging.info("delete the screen recording from phone_notpaired")
-    self.video_utils_service_phone_notpaired.delete_screen_recording_from_device()
+    self.phone_notpaired.services.screen_recorder.stop()
 
   def enable_recording(self):
     super().enable_recording()
     logging.info("Enabling video recording for phone_notpaired")
-    self.video_utils_service_phone_notpaired.enable_screen_recording()
+    self.phone_notpaired.services.screen_recorder.start()
     logging.info("Video recording started on phone_notpaired")
 
 if __name__ == '__main__':
