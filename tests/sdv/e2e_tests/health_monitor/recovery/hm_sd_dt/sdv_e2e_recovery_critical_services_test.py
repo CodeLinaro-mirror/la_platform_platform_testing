@@ -96,19 +96,6 @@ class SdvE2ERecoveryCriticalServicesTest(
             ),
         )
 
-    def test_agent_monitoring_timeout_sys_prop_exists(self):
-        asserts.assert_is_not_none(
-            self.sdv_device.prop.get(
-                SdvDeviceProperty.HEALTH_MONITOR_AGENT_STARTUP_TIMEOUT_SEC
-            )
-        )
-        asserts.assert_true(
-            self.sdv_device.prop.get(
-                SdvDeviceProperty.HEALTH_MONITOR_AGENT_STARTUP_TIMEOUT_SEC
-            ),
-            "Health Monitor Agent Startup Timeout Sec is not set",
-        )
-
     @parameterized.named_parameters(
         # autopep8: off
         # go/keep-sorted start

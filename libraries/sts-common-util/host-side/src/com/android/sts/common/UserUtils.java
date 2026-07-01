@@ -35,7 +35,6 @@ public class UserUtils {
         private boolean mIsForTesting; // User type : --for-testing
         private boolean mIsGuest; // User type : --guest
         private boolean mIsManaged; // User type : --managed
-        private boolean mIsPreCreateOnly; // User type : --pre-created-only
         private boolean mIsRestricted; // User type : --restricted
         private boolean mSwitch; // Switch to newly created user
         private boolean mSkipSetupWizard; // Skip setup-wizard for a newly created user
@@ -71,7 +70,6 @@ public class UserUtils {
             mIsForTesting = false;
             mIsGuest = false;
             mIsManaged = false;
-            mIsPreCreateOnly = false;
             mIsRestricted = false;
             mSwitch = false;
             mSkipSetupWizard = false;
@@ -127,16 +125,6 @@ public class UserUtils {
         public SecondaryUser managed(int profileOf) {
             mIsManaged = true;
             mProfileOf = profileOf;
-            return this;
-        }
-
-        /**
-         * Set the user type as pre-created-only.
-         *
-         * @return this object for method chaining.
-         */
-        public SecondaryUser preCreateOnly() {
-            mIsPreCreateOnly = true;
             return this;
         }
 
@@ -224,7 +212,6 @@ public class UserUtils {
                             + (mIsEphemeral ? "--ephemeral " : "")
                             + (mIsGuest ? "--guest " : "")
                             + (mIsManaged ? ("--profileOf " + mProfileOf + " --managed ") : "")
-                            + (mIsPreCreateOnly ? "--pre-create-only " : "")
                             + (mIsRestricted ? "--restricted " : "")
                             + (mIsForTesting && mDevice.getApiLevel() >= 34 ? "--for-testing " : "")
                             + mName;
@@ -243,8 +230,8 @@ public class UserUtils {
             AutoCloseable asSecondaryUser =
                     () -> {
                         // Switch back to the caller user if required and the user type is
-                        // neither managed nor pre-created-only
-                        if (mSwitch && !mIsManaged && !mIsPreCreateOnly) {
+                        // not managed
+                        if (mSwitch && !mIsManaged) {
                             mDevice.switchUser(callerUserId);
                         }
 
@@ -318,11 +305,9 @@ public class UserUtils {
                 }
             }
 
-            // Switch to the user if required and the user type is neither managed nor
-            // pre-created-only
+            // Switch to the user if required and the user type is not managed
             if (mSwitch
                     && !mIsManaged
-                    && !mIsPreCreateOnly
                     && !mDevice.switchUser(mTestUserId.get())) {
                 // Stop and remove the user
                 final Exception failedToSwitchUserException =

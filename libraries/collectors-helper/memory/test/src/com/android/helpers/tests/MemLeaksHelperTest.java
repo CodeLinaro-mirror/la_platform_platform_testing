@@ -1493,4 +1493,39 @@ public class MemLeaksHelperTest {
         assertFalse(metrics.containsKey(mMemLeaksHelper.PROC_MEM_BYTES + "com.nonexistent.app"));
         assertFalse(metrics.containsKey(mMemLeaksHelper.PROC_ALLOCATIONS + "com.nonexistent.app"));
     }
+
+    /**
+     * Test the parser works correctly for the "init" process by assigning PID 1 directly without
+     * executing pidof command.
+     */
+    @Test
+    public void testInitProcess() throws IOException {
+        boolean diffOnFlag = false;
+        boolean collectAllflag = false;
+        String[] procNames = new String[] {"init"};
+
+        String memLeaksSampleOutput =
+                "** MEMINFO in pid 1 [init] **\n"
+                        + " Unreachable memory\n"
+                        + "  100 bytes in 2 unreachable allocations\n";
+
+        doReturn(memLeaksSampleOutput)
+                .when(mMemLeaksHelper)
+                .executeShellCommand(
+                        matches(String.format(mMemLeaksHelper.DUMPSYS_MEMIFNO_CMD, 1)));
+
+        mMemLeaksHelper.setUp(diffOnFlag, collectAllflag, procNames);
+        assertTrue(mMemLeaksHelper.startCollecting());
+        Map<String, Long> metrics = mMemLeaksHelper.getMetrics();
+
+        verify(mMemLeaksHelper, never())
+                .executeShellCommand(matches(String.format(mMemLeaksHelper.PIDOF_CMD, "init")));
+
+        assertTrue(metrics.size() == 2);
+        assertTrue(metrics.containsKey(mMemLeaksHelper.PROC_MEM_BYTES + "init"));
+        assertTrue(metrics.get(mMemLeaksHelper.PROC_MEM_BYTES + "init").equals(100L));
+        assertTrue(metrics.containsKey(mMemLeaksHelper.PROC_ALLOCATIONS + "init"));
+        assertTrue(metrics.get(mMemLeaksHelper.PROC_ALLOCATIONS + "init").equals(2L));
+    }
 }
+
