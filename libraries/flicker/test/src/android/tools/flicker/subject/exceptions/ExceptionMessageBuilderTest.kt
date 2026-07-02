@@ -73,4 +73,36 @@ class ExceptionMessageBuilderTest {
         // Should not contain realtime because the converter was null
         assertThat(message).doesNotContain("Realtime:")
     }
+
+    @Test
+    fun generatesRealtimeTimestampForExtraDescriptionFromConverter() {
+        val snapshots =
+            listOf(
+                TimestampConverter.ClockSnapshot(
+                    snapshotId = 1,
+                    boottime = 100_000_000L,
+                    realtime =
+                        ((2026L - 1970L) * 365L + 14L /* 14 leap days */) * DAY_AS_NANOSECONDS +
+                            3 * HOUR_AS_NANOSECONDS +
+                            45 * MINUTE_AS_NANOSECONDS,
+                    monotonic = null,
+                )
+            )
+        val converter = TimestampConverter(snapshots)
+
+        val reader = ParsedTracesReader(artifacts = emptyArray(), timestampConverter = converter)
+
+        val builder = ExceptionMessageBuilder()
+        builder.setReader(reader)
+        builder.addExtraDescription(
+            "Extra Timestamp",
+            Timestamps.from(bootTimeNanos = 100_000_000L),
+        )
+
+        val message = builder.build()
+
+        assertThat(message).contains("Other information")
+        assertThat(message)
+            .contains("Extra Timestamp: 2026-01-01T03:45:00.000000000 (1767239100000000000ns)")
+    }
 }

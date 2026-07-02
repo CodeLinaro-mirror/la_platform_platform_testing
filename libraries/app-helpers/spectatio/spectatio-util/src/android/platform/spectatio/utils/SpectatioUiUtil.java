@@ -1408,6 +1408,7 @@ public class SpectatioUiUtil {
                     JsonConfigConstants.TEXT_MATCHES,
                     JsonConfigConstants.DESCRIPTION,
                     JsonConfigConstants.DESCRIPTION_CONTAINS,
+                    JsonConfigConstants.DESCRIPTION_MATCHES,
                     JsonConfigConstants.CLASS,
                     JsonConfigConstants.DISPLAY_ID,
                     JsonConfigConstants.RESOURCE_ID);
@@ -1425,8 +1426,9 @@ public class SpectatioUiUtil {
                     String.format(
                             "VALIDATE_VALUE property name %s in Spectatio JSON Config is invalid. "
                                     + "Supported properties: [ RESOURCE_ID, TEXT, TEXT_CONTAINS, "
-                                    + "DESCRIPTION, DESCRIPTION_CONTAINS, CLASS, CLICKABLE, "
-                                    + "SCROLLABLE, DISPLAY_ID ]",
+                                    + "TEXT_MATCHES, DESCRIPTION, DESCRIPTION_CONTAINS, "
+                                    + "DESCRIPTION_MATCHES, CLASS, CLICKABLE, SCROLLABLE, "
+                                    + "DISPLAY_ID ]",
                             property));
         }
         switch (property) {
@@ -1444,6 +1446,9 @@ public class SpectatioUiUtil {
                 return uiObject.getContentDescription().equalsIgnoreCase(expected);
             case JsonConfigConstants.DESCRIPTION_CONTAINS:
                 return uiObject.getContentDescription().contains(expected);
+            case JsonConfigConstants.DESCRIPTION_MATCHES:
+                return uiObject.getContentDescription() != null
+                        && Pattern.matches(expected, uiObject.getContentDescription());
             case JsonConfigConstants.CLASS:
                 return uiObject.getClassName().equalsIgnoreCase(expected);
             case JsonConfigConstants.DISPLAY_ID:
