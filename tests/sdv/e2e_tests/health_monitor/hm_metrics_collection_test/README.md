@@ -40,7 +40,7 @@ atest SdvHmMetricsCollectionTest
 ### CATBox
 
 ```
-NOTIFY_AS_NATIVE=0.0.0.0:6520 ./out/host/linux-x86/catbox/android-catbox/tools/catbox-tradefed run commandAndExit sdv-hm-metrics-collection-test --{device1}serial 0.0.0.0:6520
+NOTIFY_AS_NATIVE=0.0.0.0:6520 catbox-tradefed run commandAndExit sdv-hm-metrics-collection-test --{device1}serial 0.0.0.0:6520
 ```
 
 ## CI/CD execution
