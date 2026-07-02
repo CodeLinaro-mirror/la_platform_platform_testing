@@ -161,7 +161,29 @@ class ExceptionMessageBuilder {
         if (extraDescription.isNotEmpty()) {
             appendLine()
             appendLine("Other information")
-            extraDescription.forEach { appendLine(it.toString().prependIndent("\t")) }
+            extraDescription.forEach { fact ->
+                val value = fact.value
+                val formattedValue =
+                    if (value is Timestamp) {
+                        val converter = reader?.getTimestampConverter()
+                        val realtime =
+                            if (converter != null && !value.isEmpty) {
+                                converter.toRealTime(value.bootTimeNanos)
+                            } else {
+                                null
+                            }
+                        if (realtime != null) {
+                            "${formatRealTimestamp(realtime)} (${realtime}ns)"
+                        } else {
+                            value.toString()
+                        }
+                    } else {
+                        value?.toString() ?: ""
+                    }
+                val factStr =
+                    if (formattedValue.isEmpty()) fact.key else "${fact.key}: $formattedValue"
+                appendLine(factStr.prependIndent("\t"))
+            }
         }
 
         appendLine()
