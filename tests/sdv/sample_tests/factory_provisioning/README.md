@@ -38,8 +38,11 @@ atest SdvFactoryProvisioningTest
 ### CATBox
 
 ```
-NOTIFY_AS_NATIVE=0.0.0.0:6520,0.0.0.0:6521,0.0.0.0:6522 ./tools/catbox-tradefed run commandAndExit sdv-factory-provisioning-test
- --{device1}serial 0.0.0.0:6520 --{device2}serial 0.0.0.0:6521 --{device3}serial 0.0.0.0:6522
+m catbox && \
+NOTIFY_AS_NATIVE=127.0.0.1:6520,127.0.0.1:6521,127.0.0.1:6522 $ANDROID_BUILD_TOP/out/host/linux-x86/catbox/android-catbox/tools/catbox-tradefed \
+run commandAndExit \
+sdv-factory-provisioning-test \
+ --{device1}serial 127.0.0.1:6520 --{device2}serial 127.0.0.1:6521 --{device3}serial 127.0.0.1:6522
 ```
 
 
