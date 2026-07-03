@@ -44,7 +44,7 @@ class ShellServerLifecycleManager : ServerLifecycleManager {
         fun createExecutable(tool: String): String {
             val instrumentation = InstrumentationRegistry.getInstrumentation()
             val inputStream = instrumentation.context.assets.open(tool)
-            return Shell.createRunnableExecutable(tool, inputStream)
+            return writeToExecutable(tool, inputStream)
         }
     }
 
@@ -136,14 +136,44 @@ class ShellServerLifecycleManager : ServerLifecycleManager {
         }
     }
 
+    @SuppressLint("BanThreadSleep")
     override fun stop() {
         if (processId == null) {
             Log.w(TAG, "Tried to stop trace shell processor http server without starting it.")
             return
         }
-        println("stop, processId=$processId")
-        Shell.executeScriptSilent("kill -TERM $processId")
-        Log.i(TAG, "Perfetto trace processor shell server stopped (pid=$processId).")
+
+        val pid = requireNotNull(processId)
+
+        fun waitForProcessToTerminate() {
+            // Wait for the process to terminate to avoid ETXTBSY (Text file busy) on next run
+            // and to ensure the port is freed.
+            val WAIT_TIMEOUT_MS = 5000L
+            val WAIT_INCREMENT_MS = 50L
+            var waitedMs = 0L
+            while (Shell.isProcessAlive(pid, SERVER_PROCESS_NAME) && waitedMs < WAIT_TIMEOUT_MS) {
+                Thread.sleep(WAIT_INCREMENT_MS)
+                waitedMs += WAIT_INCREMENT_MS
+            }
+        }
+
+        Shell.executeScriptSilent("kill -TERM $pid")
+        waitForProcessToTerminate()
+        if (Shell.isProcessAlive(pid, SERVER_PROCESS_NAME)) {
+            Log.w(
+                TAG,
+                "Perfetto trace processor shell (pid=$pid) did not terminate after SIGTERM, sending SIGKILL",
+            )
+            Shell.executeScriptSilent("kill -KILL $pid")
+            waitForProcessToTerminate()
+        }
+
+        if (Shell.isProcessAlive(pid, SERVER_PROCESS_NAME)) {
+            Log.e(TAG, "Failed to stop trace processor shell. Process still alive.")
+        } else {
+            Log.i(TAG, "Stopped trace processor shell (pid=$pid)")
+        }
+
         processId = null
     }
 }
@@ -208,19 +238,18 @@ internal constructor(
     companion object {
         /** Usage args: ```path/to/shellWrapper.sh <scriptFile> <stderrFile> [inputFile]``` */
         private val scriptWrapperPath =
-            Shell.createRunnableExecutable(
-                // use separate paths to prevent access errors after `adb unroot`
+            writeToExecutable(
                 "shellWrapper.sh",
                 """
-                    ### shell script which passes in stdin as needed, and captures stderr in a file
-                    # $1 == script content (not executable)
-                    # $2 == stderr
-                    # $3 == stdin (optional)
-                    if [[ $3 -eq "0" ]]; then
-                        /system/bin/sh $1 2> $2
-                    else
-                        cat $3 | /system/bin/sh $1 2> $2
-                    fi
+                ### shell script which passes in stdin as needed, and captures stderr in a file
+                # $1 == script content (not executable)
+                # $2 == stderr
+                # $3 == stdin (optional)
+                if [[ $3 -eq "0" ]]; then
+                    /system/bin/sh $1 2> $2
+                else
+                    cat $3 | /system/bin/sh $1 2> $2
+                fi
                 """
                     .trimIndent()
                     .byteInputStream(),
@@ -266,4 +295,71 @@ internal fun ParcelFileDescriptor.fullyReadInputStream(): String {
     AutoCloseInputStream(this).use { inputStream ->
         return inputStream.readBytes().toString(Charset.defaultCharset())
     }
+}
+
+/**
+ * Writes the given inputStream to '/data/local/tmp/<name>' and makes it executable.
+ *
+ * As an attempt to mitigate issues like b/527685829:
+ * 1. It executes 'rm -f' on the destination first. This avoids ETXTBSY (Text file busy) errors if a
+ *    previous test run's process is still exiting and executing the file. Unlinking a running
+ *    binary is safe in Linux; the path is freed immediately.
+ * 2. It uses 'dd' instead of 'cp' to write the file. 'cp /dev/stdin' involves an open() syscall on
+ *    the stdin pipe, which probably triggers SELinux denials when the test is executed as
+ *    additional user. Instead, 'dd' reads from FD 0 directly using only the read() syscall,
+ *    skipping open().
+ */
+private fun writeToExecutable(name: String, inputStream: java.io.InputStream): String {
+    val destPath = "/data/local/tmp/$name"
+    val uiAutomation = InstrumentationRegistry.getInstrumentation().uiAutomation
+
+    // Remove already-existing file, if any
+    val rmFd = uiAutomation.executeShellCommand("rm -f $destPath")
+    rmFd.fullyReadInputStream()
+    rmFd.close()
+
+    // Write new file
+    val ddFds = uiAutomation.executeShellCommandRwe("dd status=none of=$destPath")
+    val ddStdout = ddFds[0]
+    val ddStdin = ddFds[1]
+    val ddStderr = ddFds[2]
+
+    try {
+        java.io.FileOutputStream(ddStdin.fileDescriptor).use { stdin -> inputStream.copyTo(stdin) }
+    } catch (e: java.io.IOException) {
+        val stderr = ddStderr.fullyReadInputStream()
+        throw RuntimeException(
+            "Failed to copy $name to $destPath during streaming. Stderr: $stderr",
+            e,
+        )
+    } finally {
+        ddStdin.close()
+    }
+
+    ddStdout.fullyReadInputStream()
+    val stderr = ddStderr.fullyReadInputStream()
+    ddStdout.close()
+    ddStderr.close()
+
+    if (stderr.isNotEmpty()) {
+        throw RuntimeException("Failed to copy $name to $destPath: $stderr")
+    }
+
+    // Make new file executable
+    val chmodFds = uiAutomation.executeShellCommandRwe("chmod +x $destPath")
+    val chmodStdout = chmodFds[0]
+    val chmodStdin = chmodFds[1]
+    val chmodStderr = chmodFds[2]
+
+    chmodStdin.close()
+    chmodStdout.fullyReadInputStream()
+    val chmodStderrText = chmodStderr.fullyReadInputStream()
+    chmodStdout.close()
+    chmodStderr.close()
+
+    if (chmodStderrText.isNotEmpty()) {
+        throw RuntimeException("Failed to chmod +x $destPath: $chmodStderrText")
+    }
+
+    return destPath
 }
