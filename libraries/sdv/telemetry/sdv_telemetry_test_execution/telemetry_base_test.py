@@ -12,11 +12,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import collections
 import contextlib
-from dataclasses import dataclass
 from datetime import timedelta
-from functools import lru_cache
 import os
 from pathlib import Path
 import re
@@ -31,7 +28,6 @@ from sdv_telemetry_test_execution.telemetry_utils import decode_report_payload, 
 from sdv_test_fw.device import sdv_device
 from sdv_test_fw.device.sdv_property import SdvDeviceProperty
 from sdv_test_fw.test_execution import sdv_base_test
-from system.software_defined_vehicle.telemetry.proto.metrics_configuration.metrics_configuration_pb2 import MetricsReport
 
 T = TypeVar('T')
 
@@ -172,7 +168,7 @@ class SdvTelemetryBaseTestClass(sdv_base_test.SdvBaseTestClass):
 
     def get_simulator_binary(self, device: sdv_device.SdvDevice) -> str:
         """Returns the simulator binary for the given device."""
-        if self.is_ivi(device):
+        if device.info.is_ivi:
             return self.IVI_SIMULATOR_BINARY
         else:
             return self.CORE_SIMULATOR_BINARY
@@ -335,18 +331,6 @@ class SdvTelemetryBaseTestClass(sdv_base_test.SdvBaseTestClass):
             simulation_result.reports[config_uuid][report_name].append(entry)
 
         return simulation_result
-
-    @lru_cache(maxsize=None)
-    def is_ivi(self, device: sdv_device.SdvDevice):
-        """Checks whether the given device is IVI and caches the result."""
-
-        flavor = device.adb().prop.get(SdvDeviceProperty.BUILD_FLAVOR)
-        if not ('_ivi_' in flavor or '_core_' in flavor):
-            raise Exception(
-                f'Unexpected {SdvDeviceProperty.BUILD_FLAVOR.value}: {flavor}'
-            )
-
-        return '_ivi_' in flavor
 
     def _android_device(self, device: sdv_device.SdvDevice) -> AndroidDevice:
         """Access mobly's AndroidDevice controller directly.

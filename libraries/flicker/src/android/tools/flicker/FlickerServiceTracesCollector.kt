@@ -17,9 +17,11 @@
 package android.tools.flicker
 
 import android.tools.FLICKER_TAG
+import android.tools.Timestamp
 import android.tools.flicker.Utils.ALL_MONITORS
 import android.tools.io.Reader
 import android.tools.io.TraceType
+import android.tools.traces.now
 import android.tools.traces.io.ResultReaderWithLru
 import android.tools.traces.io.ResultWriter
 import android.util.Log
@@ -30,6 +32,7 @@ class FlickerServiceTracesCollector
 @JvmOverloads
 constructor(private val outputDir: File = createTempDirectory().toFile()) : TracesCollector {
     private var testIdentifier: String = ""
+    private var transitionStartTime: Timestamp? = null
 
     private val traceMonitors = ALL_MONITORS.filter { it.traceType != TraceType.SCREEN_RECORDING }
 
@@ -37,12 +40,14 @@ constructor(private val outputDir: File = createTempDirectory().toFile()) : Trac
         reportErrorsBlock("Failed to start traces") {
             require(this.testIdentifier.isEmpty()) { "Trace still running" }
             traceMonitors.forEach { it.start() }
+            this.transitionStartTime = now()
             this.testIdentifier = testIdentifier
         }
     }
 
     override fun stop(): Reader {
         return reportErrorsBlock("Failed to stop traces") {
+            val transitionEndTime = now()
             val testIdentifier = testIdentifier
             require(testIdentifier.isNotEmpty()) {
                 "Scenario not set - make sure trace was started properly"
@@ -53,8 +58,11 @@ constructor(private val outputDir: File = createTempDirectory().toFile()) : Trac
 
             Log.v(LOG_TAG, "Stopping trace monitors")
             val writer = ResultWriter().withName(testIdentifier).withOutputDir(outputDir)
+            transitionStartTime?.let { writer.setTransitionStartTime(it) }
+            writer.setTransitionEndTime(transitionEndTime)
             traceMonitors.reversed().forEach { it.stop(writer) }
             this.testIdentifier = ""
+            this.transitionStartTime = null
             val result = writer.write()
 
             ResultReaderWithLru(result)
