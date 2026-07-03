@@ -46,6 +46,13 @@ IgtSubtestParams subtests[] = {
      .rationale = "it's a hardware feature"},
     {.name = "lic-type-1",
      .desc = "Test for the integrity of link for type-1 content",
+     .rationale = "it's a hardware feature"},
+    // DP MST tests.
+    {.name = "dp-mst-lic-type-0",
+     .desc = "Test Content protection (Type 0) over DP MST with LIC",
+     .rationale = "it's a hardware feature"},
+    {.name = "dp-mst-lic-type-1",
+     .desc = "Test Content protection (Type 1) over DP MST with LIC",
      .rationale = "it's a hardware feature"}};
 
 TEST_P(KmsContentProtectionTests, RunSubTests) { runSubTest(GetParam()); }
