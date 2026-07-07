@@ -54,6 +54,8 @@ descriptor_protos {
     field { name: "relational_contains_10" number: 4 type: TYPE_BOOL }
     field { name: "relational_does_not_contain" number: 5 type: TYPE_BOOL }
     field { name: "relational_all_equal_to" number: 6 type: TYPE_BOOL }
+    field { name: "length" number: 7 type: TYPE_INT64 }
+    field { name: "subscript" number: 8 type: TYPE_INT32 }
   }
   message_type {
     name: "integer_report"
@@ -231,6 +233,10 @@ expression_nodes { combination_node { left_index: 39 right_index: 40 logical_ope
 expression_nodes { combination_node { left_index: 40 right_index: 39 logical_operator: XOR } }
 # Expression Node 53
 expression_nodes { combination_node { left_index: 40 right_index: 40 logical_operator: XOR } }
+# Expression Node 54
+expression_nodes { combination_node { left_index: 29 list_operator: LENGTH } }
+# Expression Node 55
+expression_nodes { combination_node { left_index: 29 right_index: 25 list_operator: SUBSCRIPT } }
 metrics_report_configs {
   name: "boolean_report"
   trigger_names: "periodic_1s"
@@ -349,6 +355,14 @@ metrics_report_configs {
     field_assignments {
       field_name: "relational_all_equal_to"
       no_aggregation { expression_node_index: 34 }
+    }
+    field_assignments {
+      field_name: "length"
+      no_aggregation { expression_node_index: 54 }
+    }
+    field_assignments {
+      field_name: "subscript"
+      no_aggregation { expression_node_index: 55 }
     }
   }
 }

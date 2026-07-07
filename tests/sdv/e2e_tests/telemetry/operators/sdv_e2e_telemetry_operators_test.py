@@ -21,6 +21,7 @@ from sdv_telemetry_test_execution.telemetry_utils import parse_descriptor_protos
 from sdv_test_fw.device import sdv_device
 from sdv_test_fw.device.sdv_property import SdvDeviceProperty
 from sdv_test_fw.test_execution import sdv_test_runner
+from sdv_test_fw.feature_flags.sdv_feature_flag_annotation import skip_if_feature_disabled
 
 
 class SdvE2ETelemetryOperatorsTest(
@@ -40,11 +41,19 @@ class SdvE2ETelemetryOperatorsTest(
         self.original_authz_enable = self.sdv_device.adb().prop.get(
             SdvDeviceProperty.AUTHZ_ENABLE
         )
+
+        # TODO(b/531646399): Remove this block once 'array_subscript_enabled' flag is cleaned up.
+        self.sdv_device.adb().root_device()
+        self.sdv_device.adb().execute_shell_command(
+            "aflags enable com.android.sdv.telemetry.flags.array_subscript_enabled"
+        )
+        self.sdv_device.adb().reboot_device()
+
+        # Re-root and set non-persistent properties after reboot
+        self.sdv_device.adb().root_device()
         self.sdv_device.adb().prop.set(
             SdvDeviceProperty.AUTHZ_ENABLE, "permissions_only"
         )
-
-        self.sdv_device.adb().root_device()
 
         self.descriptor_protos = parse_descriptor_protos(
             Path(self._METRICS_CONFIG_FILE_NAME)
@@ -250,6 +259,18 @@ class SdvE2ETelemetryOperatorsTest(
             report.payload.relational_all_equal_to,
             True,
             "Unexpected evaluation of operator 'All Equal'",
+        )
+        # length(integer_list)
+        expects.expect_equal(
+            report.payload.length,
+            1,
+            "Unexpected evaluation of operator 'Length'",
+        )
+        # integer_list[-1]
+        expects.expect_equal(
+            report.payload.subscript,
+            30,
+            "Unexpected evaluation of operator 'Subscript'",
         )
 
     def _validate_float_report(self, simulation_result):
