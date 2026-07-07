@@ -13,6 +13,7 @@
 # limitations under the License.
 
 import unittest
+from unittest import mock
 from mockers import device_mockers
 from mockers import dhi_mockers
 
@@ -26,6 +27,18 @@ class PwmTestCase(unittest.TestCase):
         self.mock_adb = device_mockers.MockSdvAdb()
         self.mock_info = device_mockers.MockSdvInfo()
         self.mock_info.instance_name = "instance1"
+
+        # Mock time.sleep to avoid sleeping during tests.
+        patcher = mock.patch("sdv_test_fw.pwm.power_management.time.sleep")
+        self.mock_sleep = patcher.start()
+        self.addCleanup(patcher.stop)
+
+        # Mock polling.time.sleep to avoid sleeping during timeout tests.
+        polling_patcher = mock.patch(
+            "sdv_test_fw.verification.polling.time.sleep"
+        )
+        self.mock_polling_sleep = polling_patcher.start()
+        self.addCleanup(polling_patcher.stop)
 
     def get_time_advancer(self, step: int):
         """Returns a stateful function to simulate advancing time."""
