@@ -52,6 +52,7 @@ def main():
     WatchWebAppRequestHandler.context = context
     WatchWebAppRequestHandler.service = service
 
+    socketserver.TCPServer.allow_reuse_address = True
     with socketserver.TCPServer(
         ("localhost", args.port), WatchWebAppRequestHandler
     ) as httpd:
