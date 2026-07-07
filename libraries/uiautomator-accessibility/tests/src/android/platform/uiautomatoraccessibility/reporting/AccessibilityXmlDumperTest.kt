@@ -110,9 +110,9 @@ class AccessibilityXmlDumperTest {
             logs.addTestLog("screenshot", screenshotFile)
 
             // 3. Compare the XMLs (sanitizing original XML to remove omitted attributes, and
-            // sanitizing time in both)
-            val sanitizedOurXml = sanitizeTime(ourXml)
-            val sanitizedOriginalXml = sanitizeTime(removeOmittedAttributes(originalXml))
+            // sanitizing time and cellular bars in both)
+            val sanitizedOurXml = sanitizeTimeAndCellular(ourXml)
+            val sanitizedOriginalXml = sanitizeTimeAndCellular(removeOmittedAttributes(originalXml))
             assertThat(sanitizedOurXml).isEqualTo(sanitizedOriginalXml)
 
             assertThat(originalXml).contains("text=\"Hello World\"")
@@ -171,9 +171,10 @@ class AccessibilityXmlDumperTest {
             return xml.replace(pattern, "")
         }
 
-        private fun sanitizeTime(xml: String): String {
-            val pattern = """\b\d{1,2}:\d{2}\b""".toRegex()
-            return xml.replace(pattern, "00:00")
+        private fun sanitizeTimeAndCellular(xml: String): String {
+            val timePattern = """\b\d{1,2}:\d{2}\b""".toRegex()
+            val cellularPattern = """(?i)cellular, .*? bars?""".toRegex()
+            return xml.replace(timePattern, "00:00").replace(cellularPattern, "Cellular, 0 bars")
         }
     }
 }
