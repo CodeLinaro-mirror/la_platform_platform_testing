@@ -115,5 +115,21 @@ class WatchWebAppRequestHandlerTest(unittest.TestCase):
         handler.send_header.assert_any_call(
             "Access-Control-Allow-Private-Network", "true"
         )
+
+    def test_cors_origin_matching_client_url(self):
+        headers = {"Origin": "http://client"}
+        handler = self.create_handler("OPTIONS", "/", headers=headers)
+        handler.do_OPTIONS()
+
+        handler.send_header.assert_any_call("Access-Control-Allow-Origin", "http://client")
+
+    def test_cors_origin_mismatch_uses_default(self):
+        headers = {"Origin": "http://evil.com"}
+        handler = self.create_handler("OPTIONS", "/", headers=headers)
+        handler.do_OPTIONS()
+
+        handler.send_header.assert_any_call(
+            "Access-Control-Allow-Origin", "https://motion.teams.x20web.corp.google.com"
+        )
 if __name__ == "__main__":
     unittest.main()
