@@ -28,7 +28,7 @@ from mobly.controllers.android_device_lib import adb
 from sdv_test_fw.dhi import host_vm_manager_factory
 
 
-class SdvBaselineHwSuspendResumeTestVerification:
+class SdvFwBaselineHwHypervisorHealthTestVerification:
     VERIFY_CONNECTION_TEXT = "Connection works"
 
     def _get_qvm_manager(self):

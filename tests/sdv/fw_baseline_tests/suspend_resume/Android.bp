@@ -4,7 +4,7 @@
 // you may not use this file except in compliance with the License.
 // You may obtain a copy of the License at
 //
-//     http://www.apache.org/licenses/LICENSE-2.0
+//      http://www.apache.org/licenses/LICENSE-2.0
 //
 // Unless required by applicable law or agreed to in writing, software
 // distributed under the License is distributed on an "AS IS" BASIS,
@@ -13,17 +13,16 @@
 // limitations under the License.
 
 package {
-    default_team: "trendy_team_auto_engprod",
+    default_team: "trendy_team_automotive",
     default_applicable_licenses: ["sdv_tests_license"],
 }
 
 // Single VM test
 python_test_host {
-    name: "SdvBaselineHwSuspendResumeOneVMTest",
-    main: "sdv_baseline_hw_suspend_resume_1vm_test.py",
+    name: "SdvFwBaselineSuspendResumeOneVmTest",
+    main: "sdv_fw_baseline_suspend_resume_1vm_test.py",
     srcs: [
-        "sdv_baseline_hw_suspend_resume_1vm_test.py",
-        "sdv_baseline_hw_suspend_resume_test_verification.py",
+        "sdv_fw_baseline_suspend_resume_1vm_test.py",
     ],
     data: [
         ":sdv_test_fw_device_configs",
@@ -39,11 +38,10 @@ python_test_host {
 
 // Two VMs test
 python_test_host {
-    name: "SdvBaselineHwSuspendResumeTwoVMTest",
-    main: "sdv_baseline_hw_suspend_resume_2vm_test.py",
+    name: "SdvFwBaselineSuspendResumeTwoVmTest",
+    main: "sdv_fw_baseline_suspend_resume_2vm_test.py",
     srcs: [
-        "sdv_baseline_hw_suspend_resume_2vm_test.py",
-        "sdv_baseline_hw_suspend_resume_test_verification.py",
+        "sdv_fw_baseline_suspend_resume_2vm_test.py",
     ],
     data: [
         ":sdv_test_fw_device_configs",
