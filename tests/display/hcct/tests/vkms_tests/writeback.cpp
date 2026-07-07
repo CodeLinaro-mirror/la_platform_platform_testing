@@ -73,4 +73,32 @@ TEST_F(VkmsWritebackTest, SimpleSolidColorReadback) {
   }
 }
 
+TEST_F(VkmsWritebackTest, FlipTest) {
+  for (const libhwc_aidl_test::DisplayWrapper& display :
+       mHwcTester->GetDisplays()) {
+    std::vector<Color> expectedRed = mHwcTester->CreateColorVector(
+        display.getDisplayId(), libhwc_aidl_test::RED);
+    Color greenColor = {0.0f, 1.0f, 0.0f, 1.0f};
+    std::vector<Color> expectedGreen = mHwcTester->CreateColorVector(
+        display.getDisplayId(), greenColor);
+
+    for (int i = 0; i < 10; ++i) {
+      auto readbackBuffer = mHwcTester->SetReadbackBufferToDisplaySize(display);
+      ASSERT_TRUE(readbackBuffer.has_value())
+          << "Failed to set readback buffer for display "
+          << display.getDisplayId();
+
+      if (i % 2 == 0) {
+        mHwcTester->DrawColorVectorToDisplay(display.getDisplayId(), expectedRed);
+        EXPECT_NO_FATAL_FAILURE(
+            readbackBuffer.value().checkReadbackBuffer(expectedRed, true));
+      } else {
+        mHwcTester->DrawColorVectorToDisplay(display.getDisplayId(), expectedGreen);
+        EXPECT_NO_FATAL_FAILURE(
+            readbackBuffer.value().checkReadbackBuffer(expectedGreen, true));
+      }
+    }
+  }
+}
+
 }  // namespace
