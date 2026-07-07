@@ -16,7 +16,6 @@
 
 package android.tools.flicker.runner
 
-import android.tools.flicker.FlickerTag
 import android.tools.flicker.FlickerTestData
 import android.tools.flicker.junit.Utils
 import android.tools.io.TraceType
@@ -26,8 +25,9 @@ import android.tools.traces.monitors.NoTraceMonitor
 import android.tools.traces.now
 import android.tools.traces.parsers.WindowManagerStateHelper
 import android.tools.withTracing
-import android.util.EventLog
 import android.util.Log
+import android.tools.flicker.FlickerProtoLogGroup
+import com.android.internal.protolog.ProtoLog
 import java.io.File
 import org.junit.rules.TestRule
 import org.junit.runner.Description
@@ -78,7 +78,12 @@ class TransitionExecutionRule(
             Log.d(FLICKER_RUNNER_TAG, "doRunBeforeTransition")
             val now = now()
             resultWriter.setTransitionStartTime(now)
-            EventLog.writeEvent(FlickerTag.TRANSITION_START, 0L, now.bootTimeNanos, 0L)
+            ProtoLog.d(
+                FlickerProtoLogGroup,
+                "Flicker test slice: START %s %d",
+                testIdentifier,
+                now.bootTimeNanos
+            )
             flicker.setCreateTagListener { doCreateTag(it) }
             doValidate()
         }
@@ -91,7 +96,12 @@ class TransitionExecutionRule(
             Log.d(FLICKER_RUNNER_TAG, "doRunAfterTransition")
             val now = now()
             resultWriter.setTransitionEndTime(now)
-            EventLog.writeEvent(FlickerTag.TRANSITION_END, 0L, now.bootTimeNanos, 0L)
+            ProtoLog.d(
+                FlickerProtoLogGroup,
+                "Flicker test slice: END %s %d",
+                testIdentifier,
+                now.bootTimeNanos
+            )
             flicker.clearTagListener()
         }
     }
