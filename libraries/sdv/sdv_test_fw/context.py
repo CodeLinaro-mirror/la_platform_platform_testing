@@ -14,8 +14,10 @@
 
 """Execution context helpers for the SDV test framework."""
 
+from typing import Any, Dict
 
-def is_local_run(user_params: dict) -> bool:
+
+def is_local_run(user_params: Dict[str, Any]) -> bool:
     """Checks if the test execution environment is local.
 
     Relies on the 'env' user parameter existing and being set to 'local'.
@@ -31,7 +33,7 @@ def is_local_run(user_params: dict) -> bool:
     return user_params.get('env') == 'local'
 
 
-def is_multivm_request(user_params: dict) -> bool:
+def is_multivm_request(user_params: Dict[str, Any]) -> bool:
     """Checks if the test execution environment targets multiple VMs.
 
     Args:
