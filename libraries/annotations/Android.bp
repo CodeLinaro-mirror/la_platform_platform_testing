@@ -42,3 +42,11 @@ python_library {
     ],
     pkg_path: "android/platform/test/annotations",
 }
+
+filegroup {
+    name: "platform-test-py-annotations-files",
+    srcs: [
+        "__init__.py",
+        "src/**/*.py",
+    ],
+}
