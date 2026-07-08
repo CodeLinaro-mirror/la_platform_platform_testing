@@ -123,6 +123,8 @@ class ComponentNameMatcher(var component: ComponentName) : IComponentNameMatcher
 
         @JvmField val PIP_MENU_OVERLAY = ComponentNameMatcher("", "PipMenuView")
 
+        @JvmField val PIP_DISMISS_OVERLAY = ComponentNameMatcher("", "pip-dismiss-overlay")
+
         @JvmField
         val EDGE_BACK_GESTURE_HANDLER = ComponentNameMatcher("", "EdgeBackGestureHandler0")
 
