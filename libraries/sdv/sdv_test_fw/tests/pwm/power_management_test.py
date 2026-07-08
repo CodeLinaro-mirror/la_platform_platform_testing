@@ -35,19 +35,13 @@ class PwmBaseLogicTest(unittest.TestCase):
                 device_mockers.MockSdvAdb(),
                 mock_info,
             )
-            self.suspend_to_ram_called = False
-            self.resume_from_ram_called = False
-            self.suspend_to_disk_called = False
-            self.resume_from_disk_called = False
-            self.power_off_called = False
-            self.power_on_called = False
 
         @property
         def implementation_info(self) -> str:
             return "Mock"
 
-        def suspend_to_ram(self) -> None:
-            self.suspend_to_ram_called = True
+        def _commit_suspend_to_ram(self) -> None:
+            pass
 
         def prepare_to_suspend_to_ram(self) -> None:
             pass
@@ -61,20 +55,20 @@ class PwmBaseLogicTest(unittest.TestCase):
         def cancel(self) -> None:
             pass
 
-        def resume_from_ram(self) -> None:
-            self.resume_from_ram_called = True
+        def _finalize_resume_from_ram(self) -> None:
+            pass
 
-        def suspend_to_disk(self) -> None:
-            self.suspend_to_disk_called = True
+        def _commit_suspend_to_disk(self) -> None:
+            pass
 
-        def resume_from_disk(self) -> None:
-            self.resume_from_disk_called = True
+        def _finalize_resume_from_disk(self) -> None:
+            pass
 
-        def power_off(self) -> None:
-            self.power_off_called = True
+        def _commit_power_off(self) -> None:
+            pass
 
-        def power_on(self) -> None:
-            self.power_on_called = True
+        def _finalize_power_on(self) -> None:
+            pass
 
     def setUp(self) -> None:
         self.pwm = self.MockPWM()
@@ -89,47 +83,12 @@ class PwmBaseLogicTest(unittest.TestCase):
 
     def test_setup(self) -> None:
         """Verifies setup calls DHI prepare."""
-        pwm = self.MockPWM()
-        pwm.setup()
-        pwm._dhi.prepare.assert_called_once()
+        self.pwm.setup()
+        self.pwm._dhi.prepare.assert_called_once()
 
     def test_status(self) -> None:
         """Verifies status defaults to ACTIVE after initialization."""
-        pwm = self.MockPWM()
-        self.assertEqual(pwm.status(), power_management.PWMStatus.ACTIVE)
-
-    @mock.patch("time.sleep")
-    def test_suspend_resume_ram(self, mock_sleep) -> None:
-        """Verifies suspend_resume_ram calls abstract methods and sleep."""
-        pwm = self.MockPWM()
-
-        pwm.suspend_resume_ram(suspension_time=5)
-
-        self.assertTrue(pwm.suspend_to_ram_called)
-        mock_sleep.assert_called_once_with(5)
-        self.assertTrue(pwm.resume_from_ram_called)
-
-    @mock.patch("time.sleep")
-    def test_suspend_resume_disk(self, mock_sleep) -> None:
-        """Verifies suspend_resume_disk calls abstract methods and sleep."""
-        pwm = self.MockPWM()
-
-        pwm.suspend_resume_disk(suspension_time=10)
-
-        self.assertTrue(pwm.suspend_to_disk_called)
-        mock_sleep.assert_called_once_with(10)
-        self.assertTrue(pwm.resume_from_disk_called)
-
-    @mock.patch("time.sleep")
-    def test_power_off_on(self, mock_sleep) -> None:
-        """Verifies power_off_on calls abstract methods and sleep."""
-        pwm = self.MockPWM()
-
-        pwm.power_off_on(suspension_time=2)
-
-        self.assertTrue(pwm.power_off_called)
-        mock_sleep.assert_called_once_with(2)
-        self.assertTrue(pwm.power_on_called)
+        self.assertEqual(self.pwm.status(), power_management.PWMStatus.ACTIVE)
 
 
 class PowerManagementTest(unittest.TestCase):

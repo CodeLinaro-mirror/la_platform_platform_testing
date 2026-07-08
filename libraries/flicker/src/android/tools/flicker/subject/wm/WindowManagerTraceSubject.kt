@@ -625,6 +625,7 @@ constructor(
                 ComponentNameMatcher.SECONDARY_HOME_HANDLE,
                 ComponentNameMatcher.EDGE_BACK_GESTURE_HANDLER,
                 ComponentNameMatcher.WIRED_CHARGING_ANIMATION,
+                ComponentNameMatcher.PIP_DISMISS_OVERLAY,
             )
     ): WindowManagerTraceSubject = apply {
         val displayId = this.displayId

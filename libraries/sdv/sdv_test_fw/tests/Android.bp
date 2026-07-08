@@ -23,6 +23,7 @@ python_library_host {
         "mockers/device_mockers.py",
         "mockers/sdv_host_vm_manager_mockers.py",
         "mockers/dhi_mockers.py",
+        "mockers/session_mockers.py",
     ],
 }
 
@@ -253,7 +254,10 @@ python_test_host {
 python_test_host {
     name: "sdv_host_test_framework_unit_pwm_sdv_test",
     defaults: ["sdv_test_fw_unit_tests_defaults"],
-    srcs: ["pwm/power_management_sdv_test.py"],
+    srcs: [
+        "pwm/power_management_sdv_test.py",
+        "pwm/pwm_test_case.py",
+    ],
     main: "pwm/power_management_sdv_test.py",
     test_options: {
         unit_test: true,
@@ -263,7 +267,10 @@ python_test_host {
 python_test_host {
     name: "sdv_host_test_framework_unit_pwm_ivi_test",
     defaults: ["sdv_test_fw_unit_tests_defaults"],
-    srcs: ["pwm/power_management_ivi_test.py"],
+    srcs: [
+        "pwm/power_management_ivi_test.py",
+        "pwm/pwm_test_case.py",
+    ],
     main: "pwm/power_management_ivi_test.py",
     test_options: {
         unit_test: true,

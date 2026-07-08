@@ -21,6 +21,7 @@ from mobly import signals
 from sdv_test_fw.device import sdv_adb
 from sdv_test_fw.device import sdv_info
 from sdv_test_fw.dhi import device_host_interaction
+from sdv_test_fw.verification import polling
 
 
 class PowerManagementError(signals.ControllerError):
@@ -49,8 +50,8 @@ class PwmLoggerAdapter(logging.LoggerAdapter):
     """Adds [PWM|instance_name] prefix to all log messages."""
 
     def process(self, msg, kwargs):
-        instance_name = self.extra.get('instance_name')
-        return f'[PWM|{instance_name}] {msg}', kwargs
+        instance_name = self.extra.get("instance_name")
+        return f"[PWM|{instance_name}] {msg}", kwargs
 
 
 class PowerManagement(abc.ABC):
@@ -69,25 +70,24 @@ class PowerManagement(abc.ABC):
 
         self.log = PwmLoggerAdapter(
             logging.getLogger(__name__),
-            {'instance_name': self._info.instance_name},
+            {"instance_name": self._info.instance_name},
         )
 
-    @property
-    @abc.abstractmethod
-    def implementation_info(self) -> str:
-        """String with information about the implementation class."""
+    # --------------------------------------------------------------------------
+    # Base Properties and Methods
+    # --------------------------------------------------------------------------
 
     def _not_implemented_error(self, name: str) -> None:
         """Raises NotImplementedError with information about the method."""
         raise NotImplementedError(
-            f'{name} has not been implemented for {self.implementation_info}.'
-            ' Please make sure you are running the test in the right'
-            ' environment'
+            f"{name} has not been implemented for {self.implementation_info}."
+            " Please make sure you are running the test in the right"
+            " environment"
         )
 
     def setup(self) -> None:
         """Sets up the required components for power management."""
-        self.log.info('Setting up power management.')
+        self.log.info("Setting up power management.")
 
         # Performs the one-time VM setup required before executing Power Management actions
         self._dhi.prepare()
@@ -100,34 +100,24 @@ class PowerManagement(abc.ABC):
         """
         return self._status
 
-    @abc.abstractmethod
-    def prepare_to_suspend_to_ram(self) -> None:
-        """Prepares the device to suspend to RAM.
+    # --------------------------------------------------------------------------
+    # Suspend / Resume RAM
+    # --------------------------------------------------------------------------
+
+    def suspend_resume_ram(self, suspension_time: int = 0) -> None:
+        """Suspends to RAM, waits, and resumes.
+
+        Args:
+            suspension_time: The time to wait in seconds before resuming.
 
         Raises:
-            mobly.signals.TestFailure: If the device fails to acknowledge the
-              preparation commands.
-            device_host_interaction.DeviceHostInteractionError: If the restart
-              checkpoint fails.
+            mobly.signals.TestFailure: If the device fails to suspend or resume.
         """
-        pass
+        self.suspend_to_ram()
+        if suspension_time > 0:
+            time.sleep(suspension_time)
+        self.resume_from_ram()
 
-    @abc.abstractmethod
-    def prepare_to_suspend_to_disk(self) -> None:
-        """Prepares the device to suspend to disk."""
-        pass
-
-    @abc.abstractmethod
-    def prepare_to_power_off(self) -> None:
-        """Prepares the device to power off."""
-        pass
-
-    @abc.abstractmethod
-    def cancel(self) -> None:
-        """Cancels any Power Management preparation."""
-        pass
-
-    @abc.abstractmethod
     def suspend_to_ram(self) -> None:
         """Suspends the device to RAM.
 
@@ -137,49 +127,65 @@ class PowerManagement(abc.ABC):
         Raises:
             mobly.signals.TestFailure: If the device does not enter the
               suspended state within the timeout.
+            PowerManagementError: If PWM is not ACTIVE or in the
+              PREPARED_FOR_RAM_SUSPEND state.
         """
-        pass
+        self.log.info("Suspending to RAM.")
 
-    @abc.abstractmethod
+        if self._status == PWMStatus.ACTIVE:
+            self.prepare_to_suspend_to_ram()
+
+        if self._status != PWMStatus.PREPARED_FOR_RAM_SUSPEND:
+            raise PowerManagementError(
+                "Cannot suspend to RAM from current state. Current status:"
+                f" {self._status.name}"
+            )
+
+        self._commit_suspend_to_ram()
+
+        # Waiting for the device to suspend before carrying out any other
+        # action is vital to avoid unexpected behavior and ensure reliability in
+        # suspend and resume testing.
+        self.log.info("Waiting for device to suspend.")
+        polling.wait_for_true(
+            self._dhi.is_suspended,
+            timeout=30,
+            assert_msg="VM did not suspend",
+        )
+
+        self._status = PWMStatus.SUSPENDED_TO_RAM
+        self.log.info("Suspended successfully.")
+
     def resume_from_ram(self) -> None:
         """Resumes a suspended device from RAM.
 
         Raises:
             device_host_interaction.DeviceHostInteractionError: If waking up
               the device fails, or a silent restart is detected.
+            PowerManagementError: If PWM is not in the SUSPENDED_TO_RAM state.
         """
-        pass
+        self.log.info("Waking up from host.")
 
-    @abc.abstractmethod
-    def suspend_to_disk(self) -> None:
-        """Suspends the device to disk."""
-        pass
+        if self._status != PWMStatus.SUSPENDED_TO_RAM:
+            raise PowerManagementError(
+                "PWM is not suspended to RAM. Current status:"
+                f" {self._status.name}"
+            )
 
-    @abc.abstractmethod
-    def resume_from_disk(self) -> None:
-        """Resumes a suspended device from disk."""
-        pass
+        self._dhi.powerbtn()
+        self._status = PWMStatus.ACTIVE
 
-    @abc.abstractmethod
-    def power_off(self) -> None:
-        """Powers off the device."""
-        pass
+        self._finalize_resume_from_ram()
 
-    @abc.abstractmethod
-    def power_on(self) -> None:
-        """Powers on the device."""
-        pass
+        # Required to detect if the VM restarted silently during suspend/resume
+        # cycle. See b/484317350 for more information.
+        self._dhi.verify_no_silent_restart()
 
-    def suspend_resume_ram(self, suspension_time: int = 0) -> None:
-        """Suspends to RAM, waits, and resumes.
+        self.log.info("Resumed successfully.")
 
-        Args:
-            suspension_time: The time to wait in seconds before resuming.
-        """
-        self.suspend_to_ram()
-        if suspension_time > 0:
-            time.sleep(suspension_time)
-        self.resume_from_ram()
+    # --------------------------------------------------------------------------
+    # Suspend / Resume Disk
+    # --------------------------------------------------------------------------
 
     def suspend_resume_disk(self, suspension_time: int = 0) -> None:
         """Suspends to disk, waits, and resumes.
@@ -192,6 +198,18 @@ class PowerManagement(abc.ABC):
             time.sleep(suspension_time)
         self.resume_from_disk()
 
+    def suspend_to_disk(self) -> None:
+        """Suspends the device to disk."""
+        self._not_implemented_error("suspend_to_disk")
+
+    def resume_from_disk(self) -> None:
+        """Resumes a suspended device from disk."""
+        self._not_implemented_error("resume_from_disk")
+
+    # --------------------------------------------------------------------------
+    # Power Off / On
+    # --------------------------------------------------------------------------
+
     def power_off_on(self, suspension_time: int = 0) -> None:
         """Powers off, waits, and powers back on.
 
@@ -202,3 +220,78 @@ class PowerManagement(abc.ABC):
         if suspension_time > 0:
             time.sleep(suspension_time)
         self.power_on()
+
+    def power_off(self) -> None:
+        """Powers off the device."""
+        self._not_implemented_error("power_off")
+
+    def power_on(self) -> None:
+        """Powers on the device."""
+        self._not_implemented_error("power_on")
+
+    # --------------------------------------------------------------------------
+    # Subclass Contract
+    # --------------------------------------------------------------------------
+
+    @property
+    @abc.abstractmethod
+    def implementation_info(self) -> str:
+        """String with information about the implementation class."""
+
+    @abc.abstractmethod
+    def cancel(self) -> None:
+        """Cancels any Power Management preparation."""
+        pass
+
+    @abc.abstractmethod
+    def prepare_to_suspend_to_ram(self) -> None:
+        """Prepares the device to suspend to RAM.
+
+        Raises:
+            mobly.signals.TestFailure: If the device fails to acknowledge the
+              preparation commands.
+            device_host_interaction.DeviceHostInteractionError: If the restart
+              checkpoint fails.
+            PowerManagementError: If PWM is not in the ACTIVE state
+        """
+        pass
+
+    @abc.abstractmethod
+    def _commit_suspend_to_ram(self) -> None:
+        """Executes the platform-specific commit action for suspending to RAM."""
+        pass
+
+    @abc.abstractmethod
+    def _finalize_resume_from_ram(self) -> None:
+        """Executes the platform-specific finalization action after waking from RAM."""
+        pass
+
+    @abc.abstractmethod
+    def prepare_to_suspend_to_disk(self) -> None:
+        """Prepares the device to suspend to disk."""
+        pass
+
+    @abc.abstractmethod
+    def _commit_suspend_to_disk(self) -> None:
+        """Executes the platform-specific commit action for suspending to disk."""
+        pass
+
+    @abc.abstractmethod
+    def _finalize_resume_from_disk(self) -> None:
+        """Executes the platform-specific finalization action after waking from disk."""
+        pass
+
+    @abc.abstractmethod
+    def prepare_to_power_off(self) -> None:
+        """Prepares the device to power-off."""
+        pass
+
+    @abc.abstractmethod
+    def _commit_power_off(self) -> None:
+        """Executes the platform-specific commit action for powering off."""
+        pass
+
+    @abc.abstractmethod
+    def _finalize_power_on(self) -> None:
+        """Executes the platform-specific finalization action after powering on."""
+        pass
