@@ -51,7 +51,7 @@ object ShadeUtils {
     @JvmStatic
     @JvmOverloads
     fun isDualShadeConfig(context: Context = getShadeDisplayContext()): Boolean {
-        if (!Flags.dualShade()) {
+        if (!isDualShadeEnabled()) {
             return false
         }
 
@@ -77,7 +77,7 @@ object ShadeUtils {
     @JvmStatic
     @JvmOverloads
     fun isSplitShadeConfig(context: Context): Boolean {
-        if (Flags.dualShade()) {
+        if (isDualShadeEnabled()) {
             return false // Split shade cannot be shown
         }
 
@@ -86,6 +86,16 @@ object ShadeUtils {
             // Fallback check, accurate for most but not necessarily all devices.
             isLargeScreen() &&
             context.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+    }
+
+    private fun isDualShadeEnabled(): Boolean {
+        // Dual Shade can be enabled by the dual_shade flag, or forced on desktop devices by the
+        // status_bar_popup_chips flag.
+        //
+        // Note: This mirrors the logic in DualShadeFlag.kt. We cannot import or use DualShadeFlag
+        // directly in this file since it is part of SystemUI-core and including it here would
+        // create dependency circularity or bloat.
+        return (Flags.dualShade() || Flags.statusBarPopupChips()) && Flags.sceneContainer()
     }
 
     private fun getShadeDisplayContext(): Context {
