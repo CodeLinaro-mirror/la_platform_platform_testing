@@ -23,7 +23,4 @@ cc_test {
     data_bins: [
         "//hardware/interfaces/graphics/composer/aidl/vts:VtsHalGraphicsComposer3_TargetTest",
     ],
-    cppflags: [
-        "-std=c++14",
-    ],
 }

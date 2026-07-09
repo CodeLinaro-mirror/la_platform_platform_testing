@@ -212,7 +212,8 @@ public class LogcatPostProcessor extends BaseBootTimeTestLogPostProcessor {
             Map<String, GenericTimingItem> itemsMap =
                     items.stream()
                             .collect(Collectors.toMap(GenericTimingItem::getName, item -> item));
-            if (!itemsMap.containsKey(BOOT_COMPLETE_KEY)) {
+            boolean isAlignToKernelStart = startingPhase.equals(KERNEL_START_PATTERN.pattern());
+            if (!isAlignToKernelStart && !itemsMap.containsKey(BOOT_COMPLETE_KEY)) {
                 LogUtil.CLog.e("Missing boot complete signals from logcat");
                 return metrics;
             }
@@ -222,7 +223,10 @@ public class LogcatPostProcessor extends BaseBootTimeTestLogPostProcessor {
                     LogUtil.CLog.e("Missing value for metric %s", metric.getKey());
                     continue;
                 }
-                double duration = dmesgBootCompleteTime + itemsForMetric.getDuration();
+                double duration =
+                        isAlignToKernelStart
+                                ? itemsForMetric.getDuration()
+                                : dmesgBootCompleteTime + itemsForMetric.getDuration();
                 metrics.put(metric.getKey(), duration);
                 LogUtil.CLog.d(
                         "Added boot metric: %s with duration value: %f", metric.getKey(), duration);

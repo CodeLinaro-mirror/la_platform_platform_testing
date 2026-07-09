@@ -29,6 +29,7 @@ import android.platform.uiautomatorhelpers.DeviceHelpers.betterSwipe
 import android.platform.uiautomatorhelpers.DeviceHelpers.uiDevice
 import android.platform.uiautomatorhelpers.DeviceHelpers.waitForObj
 import android.platform.uiautomatorhelpers.FLING_GESTURE_INTERPOLATOR
+import android.platform.uiautomatorhelpers.FailedEnsureException
 import android.view.Display.DEFAULT_DISPLAY
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
@@ -97,8 +98,21 @@ class LockScreen internal constructor(val displayId: Int = DEFAULT_DISPLAY) {
 
     /** Uses home key to get to the unlocked state, skipping potentially flaky gesture. */
     fun unlockDirectly() {
-        uiDevice.pressMenu()
-        lockScreenSelector.assertInvisible { "Lockscreen still visible after pressing menu key." }
+        // If SystemUI was slow to start, and the window was not focused, the pressMenu event may
+        // not be delivered to the window.
+        var attempt = 1
+        while (true) {
+            uiDevice.pressMenu()
+            try {
+                lockScreenSelector.assertInvisible {
+                    "Attempt #$attempt: Lockscreen still visible after pressing menu key."
+                }
+            } catch (e: FailedEnsureException) {
+                if (++attempt == 4) throw e
+                continue
+            }
+            break
+        }
         assertWithMessage("Device is still locked after pressing menu key")
             .that(LockscreenController.get().isDeviceLocked)
             .isFalse()
