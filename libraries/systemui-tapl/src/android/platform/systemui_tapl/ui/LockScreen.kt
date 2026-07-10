@@ -29,7 +29,7 @@ import android.platform.uiautomatorhelpers.DeviceHelpers.betterSwipe
 import android.platform.uiautomatorhelpers.DeviceHelpers.uiDevice
 import android.platform.uiautomatorhelpers.DeviceHelpers.waitForObj
 import android.platform.uiautomatorhelpers.FLING_GESTURE_INTERPOLATOR
-import android.platform.uiautomatorhelpers.FailedEnsureException
+import android.platform.uiautomatorhelpers.WindowUtils.waitForAnyWindowFocus
 import android.view.Display.DEFAULT_DISPLAY
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
@@ -100,19 +100,10 @@ class LockScreen internal constructor(val displayId: Int = DEFAULT_DISPLAY) {
     fun unlockDirectly() {
         // If SystemUI was slow to start, and the window was not focused, the pressMenu event may
         // not be delivered to the window.
-        var attempt = 1
-        while (true) {
-            uiDevice.pressMenu()
-            try {
-                lockScreenSelector.assertInvisible {
-                    "Attempt #$attempt: Lockscreen still visible after pressing menu key."
-                }
-            } catch (e: FailedEnsureException) {
-                if (++attempt == 4) throw e
-                continue
-            }
-            break
-        }
+        waitForAnyWindowFocus(SystemUI)
+
+        uiDevice.pressMenu()
+
         assertWithMessage("Device is still locked after pressing menu key")
             .that(LockscreenController.get().isDeviceLocked)
             .isFalse()
@@ -204,6 +195,8 @@ class LockScreen internal constructor(val displayId: Int = DEFAULT_DISPLAY) {
     }
 
     companion object {
+        val SystemUI = "com.android.systemui"
+
         // https://hsv.googleplex.com/5130837462876160?node=117
         fun lockScreenSelector(displayId: Int = DEFAULT_DISPLAY): BySelector =
             if (sceneContainer()) {
