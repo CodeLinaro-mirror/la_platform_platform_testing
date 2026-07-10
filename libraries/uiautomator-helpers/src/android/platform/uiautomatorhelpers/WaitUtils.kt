@@ -17,17 +17,19 @@ package android.platform.uiautomatorhelpers
 import android.os.SystemClock.sleep
 import android.os.SystemClock.uptimeMillis
 import android.os.Trace
-import com.android.app.tracing.traceSection
 import android.platform.uiautomatorhelpers.WaitUtils.LoggerImpl.Companion.withEventualLogging
 import android.util.Log
 import androidx.test.uiautomator.StaleObjectException
+import com.android.app.tracing.traceSection
 import java.io.Closeable
 import java.time.Duration
 import java.time.Instant.now
 
 sealed interface WaitResult {
     data class WaitThrown(val thrown: Throwable?) : WaitResult
+
     data object WaitSuccess : WaitResult
+
     data object WaitFailure : WaitResult
 }
 
@@ -69,7 +71,9 @@ object WaitUtils {
     ) {
         val errorProvider =
             errorProvider
-                ?: { "Error ensuring that \"$description\" within ${timeout.toMillis()}ms" }
+                ?: {
+                    "Error ensuring that \"$description\" within ${timeout.toMillis()}ms"
+                }
         waitToBecomeTrue(description, timeout, condition).run {
             when (result) {
                 WaitResult.WaitSuccess -> return
@@ -159,9 +163,8 @@ object WaitUtils {
             minimumSettleTime,
             timeout,
             errorProvider,
-            supplier
-        )
-            ?: error(errorProvider())
+            supplier,
+        ) ?: error(errorProvider())
     }
 
     /**
@@ -255,7 +258,7 @@ object WaitUtils {
     private fun defaultWaitForSettleError(
         minimumSettleTime: Duration,
         description: String?,
-        timeout: Duration
+        timeout: Duration,
     ): () -> String {
         return {
             "Error getting settled (${minimumSettleTime.toMillis()}) " +
@@ -299,7 +302,7 @@ object WaitUtils {
     fun <T> waitForPossibleEmpty(
         description: String,
         timeout: Duration = DEFAULT_DEADLINE,
-        supplier: () -> List<T>?
+        supplier: () -> List<T>?,
     ): List<T> =
         waitForNullable(description, timeout, { !it.isNullOrEmpty() }, supplier) ?: emptyList()
 
@@ -315,7 +318,7 @@ object WaitUtils {
         errorProvider: () -> String = {
             "Didn't get a non-null value for \"$description\" within ${timeout.toMillis()}ms"
         },
-        supplier: () -> T?
+        supplier: () -> T?,
     ): T = waitForNullable(description, timeout, supplier) ?: error(errorProvider())
 
     /**
@@ -323,8 +326,16 @@ object WaitUtils {
      *
      * This can be used to reduce flakiness in cases where waitForObj throws although the object
      * does seem to be present.
+     *
+     * @param sleepBetweenAttempts time to sleep between retry attempts when a [StaleObjectException]
+     *   is caught. Note that this parameter is experimental (b/532022869).
      */
-    fun <T> retryIfStale(description: String, times: Int, block: () -> T): T {
+    fun <T> retryIfStale(
+        description: String,
+        times: Int,
+        sleepBetweenAttempts: Duration = Duration.ZERO,
+        block: () -> T,
+    ): T {
         return traceSection("retryIfStale: $description") outerTrace@{
             repeat(times) {
                 traceSection("attempt #$it") {
@@ -332,6 +343,9 @@ object WaitUtils {
                         return@outerTrace block()
                     } catch (e: StaleObjectException) {
                         Log.w(TAG, "Caught a StaleObjectException ($e). Retrying.")
+                        if (!sleepBetweenAttempts.isZero) {
+                            sleep(sleepBetweenAttempts.toMillis())
+                        }
                     }
                 }
             }
@@ -367,7 +381,7 @@ object WaitUtils {
             /** Executes [block] and prints all logs at the end. */
             inline fun <T> withEventualLogging(
                 logTimeDelta: Boolean = false,
-                block: Logger.() -> T
+                block: Logger.() -> T,
             ): T = LoggerImpl(logTimeDelta).use { it.block() }
         }
 
