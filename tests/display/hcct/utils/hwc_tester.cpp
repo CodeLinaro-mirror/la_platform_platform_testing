@@ -173,7 +173,8 @@ bool HwcTester::DrawSolidColorToScreen(int64_t displayId, Color color) {
   writer.setLayerZOrder(displayId, layer, 0);
 
   // Validate and present display
-  writer.validateDisplay(displayId, ComposerClientWriter::kNoTimestamp, 0);
+  writer.validateDisplay(displayId, ComposerClientWriter::kNoTimestamp, 0,
+                         /* vsyncId */ std::nullopt);
   writer.presentDisplay(displayId);
 
   // Execute the commands
@@ -208,7 +209,8 @@ std::optional<ComposerClientReader> HwcTester::Validate(
   for (auto &layer : layers) {
     layer->write(writer);
   }
-  writer.validateDisplay(displayId, ComposerClientWriter::kNoTimestamp, 0);
+  writer.validateDisplay(displayId, ComposerClientWriter::kNoTimestamp, 0,
+                         /* vsyncId */ std::nullopt);
 
   // Execute the commands.
   auto commands = writer.takePendingCommands();
@@ -296,7 +298,8 @@ void HwcTester::DrawColorVectorToDisplay(int64_t displayId,
 
   displayProps.writer.validateDisplay(
       display.getDisplayId(), ComposerClientWriter::kNoTimestamp,
-      libhwc_aidl_test::ComposerClientWrapper::kNoFrameIntervalNs);
+      libhwc_aidl_test::ComposerClientWrapper::kNoFrameIntervalNs,
+      /* vsyncId */ std::nullopt);
   Execute(displayProps);
   auto validateErrors = displayProps.reader.takeErrors();
   for (const auto &error : validateErrors) {
