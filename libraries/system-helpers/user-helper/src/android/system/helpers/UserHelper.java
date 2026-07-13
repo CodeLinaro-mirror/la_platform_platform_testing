@@ -24,6 +24,8 @@ import android.util.Log;
 
 import androidx.test.InstrumentationRegistry;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -73,17 +75,30 @@ public class UserHelper {
     }
 
     /**
+     * Returns a list of all user IDs on the device.
+     * @return list of userids
+     */
+    public List<Integer> getAllUserIds() {
+        List<Integer> userIds = new ArrayList<>();
+        String cmdOut = CommandsHelper.execute("pm list users");
+        final Pattern USERS_REGEX = Pattern.compile("UserInfo\\{(\\d+):[\\w\\s]+:(\\d+)\\}");
+        Matcher matcher = USERS_REGEX.matcher(cmdOut);
+        while (matcher.find()) {
+            userIds.add(Integer.parseInt(matcher.group(1))); // 1 = id, 2 = flag
+        }
+        return userIds;
+    }
+
+    /**
      * Returns id for first secondary user
      * @return userid
      */
     public int getSecondaryUserId() {
-        String cmdOut = CommandsHelper.execute("pm list users");
-        // Assume that the a user with ID 0 is a primary user. Otherwise secondary users
-        final Pattern USERS_REGEX = Pattern.compile("UserInfo\\{([1-9]\\d*):[\\w\\s]+:(\\d+)\\}");
-        Matcher matcher = USERS_REGEX.matcher(cmdOut);
+        List<Integer> userIds = getAllUserIds();
+        userIds.remove(Integer.valueOf(0)); // Remove SYSTEM user id
         int userId = INVALID_USER_ID;
-        if (matcher.find()) {
-            userId = Integer.parseInt(matcher.group(1));    // 1 = id 2 = flag
+        if (!userIds.isEmpty()) {
+            userId = userIds.get(0);
             Log.i(TAG, String.format("The userId is %d", userId));
         }
         return userId;

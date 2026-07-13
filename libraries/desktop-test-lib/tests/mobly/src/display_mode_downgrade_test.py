@@ -14,9 +14,9 @@
 
 import logging
 import unittest
-from typing import Any, Dict
+from typing import Any, Dict, List
 
-from desktop_test_lib.mobly.desktop_test_base import DesktopTestBase
+from desktop_test_lib.mobly.desktop_test_base import DesktopTestBase, TestOption
 
 _LOG = logging.getLogger(__name__)
 
@@ -38,3 +38,11 @@ class DisplayModeDowngradeTest(DesktopTestBase, unittest.TestCase):
             'platform.test.desktop.DisplayModeDowngradeTest#testSetUserPreferredDisplayMode_downgradesWhenRejected'
         )
         self.assert_overall_result()
+
+    def run_instrumentation_test(self,
+            test_name: str,
+            options: List[TestOption] = []) -> Dict[str, Any]:
+        return super().run_instrumentation_test(
+            test_name,
+            options + [self.user_params.get("run_type", TestOption.ENABLE_AUTOMATED)]
+        )

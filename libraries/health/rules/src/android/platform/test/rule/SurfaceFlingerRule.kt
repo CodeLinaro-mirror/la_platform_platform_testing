@@ -60,7 +60,7 @@ class SurfaceFlingerRule @JvmOverloads constructor(
 
     /** Sets the SurfaceFlinger debug mode constraints and marks it for cleanup. */
     fun setDisplayModeConstraints(constraints: String) {
-        uiDevice.executeShellCommand("sfdo debug-mode-constraints \"$constraints\"")
+        uiDevice.executeShellCommand("sfdo debug-mode-constraints $constraints")
         constraintsModified = true
     }
 
