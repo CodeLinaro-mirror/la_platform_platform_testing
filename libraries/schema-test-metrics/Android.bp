@@ -25,6 +25,14 @@ filegroup {
     ],
 }
 
+filegroup {
+    name: "ctsv_audio_test_metrics_protos_full",
+    srcs: [
+        "adl/proto/testmetrics/ctsv_audio_metrics.proto",
+        "adl/proto/annotations/field_annotation.proto",
+    ],
+}
+
 java_library {
     name: "schema_test_metrics_all_test_metrics_java_proto",
     host_supported: true,
@@ -36,5 +44,31 @@ java_library {
     },
     static_libs: [
         "libprotobuf-java-lite",
+    ],
+}
+
+// Genrule is required because python_library_host does not implement
+// SourceFileProducer and the downstream rules require the generated source.
+genrule {
+    name: "ctsv_audio_test_metrics_protos_full_py_gen",
+    srcs: [
+        ":ctsv_audio_test_metrics_protos_full",
+        ":libprotobuf-internal-descriptor-proto",
+    ],
+    out: [
+        "adl/proto/annotations/field_annotation_pb2.py",
+        "adl/proto/testmetrics/ctsv_audio_metrics_pb2.py",
+    ],
+    tools: ["aprotoc"],
+    cmd: "$(location aprotoc) " +
+        "-Iplatform_testing/libraries/schema-test-metrics -Iexternal/protobuf/src " +
+        "--python_out=$(genDir) " +
+        "$(locations :ctsv_audio_test_metrics_protos_full)",
+}
+
+python_library_host {
+    name: "ctsv_audio_test_metrics_protos_full_py",
+    srcs: [
+        ":ctsv_audio_test_metrics_protos_full_py_gen",
     ],
 }
