@@ -54,6 +54,7 @@ class Bouncer internal constructor(private val notification: Notification?) {
     private fun enterCodeOnBouncer(lockscreenType: LockscreenType, lockCode: String) {
         LOCKSCREEN_TEXT_BOX_SELECTOR.assertVisible { "Lockscreen text box is not visible" }
         LOCKSCREEN_TEXT_BOX_SELECTOR.click()
+        uiDevice.waitForIdle()
         LockscreenUtils.enterCodeOnLockscreen(lockscreenType, lockCode)
     }
 

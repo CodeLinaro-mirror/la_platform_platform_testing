@@ -17,6 +17,7 @@
 package android.platform.systemui_tapl.ui
 
 import android.content.Context
+import android.graphics.Point
 import android.os.SystemClock
 import android.platform.helpers.ShadeUtils
 import android.platform.systemui_tapl.ui.quicksettings.QuickQuickSettings
@@ -211,15 +212,27 @@ internal constructor(
 
     /** Closes the shade with a swipe. */
     fun closeWithSwipe() {
-        val device = uiDevice
-        // Swipe in third quarter to avoid desktop windowing app handle interactions, and due to
-        // the flexiglass notification shade not always being responsive on left side (b/406203539)
-        val swipeXCoordinate = device.getDisplayWidth(displayId) * 3 / 4
+        val start: Point
+        val end: Point
+        if (Flags.sceneContainer()) {
+            val bounds = notificationScrim.visibleBounds
+            val x = bounds.centerX()
+            val bottomMargin = bounds.height() / 5
+            start = Point(x, bounds.bottom - bottomMargin)
+            end = Point(x, bounds.top)
+        } else {
+            // Swipe in third quarter to avoid desktop windowing app handle interactions, and due to
+            // the flexiglass notification shade not always being responsive on left side
+            // (b/406203539)
+            val x = uiDevice.getDisplayWidth(displayId) * 3 / 4
+            start = Point(x, screenBottom)
+            end = Point(x, 0)
+        }
         betterSwipe(
-            startX = swipeXCoordinate,
-            startY = screenBottom,
-            endX = swipeXCoordinate,
-            endY = 0,
+            startX = start.x,
+            startY = start.y,
+            endX = end.x,
+            endY = end.y,
             interpolator = FLING_GESTURE_INTERPOLATOR,
             displayId = displayId,
         )
@@ -245,6 +258,15 @@ internal constructor(
                 Duration.ofMillis(UI_RESPONSE_TIMEOUT_MSECS),
             ) {
                 "Can't find qs container on display $displayId."
+            }
+
+    private val notificationScrim: UiObject2
+        get() =
+            waitForObj(
+                sysuiResSelector(UI_NOTIFICATION_SCRIM, displayId),
+                Duration.ofMillis(UI_RESPONSE_TIMEOUT_MSECS),
+            ) {
+                "Cannot find NotificationScrim on $displayId"
             }
 
     private val notificationShadeScrollContainer: UiObject2
@@ -356,6 +378,7 @@ internal constructor(
         private const val UI_CLEAR_ALL_BUTTON_ID = "dismiss_text"
         private const val SHORT_TRANSITION_WAIT: Long = 1500
         private const val UI_NOTIFICATION_LIST_ID = "notification_stack_scroller"
+        private const val UI_NOTIFICATION_SCRIM = "notifications_container"
         private const val SCROLL_TIMES = 3
         private const val SHORT_TIMEOUT: Long = 500
         const val NOTIFICATION_MAX_HIERARCHY_DEPTH = 4
@@ -410,7 +433,7 @@ internal constructor(
                 }
                 // Asserts on notifications container.
                 if (Flags.sceneContainer()) {
-                    sysuiResSelector("notifications_container", displayId).assertInvisible {
+                    sysuiResSelector(UI_NOTIFICATION_SCRIM, displayId).assertInvisible {
                         "Notification shade on display $displayId didn't close"
                     }
                 }
