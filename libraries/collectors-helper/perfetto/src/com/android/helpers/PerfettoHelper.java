@@ -18,6 +18,7 @@ package com.android.helpers;
 
 import android.os.ParcelFileDescriptor;
 import android.os.SystemClock;
+import android.os.Trace;
 import android.util.Log;
 
 import androidx.annotation.VisibleForTesting;
@@ -65,10 +66,10 @@ public class PerfettoHelper {
     private static final String COPY_CMD = "cp %s %s";
     // Command to set the read permission for all users on the given file.
     private static final String CHMOD_READ_CMD = "chmod a+r %s";
-    // Max wait count for checking if perfetto is stopped successfully
-    private static final int PERFETTO_KILL_WAIT_COUNT = 12;
-    // Check if perfetto is stopped every 5 secs.
-    private static final long PERFETTO_KILL_WAIT_TIME = 5000;
+    // Max wait count for checking if perfetto is stopped successfully (60 secs total)
+    private static final int PERFETTO_KILL_WAIT_COUNT = 600;
+    // Check if perfetto is stopped every 100 msecs.
+    private static final long PERFETTO_KILL_WAIT_TIME = 100;
     private static final String PERFETTO_PID_FILE_PREFIX = "perfetto_pid_";
 
     private static Set<Integer> sPerfettoProcessIds = new HashSet<>();
@@ -401,18 +402,26 @@ public class PerfettoHelper {
             return false;
         }
 
+        Trace.beginSection("stopPerfettoWait");
+        long startTime = SystemClock.elapsedRealtime();
+
         int waitCount = 0;
         while (isTestPerfettoRunning(perfettoProcId)) {
-            // 60 secs timeout for perfetto shutdown.
             if (waitCount < PERFETTO_KILL_WAIT_COUNT) {
-                // Check every 5 secs if perfetto stopped successfully.
                 SystemClock.sleep(PERFETTO_KILL_WAIT_TIME);
                 waitCount++;
                 continue;
             }
+            long duration = SystemClock.elapsedRealtime() - startTime;
+            Trace.endSection();
+            Log.i(LOG_TAG, String.format("Perfetto stop wait took %d ms", duration));
             Log.i(LOG_TAG, "Perfetto did not stop.");
             return false;
         }
+
+        long duration = SystemClock.elapsedRealtime() - startTime;
+        Trace.endSection();
+        Log.i(LOG_TAG, String.format("Perfetto stop wait took %d ms", duration));
         Log.i(LOG_TAG, "Perfetto stopped successfully.");
         boolean isRemoved = sPerfettoProcessIds.remove(perfettoProcId);
         Log.i(LOG_TAG, String.format("Process id removed status %s", Boolean.toString(isRemoved)));
