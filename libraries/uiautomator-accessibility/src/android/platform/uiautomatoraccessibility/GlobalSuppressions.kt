@@ -26,7 +26,6 @@ import org.hamcrest.Matchers.allOf
 import org.hamcrest.Matchers.anyOf
 import org.hamcrest.Matchers.endsWith
 import org.hamcrest.Matchers.`is`
-import org.hamcrest.Matchers.oneOf
 
 /**
  * Configures global suppression matchers to be used on all UI Automator tests, spanning SysUi etc
@@ -60,23 +59,12 @@ object GlobalSuppressions {
             )
         )
 
-        // TODO(b/466186277): remove this suppression and fix the root cause
+        // TODO(b/466186277): remove this suppression after verifying with the latest Flexiglass
+        // flow.
         it.addSuppressingResultMatcher(
             allOf(
                 matchesCheck(TouchTargetSizeCheck::class.java),
-                matchesElements(
-                    withResourceName(
-                        `is`(
-                            oneOf(
-                                "com.android.systemui:id/carrier_combo",
-                                "com.android.systemui:id/carrier1",
-                                "com.android.systemui:id/hover_system_icons_container",
-                                "com.android.systemui:id/clock",
-                                "com.android.systemui:id/no_carrier_text",
-                            )
-                        )
-                    )
-                ),
+                matchesElements(withResourceName(`is`("com.android.systemui:id/carrier_combo"))),
             )
         )
     }
