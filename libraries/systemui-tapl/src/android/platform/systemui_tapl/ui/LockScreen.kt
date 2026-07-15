@@ -18,6 +18,7 @@ package android.platform.systemui_tapl.ui
 
 import android.graphics.PointF
 import android.platform.helpers.CommonUtils.executeShellCommand
+import android.platform.helpers.CommonUtils.executeShellCommandWithDetailedOutput
 import android.platform.systemui_tapl.controller.LockscreenController
 import android.platform.systemui_tapl.ui.CommunalHub.Companion.COMMUNAL_SELECTOR
 import android.platform.systemui_tapl.ui.quicksettings.QuickSettings
@@ -29,13 +30,16 @@ import android.platform.uiautomatorhelpers.DeviceHelpers.betterSwipe
 import android.platform.uiautomatorhelpers.DeviceHelpers.uiDevice
 import android.platform.uiautomatorhelpers.DeviceHelpers.waitForObj
 import android.platform.uiautomatorhelpers.FLING_GESTURE_INTERPOLATOR
+import android.platform.uiautomatorhelpers.FailedEnsureException
 import android.platform.uiautomatorhelpers.WindowUtils.waitForAnyWindowFocus
+import android.util.Log
 import android.view.Display.DEFAULT_DISPLAY
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
 import com.android.launcher3.tapl.LauncherInstrumentation
 import com.android.systemui.Flags.sceneContainer
 import com.google.common.truth.Truth.assertWithMessage
+import java.util.concurrent.TimeUnit
 
 /** System UI test automation object representing the lock screen. */
 class LockScreen internal constructor(val displayId: Int = DEFAULT_DISPLAY) {
@@ -100,7 +104,19 @@ class LockScreen internal constructor(val displayId: Int = DEFAULT_DISPLAY) {
     fun unlockDirectly() {
         // If SystemUI was slow to start, and the window was not focused, the pressMenu event may
         // not be delivered to the window.
-        waitForAnyWindowFocus(SystemUI)
+        try {
+            waitForAnyWindowFocus(SystemUI)
+        } catch (e: FailedEnsureException) {
+            executeShellCommandWithDetailedOutput("dumpsys input").forEach {
+                Log.w("TMP", it)
+                try {
+                    TimeUnit.MILLISECONDS.sleep(50)
+                } catch (e: Exception) {
+                    // Ignore and move on
+                }
+            }
+            throw e
+        }
 
         uiDevice.pressMenu()
 
