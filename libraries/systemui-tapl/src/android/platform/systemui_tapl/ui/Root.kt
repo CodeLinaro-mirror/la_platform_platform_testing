@@ -241,7 +241,17 @@ class Root private constructor(val displayId: Int = DEFAULT_DISPLAY) {
                     minimumSettleTime = Duration.ofMillis(200),
                     timeout = NOTIFICATION_SHADE_OPEN_TIMEOUT,
                 ) {
-                    uiDevice.findObject(notificationContainerSelector)?.visibleBounds
+                    val notifBounds =
+                        uiDevice.findObject(notificationContainerSelector)?.visibleBounds
+                    if (ShadeUtils.isSplitShadeConfig(displayContext)) {
+                        val qsContainerBounds =
+                            uiDevice
+                                .findObject(sysuiResSelector("quick_settings_container", displayId))
+                                ?.visibleBounds
+                        Pair(notifBounds, qsContainerBounds)
+                    } else {
+                        notifBounds
+                    }
                 }
             } else {
                 notificationStackScrollerSelector.assertVisible(
