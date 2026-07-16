@@ -18,6 +18,7 @@ from unittest import mock
 from mobly.controllers.android_device_lib import adb
 from mockers import device_mockers
 from mockers import sdv_host_vm_manager_mockers
+from sdv_test_fw.device import sdv_adb
 from sdv_test_fw.dhi import device_host_interaction
 from sdv_test_fw.dhi import hardware_dhi
 from sdv_test_fw.dhi import local_cuttlefish_dhi
@@ -134,7 +135,17 @@ class DhiBaseLogicTest(unittest.TestCase):
     def test_device_goes_online_and_responds_success(self):
         self.dhi._adb_device.is_shell_reachable.return_value = True
         self.dhi._device_goes_online_and_responds()
-        self.dhi._adb_device.wait_for_device_online.assert_called_once()
+        self.dhi._adb_device.wait_for_device_online.assert_called_once_with(
+            timeout=sdv_adb.SdvAdb.DEFAULT_WAIT_TIMEOUT_SECONDS
+        )
+        self.dhi._adb_device.is_shell_reachable.assert_called_once()
+
+    def test_device_goes_online_and_responds_with_custom_timeout(self):
+        self.dhi._adb_device.is_shell_reachable.return_value = True
+        self.dhi._device_goes_online_and_responds(timeout=90)
+        self.dhi._adb_device.wait_for_device_online.assert_called_once_with(
+            timeout=90
+        )
         self.dhi._adb_device.is_shell_reachable.assert_called_once()
 
     def test_device_goes_online_and_responds_raises_error_on_timeout(self):

@@ -144,9 +144,8 @@ class PowerManagementSdvTest(pwm_test_case.PwmTestCase):
                     self.pwm.resume_from_ram()
 
     @mock.patch('sdv_test_fw.verification.polling.time.time')
-    @mock.patch('sdv_test_fw.verification.polling.time.sleep')
     def test_suspend_to_ram_raises_error_if_device_fails_to_suspend(
-        self, mock_sleep, mock_time
+        self, mock_time
     ) -> None:
         """Verifies suspend_to_ram propagates error on timeout and preserves state."""
         # Setup: Configure time mock to advance 31s on first call to trigger timeout.

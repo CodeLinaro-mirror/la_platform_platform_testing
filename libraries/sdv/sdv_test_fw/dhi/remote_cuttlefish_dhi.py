@@ -21,6 +21,10 @@ from sdv_test_fw.host import host_orchestrator
 class RemoteCuttlefishDHI(device_host_interaction.DeviceHostInteraction):
     """Implements device interaction with CF remotely."""
 
+    # Increased timeout to give the device more time to go back online.
+    # See b/534710314.
+    INCREASED_WAIT_TIMEOUT_SECONDS = 90
+
     def __init__(
         self,
         adb_device: sdv_adb.SdvAdb,
@@ -102,7 +106,9 @@ class RemoteCuttlefishDHI(device_host_interaction.DeviceHostInteraction):
 
         # Host Orchestrator internally ensures the action completes before
         # returning, so we simply need to verify the device is back online.
-        self._device_goes_online_and_responds()
+        self._device_goes_online_and_responds(
+            timeout=self.INCREASED_WAIT_TIMEOUT_SECONDS
+        )
 
     def restart(self):
         # TODO(b/510634395): Restart do not work in multiVM scenarios.

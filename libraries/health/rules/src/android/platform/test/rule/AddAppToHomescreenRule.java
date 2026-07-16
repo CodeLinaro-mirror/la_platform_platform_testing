@@ -32,12 +32,35 @@ public class AddAppToHomescreenRule extends TestWatcher {
     private final LauncherInstrumentation mLauncher = new LauncherInstrumentation();
 
     private String mAppName;
+    private String mPackageName;
+    private boolean mIsAppNameResolved = false;
 
     public AddAppToHomescreenRule() {
     }
 
     public AddAppToHomescreenRule(String appName) {
         mAppName = appName;
+    }
+
+    /**
+     * Initializes the rule to add an app by its package name, falling back to a default app name.
+     * The localized app name will be dynamically resolved using the package manager.
+     */
+    public AddAppToHomescreenRule(String packageName, String defaultAppName) {
+        mPackageName = packageName;
+        mAppName = defaultAppName;
+    }
+
+    /** Returns the resolved app name that will be used to find the app in the drawer. */
+    public String getAppName() {
+        if (mPackageName != null && !mIsAppNameResolved) {
+            mAppName = new AppLabelUtils().getLocalizedAppLabel(mPackageName, mAppName);
+            mIsAppNameResolved = true; // Resolve only once
+        }
+        if (mAppName == null) {
+            throw new IllegalStateException("App name could not be resolved and no default was provided.");
+        }
+        return mAppName;
     }
 
     @Override
@@ -47,21 +70,24 @@ public class AddAppToHomescreenRule extends TestWatcher {
             return;
         }
 
-        String appName = getArguments().getString(HOME_SCREEN_APP_NAME, "");
-        if(appName != null && !appName.isEmpty()) {
-           mAppName = appName;
+        String appNameArg = getArguments().getString(HOME_SCREEN_APP_NAME, "");
+        if (appNameArg != null && !appNameArg.isEmpty()) {
+           mAppName = appNameArg;
+           mIsAppNameResolved = true; // Discard dynamic resolution if overridden by arguments
         }
+
+        String appName = getAppName();
 
         // TODO(b/241957916): Use the #goHome method when it's synced to AOSP.
         mLauncher.pressHome();
         Workspace workspace = mLauncher.getWorkspace();
-        if (workspace.tryGetWorkspaceAppIcon(mAppName) != null) {
-            Log.d(LOG_TAG, String.format("App icon (%s) is already on the homescreen.", mAppName));
+        if (workspace.tryGetWorkspaceAppIcon(appName) != null) {
+            Log.d(LOG_TAG, String.format("App icon (%s) is already on the homescreen.", appName));
         } else {
-            Log.d(LOG_TAG, String.format("Adding app icon (%s) to the homescreen.", mAppName));
+            Log.d(LOG_TAG, String.format("Adding app icon (%s) to the homescreen.", appName));
             workspace
                     .switchToAllApps()
-                    .getAppIcon(mAppName)
+                    .getAppIcon(appName)
                     .dragToWorkspace(/* startsActivity */ false, /* isWidgetShortcut */ false);
         }
     }
