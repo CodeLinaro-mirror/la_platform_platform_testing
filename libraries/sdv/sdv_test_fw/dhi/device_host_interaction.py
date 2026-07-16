@@ -138,8 +138,14 @@ class DeviceHostInteraction(abc.ABC):
                 f'Device failed to go offline: {e}'
             ) from e
 
-    def _device_goes_online_and_responds(self):
+    def _device_goes_online_and_responds(
+        self, timeout: int = sdv_adb.SdvAdb.DEFAULT_WAIT_TIMEOUT_SECONDS
+    ):
         """Waits for the device to go online and respond to ADB shell commands.
+
+        Args:
+            timeout: The maximum time to wait for the device to go online, in
+              seconds.
 
         Raises:
             DeviceHostInteractionError: If the device fails to go online, times
@@ -147,7 +153,7 @@ class DeviceHostInteraction(abc.ABC):
         """
         self.log.info('Waiting for VM to be online.')
         try:
-            self._adb_device.wait_for_device_online()
+            self._adb_device.wait_for_device_online(timeout=timeout)
         except adb.AdbTimeoutError as e:
             raise DeviceHostInteractionError(
                 f'Device failed to go online: {e}'
