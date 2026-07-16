@@ -28,6 +28,7 @@ import android.platform.uiautomatorhelpers.WaitUtils
 import android.view.animation.DecelerateInterpolator
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
+import java.time.Duration
 
 class QSEditTile(val tile: QSEditTileSpec, val format: Format, val selected: Boolean = false) {
 
@@ -69,7 +70,10 @@ class QSEditTile(val tile: QSEditTileSpec, val format: Format, val selected: Boo
      * This clicks off center to avoid tapping on the badge accidentally.
      */
     fun click() {
-        waitForObj(selector).apply { click(getClickTarget()) }
+        WaitUtils.retryIfStale("Click on $selector", 3, RETRY_DELAY) {
+            val target = getClickTarget()
+            waitForObj(selector).click(target)
+        }
     }
 
     /**
@@ -81,20 +85,24 @@ class QSEditTile(val tile: QSEditTileSpec, val format: Format, val selected: Boo
     fun doubleClick() {
         check(format != Format.AVAILABLE) { "Double click not supported for available tiles" }
 
-        val target = getClickTarget()
-        uiDevice.doubleTapAt(target.x, target.y)
+        WaitUtils.retryIfStale("Double click on $selector", 3, RETRY_DELAY) {
+            val target = getClickTarget()
+            uiDevice.doubleTapAt(target.x, target.y)
+        }
     }
 
     /** Clicks on the tile's badge, whether it's selected or not. */
     fun tapOnBadge() {
-        val uiObject = waitForObj(selector)
-        val point =
-            if (selected) {
-                Point(uiObject.visibleBounds.right, uiObject.visibleBounds.centerY())
-            } else {
-                Point(uiObject.visibleBounds.right, uiObject.visibleBounds.top)
-            }
-        uiObject.click(point)
+        WaitUtils.retryIfStale("Tap on badge for $selector", 3, RETRY_DELAY) {
+            val uiObject = waitForObj(selector)
+            val point =
+                if (selected) {
+                    Point(uiObject.visibleBounds.right, uiObject.visibleBounds.centerY())
+                } else {
+                    Point(uiObject.visibleBounds.right, uiObject.visibleBounds.top)
+                }
+            uiObject.click(point)
+        }
     }
 
     /**
@@ -106,15 +114,21 @@ class QSEditTile(val tile: QSEditTileSpec, val format: Format, val selected: Boo
     fun resizeDrag() {
         check(format != Format.AVAILABLE) { "Resizing not supported for available tiles" }
 
-        val uiObject = waitForObj(selector)
-        val centerRight = Point(uiObject.visibleBounds.right, uiObject.visibleBounds.centerY())
-        val end =
-            if (format == Format.LARGE) {
-                uiObject.visibleCenter
-            } else {
-                Point(centerRight.x + uiObject.visibleBounds.width() * 2, centerRight.y)
-            }
-        BetterSwipe.swipe(start = centerRight, end = end, interpolator = DecelerateInterpolator())
+        WaitUtils.retryIfStale("Resize drag for $selector", 3, RETRY_DELAY) {
+            val uiObject = waitForObj(selector)
+            val centerRight = Point(uiObject.visibleBounds.right, uiObject.visibleBounds.centerY())
+            val end =
+                if (format == Format.LARGE) {
+                    uiObject.visibleCenter
+                } else {
+                    Point(centerRight.x + uiObject.visibleBounds.width() * 2, centerRight.y)
+                }
+            BetterSwipe.swipe(
+                start = centerRight,
+                end = end,
+                interpolator = DecelerateInterpolator(),
+            )
+        }
     }
 
     /**
@@ -123,7 +137,7 @@ class QSEditTile(val tile: QSEditTileSpec, val format: Format, val selected: Boo
      * We're avoiding clicking on the center in case the upper right badge overlaps
      */
     fun getClickTarget(): Point {
-        return WaitUtils.retryIfStale("Get click target for $selector", 3) {
+        return WaitUtils.retryIfStale("Get click target for $selector", 3, RETRY_DELAY) {
             with(waitForObj(selector)) {
                 val quarterRight = visibleBounds.left + visibleBounds.width() * .25f
                 Point(quarterRight.toInt(), visibleCenter.y)
@@ -156,6 +170,7 @@ class QSEditTile(val tile: QSEditTileSpec, val format: Format, val selected: Boo
             }
 
     private companion object {
+        val RETRY_DELAY = Duration.ofMillis(100)
         const val LARGE_TILE_TAG = "qs_tile_large"
         const val SMALL_TILE_TAG = "qs_tile_small"
         const val AVAILABLE_TILE_TAG = "AvailableTileTestTag"
