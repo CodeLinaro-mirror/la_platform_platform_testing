@@ -189,7 +189,7 @@ public class SettingUserHelperImpl extends AbstractStandardAppHelper implements 
     @Override
     public void switchUsingUserIcon(String userNameConfigKey) {
         int count = 0;
-        clickbutton(AutomotiveConfigConstants.HOME_PROFILE_ICON_BUTTON);
+        goToQuickSettings();
         clickbutton(userNameConfigKey);
         skipSetupWizard();
         BySelector homeSelector =
@@ -276,7 +276,15 @@ public class SettingUserHelperImpl extends AbstractStandardAppHelper implements 
     }
     // go to quick Settings for switching User
     private void goToQuickSettings() {
-        clickbutton(AutomotiveConfigConstants.HOME_PROFILE_ICON_BUTTON);
+        BySelector homeProfile =
+                getUiElementFromConfig(AutomotiveConfigConstants.HOME_PROFILE_ICON_BUTTON);
+        UiObject2 homeProfileObject = getSpectatioUiUtil().findUiObject(homeProfile);
+        if (homeProfileObject != null) {
+            getSpectatioUiUtil().clickAndWait(homeProfileObject);
+        } else {
+            homeProfileObject = getSpectatioUiUtil().waitForUiObject(homeProfile, WAIT_MS);
+            getSpectatioUiUtil().clickAndWait(homeProfileObject);
+        }
     }
     // checks whether the Add profile button is visible
     @Override
