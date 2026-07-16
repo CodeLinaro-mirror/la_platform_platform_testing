@@ -28,6 +28,9 @@ namespace {
 static constexpr uint32_t kBufferSlotCount = 64;
 } // namespace
 
+// TODO(markyacoub): Refactor to use a static factory method (e.g.
+// HwcTester::Create()) to avoid constructing an invalid object if initialization
+// fails.
 HwcTester::HwcTester() {
   android::ProcessState::self()->setThreadPoolMaxThreadCount(8);
   android::ProcessState::self()->startThreadPool();
@@ -40,10 +43,12 @@ HwcTester::HwcTester() {
       IComposer::descriptor + std::string("/default"));
   if (!mComposerClient) {
     ALOGE("Failed to create HWC client");
+    return;
   }
 
   if (!mComposerClient->createClient().isOk()) {
     ALOGE("Failed to create HWC client connection");
+    return;
   }
 
   const auto &[status, displays] = mComposerClient->getDisplays();
@@ -316,6 +321,9 @@ void HwcTester::DrawColorVectorToDisplay(int64_t displayId,
   Execute(displayProps);
 
   EXPECT_TRUE(displayProps.reader.takeErrors().empty());
+
+  mComposerClient->destroyLayer(display.getDisplayId(), layer->getLayer(), &displayProps.writer);
+  Execute(displayProps);
 }
 
 bool HwcTester::Execute(libhwc_aidl_test::DisplayProperties &displayProps) {
