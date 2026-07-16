@@ -74,11 +74,11 @@ class DisplaySafetyBaseTestClass(test_base.SpectatioHostBaseTestClass):
   }
 
   TELLTALE_SIGNS = [
-      'oil-pressure', 'engine-temp', 'check-engine', 'charging-failure',
-      'seatbelt-driver', 'seatbelt-passenger', 'low-tire-pressure', 'airbag',
-      'abs', 'brake', 'traction', 'fog-lights', 'park-lights', 'hibeam',
-      'lowbeam', 'turn-signal-left', 'turn-signal-right', 'adas',
-      'max-speed-displayed', 'speed-limit-displayed', 'emergency-light',
+      'oil_pressure', 'engine_temp', 'check_engine', 'charging_failure',
+      'seatbelt_driver', 'seatbelt_passenger', 'low_tire_pressure', 'airbag',
+      'abs', 'brake', 'traction', 'fog_lights', 'park_lights', 'hibeam',
+      'lowbeam', 'turn_signal_left', 'turn_signal_right', 'adas',
+      'max_speed_displayed', 'speed_limit_displayed', 'emergency_light',
   ]
 
   class Gear(enum.Enum):
@@ -379,9 +379,9 @@ class DisplaySafetyBaseTestClass(test_base.SpectatioHostBaseTestClass):
     """
     logging.info(f'{self._LOG_TAG}: Resetting UI to default state.')
     with self.display_safety_client() as client:
-      client.post_vehicle_speed('vehicle-speed', 0.0)
-      client.post_current_gear('current-gear', self.Gear.PARK.value)
-      client.post_engine_rpm('engine-rpm', 0)
+      client.post_vehicle_speed('vehicle_speed', 0.0)
+      client.post_current_gear('vehicle_gear', self.Gear.PARK.value)
+      client.post_engine_rpm('engine_rpm', 0)
       for telltale in self.TELLTALE_SIGNS:
         client.post_telltale_status(telltale, is_on=False)
     logging.info(f'{self._LOG_TAG}: UI reset complete.')
