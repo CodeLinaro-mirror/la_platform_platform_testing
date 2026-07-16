@@ -72,6 +72,10 @@ def MockSdvAdb():
     sdv_adb.getprop.side_effect = lambda prop: sdv_adb.mock_properties.get(
         prop.value if hasattr(prop, "value") else prop, ""
     )
+    sdv_adb.get_current_device_timestamp.return_value = "01-01 00:00:00.000"
+    sdv_adb.grep_from_logcat.return_value = (
+        "sdv_vpm::power_state: sdv_vpm_agent has resumed successfully"
+    )
     sdv_adb.get_device_serial.return_value = DEFAULT_MOCK_SERIAL
     sdv_adb.interactive_session.return_value = (
         session_mockers.MockInteractiveSession()

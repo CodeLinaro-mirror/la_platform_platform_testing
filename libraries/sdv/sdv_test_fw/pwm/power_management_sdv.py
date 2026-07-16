@@ -29,6 +29,11 @@ class PowerManagementSdv(power_management.PowerManagement):
         " HOST_REQUESTED"
     )
 
+    SDV_VPM_AGENT_LOGCAT_FILTER = "-t '{timestamp}' -s sdv_vpm_agent"
+    SDV_VPM_AGENT_RESUME_SUCCESS_LOG = (
+        "sdv_vpm::power_state: sdv_vpm_agent has resumed successfully"
+    )
+
     def __init__(
         self,
         dhi: device_host_interaction.DeviceHostInteraction,
@@ -45,6 +50,7 @@ class PowerManagementSdv(power_management.PowerManagement):
         """
         super().__init__(dhi, adb, device_info)
         self._pwm_session = None
+        self._init_process_timestamp = None
 
     @property
     def implementation_info(self) -> str:
@@ -99,6 +105,7 @@ class PowerManagementSdv(power_management.PowerManagement):
                 f" {self._status.name}"
             )
 
+        self._init_process_timestamp = self._adb.get_current_device_timestamp()
         self._open_pwm_session()
 
         # To ensure the verification of suspend resume is reliable, we update
@@ -141,12 +148,25 @@ class PowerManagementSdv(power_management.PowerManagement):
             # session to disconnect or timeout. Since the device has already
             # been verified as online/running, we treat this as a non-fatal
             # issue. We log a warning to aid in debugging potential side
-            # effects and restart the interactive session so it is available.
+            # effects.
             self.log.warning(
                 "PWM session was disconnected or timed out while the"
                 " device was suspended. It was not possible to"
                 " verify power-state-report log after resuming."
             )
+
+        self.log.info(
+            "Verifying sdv_vpm_agent resumed successfully via logcat."
+        )
+
+        polling.wait_and_verify_expected_logs(
+            self._adb,
+            self.SDV_VPM_AGENT_RESUME_SUCCESS_LOG,
+            logcat_args=self.SDV_VPM_AGENT_LOGCAT_FILTER.format(
+                timestamp=self._init_process_timestamp
+            ),
+            assert_msg="sdv_vpm_agent resume log not found in logcat.",
+        )
 
         self._close_pwm_session()
 
