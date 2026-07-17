@@ -43,9 +43,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
-/**
- * Helper to collect memory information for a list of processes from showmap.
- */
+/** Helper to collect memory information for a list of processes from showmap. */
 public class ShowmapSnapshotHelper implements ICollectorHelper<String> {
     private static final String TAG = ShowmapSnapshotHelper.class.getSimpleName();
     private static final String DROP_CACHES_CMD = "echo %d > /proc/sys/vm/drop_caches";
@@ -58,6 +56,7 @@ public class ShowmapSnapshotHelper implements ICollectorHelper<String> {
     @VisibleForTesting public static final String OOM_SCORE_ADJ_CMD = "cat /proc/%d/oom_score_adj";
     @VisibleForTesting public static final String COUNT_THREADS_CMD = "sh /sdcard/countThreads.sh";
     private static final int PROCESS_OOM_SCORE_IMPERCEPTIBLE = 200;
+    private static final int PROCESS_OOM_SCORE_PERSISTENT = -700;
     private static final int PROCESS_OOM_SCORE_CACHED = 899;
     private static final String COUNT_THREADS_FILE_PATH = "/sdcard/countThreads.sh";
     private static final String COUNT_THREADS_EXEC_SCRIPT =
@@ -67,6 +66,7 @@ public class ShowmapSnapshotHelper implements ICollectorHelper<String> {
     public static final String OUTPUT_METRIC_PATTERN = "showmap_%s_bytes";
     public static final String OUTPUT_IMPERCEPTIBLE_METRIC_PATTERN =
             "showmap_%s_bytes_imperceptible";
+    public static final String OUTPUT_PERSISTENT_METRIC_PATTERN = "showmap_%s_bytes_persistent";
     public static final String OUTPUT_FILE_PATH_KEY = "showmap_output_file";
     public static final String SYSTEM_THREADS_FILE_PATH_KEY = "system_threads_output_file";
     public static final String SYSTEM_PROCESS_FILE_PATH_KEY = "system_process_output_file";
@@ -118,8 +118,9 @@ public class ShowmapSnapshotHelper implements ICollectorHelper<String> {
         mMemoryMap.clear();
 
         File directory = new File(mTestOutputDir);
-        String filePath = String.format("%s/showmap_snapshot%d.txt", mTestOutputDir,
-                UUID.randomUUID().hashCode());
+        String filePath =
+                String.format(
+                        "%s/showmap_snapshot%d.txt", mTestOutputDir, UUID.randomUUID().hashCode());
         File file = new File(filePath);
 
         // Make sure directory exists and file does not
@@ -130,8 +131,10 @@ public class ShowmapSnapshotHelper implements ICollectorHelper<String> {
             }
         } else {
             if (!directory.mkdirs()) {
-                Log.e(TAG, String.format("Failed to create result output directory %s",
-                        mTestOutputDir));
+                Log.e(
+                        TAG,
+                        String.format(
+                                "Failed to create result output directory %s", mTestOutputDir));
                 return false;
             }
         }
@@ -140,7 +143,8 @@ public class ShowmapSnapshotHelper implements ICollectorHelper<String> {
         try {
             if (!file.createNewFile()) {
                 // This should not happen unless someone created the file right after we deleted it
-                Log.e(TAG,
+                Log.e(
+                        TAG,
                         String.format("Race with another user of result output file %s", filePath));
                 return false;
             }
@@ -299,8 +303,15 @@ public class ShowmapSnapshotHelper implements ICollectorHelper<String> {
                                     processName,
                                     showmapOutput,
                                     OUTPUT_IMPERCEPTIBLE_METRIC_PATTERN);
-                        } else {
+                        } else if (!isProcessOomScoreAbove(
+                                processName, pid, PROCESS_OOM_SCORE_PERSISTENT)) {
+                            Log.i(
+                                    TAG,
+                                    String.format("This process is persistent: %s", processName));
+                            parseAndUpdateMemoryInfo(
+                                    processName, showmapOutput, OUTPUT_PERSISTENT_METRIC_PATTERN);
                             persistentProcessNames.add(processName);
+                        } else {
                             parseAndUpdateMemoryInfo(
                                     processName, showmapOutput, OUTPUT_METRIC_PATTERN);
                         }
@@ -321,11 +332,12 @@ public class ShowmapSnapshotHelper implements ICollectorHelper<String> {
             }
             // To track total number of process with child processes.
             if (mMemoryMap.size() != 0) {
-                Set<String> parentWithChildProcessSet = mMemoryMap.keySet()
-                        .stream()
-                        .filter(s -> s.startsWith(CHILD_PROCESS_COUNT_PREFIX))
-                        .collect(Collectors.toSet());
-                mMemoryMap.put(PROCESS_WITH_CHILD_PROCESS_COUNT,
+                Set<String> parentWithChildProcessSet =
+                        mMemoryMap.keySet().stream()
+                                .filter(s -> s.startsWith(CHILD_PROCESS_COUNT_PREFIX))
+                                .collect(Collectors.toSet());
+                mMemoryMap.put(
+                        PROCESS_WITH_CHILD_PROCESS_COUNT,
                         Long.toString(parentWithChildProcessSet.size()));
             }
             // Store the unique process count. -1 to exclude the "ps" process name.
@@ -382,8 +394,9 @@ public class ShowmapSnapshotHelper implements ICollectorHelper<String> {
         String childrenCmdOutput = "";
         try {
             // Execute shell does not support shell substitution so it has to be executed twice.
-            childrenCmdOutput = mUiDevice.executeShellCommand(
-                "pgrep -P " + mUiDevice.executeShellCommand("pidof " + processName));
+            childrenCmdOutput =
+                    mUiDevice.executeShellCommand(
+                            "pgrep -P " + mUiDevice.executeShellCommand("pidof " + processName));
         } catch (IOException e) {
             Log.e(TAG, "Exception occurred reading children for process " + processName);
         }
@@ -461,8 +474,8 @@ public class ShowmapSnapshotHelper implements ICollectorHelper<String> {
      */
     private List<Integer> getPids(String processName) throws RuntimeException {
         try {
-            String pidofOutput = mUiDevice
-                    .executeShellCommand(String.format(PIDOF_CMD, processName));
+            String pidofOutput =
+                    mUiDevice.executeShellCommand(String.format(PIDOF_CMD, processName));
 
             // Sample output for the process with more than 1 pid.
             // Sample command : "pidof init"
@@ -591,8 +604,9 @@ public class ShowmapSnapshotHelper implements ICollectorHelper<String> {
      * @param showmapOutput showmap command output
      * @param writer file writer to write the data
      */
-    private void storeToFile(String fileName, String processName, long pid, String showmapOutput,
-            FileWriter writer) throws RuntimeException {
+    private void storeToFile(
+            String fileName, String processName, long pid, String showmapOutput, FileWriter writer)
+            throws RuntimeException {
         try {
             writer.write(String.format(">>> %s (%d) <<<\n", processName, pid));
             writer.write(showmapOutput);
@@ -606,12 +620,12 @@ public class ShowmapSnapshotHelper implements ICollectorHelper<String> {
      * Set the memory metric name and corresponding index to parse from the showmap output summary.
      *
      * @param metricNameIndexStr comma separated metric_name:index TODO: Pre-process the string into
-     *            map and pass the map to this method.
+     *     map and pass the map to this method.
      */
     public void setMetricNameIndex(String metricNameIndexStr) {
         /**
-         * example: metricNameIndexStr rss:1,pss:2,privatedirty:6:7
-         * converted to Map: {'rss': [1], 'pss': [2], 'privatedirty': [6, 7]}
+         * example: metricNameIndexStr rss:1,pss:2,privatedirty:6:7 converted to Map: {'rss': [1],
+         * 'pss': [2], 'privatedirty': [6, 7]}
          */
         Log.i(TAG, String.format("Metric Name index %s", metricNameIndexStr));
         String metricDetails[] = metricNameIndexStr.split(",");
@@ -662,11 +676,14 @@ public class ShowmapSnapshotHelper implements ICollectorHelper<String> {
         String childPID;
         String completeChildProcessMetric;
         try {
-            Log.i(TAG,
-                    String.format("Retrieving child processes count for process name: %s with"
-                            + " process id %d.", processName, pid));
-            String childProcessesStr = mUiDevice
-                    .executeShellCommand(String.format(CHILD_PROCESSES_CMD, pid));
+            Log.i(
+                    TAG,
+                    String.format(
+                            "Retrieving child processes count for process name: %s with"
+                                    + " process id %d.",
+                            processName, pid));
+            String childProcessesStr =
+                    mUiDevice.executeShellCommand(String.format(CHILD_PROCESSES_CMD, pid));
             Log.i(TAG, String.format("Child processes cmd output: %s", childProcessesStr));
 
             int childProcessCount = 0;
@@ -707,7 +724,8 @@ public class ShowmapSnapshotHelper implements ICollectorHelper<String> {
             }
             String childCountMetricKey = String.format(OUTPUT_CHILD_PROCESS_COUNT_KEY, processName);
             if (childProcessCount > 0) {
-                mMemoryMap.put(childCountMetricKey,
+                mMemoryMap.put(
+                        childCountMetricKey,
                         Long.toString(
                                 Long.parseLong(mMemoryMap.getOrDefault(childCountMetricKey, "0"))
                                         + childProcessCount));
@@ -717,16 +735,12 @@ public class ShowmapSnapshotHelper implements ICollectorHelper<String> {
         }
     }
 
-    /**
-     * Enables memory collection for all processes.
-     */
+    /** Enables memory collection for all processes. */
     public void setAllProcesses() {
         mCollectForAllProcesses = true;
     }
 
-    /**
-     * Get all process names running in the system.
-     */
+    /** Get all process names running in the system. */
     private String[] getAllProcessNames() {
         Set<String> allProcessNames = new LinkedHashSet<>();
         try {

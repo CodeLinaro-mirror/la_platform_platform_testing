@@ -18,6 +18,7 @@ package com.android.helpers.tests;
 
 import static com.android.helpers.MetricUtility.constructKey;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
@@ -70,12 +71,8 @@ public class ShowmapSnapshotHelperTest {
 
     // Lists of process names
     private static final String[] EMPTY_PROCESS_LIST = {};
-    private static final String[] ONE_PROCESS_LIST = {
-            "com.android.systemui"
-    };
-    private static final String[] TWO_PROCESS_LIST = {
-            "com.android.systemui", "system_server"
-    };
+    private static final String[] ONE_PROCESS_LIST = {"com.android.systemui"};
+    private static final String[] TWO_PROCESS_LIST = {"com.android.systemui", "system_server"};
     private static final String[] MIXED_PROCESS_LIST = {
         "com.android.systemui",
         "system_server",
@@ -85,9 +82,7 @@ public class ShowmapSnapshotHelperTest {
     private static final String[] CACHED_PROCESS_LIST = {
         "com.google.android.googlequicksearchbox:search", "com.google.android.connectivitymonitor"
     };
-    private static final String[] NO_PROCESS_LIST = {
-            null
-    };
+    private static final String[] NO_PROCESS_LIST = {null};
 
     private @Spy ShowmapSnapshotHelper mShowmapSnapshotHelper;
 
@@ -97,17 +92,13 @@ public class ShowmapSnapshotHelperTest {
         MockitoAnnotations.initMocks(this);
     }
 
-    /**
-     * Test start collecting returns false if the helper has not been properly set up.
-     */
+    /** Test start collecting returns false if the helper has not been properly set up. */
     @Test
     public void testSetUpNotCalled() {
         assertFalse(mShowmapSnapshotHelper.startCollecting());
     }
 
-    /**
-     * Test invalid options for drop cache flag.
-     */
+    /** Test invalid options for drop cache flag. */
     @Test
     public void testInvalidDropCacheOptions() {
         assertFalse(mShowmapSnapshotHelper.setDropCacheOption(-1));
@@ -115,9 +106,7 @@ public class ShowmapSnapshotHelperTest {
         assertFalse(mShowmapSnapshotHelper.setDropCacheOption(4));
     }
 
-    /**
-     * Test invalid options for drop cache flag.
-     */
+    /** Test invalid options for drop cache flag. */
     @Test
     public void testValidDropCacheOptions() {
         assertTrue(mShowmapSnapshotHelper.setDropCacheOption(1));
@@ -125,9 +114,7 @@ public class ShowmapSnapshotHelperTest {
         assertTrue(mShowmapSnapshotHelper.setDropCacheOption(3));
     }
 
-    /**
-     * Test no metrics are sampled if process name is empty.
-     */
+    /** Test no metrics are sampled if process name is empty. */
     @Test
     public void testEmptyProcessName() {
         mShowmapSnapshotHelper.setUp(VALID_OUTPUT_DIR, EMPTY_PROCESS_LIST);
@@ -135,35 +122,27 @@ public class ShowmapSnapshotHelperTest {
         assertTrue(metrics.isEmpty());
     }
 
-    /**
-     * Test sampling on a valid and running process.
-     */
+    /** Test sampling on a valid and running process. */
     @Test
     public void testValidFile() {
         mShowmapSnapshotHelper.setUp(VALID_OUTPUT_DIR, ONE_PROCESS_LIST);
         assertTrue(mShowmapSnapshotHelper.startCollecting());
     }
 
-    /**
-     * Test sampling on using an invalid output file.
-     */
+    /** Test sampling on using an invalid output file. */
     @Test
     public void testInvalidFile() {
         mShowmapSnapshotHelper.setUp(INVALID_OUTPUT_DIR, ONE_PROCESS_LIST);
         assertFalse(mShowmapSnapshotHelper.startCollecting());
     }
 
-    /**
-     * Test getting metrics from one process.
-     */
+    /** Test getting metrics from one process. */
     @Test
     public void testGetMetrics_OneProcess() {
         testProcessList(METRIC_INDEX_STR, ONE_PROCESS_LIST);
     }
 
-    /**
-     * Test getting metrics from multiple processes process.
-     */
+    /** Test getting metrics from multiple processes process. */
     @Test
     public void testGetMetrics_MultipleProcesses() {
         testProcessList(METRIC_INDEX_STR, TWO_PROCESS_LIST);
@@ -182,10 +161,16 @@ public class ShowmapSnapshotHelperTest {
                         eq("com.google.android.connectivitymonitor"), anyLong(), anyInt());
         doReturn(false)
                 .when(mShowmapSnapshotHelper)
-                .isProcessOomScoreAbove(eq("com.android.systemui"), anyLong(), anyInt());
+                .isProcessOomScoreAbove(eq("com.android.systemui"), anyLong(), eq(200));
+        doReturn(true)
+                .when(mShowmapSnapshotHelper)
+                .isProcessOomScoreAbove(eq("com.android.systemui"), anyLong(), eq(-700));
         doReturn(false)
                 .when(mShowmapSnapshotHelper)
-                .isProcessOomScoreAbove(eq("system_server"), anyLong(), anyInt());
+                .isProcessOomScoreAbove(eq("system_server"), anyLong(), eq(200));
+        doReturn(true)
+                .when(mShowmapSnapshotHelper)
+                .isProcessOomScoreAbove(eq("system_server"), anyLong(), eq(-700));
         mShowmapSnapshotHelper.setUp(VALID_OUTPUT_DIR, MIXED_PROCESS_LIST);
         mShowmapSnapshotHelper.setMetricNameIndex(METRIC_INDEX_STR);
         assertTrue(mShowmapSnapshotHelper.startCollecting());
@@ -244,9 +229,37 @@ public class ShowmapSnapshotHelperTest {
         assertTrue(metrics.containsKey(ShowmapSnapshotHelper.OUTPUT_FILE_PATH_KEY));
     }
 
-    /**
-     * Test all process flag return more than 2 processes metrics at least.
-     */
+    /** Test isProcessOomScoreAbove() from persistent process only. */
+    @Test
+    public void testGetMetrics_PersistentProcess() throws IOException {
+        doReturn("-800")
+                .when(mShowmapSnapshotHelper)
+                .executeShellCommand(contains("oom_score_adj"));
+        mShowmapSnapshotHelper.setUp(VALID_OUTPUT_DIR, ONE_PROCESS_LIST);
+        mShowmapSnapshotHelper.setMetricNameIndex(METRIC_INDEX_STR);
+        assertTrue(mShowmapSnapshotHelper.startCollecting());
+        Map<String, String> metrics = mShowmapSnapshotHelper.getMetrics();
+        assertFalse(metrics.isEmpty());
+        for (String processName : ONE_PROCESS_LIST) {
+            assertTrue(
+                    metrics.containsKey(
+                            constructKey(
+                                    String.format(
+                                            ShowmapSnapshotHelper.OUTPUT_PERSISTENT_METRIC_PATTERN,
+                                            "rss"),
+                                    processName)));
+            assertTrue(
+                    metrics.containsKey(
+                            constructKey(
+                                    String.format(
+                                            ShowmapSnapshotHelper.OUTPUT_PERSISTENT_METRIC_PATTERN,
+                                            "pss"),
+                                    processName)));
+        }
+        assertTrue(metrics.containsKey(ShowmapSnapshotHelper.OUTPUT_FILE_PATH_KEY));
+    }
+
+    /** Test all process flag return more than 2 processes metrics at least. */
     @Test
     public void testGetMetrics_AllProcess() {
         mShowmapSnapshotHelper.setUp(VALID_OUTPUT_DIR, NO_PROCESS_LIST);
@@ -314,10 +327,10 @@ public class ShowmapSnapshotHelperTest {
         // by default.
         assertTrue(metrics.containsKey(ShowmapSnapshotHelper.PROCESS_WITH_CHILD_PROCESS_COUNT));
 
-        Set<String> parentWithChildProcessSet = metrics.keySet()
-                .stream()
-                .filter(s -> s.startsWith(ShowmapSnapshotHelper.CHILD_PROCESS_COUNT_PREFIX))
-                .collect(Collectors.toSet());
+        Set<String> parentWithChildProcessSet =
+                metrics.keySet().stream()
+                        .filter(s -> s.startsWith(ShowmapSnapshotHelper.CHILD_PROCESS_COUNT_PREFIX))
+                        .collect(Collectors.toSet());
 
         // At least one process (i.e init) will have child process
         assertTrue(parentWithChildProcessSet.size() > 0);
@@ -358,7 +371,7 @@ public class ShowmapSnapshotHelperTest {
     }
 
     private boolean verifyDefaultMetrics(Map<String, String> metrics) {
-        if(metrics.size() == 0) {
+        if (metrics.size() == 0) {
             return false;
         }
         for (String key : metrics.keySet()) {
@@ -376,7 +389,13 @@ public class ShowmapSnapshotHelperTest {
     private void testProcessList(String metricIndexStr, String... processNames) {
         doReturn(false)
                 .when(mShowmapSnapshotHelper)
-                .isProcessOomScoreAbove(anyString(), anyLong(), anyInt());
+                .isProcessOomScoreAbove(anyString(), anyLong(), eq(200));
+        doReturn(true)
+                .when(mShowmapSnapshotHelper)
+                .isProcessOomScoreAbove(anyString(), anyLong(), eq(-700));
+        doReturn(false)
+                .when(mShowmapSnapshotHelper)
+                .isProcessOomScoreAbove(anyString(), anyLong(), eq(899));
         mShowmapSnapshotHelper.setUp(VALID_OUTPUT_DIR, processNames);
         mShowmapSnapshotHelper.setMetricNameIndex(metricIndexStr);
         assertTrue(mShowmapSnapshotHelper.startCollecting());
@@ -384,11 +403,17 @@ public class ShowmapSnapshotHelperTest {
         assertFalse(metrics.isEmpty());
         for (String processName : processNames) {
             assertTrue(
-                    metrics.containsKey(constructKey(String.format(
-                            ShowmapSnapshotHelper.OUTPUT_METRIC_PATTERN, "rss"), processName)));
+                    metrics.containsKey(
+                            constructKey(
+                                    String.format(
+                                            ShowmapSnapshotHelper.OUTPUT_METRIC_PATTERN, "rss"),
+                                    processName)));
             assertTrue(
-                    metrics.containsKey(constructKey(String.format(
-                            ShowmapSnapshotHelper.OUTPUT_METRIC_PATTERN, "pss"), processName)));
+                    metrics.containsKey(
+                            constructKey(
+                                    String.format(
+                                            ShowmapSnapshotHelper.OUTPUT_METRIC_PATTERN, "pss"),
+                                    processName)));
         }
         assertTrue(metrics.containsKey(ShowmapSnapshotHelper.OUTPUT_FILE_PATH_KEY));
     }
@@ -422,5 +447,80 @@ public class ShowmapSnapshotHelperTest {
         assertTrue(metrics.isEmpty());
         verify(mShowmapSnapshotHelper, never())
                 .executeShellCommand(matches(mShowmapSnapshotHelper.COUNT_THREADS_CMD));
+    }
+
+    @Test
+    public void testPersistentProcessCountThreshold() throws IOException {
+        String[] processList = {
+            "persistent_app", "persistent_service", "perceptible_app", "cached_app"
+        };
+
+        // Mock PIDOF
+        doReturn("1001")
+                .when(mShowmapSnapshotHelper)
+                .executeShellCommand(eq("pidof persistent_app"));
+        doReturn("1002")
+                .when(mShowmapSnapshotHelper)
+                .executeShellCommand(eq("pidof persistent_service"));
+        doReturn("1003")
+                .when(mShowmapSnapshotHelper)
+                .executeShellCommand(eq("pidof perceptible_app"));
+        doReturn("1004").when(mShowmapSnapshotHelper).executeShellCommand(eq("pidof cached_app"));
+
+        // Mock OOM Score
+        doReturn("-800")
+                .when(mShowmapSnapshotHelper)
+                .executeShellCommand(eq("cat /proc/1001/oom_score_adj"));
+        doReturn("-700")
+                .when(mShowmapSnapshotHelper)
+                .executeShellCommand(eq("cat /proc/1002/oom_score_adj"));
+        doReturn("200")
+                .when(mShowmapSnapshotHelper)
+                .executeShellCommand(eq("cat /proc/1003/oom_score_adj"));
+        doReturn("900")
+                .when(mShowmapSnapshotHelper)
+                .executeShellCommand(eq("cat /proc/1004/oom_score_adj"));
+
+        // Mock Showmap
+        String dummyShowmap = "header\n----\n 1000 2000 3000 TOTAL\n";
+        doReturn(dummyShowmap)
+                .when(mShowmapSnapshotHelper)
+                .executeShellCommand(contains("showmap -v"));
+
+        mShowmapSnapshotHelper.setUp(VALID_OUTPUT_DIR, processList);
+        mShowmapSnapshotHelper.setMetricNameIndex(METRIC_INDEX_STR);
+
+        assertTrue(mShowmapSnapshotHelper.startCollecting());
+        Map<String, String> metrics = mShowmapSnapshotHelper.getMetrics();
+
+        // Check persistent process count is 2 (persistent_app and persistent_service)
+        assertTrue(metrics.containsKey(ShowmapSnapshotHelper.PERSISTENT_PROCESS_COUNT));
+        assertEquals("2", metrics.get(ShowmapSnapshotHelper.PERSISTENT_PROCESS_COUNT));
+        assertTrue(
+                metrics.containsKey(
+                        constructKey(
+                                String.format(
+                                        ShowmapSnapshotHelper.OUTPUT_PERSISTENT_METRIC_PATTERN,
+                                        "rss"),
+                                "persistent_app")));
+        assertTrue(
+                metrics.containsKey(
+                        constructKey(
+                                String.format(
+                                        ShowmapSnapshotHelper.OUTPUT_PERSISTENT_METRIC_PATTERN,
+                                        "rss"),
+                                "persistent_service")));
+        assertTrue(
+                metrics.containsKey(
+                        constructKey(
+                                String.format(ShowmapSnapshotHelper.OUTPUT_METRIC_PATTERN, "rss"),
+                                "perceptible_app")));
+        assertTrue(
+                metrics.containsKey(
+                        constructKey(
+                                String.format(
+                                        ShowmapSnapshotHelper.OUTPUT_IMPERCEPTIBLE_METRIC_PATTERN,
+                                        "rss"),
+                                "cached_app")));
     }
 }
