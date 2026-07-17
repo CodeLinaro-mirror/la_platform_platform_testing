@@ -54,7 +54,20 @@ class SdvAdbCommandExecutionTest(BaseSdvAdbTest):
 
         result = self.adb.execute_shell_command("echo test")
 
-        self.android_device_mock.adb.shell.assert_called_once_with("echo test")
+        self.android_device_mock.adb.shell.assert_called_once_with(
+            "echo test", timeout=None
+        )
+        self.assertEqual(result, "success output")
+
+    def test_execute_shell_command_with_timeout(self):
+        """Tests shell command execution with a specific timeout."""
+        self.android_device_mock.adb.shell.return_value = b"success output\n"
+
+        result = self.adb.execute_shell_command("echo test", timeout=15)
+
+        self.android_device_mock.adb.shell.assert_called_once_with(
+            "echo test", timeout=15
+        )
         self.assertEqual(result, "success output")
 
     def test_execute_shell_command_adb_error_raised(self):

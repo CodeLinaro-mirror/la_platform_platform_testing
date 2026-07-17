@@ -179,7 +179,9 @@ class SdvAdb:
         """
         try:
             # Using "true" as a minimal, standard shell command.
-            self.execute_shell_command('true', raise_exception=True)
+            # Use a short timeout to prevent indefinite hangs when the device
+            # is offline.
+            self.execute_shell_command('true', raise_exception=True, timeout=5)
             self.log().info('Device is responsive to ADB shell')
             return True
         except Exception as e:
@@ -288,8 +290,25 @@ class SdvAdb:
         )
         return temp_file
 
-    # Execute Shell Command
-    def execute_shell_command(self, shell_command, raise_exception=True):
+    def execute_shell_command(
+        self, shell_command, raise_exception=True, timeout: int | None = None
+    ):
+        """Executes a shell command on the device.
+
+        Args:
+            shell_command: The command to execute on the device.
+            raise_exception: Whether to raise an exception if the command fails.
+              Defaults to True.
+            timeout: The maximum time to wait for the command to finish, in
+              seconds. If None, it waits indefinitely. Defaults to None.
+
+        Returns:
+            The standard output of the shell command as a string.
+
+        Raises:
+            Exception: If the command execution fails and raise_exception is
+            True.
+        """
         self.log().info(
             'Executing shell command <%s>',
             shell_command,
@@ -297,7 +316,7 @@ class SdvAdb:
         result = ''
         try:
             result = (
-                self.__android_device.adb.shell(shell_command)
+                self.__android_device.adb.shell(shell_command, timeout=timeout)
                 .decode('utf-8')
                 .strip()
             )
