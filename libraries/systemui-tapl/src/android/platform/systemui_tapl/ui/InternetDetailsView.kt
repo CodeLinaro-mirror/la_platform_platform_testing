@@ -19,10 +19,15 @@ package android.platform.systemui_tapl.ui
 import android.platform.systemui_tapl.utils.DeviceUtils.sysuiResSelector
 import android.platform.uiautomatorhelpers.DeviceHelpers.assertInvisible
 import android.platform.uiautomatorhelpers.DeviceHelpers.assertVisible
+import android.platform.uiautomatorhelpers.DeviceHelpers.uiDevice
 import android.platform.uiautomatorhelpers.DeviceHelpers.waitForObj
 import android.view.Display.DEFAULT_DISPLAY
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiObject2
+import androidx.test.uiautomator.Until
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
+import org.junit.Assert.assertTrue
 
 /** Wrapper representing the Internet Details View that opens when the QS Tile is clicked */
 class InternetDetailsView internal constructor(displayId: Int = DEFAULT_DISPLAY) {
@@ -30,6 +35,54 @@ class InternetDetailsView internal constructor(displayId: Int = DEFAULT_DISPLAY)
     val view: UiObject2 = waitForObj(viewSelector)
 
     fun assertVisible() = viewSelector.assertVisible()
+
+    /** Verifies the header and waits for the modal transition to complete. */
+    fun verifyLoaded() {
+        waitForObj(By.text("Internet")) { "Internet header not found in details view." }
+
+        assertTrue(
+            "Scanning text did not disappear within $WIFI_SEARCH_TIMEOUT.",
+            uiDevice.wait(
+                Until.gone(By.text("Searching for networks...")),
+                WIFI_SEARCH_TIMEOUT.inWholeMilliseconds,
+            ),
+        )
+
+        waitForObj(By.text("Tap a network to connect")) {
+            "Instructional label 'Tap a network to connect' not found in details view."
+        }
+    }
+
+    /** Asserts the presence of elements specific to a connected WiFi state. */
+    fun verifyConnectedLayout() {
+        waitForObj(sysuiResSelector("wifi_connected_layout")) {
+            "Connected Wi-Fi layout wifi_connected_layout missing."
+        }
+
+        waitForObj(By.text("Connected")) { "Status text 'Connected' not found." }
+    }
+
+    /** Asserts the presence of elements specific to a disconnected WiFi state. */
+    fun verifyDisconnectedLayout() {
+        waitForObj(sysuiResSelector("internet_container")) {
+            "Internet container internet_container missing in disconnected state."
+        }
+    }
+
+    /** Verifies that a specific network is visible in the list. */
+    fun hasNetwork(networkName: String) {
+        waitForObj(sysuiResSelector("wifi_title").text(networkName)) {
+            "Network '$networkName' not found with ID 'wifi_title' inside the details view."
+        }
+    }
+
+    fun verifyCommonActions() {
+        waitForObj(By.text("Add network")) { "'Add network' option not found." }
+
+        waitForObj(By.desc("Go to Settings")) { "'Go to Settings' icon not found." }
+
+        waitForObj(backButtonSelector) { "'Back to QS panel' icon not found." }
+    }
 
     /** Finds the back button, clicks on it and asserts that the details view has closed. */
     fun clickBackButton() {
@@ -41,5 +94,6 @@ class InternetDetailsView internal constructor(displayId: Int = DEFAULT_DISPLAY)
 
     private companion object {
         const val DETAILS_VIEW_RES_ID = "internet_connectivity_details"
+        private val WIFI_SEARCH_TIMEOUT: Duration = 30.seconds
     }
 }

@@ -42,6 +42,12 @@ fun ComposeQuickSettingsTile.clickWifiTileToOpenDialog(): InternetDialog {
     return InternetDialog(displayId)
 }
 
+/** Clicks the wifi tile to open the internet details view. */
+fun ComposeQuickSettingsTile.clickWifiTileToOpenDetailsView(): InternetDetailsView {
+    clickToOpenDialogOnDualTarget()
+    return InternetDetailsView(displayId)
+}
+
 fun ComposeQuickSettingsTile.clickBluetoothTileToOpenDialog(): BluetoothDialog {
     clickToOpenDialogOnDualTarget()
     return BluetoothDialog(displayId)
