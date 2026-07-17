@@ -76,9 +76,13 @@ class SdvAdb:
         """
         end_time = time.time() + timeout
         while time.time() < end_time:
+            # Fetch only the last 10 lines (-t 10) instead of the entire buffer.
+            # This ensures the command executes instantly on heavy targets
+            # where dumping a large log buffer could exceed the 5-second timeout.
             if self.grep_from_logcat(
                 self.LOGCAT_NON_EMPTY_LINES_GREP_TEXT,
-                logcat_args='-v printable',
+                logcat_args='-v printable -t 10',
+                timeout=5,
             ):
                 return
         raise Exception('Logcat is not running')
@@ -320,18 +324,31 @@ class SdvAdb:
                 .decode('utf-8')
                 .strip()
             )
-        except AdbError as e:
+        except Exception as e:
+            # We catch Exception broadly because Mobly can raise AdbError,
+            # subprocess.TimeoutExpired, or generic socket errors. We use defensive
+            # getattr checks because some exceptions (like TimeoutExpired)
+            # may have stdout/stderr set to None or missing entirely.
+            fmt = (
+                lambda v: v.decode('utf-8', 'ignore')
+                if isinstance(v, bytes)
+                else (v or '')
+            )
+            stdout, stderr = fmt(getattr(e, 'stdout', '')), fmt(
+                getattr(e, 'stderr', '')
+            )
             self.log().error(
                 'Error executing shell command <%s>. Error: stdout=[%s]'
-                ' stderr=[%s]',
+                ' stderr=[%s] Exception=[%s]',
                 shell_command,
-                e.stdout,
-                e.stderr,
+                stdout,
+                stderr,
+                e,
             )
             if raise_exception:
                 raise Exception(
                     f'Failed to execute shell command [{shell_command}]. Error:'
-                    f' stdout=[{e.stdout}] stderr=[{e.stderr}]'
+                    f' stdout=[{stdout}] stderr=[{stderr}] Exception=[{e}]'
                 )
         return result
 
@@ -453,7 +470,9 @@ class SdvAdb:
             self.terminate_subprocess(subprocess_name)
 
     # Grep given text from logcat
-    def grep_from_logcat(self, grep, logcat_args=None, grep_args=None):
+    def grep_from_logcat(
+        self, grep, logcat_args=None, grep_args=None, timeout: int | None = None
+    ):
         """Returns filtered logcat output in string format.
 
         Args:
@@ -461,6 +480,7 @@ class SdvAdb:
         grep: grep string to filter the logcat output.
         logcat_args: args for logcat
         grep_args: args for grep
+        timeout: The maximum time to wait for the command to finish.
         """
         # we need to filter the debugging logs out due to changes made in this bug: //b/477728797
         grep_command = f'grep -v {self.LOGCAT_EXCLUDED_GREP_TEXT} | grep'
@@ -478,7 +498,9 @@ class SdvAdb:
         logcat_command = (
             'logcat' + args + grep + ignore_errors
         )  # should exit logcat
-        return self.execute_shell_command(logcat_command, raise_exception=False)
+        return self.execute_shell_command(
+            logcat_command, raise_exception=False, timeout=timeout
+        )
 
     def clear_logcat(self):
         return self.execute_shell_command('logcat -c')
