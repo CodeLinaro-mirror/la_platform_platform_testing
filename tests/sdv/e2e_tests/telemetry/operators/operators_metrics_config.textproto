@@ -17,9 +17,11 @@ version: 3758096386
 descriptor_protos {
   name: "adhoc.proto"
   package: "aaos.sdv.telemetry.adhoc"
+  dependency: "operators.proto"
   message_type {
     name: "aggregations"
     field { name: "integer_list" number: 1 label: LABEL_REPEATED type: TYPE_INT32 }
+    field { name: "sub_msg_list" number: 2 label: LABEL_REPEATED type: TYPE_MESSAGE type_name: ".google.sdv.telemetry_samples.SubMessage" }
   }
   message_type {
     name: "boolean_report"
@@ -79,6 +81,19 @@ descriptor_protos {
     field { name: "arithmetic_absolute_positive" number: 18 type: TYPE_INT64 }
     field { name: "arithmetic_absolute_negative" number: 19 type: TYPE_INT64 }
   }
+  message_type {
+    name: "subscript_msg_report"
+    field { name: "value" number: 1 type: TYPE_INT32 }
+  }
+  syntax: "proto2"
+}
+descriptor_protos {
+  name: "operators.proto"
+  package: "google.sdv.telemetry_samples"
+  message_type {
+    name: "SubMessage"
+    field { name: "value" number: 1 type: TYPE_INT32 json_name: "value" }
+  }
   syntax: "proto2"
 }
 triggers {
@@ -105,6 +120,10 @@ sources {
       field_assignments {
         field_name: "integer_list"
         vector_aggregation { expression_node_index: 0 }
+      }
+      field_assignments {
+        field_name: "sub_msg_list"
+        vector_aggregation { expression_node_index: 56 }
       }
     }
   }
@@ -237,6 +256,16 @@ expression_nodes { combination_node { left_index: 40 right_index: 40 logical_ope
 expression_nodes { combination_node { left_index: 29 list_operator: LENGTH } }
 # Expression Node 55
 expression_nodes { combination_node { left_index: 29 right_index: 25 list_operator: SUBSCRIPT } }
+# Expression Node 56
+expression_nodes { field_leaf_node { source_name: "data_publisher" field_names: "sub_msg" } }
+# Expression Node 57
+expression_nodes { field_leaf_node { source_name: "aggregations" field_names: "sub_msg_list" } }
+# Expression Node 58
+expression_nodes { constant_leaf_node { int32_value: 0 } }
+# Expression Node 59
+expression_nodes { combination_node { left_index: 57 right_index: 58 list_operator: SUBSCRIPT } }
+# Expression Node 60
+expression_nodes { field_leaf_node { expression_node_index: 59 field_names: "value" } }
 metrics_report_configs {
   name: "boolean_report"
   trigger_names: "periodic_1s"
@@ -446,6 +475,17 @@ metrics_report_configs {
     field_assignments {
       field_name: "arithmetic_absolute_negative"
       no_aggregation { expression_node_index: 28 }
+    }
+  }
+}
+metrics_report_configs {
+  name: "subscript_msg_report"
+  trigger_names: "periodic_1s"
+  message_builder {
+    message_type: ".aaos.sdv.telemetry.adhoc.subscript_msg_report"
+    field_assignments {
+      field_name: "value"
+      no_aggregation { expression_node_index: 60 }
     }
   }
 }
