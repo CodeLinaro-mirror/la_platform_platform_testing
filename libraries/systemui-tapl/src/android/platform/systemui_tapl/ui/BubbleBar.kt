@@ -24,7 +24,7 @@ import android.platform.uiautomatorhelpers.DeviceHelpers.assertVisible
 import android.platform.uiautomatorhelpers.DeviceHelpers.click
 import android.platform.uiautomatorhelpers.DeviceHelpers.uiDevice
 import android.platform.uiautomatorhelpers.DeviceHelpers.waitForObj
-import com.google.common.truth.Truth.assertThat
+import android.platform.uiautomatorhelpers.WaitUtils.ensureThat
 
 /**
  * Provides an API for interacting with the collapsed bubble bar within launcher in UI automation
@@ -38,7 +38,9 @@ class BubbleBar : BubbleBarDragTarget {
 
     init {
         BUBBLE_BAR_VIEW.assertVisible { "Failed while waiting for bubble bar to become visible" }
-        assertThat(bubbles).isNotEmpty()
+        // The bubbles fade in with a delay during unstash animation. Wait for them to become
+        // visible.
+        ensureThat("bubble bar is populated") { bubbles.isNotEmpty() }
     }
 
     /**
