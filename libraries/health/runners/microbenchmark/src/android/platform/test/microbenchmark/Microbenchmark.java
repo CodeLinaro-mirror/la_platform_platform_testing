@@ -19,6 +19,8 @@ import static android.content.Context.BATTERY_SERVICE;
 import static android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY;
 import static android.os.BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER;
 
+import android.content.Intent;
+import android.content.IntentFilter;
 import android.device.collectors.BaseMetricListener;
 import android.device.collectors.BaseMetricListener.IterationMetadata;
 import android.os.BatteryManager;
@@ -212,7 +214,7 @@ public class Microbenchmark extends BlockJUnit4ClassRunner {
 
     @Override
     public void run(final RunNotifier notifier) {
-        if (mAlignWithChargeCounter) {
+        if (hasBattery() && mAlignWithChargeCounter) {
             // Try to wait until the coulomb counter has just decremented to start the test.
             int startChargeCounter = getBatteryChargeCounter();
             long startTimestamp = SystemClock.uptimeMillis();
@@ -489,10 +491,12 @@ public class Microbenchmark extends BlockJUnit4ClassRunner {
      */
     @Override
     protected void runChild(final FrameworkMethod method, RunNotifier notifier) {
-        if (isBatteryLevelBelowMin()) {
-            throw new TerminateEarlyException("the battery level is below the threshold.");
-        } else if (isBatteryDrainAboveMax()) {
-            throw new TerminateEarlyException("the battery drain is above the threshold.");
+        if (hasBattery()) {
+            if (isBatteryLevelBelowMin()) {
+                throw new TerminateEarlyException("the battery level is below the threshold.");
+            } else if (isBatteryDrainAboveMax()) {
+                throw new TerminateEarlyException("the battery drain is above the threshold.");
+            }
         }
 
         updateIterations(method);
@@ -811,6 +815,21 @@ public class Microbenchmark extends BlockJUnit4ClassRunner {
     private Statement withNoMetricsRules(FrameworkMethod method, Object target,
             Statement next) {
         return new RunRules(next, getNoMetricTestRules(target), describeChild(method));
+    }
+
+    /* Checks whether the device has a battery and supports battery capacity reporting. */
+    @VisibleForTesting
+    public boolean hasBattery() {
+        final Intent batteryInfo =
+                InstrumentationRegistry.getContext()
+                        .registerReceiver(
+                                null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+        boolean present =
+                batteryInfo != null
+                        ? batteryInfo.getBooleanExtra(BatteryManager.EXTRA_PRESENT, true)
+                        : true;
+        return present
+                && mBatteryManager.getIntProperty(BATTERY_PROPERTY_CAPACITY) != Integer.MIN_VALUE;
     }
 
     /* Checks if the battery level is below the specified level where the test should terminate. */

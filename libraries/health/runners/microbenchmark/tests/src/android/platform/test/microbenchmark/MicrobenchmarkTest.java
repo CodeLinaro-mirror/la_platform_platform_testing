@@ -539,6 +539,7 @@ public final class MicrobenchmarkTest {
         args.putString(Microbenchmark.MIN_BATTERY_LEVEL_OPTION, "50");
         args.putString(Microbenchmark.MAX_BATTERY_DRAIN_OPTION, "20");
         Microbenchmark runner = Mockito.spy(new Microbenchmark(LoggingTest.class, args));
+        doReturn(true).when(runner).hasBattery();
         doReturn(49).when(runner).getBatteryLevel();
 
         RunNotifier notifier = Mockito.mock(RunNotifier.class);
@@ -566,6 +567,7 @@ public final class MicrobenchmarkTest {
         args.putString(Microbenchmark.MIN_BATTERY_LEVEL_OPTION, "40");
         args.putString(Microbenchmark.MAX_BATTERY_DRAIN_OPTION, "20");
         Microbenchmark runner = Mockito.spy(new Microbenchmark(LoggingTest.class, args));
+        doReturn(true).when(runner).hasBattery();
         doReturn(80).doReturn(50).when(runner).getBatteryLevel();
 
         RunNotifier notifier = Mockito.mock(RunNotifier.class);
@@ -584,6 +586,20 @@ public final class MicrobenchmarkTest {
         assertThat(throwable)
                 .hasMessageThat()
                 .matches("Terminating early.*battery drain.*threshold.");
+    }
+
+    /** Test that the microbenchmark will not terminate early if no battery is present. */
+    @Test
+    public void testDoesNotStopEarly_ifNoBatteryPresent() throws InitializationError {
+        Bundle args = new Bundle();
+        args.putString(Microbenchmark.MIN_BATTERY_LEVEL_OPTION, "50");
+        Microbenchmark runner = Mockito.spy(new Microbenchmark(LoggingTest.class, args));
+        doReturn(false).when(runner).hasBattery();
+
+        RunNotifier notifier = Mockito.mock(RunNotifier.class);
+        runner.run(notifier);
+
+        verify(notifier, never()).fireTestFailure(any());
     }
 
     /** Test that the microbenchmark will align starting with the battery charge counter. */
