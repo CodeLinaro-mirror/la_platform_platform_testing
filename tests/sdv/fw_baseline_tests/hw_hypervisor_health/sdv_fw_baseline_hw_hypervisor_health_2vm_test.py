@@ -12,32 +12,27 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Two VM Baseline test for verifying the hardware suspend/resume testing flow.
+"""Two VMs Baseline test for verifying the hardware hypervisor health testing flow.
 
-This test ensures the reliability and stability of the suspend/resume testing
-infrastructure on hardware for 2 VM.
+This test ensures the reliability and stability of the hardware diagnostic
+infrastructure on hardware for Two VMs.
 
 The test verifies:
   1. Connection to the hypervisor.
   2. Responsiveness of the test environment.
-  3. Correct hypervisor setup for suspend/resume operations.
-  4. Basic suspend and resume functionality.
-  5. Suspend and resume with a short idle period to ensure CI/CD support of
-     complex scenarios.
+  3. Correct hypervisor setup for PWM operations.
 """
 
 import logging
 
-from absl.testing import parameterized
-import sdv_baseline_hw_suspend_resume_test_verification as test_verification
+import sdv_fw_baseline_hw_hypervisor_health_test_verification as test_verification
 from sdv_test_fw.test_execution import sdv_base_test
 from sdv_test_fw.test_execution import sdv_test_runner
 
 
-class SdvBaselineHwSuspendResumeTwoVMTest(
+class SdvFwBaselineHwHypervisorHealthTwoVmTest(
     sdv_base_test.SdvBaseTestClass,
-    test_verification.SdvBaselineHwSuspendResumeTestVerification,
-    parameterized.TestCase,
+    test_verification.SdvFwBaselineHwHypervisorHealthTestVerification,
 ):
 
     def setup_class(self):
@@ -46,7 +41,7 @@ class SdvBaselineHwSuspendResumeTwoVMTest(
         self.sdv_device1 = self.get_device("device1")
         self.sdv_device2 = self.get_device("device2")
 
-        # Prepare Power Management functionality.
+        # Prepare Power Management functionality to be able to verify setup.
         self.sdv_device1.pwm.setup()
         self.sdv_device2.pwm.setup()
 
@@ -92,20 +87,6 @@ class SdvBaselineHwSuspendResumeTwoVMTest(
     def test_device_is_responsive(self):
         self.verify_device_is_responsive(self.sdv_device1)
         self.verify_device_is_responsive(self.sdv_device2)
-
-    @parameterized.named_parameters(
-        {
-            "testcase_name": "",
-            "idle_seconds": 0,
-        },
-        {
-            "testcase_name": "idle_15_secs",
-            "idle_seconds": 15,
-        },
-    )
-    def test_suspend_resume_hw(self, idle_seconds):
-        self.sdv_device1.pwm.suspend_resume_ram(suspension_time=idle_seconds)
-        self.sdv_device2.pwm.suspend_resume_ram(suspension_time=idle_seconds)
 
 
 if __name__ == "__main__":

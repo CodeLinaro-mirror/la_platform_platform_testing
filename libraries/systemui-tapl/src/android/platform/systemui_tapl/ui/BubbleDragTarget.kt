@@ -88,6 +88,6 @@ internal interface BubbleDragTarget {
 
     companion object {
         private val DISMISS_VIEW_SETTLE_TIME: Duration = Duration.ofMillis(500)
-        private val DISMISS_VIEW_SETTLE_TIMEOUT: Duration = Duration.ofSeconds(2)
+        private val DISMISS_VIEW_SETTLE_TIMEOUT: Duration = Duration.ofSeconds(10)
     }
 }

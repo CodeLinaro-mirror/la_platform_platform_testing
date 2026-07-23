@@ -47,7 +47,7 @@ atest SdvFWBaselineDHIOneVMTest
 #### CATBox
 
 ```
-NOTIFY_AS_NATIVE=0.0.0.0:6520 ./out/host/linux-x86/catbox/android-catbox/tools/catbox-tradefed run commandAndExit sdv-fw-baseline-dhi-1vm-test.xml --{device1}serial 0.0.0.0:6520 --mobly-config-file-name sdv_one_device_config_local.yaml
+NOTIFY_AS_NATIVE=127.0.0.1:<PORT> out/host/linux-x86/catbox/android-catbox/tools/catbox-tradefed run commandAndExit sdv-fw-baseline-dhi-1vm-test.xml --{device1}serial 127.0.0.1:<PORT> --mobly-config-file-name sdv_one_device_config_local.yaml
 ```
 
 ### Two VMs
@@ -61,7 +61,7 @@ atest SdvFWBaselineDHITwoVMTest
 #### CATBox
 
 ```
-NOTIFY_AS_NATIVE=0.0.0.0:6520,0.0.0.0:6521 ./out/host/linux-x86/catbox/android-catbox/tools/catbox-tradefed run commandAndExit sdv-fw-baseline-dhi-2vm-test.xml --{device1}serial 0.0.0.0:6520 --{device2}serial 0.0.0.0:6521 --mobly-config-file-name sdv_two_devices_config_local.yaml
+NOTIFY_AS_NATIVE=127.0.0.1:<PORT_1>,127.0.0.1:<PORT_2> out/host/linux-x86/catbox/android-catbox/tools/catbox-tradefed run commandAndExit sdv-fw-baseline-dhi-2vm-test.xml --{device1}serial 127.0.0.1:<PORT_1> --{device2}serial 127.0.0.1:<PORT_2> --mobly-config-file-name sdv_two_devices_config_local.yaml
 ```
 
 ## Test name in CI/CD
