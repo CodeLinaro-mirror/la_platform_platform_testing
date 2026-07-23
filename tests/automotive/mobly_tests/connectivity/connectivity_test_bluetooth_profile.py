@@ -66,7 +66,7 @@ class BluetoothProfiles(bluetooth_base_test.BluetoothBaseTest):
         bt_hfp_status_txt = self.call_utils.get_bt_profile_status_using_adb_command(self.discoverer,
                                                                                     constants.BLUETOOTH_HFP)
         logging.info("BT HFP Status: <%s>", bt_hfp_status_txt)
-        asserts.assert_true('BluetoothCallingDevice' in bt_hfp_status_txt, 'HFP Profile not mapped')
+        asserts.assert_true('BluetoothCallingConnectionService' in bt_hfp_status_txt, 'HFP Profile not mapped')
 
         # Validate MAP Profile after pairing
         bt_map_status = self.call_utils.get_bt_profile_status_using_adb_command(self.discoverer,
