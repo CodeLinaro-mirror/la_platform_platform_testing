@@ -674,7 +674,7 @@ message CtsVerifierAudioTestCases {
              true]; /* optional since it is not always collected */
   }
 
-  // Next Id: 9
+  // Next Id: 10
   message RingerModeActivity {
     bool has_vibrator = 1;
     bool use_fixed_volume = 2;
@@ -684,6 +684,7 @@ message CtsVerifierAudioTestCases {
     bool skip_ringer_tests = 6;
     bool skip_touch_sound_tests = 7;
     bool is_music_playing_before_test = 8;
+    bool show_notification_sound_preference = 9;
   }
 
   // Next Id: 5
