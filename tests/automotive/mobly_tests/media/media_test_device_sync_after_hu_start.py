@@ -20,7 +20,6 @@ from utilities.media_utils import MediaUtils
 from utilities.main_utils import common_main
 from utilities.common_utils import CommonUtils
 from mobly.controllers import android_device
-from utilities.video_utils_service import VideoRecording
 
 
 class IsDeviceSyncedAfterHuStart(bluetooth_base_test.BluetoothBaseTest):
@@ -42,7 +41,7 @@ class IsDeviceSyncedAfterHuStart(bluetooth_base_test.BluetoothBaseTest):
         self.discoverer.unload_snippet('mbs')
         self.discoverer.reboot()
         self.call_utils.wait_with_log(10)
-        self.video_utils_service.enable_screen_recording()
+        super().enable_recording()
         self.media_utils.enable_bt_media_debugging_logs()
         self.media_utils.open_youtube_music_app()
         self.call_utils.wait_with_log(30)

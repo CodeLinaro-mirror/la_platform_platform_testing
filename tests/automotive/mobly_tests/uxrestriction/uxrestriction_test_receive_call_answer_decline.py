@@ -53,6 +53,8 @@ class UxRestrictionReceiveAnswerDeclineCallTest(bluetooth_sms_base_test.Bluetoot
   def setup_test(self):
     # set driving mode
     self.call_utils.enable_driving_mode()
+    self.call_utils.press_phone_home_icon_using_adb_command(self.target)
+    self.call_utils.press_phone_home_icon_using_adb_command(self.phone_notpaired)
 
   def test_answer_incoming_call(self):
 
@@ -83,7 +85,6 @@ class UxRestrictionReceiveAnswerDeclineCallTest(bluetooth_sms_base_test.Bluetoot
     self.call_utils.end_call_using_adb_command(self.target)
   def test_reject_incoming_call(self):
 
-    self.call_utils.press_phone_home_icon_using_adb_command(self.phone_notpaired)
     # call from the unpaired phone to the paired phone
     if self.use_dialer_simulator:
       # simulate incoming call
