@@ -39,3 +39,24 @@ python_test_host {
     // deps are required.
     test_config_template: ":sdv_comm_helper_config_two_vm",
 }
+
+python_test_host {
+    name: "SdvSampleCommStackTwoVMTopicPingPongTest",
+    main: "sdv_sample_comm_stack_two_vm_topic_ping_pong_test.py",
+    srcs: ["sdv_sample_comm_stack_two_vm_topic_ping_pong_test.py"],
+    data: [
+        ":sdv_test_fw_device_configs",
+    ],
+    test_options: {
+        unit_test: false,
+    },
+    libs: [
+        "sdv_comm_helper_lib",
+    ],
+    defaults: [
+        "sdv_test_fw_defaults",
+        "sdv_perfetto_defaults",
+        "sdv_perfetto_trace_processor_defaults",
+    ],
+    test_config_template: ":sdv_comm_helper_config_two_vm",
+}
