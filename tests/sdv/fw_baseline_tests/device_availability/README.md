@@ -52,7 +52,7 @@ atest SdvOneDeviceAvailabilityTest
 #### CATBox
 
 ```
-NOTIFY_AS_NATIVE=0.0.0.0:6520 out/host/linux-x86/catbox/android-catbox/tools/catbox-tradefed run commandAndExit sdv-one-device-availability-test.xml --{device1}serial 0.0.0.0:6520
+NOTIFY_AS_NATIVE=127.0.0.1:<PORT> out/host/linux-x86/catbox/android-catbox/tools/catbox-tradefed run commandAndExit sdv-one-device-availability-test.xml --{device1}serial 127.0.0.1:<PORT> --mobly-config-file-name sdv_one_device_config_local.yaml
 ```
 
 ### Two VMs
@@ -72,7 +72,7 @@ atest SdvTwoDevicesAvailabilityTest
 #### CATBox
 
 ```
-NOTIFY_AS_NATIVE=0.0.0.0:6520,0.0.0.0:6521 out/host/linux-x86/catbox/android-catbox/tools/catbox-tradefed run commandAndExit sdv-two-devices-availability-test.xml --{device1}serial 0.0.0.0:6520 --{device2}serial 0.0.0.0:6521
+NOTIFY_AS_NATIVE=127.0.0.1:<PORT_1>,127.0.0.1:<PORT_2> out/host/linux-x86/catbox/android-catbox/tools/catbox-tradefed run commandAndExit sdv-two-devices-availability-test.xml --{device1}serial 127.0.0.1:<PORT_1> --{device2}serial 127.0.0.1:<PORT_2> --mobly-config-file-name sdv_two_devices_config_local.yaml
 ```
 
 ### Three VMs
@@ -97,7 +97,7 @@ atest SdvThreeDevicesAvailabilityTest
 #### CATBox
 
 ```
-NOTIFY_AS_NATIVE=0.0.0.0:6520,0.0.0.0:6521,0.0.0.0:6522 out/host/linux-x86/catbox/android-catbox/tools/catbox-tradefed run commandAndExit sdv-three-devices-availability-test.xml --{device1}serial 0.0.0.0:6520 --{device2}serial 0.0.0.0:6521 --{device3}serial 0.0.0.0:6522
+NOTIFY_AS_NATIVE=127.0.0.1:<PORT_1>,127.0.0.1:<PORT_2>,127.0.0.1:<PORT_3> out/host/linux-x86/catbox/android-catbox/tools/catbox-tradefed run commandAndExit sdv-three-devices-availability-test.xml --{device1}serial 127.0.0.1:<PORT_1> --{device2}serial 127.0.0.1:<PORT_2> --{device3}serial 127.0.0.1:<PORT_3> --mobly-config-file-name sdv_three_devices_config_local.yaml
 ```
 
 ## Test name in CI/CD
