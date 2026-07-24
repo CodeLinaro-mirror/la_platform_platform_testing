@@ -19,35 +19,97 @@ package android.platform.tests;
 import static junit.framework.Assert.assertFalse;
 import static junit.framework.Assert.assertTrue;
 
+import android.content.Context;
+import android.os.SystemClock;
 import android.platform.helpers.HelperAccessor;
 import android.platform.helpers.IAutoHomeHelper;
 import android.platform.helpers.IAutoStatusBarHelper;
 import android.util.Log;
 
+import androidx.test.InstrumentationRegistry;
 import androidx.test.runner.AndroidJUnit4;
+import androidx.test.uiautomator.By;
+import androidx.test.uiautomator.Direction;
+import androidx.test.uiautomator.UiDevice;
+import androidx.test.uiautomator.UiObject2;
 
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
+import java.util.regex.Pattern;
+
 @RunWith(AndroidJUnit4.class)
 public class BrightnessPaletteTest {
 
     private HelperAccessor<IAutoHomeHelper> mHomeHelper;
     private HelperAccessor<IAutoStatusBarHelper> mStatusBarHelper;
+    private UiDevice mDevice;
     private static final String LOG_TAG = BrightnessPaletteTest.class.getSimpleName();
 
     public BrightnessPaletteTest() {
         mHomeHelper = new HelperAccessor<>(IAutoHomeHelper.class);
         mStatusBarHelper = new HelperAccessor<>(IAutoStatusBarHelper.class);
+        mDevice = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation());
     }
 
     @Before
     public void openBrightnessPalette() {
+        Log.i(LOG_TAG, "Act: Dismiss HUN if present");
+        dismissHunIfPresent();
         Log.i(LOG_TAG, "Act: Brightness palette is open");
         mHomeHelper.get().openBrightnessPalette();
+
+        int retries = 5;
+        while (retries > 0 && !mHomeHelper.get().hasDisplayBrightessPalette()) {
+            Log.i(LOG_TAG, "Waiting for brightness palette to open... (retries=" + retries + ")");
+            SystemClock.sleep(500);
+            retries--;
+        }
     }
+
+    private boolean isHunOnBottom() {
+        try {
+            Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+            Context systemUiContext = context.createPackageContext("com.android.systemui", 0);
+            int resId =
+                    systemUiContext
+                            .getResources()
+                            .getIdentifier(
+                                    "config_showHeadsUpNotificationOnBottom",
+                                    "bool",
+                                    "com.android.systemui");
+            if (resId != 0) {
+                return systemUiContext.getResources().getBoolean(resId);
+            } else {
+                Log.w(
+                        LOG_TAG,
+                        "config_showHeadsUpNotificationOnBottom resource not found in SystemUI");
+            }
+        } catch (Exception e) {
+            Log.e(LOG_TAG, "Error reading config_showHeadsUpNotificationOnBottom", e);
+        }
+        return false; // Default to false (top)
+    }
+
+    private void dismissHunIfPresent() {
+        UiObject2 hun = mDevice.findObject(By.res(Pattern.compile(".*:id/notification_headsup")));
+        if (hun != null) {
+            boolean onBottom = isHunOnBottom();
+            Direction direction = onBottom ? Direction.DOWN : Direction.UP;
+            Log.i(
+                    LOG_TAG,
+                    "HUN present (onBottom=" + onBottom + "), dismissing with swipe " + direction);
+            hun.swipe(direction, 1.0f);
+        } else {
+            Log.i(LOG_TAG, "No HUN present");
+        }
+    }
+
+
+
+
 
     @Test
     public void testBrightnessPaletteIsDisplayed() {
