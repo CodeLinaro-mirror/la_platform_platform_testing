@@ -18,9 +18,7 @@ import logging
 import re
 import time
 from typing import Any, Dict, Type
-
-
-
+from mobly import asserts
 
 from display_safety_test_client.client import display_safety_client
 from display_safety_utils import screenshot_util
@@ -53,6 +51,7 @@ class DisplaySafetyBaseTestClass(test_base.SpectatioHostBaseTestClass):
   _DEMO_PUBLISHER_SERVICE = (
       'local-vm:com.google.sdv.display_safety.HarryDemoPublisher/instance-1'
   )
+  _DEMO_PUBLISHER_SERVICE_PROCESS_NAME = 'HarryDemoPublisher'
 
   _DEVICE_TYPE_TO_SCREENSHOT_STRATEGY: Dict[DeviceType, str] = {
       DeviceType.SDV_MEDIA: screenshot_util.DisplaySafetyScreenshotUtil.DisplaySafetyScreenshotStrategy.HAR_DISPLAY_SCREENSHOT_USING_ADB.value,
@@ -160,7 +159,7 @@ class DisplaySafetyBaseTestClass(test_base.SpectatioHostBaseTestClass):
         logging.info('%s: Stopping background demo publisher.', self._LOG_TAG)
         try:
           self.device1.adb.execute_shell_command(
-              f'sdv_service_bundle stop {self._DEMO_PUBLISHER_SERVICE}'
+              f'sdv_service_bundle destroy {self._DEMO_PUBLISHER_SERVICE}'
           )
         except Exception as e:
           logging.warning('%s: Failed to stop background demo publisher: %s', self._LOG_TAG, e)
@@ -443,6 +442,60 @@ class DisplaySafetyBaseTestClass(test_base.SpectatioHostBaseTestClass):
       )
     else:
       logging.info('DriverUI is already running as user 0 on display 2.')
+
+  def _is_demo_publisher_service_running(self) -> bool:
+    ps_output = self.device1.adb.execute_shell_command('ps -A') or ''
+    return self._DEMO_PUBLISHER_SERVICE_PROCESS_NAME in ps_output
+
+  def test_demo_publisher_service_bundle_destroyed(self):
+    """
+      Validates that sdv_service_bundle destroy command successfully stops
+      the demo vehicle data publisher service bundle.
+    """
+    if self.device_type != self.DeviceType.SDV_MEDIA:
+      asserts.skip(
+          f'Skipping test. Unsupported device type: {self.device_type.value}'
+      )
+
+    logging.info(
+        f'{self._LOG_TAG}: Validating destroy for {self._DEMO_PUBLISHER_SERVICE}'
+    )
+
+    # Pre-condition check: if service process is not active, start it first
+    if not self._is_demo_publisher_service_running():
+      logging.info(
+          '%s: Service process not active. Starting %s...',
+          self._LOG_TAG,
+          self._DEMO_PUBLISHER_SERVICE,
+      )
+      self.device1.adb.execute_shell_command(
+          f'sdv_service_bundle start {self._DEMO_PUBLISHER_SERVICE}'
+      )
+      start_time = time.time()
+      while time.time() - start_time < 10:
+        if self._is_demo_publisher_service_running():
+          break
+        time.sleep(1)
+
+    self.device1.adb.execute_shell_command(
+        f'sdv_service_bundle destroy {self._DEMO_PUBLISHER_SERVICE}'
+    )
+
+    # Poll with timeout to account for asynchronous process termination
+    timeout_secs = 10
+    start_time = time.time()
+    is_process_running = True
+    while time.time() - start_time < timeout_secs:
+      if not self._is_demo_publisher_service_running():
+        is_process_running = False
+        break
+      time.sleep(1)
+
+    asserts.assert_false(
+        is_process_running,
+        'Demo vehicle data publisher service process is still active after'
+        ' sdv_service_bundle destroy command.'
+    )
 
   def teardown_class(self):
     if self.device_type == self.DeviceType.SDV_MEDIA:
