@@ -16,6 +16,7 @@
 package android.platform.helpers;
 
 import android.app.Instrumentation;
+import android.util.Log;
 
 import androidx.test.uiautomator.BySelector;
 import androidx.test.uiautomator.UiObject2;
@@ -25,7 +26,10 @@ import java.util.List;
 
 public class HomeHelperImpl extends AbstractStandardAppHelper implements IAutoHomeHelper {
 
+    private static final String LOG_TAG = HomeHelperImpl.class.getSimpleName();
     private static final int WAIT_MS = 20000;
+    private static final int HUN_DISMISS_TIMEOUT_MS = 2000;
+    private static final int MAX_HUN_DISMISS_ATTEMPTS = 10;
 
     public HomeHelperImpl(Instrumentation instr) {
         super(instr);
@@ -46,7 +50,30 @@ public class HomeHelperImpl extends AbstractStandardAppHelper implements IAutoHo
     /** {@inheritDoc} */
     @Override
     public void dismissInitialDialogs() {
-        // Nothing to dismiss
+        BySelector hunSelector =
+                getUiElementFromConfig(AutomotiveConfigConstants.HEADSUP_NOTIFICATION);
+        UiObject2 hun = getSpectatioUiUtil().findUiObject(hunSelector);
+        int attempts = 0;
+        while (hun != null && attempts < MAX_HUN_DISMISS_ATTEMPTS) {
+            Log.i(LOG_TAG, "Generic HUN detected. Swiping away to clear status bar.");
+            getSpectatioUiUtil().swipeUp(hun);
+            boolean isGone =
+                    getSpectatioUiUtil()
+                            .waitForUiObjectToBeGone(hunSelector, HUN_DISMISS_TIMEOUT_MS);
+            if (!isGone) {
+                Log.w(
+                        LOG_TAG,
+                        "HUN did not disappear within the allotted timeout or a new HUN took its"
+                                + " place.");
+            }
+            hun = getSpectatioUiUtil().findUiObject(hunSelector);
+            attempts++;
+        }
+        if (hun != null) {
+            Log.w(
+                    LOG_TAG,
+                    "Failed to dismiss all HUNs after " + MAX_HUN_DISMISS_ATTEMPTS + " attempts.");
+        }
     }
 
     /** {@inheritDoc} */
@@ -60,6 +87,7 @@ public class HomeHelperImpl extends AbstractStandardAppHelper implements IAutoHo
     /** {@inheritDoc} */
     @Override
     public void openBluetoothButton() {
+        dismissInitialDialogs();
         BySelector bluetoothButtonSelector =
                 getUiElementFromConfig(AutomotiveConfigConstants.STATUS_BAR_BLUETOOTH_BUTTON);
         UiObject2 bluetoothButton = getSpectatioUiUtil().findUiObject(bluetoothButtonSelector);
@@ -80,6 +108,7 @@ public class HomeHelperImpl extends AbstractStandardAppHelper implements IAutoHo
     /** {@inheritDoc} */
     @Override
     public void openNetworkPalette() {
+        dismissInitialDialogs();
         BySelector networkButtonSelector =
                 getUiElementFromConfig(AutomotiveConfigConstants.NETWORK_PALETTE);
         UiObject2 networkButton = getSpectatioUiUtil().findUiObject(networkButtonSelector);
@@ -107,6 +136,7 @@ public class HomeHelperImpl extends AbstractStandardAppHelper implements IAutoHo
     /** {@inheritDoc} */
     @Override
     public void openSoundSettingsPalette() {
+        dismissInitialDialogs();
         BySelector soundSettingsSelector =
                 getUiElementFromConfig(AutomotiveConfigConstants.SOUND_FACET_BUTTON);
         UiObject2 soundSettings = getSpectatioUiUtil().findUiObject(soundSettingsSelector);
@@ -140,6 +170,7 @@ public class HomeHelperImpl extends AbstractStandardAppHelper implements IAutoHo
     /** {@inheritDoc} */
     @Override
     public void openBrightnessPalette() {
+        dismissInitialDialogs();
         BySelector brightnesButtonSelector =
                 getUiElementFromConfig(AutomotiveConfigConstants.STATUS_BAR_BRIGHTNESS_BUTTON);
         UiObject2 brightnessButton = getSpectatioUiUtil().findUiObject(brightnesButtonSelector);
@@ -147,6 +178,10 @@ public class HomeHelperImpl extends AbstractStandardAppHelper implements IAutoHo
                 .validateUiObject(
                         brightnessButton, AutomotiveConfigConstants.STATUS_BAR_BRIGHTNESS_BUTTON);
         getSpectatioUiUtil().clickAndWait(brightnessButton);
+        BySelector paletteSelector =
+                getUiElementFromConfig(
+                        AutomotiveConfigConstants.STATUS_BAR_DISPLAY_BRIGHTNESS_PALETTE);
+        getSpectatioUiUtil().waitForUiObject(paletteSelector);
     }
 
     /** {@inheritDoc} */
@@ -195,6 +230,7 @@ public class HomeHelperImpl extends AbstractStandardAppHelper implements IAutoHo
     /** {@inheritDoc} */
     @Override
     public void openStatusBarProfiles() {
+        dismissInitialDialogs();
         BySelector profileWidgetSelector =
                 getUiElementFromConfig(AutomotiveConfigConstants.HOME_PROFILE_ICON_BUTTON);
         UiObject2 profileButtonLink = getSpectatioUiUtil().findUiObject(profileWidgetSelector);
