@@ -90,21 +90,65 @@ constructor(
 
     /** Clicks add to home screen button in menu and clicks add when the dialog appear. */
     fun clickAddToHomeScreenInMenu() {
+        val maxRetries = 5
+        val shortcutPattern =
+            java.util.regex.Pattern.compile(
+                ".*(Add to Home screen|Install and|Install app|Create shortcut).*",
+                java.util.regex.Pattern.CASE_INSENSITIVE,
+            )
+        for (attempt in 1..maxRetries) {
+            if (tryClickAddToHomeScreen(shortcutPattern)) {
+                return
+            }
+            if (attempt < maxRetries) {
+                android.os.SystemClock.sleep(3000L)
+            }
+        }
+        error("Failed to click Add to Home screen in Chrome menu after $maxRetries attempts")
+    }
+
+    private fun tryClickAddToHomeScreen(shortcutPattern: java.util.regex.Pattern): Boolean {
+        openThreeDotsMenu()
         // Wait for the menu to fully open by checking for a menu item that always exists
-        // (e.g. New window). We should not wait on the scrollable itself as the whole menu might
+        // (e.g. New window). We should not wait on the scrollable itself as the whole menu
+        // might
         // fit without scrolling in a large screen scenario.
         findObject(By.res(packageName, NEW_WINDOW_ID))
 
-        val scrollable =
-            androidx.test.uiautomator.UiScrollable(
-                androidx.test.uiautomator.UiSelector().scrollable(true)
-            )
-        if (scrollable.exists()) {
-            scrollable.scrollTextIntoView(ADD_TO_HOME_SCREEN_TEXT)
+        // Check if the add shortcut option is immediately visible without scrolling.
+        var addToHomeBtn = device.wait(Until.findObject(By.text(shortcutPattern)), 2000L)
+        if (addToHomeBtn == null) {
+            val scrollable =
+                androidx.test.uiautomator.UiScrollable(
+                    androidx.test.uiautomator
+                        .UiSelector()
+                        .resourceId("$packageName:id/$APP_MENU_LIST_ID")
+                )
+            if (scrollable.exists()) {
+                val candidateTexts =
+                    listOf(ADD_TO_HOME_SCREEN_TEXT, "Install app", "Install and", "Create shortcut")
+                for (text in candidateTexts) {
+                    if (scrollable.scrollTextIntoView(text)) break
+                }
+            }
+            addToHomeBtn = device.wait(Until.findObject(By.text(shortcutPattern)), 2000L)
         }
-        findObject(By.text(ADD_TO_HOME_SCREEN_TEXT)).also { it.click() }
-        findObject(By.res(packageName, "positive_button")).also { it.click() }
-        device.waitForIdle()
+
+        if (addToHomeBtn != null) {
+            addToHomeBtn.click()
+            findObject(By.res(packageName, "positive_button")).also { it.click() }
+            device.waitForIdle()
+            return true
+        }
+
+        // Only press back to dismiss the static menu if the menu remains visible on screen.
+        if (
+            device.hasObject(By.res(packageName, APP_MENU_LIST_ID)) ||
+                device.hasObject(By.res(packageName, NEW_WINDOW_ID))
+        ) {
+            device.pressBack()
+        }
+        return false
     }
 
     /** Clicks the manage windows in the menu. */
@@ -253,6 +297,7 @@ constructor(
         private const val ADD_TO_HOME_SCREEN_TEXT = "Add to Home screen"
         private const val MANAGE_WINDOWS_ID = "manage_all_windows_menu_id"
         private const val NEW_WINDOW_ID = "new_window_menu_id"
+        private const val APP_MENU_LIST_ID = "app_menu_list"
 
         private val WAIT_TIME_IN_MILLISECONDS = Duration.ofSeconds(10).toMillis()
         private const val MIN_WINDOW_WIDTH_FOR_TAB_TEARING_DP = 475
