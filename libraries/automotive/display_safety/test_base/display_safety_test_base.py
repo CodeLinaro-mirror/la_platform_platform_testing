@@ -50,9 +50,8 @@ class DisplaySafetyBaseTestClass(test_base.SpectatioHostBaseTestClass):
   _DEFAULT_HOST_PORT = '7002'
   _DEFAULT_DEVICE_PORT = '7002'
   _DEFAULT_WAIT_TIME_SECS = 10
-  _FAKE_VEHICLE_DATA_SERVICE = (
-      'local-vm:com.sdv.google.display_safety'
-      '.HarSdvFakeVehicleDataPublisherServiceBundle/instance-1'
+  _DEMO_PUBLISHER_SERVICE = (
+      'local-vm:com.google.sdv.display_safety.HarryDemoPublisher/instance-1'
   )
 
   _DEVICE_TYPE_TO_SCREENSHOT_STRATEGY: Dict[DeviceType, str] = {
@@ -113,13 +112,13 @@ class DisplaySafetyBaseTestClass(test_base.SpectatioHostBaseTestClass):
 
   def _determine_device_type(self) -> DeviceType:
     fingerprint = self.device1.adb.getprop('ro.build.fingerprint') or ''
-    logging.info(f'{self._LOG_TAG}: Device fingerprint: {fingerprint}')
+    logging.info('%s: Device fingerprint: %s', self._LOG_TAG, fingerprint)
     if '_media' in fingerprint or '_har' in fingerprint:
       return self.DeviceType.SDV_MEDIA
     elif '_auto' in fingerprint or '_ivi' in fingerprint:
       return self.DeviceType.SDV_IVI
     else:
-      logging.warning(f'{self._LOG_TAG}: Unrecognized fingerprint target, defaulting to UNKNOWN')
+      logging.warning('%s: Unrecognized fingerprint target, defaulting to UNKNOWN', self._LOG_TAG)
       return self.DeviceType.UNKNOWN
 
   def setup_class(self) -> None:
@@ -128,16 +127,16 @@ class DisplaySafetyBaseTestClass(test_base.SpectatioHostBaseTestClass):
     if hasattr(self, 'device2'):
       fingerprint1 = self.device1.adb.getprop('ro.build.fingerprint') or ''
       fingerprint2 = self.device2.adb.getprop('ro.build.fingerprint') or ''
-      logging.info(f'{self._LOG_TAG}: Device1 fingerprint: {fingerprint1}')
-      logging.info(f'{self._LOG_TAG}: Device2 fingerprint: {fingerprint2}')
+      logging.info('%s: Device1 fingerprint: %s', self._LOG_TAG, fingerprint1)
+      logging.info('%s: Device2 fingerprint: %s', self._LOG_TAG, fingerprint2)
       if ('_auto' in fingerprint1 or '_ivi' in fingerprint1) and ('_media' in fingerprint2 or '_har' in fingerprint2):
-        logging.info(f'{self._LOG_TAG}: Swapping device controllers: Assigning SDV_MEDIA to device1 and SDV_IVI to device2.')
+        logging.info('%s: Swapping device controllers: Assigning SDV_MEDIA to device1 and SDV_IVI to device2.', self._LOG_TAG)
         self.device1, self.device2 = self.device2, self.device1
       else:
-        logging.info(f'{self._LOG_TAG}: Device controllers already aligned: Assigning SDV_MEDIA to device1 and SDV_IVI to device2.')
+        logging.info('%s: Device controllers already aligned: Assigning SDV_MEDIA to device1 and SDV_IVI to device2.', self._LOG_TAG)
 
     logging.info(
-        f'{self._LOG_TAG}: Registering and setting up Display Safety services.')
+        '%s: Registering and setting up Display Safety services.', self._LOG_TAG)
 
     # Register factories for services required by this test suite.
     self.register_service_factory(
@@ -154,30 +153,32 @@ class DisplaySafetyBaseTestClass(test_base.SpectatioHostBaseTestClass):
     self.device_type = self._determine_device_type()
 
     self.is_grpc_available = True
+    self.stop_fake_publisher = getattr(self, 'stop_fake_publisher', True)
     if self.device_type == self.DeviceType.SDV_MEDIA:
-      # Stop fake vehicle data service if available
-      logging.info(f'{self._LOG_TAG}: Stop fake vehicle data service.')
-      try:
-        self.device1.adb.execute_shell_command(
-            f'sdv_service_bundle stop {self._FAKE_VEHICLE_DATA_SERVICE}'
-        )
-      except Exception as e:
-        logging.warning(f'{self._LOG_TAG}: Failed to stop fake vehicle data service: {e}')
+      if self.stop_fake_publisher:
+        # Stop the background demo publisher cleanly
+        logging.info('%s: Stopping background demo publisher.', self._LOG_TAG)
+        try:
+          self.device1.adb.execute_shell_command(
+              f'sdv_service_bundle stop {self._DEMO_PUBLISHER_SERVICE}'
+          )
+        except Exception as e:
+          logging.warning('%s: Failed to stop background demo publisher: %s', self._LOG_TAG, e)
 
       if self.is_grpc_available:
         # Reset UI to default state
-        logging.info(f'{self._LOG_TAG}: Resetting UI to default state.')
+        logging.info('%s: Resetting UI to default state.', self._LOG_TAG)
         try:
           self.reset_display_safety_ui_to_default_state()
         except Exception as e:
-          logging.warning(f'{self._LOG_TAG}: Failed to reset UI. Tests will be skipped. Error: {e}')
+          logging.warning('%s: Failed to reset UI. Tests will be skipped. Error: %s', self._LOG_TAG, e)
           self.is_grpc_available = False
     else:
-      logging.info(f'{self._LOG_TAG}: Target is {self.device_type.value}. Skipping service stop and UI reset.')
+      logging.info('%s: Target is %s. Skipping service stop and UI reset.', self._LOG_TAG, self.device_type.value)
       self.is_grpc_available = False
 
     # Clear logcat buffer
-    logging.info(f'{self._LOG_TAG}: Clearing logcat buffer.')
+    logging.info('%s: Clearing logcat buffer.', self._LOG_TAG)
     self.device1.adb.clear_logcat()
 
   def setup_test(self):
@@ -333,7 +334,7 @@ class DisplaySafetyBaseTestClass(test_base.SpectatioHostBaseTestClass):
     strategy_name = self.get_test_arg(
         'image_comparison_strategy', default='MSE', required=False
     )
-    logging.info(f'{self._LOG_TAG}: Using {strategy_name} to compare images.')
+    logging.info('%s: Using %s to compare images.', self._LOG_TAG, strategy_name)
 
     comparator_method_name = self._IMAGE_COMPARISON_STRATEGIES.get(
         strategy_name
@@ -365,7 +366,7 @@ class DisplaySafetyBaseTestClass(test_base.SpectatioHostBaseTestClass):
           True if the images are similar, False otherwise.
     """
 
-    logging.info(f'{self._LOG_TAG}: Comparing images.')
+    logging.info('%s: Comparing images.', self._LOG_TAG)
     comparator = self._create_image_comparator(
         golden_image_path, test_image_path
     )
@@ -377,14 +378,14 @@ class DisplaySafetyBaseTestClass(test_base.SpectatioHostBaseTestClass):
     """
       Resets the vehicle UI to a default state by sending neutral data.
     """
-    logging.info(f'{self._LOG_TAG}: Resetting UI to default state.')
+    logging.info('%s: Resetting UI to default state.', self._LOG_TAG)
     with self.display_safety_client() as client:
       client.post_vehicle_speed('vehicle_speed', 0.0)
       client.post_current_gear('vehicle_gear', self.Gear.PARK.value)
       client.post_engine_rpm('engine_rpm', 0)
       for telltale in self.TELLTALE_SIGNS:
         client.post_telltale_status(telltale, is_on=False)
-    logging.info(f'{self._LOG_TAG}: UI reset complete.')
+    logging.info('%s: UI reset complete.', self._LOG_TAG)
   def test_driver_ui_is_started_on_user0_display2(self):
     """
       Verifies that DriverUI is running as user 0 on display 2.
@@ -445,11 +446,12 @@ class DisplaySafetyBaseTestClass(test_base.SpectatioHostBaseTestClass):
 
   def teardown_class(self):
     if self.device_type == self.DeviceType.SDV_MEDIA:
-      logging.info(f'{self._LOG_TAG}: Restarting fake vehicle data service.')
-      try:
-        self.device1.adb.execute_shell_command(
-            f'sdv_service_bundle start {self._FAKE_VEHICLE_DATA_SERVICE}'
-        )
-      except Exception as e:
-        logging.warning(f'{self._LOG_TAG}: Failed to restart fake vehicle data service: {e}')
+      if self.stop_fake_publisher:
+        logging.info('%s: Restarting background demo publisher.', self._LOG_TAG)
+        try:
+          self.device1.adb.execute_shell_command(
+              f'sdv_service_bundle start {self._DEMO_PUBLISHER_SERVICE}'
+          )
+        except Exception as e:
+          logging.warning('%s: Failed to restart background demo publisher: %s', self._LOG_TAG, e)
     super().teardown_class()
