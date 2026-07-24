@@ -27,8 +27,6 @@ python_test_host {
     ],
     libs: [
         // keep-sorted start
-        "libprotobuf-python",
-        "libsdv_telemetry_proto_python",
         "sdv_telemetry_test_execution_library",
         // keep-sorted end
     ],

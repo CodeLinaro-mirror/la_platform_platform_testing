@@ -17,11 +17,41 @@ import re
 import shlex
 from typing import Any, List, Optional
 
+from android.hardware.automotive.vehicle import VehiclePropertyStatus_pb2
+from android.hardware.automotive.vehicle import VehiclePropValue_pb2
+from google.protobuf import any_pb2
+from google.protobuf import api_pb2
+from google.protobuf import descriptor_pb2
+from google.protobuf import duration_pb2
+from google.protobuf import empty_pb2
+from google.protobuf import field_mask_pb2
+from google.protobuf import source_context_pb2
+from google.protobuf import struct_pb2
 from google.protobuf import text_format
+from google.protobuf import timestamp_pb2
+from google.protobuf import type_pb2
+from google.protobuf import wrappers_pb2
+from google.protobuf.descriptor_pb2 import FileDescriptorProto
 from google.protobuf.descriptor_pool import DescriptorPool
 from google.protobuf.message_factory import GetMessageClass
 from system.software_defined_vehicle.telemetry.proto.metrics_configuration.metrics_configuration_pb2 import MetricsConfig
 from system.software_defined_vehicle.telemetry.proto.metrics_configuration.metrics_configuration_pb2 import MetricsReport
+
+WELL_KNOWN_DESCRIPTORS = [
+    descriptor_pb2.DESCRIPTOR,
+    any_pb2.DESCRIPTOR,
+    api_pb2.DESCRIPTOR,
+    duration_pb2.DESCRIPTOR,
+    empty_pb2.DESCRIPTOR,
+    field_mask_pb2.DESCRIPTOR,
+    source_context_pb2.DESCRIPTOR,
+    struct_pb2.DESCRIPTOR,
+    timestamp_pb2.DESCRIPTOR,
+    type_pb2.DESCRIPTOR,
+    wrappers_pb2.DESCRIPTOR,
+    VehiclePropValue_pb2.DESCRIPTOR,
+    VehiclePropertyStatus_pb2.DESCRIPTOR,
+]
 
 
 def shlex_join(args: List[str]) -> str:
@@ -58,6 +88,12 @@ def parse_descriptor_protos(file_path: Path) -> Any:
 def decode_report_payload(descriptor_protos, report):
     # Create a descriptor pool and add the file descriptors from the metrics config
     descriptor_pool = DescriptorPool()
+
+    for desc in WELL_KNOWN_DESCRIPTORS:
+        file_proto = FileDescriptorProto()
+        desc.CopyToProto(file_proto)
+        descriptor_pool.Add(file_proto)
+
     for descriptor_proto in descriptor_protos:
         descriptor_pool.Add(descriptor_proto)
 
