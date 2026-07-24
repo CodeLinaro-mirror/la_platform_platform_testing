@@ -201,6 +201,6 @@ SETTINGS_CLOCK_SECONDS="settings put secure clock_seconds 1"
 # Bluetooth State Verification commands
 BLUETOOTH_CONNECTION_STATE = "dumpsys bluetooth_manager | grep ConnectionState"
 BLUETOOTH_MAP = "dumpsys bluetooth_manager | grep -E MceStateMachine"
-BLUETOOTH_HFP ="dumpsys bluetooth_manager | grep HfpClientConnectionService"
+BLUETOOTH_HFP ="dumpsys bluetooth_manager | grep BluetoothCallingConnectionService"
 BLUETOOTH_AVRCP =  "dumpsys bluetooth_manager | grep AvrcpControllerStateMachine"
 
