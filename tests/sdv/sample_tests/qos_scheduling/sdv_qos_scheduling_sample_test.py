@@ -22,10 +22,13 @@ from sdv_test_fw.test_execution import sdv_base_test
 from sdv_test_fw.test_execution import sdv_test_runner
 from sdv_test_fw.verification import polling
 
+
 class SdvQosSchedulingSampleTest(sdv_base_test.SdvBaseTestClass):
 
     # Path to the sample's orchestration config on the device.
-    SAMPLE_ORCH_CONFIG_PATH = "/etc/orch/vm_qos_scheduling_orch_config.textproto"
+    SAMPLE_ORCH_CONFIG_PATH = (
+        "/etc/orch/vm_qos_scheduling_orch_config.textproto"
+    )
 
     # Threshold for speedup (Elevated vs Normal).
     MIN_SPEEDUP_THRESHOLD = 1.5
@@ -42,22 +45,26 @@ class SdvQosSchedulingSampleTest(sdv_base_test.SdvBaseTestClass):
         self.original_orch_config = self.adb.prop.get(
             SdvDeviceProperty.ORCHESTRATOR_CONFIG_PATH
         )
-        logging.info(f"Original orchestrator config: {self.original_orch_config}")
+        logging.info(
+            f"Original orchestrator config: {self.original_orch_config}"
+        )
 
     def teardown_class(self):
         # If setup_class failed before self.adb was assigned, skip restoring.
-        if not hasattr(self, 'adb'):
+        if not hasattr(self, "adb"):
             super().teardown_class()
             return
 
         # Ensure the device is rooted before restoring.
         self.adb.root_device()
 
-        # Restore the original orchestrator config and reboot to return to baseline.
-        logging.info(f"Restoring orchestrator config to: {self.original_orch_config}")
+        # Restore the original orchestrator config path and reboot to return to baseline.
+        logging.info(
+            f"Restoring orchestrator config to: {self.original_orch_config}"
+        )
         self.adb.prop.set(
             SdvDeviceProperty.ORCHESTRATOR_CONFIG_PATH,
-            self.original_orch_config
+            self.original_orch_config,
         )
         self.adb.reboot_device()
         super().teardown_class()
@@ -68,10 +75,13 @@ class SdvQosSchedulingSampleTest(sdv_base_test.SdvBaseTestClass):
         self.log_test_info("Starting QoS Scheduling Performance Test")
 
         # 1. Set the orchestrator configuration path.
-        logging.info(f"Setting orchestrator config path to {self.SAMPLE_ORCH_CONFIG_PATH}")
+        logging.info(
+            "Setting orchestrator config path to"
+            f" {self.SAMPLE_ORCH_CONFIG_PATH}"
+        )
         self.adb.prop.set(
             SdvDeviceProperty.ORCHESTRATOR_CONFIG_PATH,
-            self.SAMPLE_ORCH_CONFIG_PATH
+            self.SAMPLE_ORCH_CONFIG_PATH,
         )
 
         # 2. Reboot the device to apply changes and start services.
@@ -84,17 +94,23 @@ class SdvQosSchedulingSampleTest(sdv_base_test.SdvBaseTestClass):
         logging.info("Waiting for performance test results in logs...")
 
         # We wait for the specific comparison log line for Elevated.
-        elevated_regex = r"Normal: .*, Elevated: .* \(Elevated is ([\d.]+)x faster\)"
+        elevated_regex = (
+            r"Normal: .*, Elevated: .* \(Elevated is ([\d.]+)x faster\)"
+        )
         # We wait for the specific comparison log line for Realtime.
-        realtime_regex = r"Normal: .*, Realtime: .* \(Realtime is ([\d.]+)x faster\)"
+        realtime_regex = (
+            r"Normal: .*, Realtime: .* \(Realtime is ([\d.]+)x faster\)"
+        )
 
         # Use polling to wait for the logs.
         polling.wait_and_verify_expected_logs(
             self.adb,
             grep_text="Normal:",
             expected_result=elevated_regex,
-            timeout=120, # The test runs for 10s, but boot + service startup takes time.
-            assert_msg="Could not find Elevated performance comparison log in logcat."
+            timeout=120,  # The test runs for 10s, but boot + service startup takes time.
+            assert_msg=(
+                "Could not find Elevated performance comparison log in logcat."
+            ),
         )
 
         polling.wait_and_verify_expected_logs(
@@ -102,40 +118,58 @@ class SdvQosSchedulingSampleTest(sdv_base_test.SdvBaseTestClass):
             grep_text="Realtime is",
             expected_result=realtime_regex,
             timeout=120,
-            assert_msg="Could not find Realtime performance comparison log in logcat."
+            assert_msg=(
+                "Could not find Realtime performance comparison log in logcat."
+            ),
         )
 
         # 4. Extract and validate the speedup ratios.
         logcat_processor = self.adb.advance_logcat()
 
         # Check Elevated speedup
-        speedup_e = self._get_speedup_coefficient(logcat_processor, elevated_regex, "Elevated")
+        speedup_e = self._get_speedup_coefficient(
+            logcat_processor, elevated_regex, "Elevated"
+        )
         asserts.assert_greater_equal(
             speedup_e,
             self.MIN_SPEEDUP_THRESHOLD,
-            f"Elevated speedup ratio {speedup_e}x is below the expected threshold of {self.MIN_SPEEDUP_THRESHOLD}x."
+            f"Elevated speedup ratio {speedup_e}x is below the expected"
+            f" threshold of {self.MIN_SPEEDUP_THRESHOLD}x.",
         )
 
         # Check Realtime speedup
-        speedup_r = self._get_speedup_coefficient(logcat_processor, realtime_regex, "Realtime")
+        speedup_r = self._get_speedup_coefficient(
+            logcat_processor, realtime_regex, "Realtime"
+        )
         asserts.assert_greater_equal(
             speedup_r,
             self.MIN_SPEEDUP_THRESHOLD,
-            f"Realtime speedup ratio {speedup_r}x is below the expected threshold of {self.MIN_SPEEDUP_THRESHOLD}x."
+            f"Realtime speedup ratio {speedup_r}x is below the expected"
+            f" threshold of {self.MIN_SPEEDUP_THRESHOLD}x.",
         )
 
-        # 5. Verify PolicyOffender enforcement.
-        logging.info("Waiting for PolicyOffender enforcement verification log...")
-        # Verify both the client's confirmation and the offender's specific OS error.
-        offender_error_regex = r"PolicyOffender failed to set elevated scheduling policy as expected: Operation not permitted \(os error 1\)"
-        client_confirmation_regex = r"PolicyOffender successfully failed to set elevated scheduling policy"
+        # 5. Verify PolicyOffender enforcement under IDLE preset.
+        logging.info(
+            "Waiting for PolicyOffender enforcement verification log..."
+        )
+        offender_error_regex = (
+            r"PolicyOffender failed to set elevated scheduling policy as"
+            r" expected: Operation not permitted \(os error 1\)"
+        )
+        client_confirmation_regex = (
+            r"PolicyOffender successfully failed to set elevated scheduling"
+            r" policy"
+        )
 
         polling.wait_and_verify_expected_logs(
             self.adb,
             grep_text="PolicyOffender failed to set elevated",
             expected_result=offender_error_regex,
             timeout=120,
-            assert_msg="Could not find PolicyOffender OS error log (Operation not permitted) in logcat."
+            assert_msg=(
+                "Could not find PolicyOffender OS error log (Operation not"
+                " permitted) in logcat."
+            ),
         )
 
         polling.wait_and_verify_expected_logs(
@@ -143,19 +177,72 @@ class SdvQosSchedulingSampleTest(sdv_base_test.SdvBaseTestClass):
             grep_text="PolicyOffender successfully failed",
             expected_result=client_confirmation_regex,
             timeout=120,
-            assert_msg="Could not find PolicyOffender client confirmation log in logcat."
+            assert_msg=(
+                "Could not find PolicyOffender client confirmation log in"
+                " logcat."
+            ),
         )
 
-        self.log_test_info("QoS Scheduling Performance Test completed successfully")
+        polling.wait_and_verify_expected_logs(
+            self.adb,
+            grep_text="PolicyOffender verified rlimit enforcement",
+            expected_result=(
+                r"PolicyOffender verified rlimit enforcement: failed to set"
+                r" nice -5 under preset as expected"
+            ),
+            timeout=120,
+            assert_msg=(
+                "Could not find PolicyOffender rlimit enforcement verification"
+                " log in logcat."
+            ),
+        )
+
+        # 6. Verify privilege override on CUSTOM preset and reset on fork behavior.
+        logging.info("Waiting for privilege override verification log...")
+        polling.wait_and_verify_expected_logs(
+            self.adb,
+            grep_text="PerformanceTesterRealtime verified privilege override",
+            expected_result=(
+                r"PerformanceTesterRealtime verified privilege override:"
+                r" successfully applied RT priority under CUSTOM preset as"
+                r" expected"
+            ),
+            timeout=120,
+            assert_msg=(
+                "Could not find CUSTOM preset privilege override verification"
+                " log."
+            ),
+        )
+
+        polling.wait_and_verify_expected_logs(
+            self.adb,
+            grep_text="SCHED_FLAG_RESET_ON_FORK verified",
+            expected_result=(
+                r"SCHED_FLAG_RESET_ON_FORK verified: child process policy"
+                r" successfully reset to SCHED_OTHER \(0\)!"
+            ),
+            timeout=120,
+            assert_msg=(
+                "Could not find SCHED_FLAG_RESET_ON_FORK verification log in"
+                " PerformanceTesterRealtime."
+            ),
+        )
+
+        self.log_test_info(
+            "QoS Scheduling Performance Test completed successfully"
+        )
 
     def _get_speedup_coefficient(self, logcat_processor, regex, label):
         """Extracts the speedup coefficient from the logs using the provided regex."""
         log = logcat_processor.nth_message(1, regex, regex=True)
         match = re.search(regex, log)
-        asserts.assert_true(match, f"Failed to parse {label} speedup ratio from log: {log}")
+        asserts.assert_true(
+            match, f"Failed to parse {label} speedup ratio from log: {log}"
+        )
         speedup = float(match.group(1))
         logging.info(f"Detected {label} speedup ratio: {speedup}x")
         return speedup
+
 
 if __name__ == "__main__":
     sdv_test_runner.run()

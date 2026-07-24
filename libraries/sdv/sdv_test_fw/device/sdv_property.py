@@ -37,6 +37,7 @@ class SdvDeviceProperty(enum.Enum):
     INIT_OPEN_DICE_SAMPLE_FILE = "ro.boot.sdv.init_open_dice.sample_file"
     INSTANCE_NAME = "ro.boot.sdv.instance_name"
     KEYMINT_RPC_HBK = "ro.boot.sdv.keymint.rpc.hbk"
+    LIFECYCLE_CONFIG_PATH_BOOT = "ro.boot.sdv.lifecycle.config_path"
     PREPROVISIONED_VVMTRUSTSTORE = "ro.boot.sdv.preprovisioned_vvmtruststore"
     VVMFACTORYTRUST = "ro.boot.sdv.vvmfactorytrust"
     VIRT_ADDRESS = "ro.boot.virt.address"
