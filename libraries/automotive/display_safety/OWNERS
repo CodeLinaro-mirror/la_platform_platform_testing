@@ -1,5 +1,6 @@
 # Owners for Display Safety Libraries
-schinchalkar@google.com
+include platform/packages/services/display_safety:main:/OWNERS
+
 rishus@google.com
 
 smara@google.com #{LAST_RESORT_SUGGESTION}
