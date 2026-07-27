@@ -87,6 +87,7 @@ class SdvE2ETelemetryOperatorsTest(
         self._validate_integer_list_report(simulation_result)
         self._validate_float_report(simulation_result)
         self._validate_boolean_report(simulation_result)
+        self._validate_subscript_msg_report(simulation_result)
 
     def _validate_integer_report(self, simulation_result):
         # Load and Decode Report
@@ -404,6 +405,16 @@ class SdvE2ETelemetryOperatorsTest(
             report.payload.logical_xor_false_false,
             False,
             "Unexpected evaluation of `false XOR false`",
+        )
+
+    def _validate_subscript_msg_report(self, simulation_result):
+        report = simulation_result.get_report(
+            config_uuid=self.METRICS_CONFIG_UUID,
+            report_name="subscript_msg_report",
+            report_number=1,
+        )
+        expects.expect_equal(
+            report.payload.value, 42, "Unexpected value of subscript_msg_report"
         )
 
 
