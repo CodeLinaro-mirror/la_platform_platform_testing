@@ -21,6 +21,11 @@ data_format_protos {
     field { name: "integer" number: 1 type: TYPE_INT32 json_name: "integer" }
     field { name: "float" number: 2 type: TYPE_FLOAT json_name: "float" }
     field { name: "boolean" number: 3 type: TYPE_BOOL json_name: "boolean" }
+    field { name: "sub_msg" number: 4 type: TYPE_MESSAGE type_name: ".google.sdv.telemetry_samples.SubMessage" json_name: "sub_msg" }
+  }
+  message_type {
+    name: "SubMessage"
+    field { name: "value" number: 1 type: TYPE_INT32 json_name: "value" }
   }
 }
 data_format_message_name: ".google.sdv.telemetry_samples.OperatorsTestdata"

@@ -1,2 +1,2 @@
-_delay_before_publishing,integer,float,boolean
-100,30,30.5,true
+_delay_before_publishing,integer,float,boolean,sub_msg.value
+100,30,30.5,true,42
