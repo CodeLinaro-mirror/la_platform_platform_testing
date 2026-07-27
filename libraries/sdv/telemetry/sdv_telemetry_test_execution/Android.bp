@@ -40,6 +40,7 @@ python_library_host {
         "libprotobuf-python",
         "libsdv_telemetry_proto_python",
         "sdv_test_fw_lib",
+        "vehicle_hal_property_python_protos",
         // keep-sorted end
     ],
 }

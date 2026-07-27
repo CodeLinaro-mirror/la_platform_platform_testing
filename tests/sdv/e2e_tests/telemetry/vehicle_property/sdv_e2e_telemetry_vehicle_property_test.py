@@ -16,9 +16,6 @@
 
 from datetime import timedelta
 from pathlib import Path
-from android.hardware.automotive.vehicle import VehiclePropertyStatus_pb2
-from android.hardware.automotive.vehicle import VehiclePropValue_pb2
-from google.protobuf import descriptor_pb2
 from sdv_telemetry_test_execution import expects, telemetry_base_test
 from sdv_telemetry_test_execution.telemetry_utils import parse_descriptor_protos, shlex_join
 from sdv_test_fw.device import sdv_device
@@ -44,12 +41,6 @@ class SdvE2ETelemetryVehiclePropertyTest(
         self.descriptor_protos = parse_descriptor_protos(
             Path(self._METRICS_CONFIG_FILE_NAME)
         )
-
-        # Extend metrics config's descriptor protos with vehicle property protos
-        for pb2 in [VehiclePropertyStatus_pb2, VehiclePropValue_pb2]:
-            fd_proto = descriptor_pb2.FileDescriptorProto()
-            pb2.DESCRIPTOR.CopyToProto(fd_proto)
-            self.descriptor_protos.append(fd_proto)
 
     def teardown_test(self):
         # Force stop the property manager client
