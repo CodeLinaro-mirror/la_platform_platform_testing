@@ -45,8 +45,8 @@ class SurfaceFlingerRuleTest {
 
         val inOrder = inOrder(mockUiDevice)
         inOrder.verify(mockUiDevice)
-            .executeShellCommand("sfdo debug-mode-constraints \"test_constraint=123\"")
-        inOrder.verify(mockUiDevice).executeShellCommand("sfdo debug-mode-constraints \"\"")
+            .executeShellCommand("sfdo debug-mode-constraints test_constraint=123")
+        inOrder.verify(mockUiDevice).executeShellCommand("sfdo debug-mode-constraints")
     }
 
     @Test
@@ -60,8 +60,9 @@ class SurfaceFlingerRuleTest {
         rule.apply(statement, description).evaluate()
 
         val inOrder = inOrder(mockUiDevice)
-        inOrder.verify(mockUiDevice, org.mockito.Mockito.times(2))
-            .executeShellCommand("sfdo debug-mode-constraints \"\"")
+        inOrder.verify(mockUiDevice)
+            .executeShellCommand("sfdo debug-mode-constraints ")
+        inOrder.verify(mockUiDevice).executeShellCommand("sfdo debug-mode-constraints")
     }
 
     @Test
@@ -76,8 +77,8 @@ class SurfaceFlingerRuleTest {
 
         val inOrder = inOrder(mockUiDevice)
         inOrder.verify(mockUiDevice)
-            .executeShellCommand("sfdo debug-mode-constraints \"displays=external\"")
-        inOrder.verify(mockUiDevice).executeShellCommand("sfdo debug-mode-constraints \"\"")
+            .executeShellCommand("sfdo debug-mode-constraints displays=external")
+        inOrder.verify(mockUiDevice).executeShellCommand("sfdo debug-mode-constraints")
     }
 
     @Test
@@ -92,8 +93,8 @@ class SurfaceFlingerRuleTest {
 
         val inOrder = inOrder(mockUiDevice)
         inOrder.verify(mockUiDevice)
-            .executeShellCommand("sfdo debug-mode-constraints \"displays=id1+id2\"")
-        inOrder.verify(mockUiDevice).executeShellCommand("sfdo debug-mode-constraints \"\"")
+            .executeShellCommand("sfdo debug-mode-constraints displays=id1+id2")
+        inOrder.verify(mockUiDevice).executeShellCommand("sfdo debug-mode-constraints")
     }
 
     @Test
@@ -108,8 +109,8 @@ class SurfaceFlingerRuleTest {
 
         val inOrder = inOrder(mockUiDevice)
         inOrder.verify(mockUiDevice)
-            .executeShellCommand("sfdo debug-mode-constraints \"max_pixel_count=2073600\"")
-        inOrder.verify(mockUiDevice).executeShellCommand("sfdo debug-mode-constraints \"\"")
+            .executeShellCommand("sfdo debug-mode-constraints max_pixel_count=2073600")
+        inOrder.verify(mockUiDevice).executeShellCommand("sfdo debug-mode-constraints")
     }
 
     @Test
@@ -127,8 +128,8 @@ class SurfaceFlingerRuleTest {
 
         val inOrder = inOrder(mockUiDevice)
         inOrder.verify(mockUiDevice)
-            .executeShellCommand("sfdo debug-mode-constraints \"displays=external,max_pixel_count=100\"")
-        inOrder.verify(mockUiDevice).executeShellCommand("sfdo debug-mode-constraints \"\"")
+            .executeShellCommand("sfdo debug-mode-constraints displays=external,max_pixel_count=100")
+        inOrder.verify(mockUiDevice).executeShellCommand("sfdo debug-mode-constraints")
     }
 
     @Test
