@@ -420,9 +420,17 @@ def run_topic_ping_pong_test(
             client_cmd_result = client_device.read_file(
                 client_cmd_tmp_file_path
             )
-            result_ping_pong_latency = ast.literal_eval(
-                client_cmd_result.strip()
+            # Extract the JSON substring from client command output before parsing
+            # with ast.literal_eval. This ensures C++ topic ping-pong client output,
+            # which includes stdout logging lines before the JSON result, is parsed
+            # correctly.
+            json_match = re.search(
+                r'\{.*"Status".*\}', client_cmd_result, re.DOTALL
             )
+            raw_json = (
+                json_match.group(0) if json_match else client_cmd_result.strip()
+            )
+            result_ping_pong_latency = ast.literal_eval(raw_json)
 
             def _parse_result_to_metrics(suffix_key: str) -> None:
                 full_metric_key = f'{metric_prefix}_messagesize{message_size}_quantity{quantity}_{suffix_key}'
