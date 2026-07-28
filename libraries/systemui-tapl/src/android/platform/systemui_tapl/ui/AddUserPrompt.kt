@@ -44,7 +44,7 @@ class AddUserPrompt internal constructor() {
         // https://hsv.googleplex.com/5360066535358464?node=11
         private val TITLE_SELECTOR =
             By.res("com.android.systemui:id/dialog_with_icon_title")
-                .text(Pattern.compile("Add new user\\?", Pattern.CASE_INSENSITIVE))
+                .text(Pattern.compile("Add user\\?", Pattern.CASE_INSENSITIVE))
 
         // https://hsv.googleplex.com/5360066535358464?node=15
         private val OK_SELECTOR =
