@@ -29,7 +29,6 @@ python_test_host {
     libs: [
         // keep-sorted start
         "sdv_telemetry_test_execution_library",
-        "vehicle_hal_property_python_protos",
         // keep-sorted end
     ],
     test_options: {

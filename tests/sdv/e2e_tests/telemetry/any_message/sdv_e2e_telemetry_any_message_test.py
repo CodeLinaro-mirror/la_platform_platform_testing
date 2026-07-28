@@ -17,7 +17,6 @@
 from datetime import timedelta
 from math import isclose
 from pathlib import Path
-from google.protobuf import any_pb2, descriptor_pb2
 from mobly import asserts
 from platform_testing.tests.sdv.e2e_tests.telemetry.any_message.message_pb2 import Message
 from sdv_telemetry_test_execution import expects, telemetry_base_test
@@ -69,20 +68,13 @@ class SdvE2ETelemetryAnyMessageTest(
         super().teardown_test()
 
     def test_any_message(self):
-        # Collect required descriptor protos
-        any_descriptor_proto = descriptor_pb2.FileDescriptorProto()
-        any_pb2.DESCRIPTOR.CopyToProto(any_descriptor_proto)
-        descriptor_protos = [any_descriptor_proto] + list(
-            self.descriptor_protos
-        )
-
         # Run simulation and extract metrics report
         simulation_result = self.run_simulation(
             device=self.sdv_device,
             simulation_time=self._SIMULATION_TIME,
             metrics_config_file_names=[self._METRICS_CONFIG_FILE_NAME],
             publisher_config_file_names=[self._PUBLISHER_FILE_NAME],
-            descriptor_protos=descriptor_protos,
+            descriptor_protos=self.descriptor_protos,
         )
 
         report = simulation_result.get_report(
