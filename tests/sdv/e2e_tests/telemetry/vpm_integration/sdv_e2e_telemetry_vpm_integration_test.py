@@ -100,16 +100,19 @@ class SdvE2ETelemetryVpmIntegrationTest(
         # This vepsm command causes the VM to suspend. The rtcwake command above
         # causes the VM to wake up again.
         self.sdv_device.adb().log().info(
-            f'Suspending (uptime: {self.get_uptime().seconds} seconds).'
+            'Suspending (uptime:'
+            f' {self.get_uptime(self.sdv_device).total_seconds()} seconds).'
         )
         self.execute_vepsm_command('power-state', 'finish', 'ram')
         self.sdv_device.adb().log().info(
-            f'Resuming (uptime: {self.get_uptime().seconds} seconds).'
+            'Resuming (uptime:'
+            f' {self.get_uptime(self.sdv_device).total_seconds()} seconds).'
         )
 
     def _run_and_get_report(self):
         self.sdv_device.adb().log().info(
-            f'Starting Simulator (uptime: {self.get_uptime().seconds} seconds).'
+            'Starting Simulator (uptime:'
+            f' {self.get_uptime(self.sdv_device).total_seconds()} seconds).'
         )
         # We must use `/data/local` instead of `/data/local/tmp` as the simulation directory
         # because the VM is rebooted during the test, which clears `/data/local/tmp`.
@@ -123,8 +126,8 @@ class SdvE2ETelemetryVpmIntegrationTest(
             max_report_count=1,
         )
         self.sdv_device.adb().log().info(
-            f'Simulation finished (uptime: {self.get_uptime().seconds}'
-            ' seconds).'
+            'Simulation finished (uptime:'
+            f' {self.get_uptime(self.sdv_device).total_seconds()} seconds).'
         )
         return simulation_result.get_report(
             self.METRICS_CONFIG_UUID, self.METRICS_CONFIG_REPORT_NAME, 1
@@ -145,13 +148,6 @@ class SdvE2ETelemetryVpmIntegrationTest(
             0,
             f'Expected empty values, got {len(report.payload.values)}',
         )
-
-    def get_uptime(self) -> timedelta:
-        # The file contains two numbers separated by a space, the first of which
-        # is the uptime as a float.
-        # https://man7.org/linux/man-pages/man5/proc_uptime.5.html
-        uptime_file = self.sdv_device.adb().read_file('/proc/uptime')
-        return timedelta(seconds=float(uptime_file.split(' ')[0]))
 
     def restart_telemetry_service(self) -> None:
         # Restart the Telemetry Service by killing it (it will restart
@@ -198,11 +194,13 @@ class SdvE2ETelemetryVpmIntegrationTest(
         # metrics config should finish immediately) if run a second time.
 
         self.sdv_device.adb().log().info(
-            f'Rebooting device (uptime: {self.get_uptime().seconds} seconds).'
+            'Rebooting device (uptime:'
+            f' {self.get_uptime(self.sdv_device).total_seconds()} seconds).'
         )
         self.sdv_device.adb().reboot_device()
         self.sdv_device.adb().log().info(
-            f'Reboot completed (uptime: {self.get_uptime().seconds} seconds).'
+            'Reboot completed (uptime:'
+            f' {self.get_uptime(self.sdv_device).total_seconds()} seconds).'
         )
 
         self.expect_full_report(self._run_and_get_report())
@@ -211,7 +209,7 @@ class SdvE2ETelemetryVpmIntegrationTest(
         asserts.assert_equal(self.read_resumed_at_prop(), None)
         self.sdv_device.adb().root_device()
         self.suspend_and_resume()
-        resumed_at = self.get_uptime()
+        resumed_at = self.get_uptime(self.sdv_device)
 
         # The Telemetry Service should update the system property after
         # resuming. Give it some time to set the property.
