@@ -96,11 +96,11 @@ droiddoc_host {
         "book.path /_book.yaml",
     ],
     args: tradefed_docs_only_args +
-          "-yaml _toc.yaml " +
-          "-apidocsdir reference/sts/ " +
-          "-werror " +
-          "-package " +
-          "-devsite ",
+        "-yaml _toc.yaml " +
+        "-apidocsdir reference/sts/ " +
+        "-werror " +
+        "-package " +
+        "-devsite ",
 }
 
 cc_defaults {
@@ -127,5 +127,23 @@ cc_defaults {
     cflags: [
         "-Wall",
         "-Werror",
+    ],
+}
+
+rust_defaults {
+    name: "sts_rust_defaults",
+    compile_multilib: "both",
+    multilib: {
+        lib32: {
+            suffix: "_sts32",
+        },
+        lib64: {
+            suffix: "_sts64",
+        },
+        // build/soong/common/arch.go default returns nil; no default possible
+    },
+    auto_gen_config: false,
+    test_suites: [
+        "sts",
     ],
 }
