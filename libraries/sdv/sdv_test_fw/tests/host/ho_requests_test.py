@@ -67,6 +67,68 @@ class HoRequestsDataTest(unittest.TestCase):
         self.assertEqual(cvd.group, "")
         self.assertEqual(cvd.name, "")
 
+    def test_cvd_status_from_json(self):
+        """Verifies parsing CvdStatus object from a populated JSON dictionary."""
+        data = {
+            "group": "cvd-group",
+            "name": "cvd-1",
+            "status": "Running",
+            "displays": ["1080x1920 (160)"],
+            "webrtc_device_id": "cvd-1",
+            "adb_serial": "0.0.0.0:6520",
+            "adb_port": 6520,
+        }
+
+        cvd_status = ho_requests.CvdStatus.from_json(data)
+
+        self.assertEqual(cvd_status.group, "cvd-group")
+        self.assertEqual(cvd_status.name, "cvd-1")
+        self.assertEqual(cvd_status.status, "Running")
+        self.assertEqual(cvd_status.displays, ["1080x1920 (160)"])
+        self.assertEqual(cvd_status.webrtc_device_id, "cvd-1")
+        self.assertEqual(cvd_status.adb_serial, "0.0.0.0:6520")
+        self.assertEqual(cvd_status.adb_port, 6520)
+
+    def test_cvd_status_from_json_list_response(self):
+        """Verifies parsing CvdStatus from ListCVDsResponse format containing 'cvds' list."""
+        data = {
+            "cvds": [
+                {
+                    "group": "cvd-group",
+                    "name": "cvd-1",
+                    "status": "Running",
+                    "displays": ["1080x1920 (160)"],
+                    "webrtc_device_id": "cvd-1",
+                    "adb_serial": "0.0.0.0:6520",
+                    "adb_port": 6520,
+                }
+            ]
+        }
+
+        cvd_status = ho_requests.CvdStatus.from_json(data)
+
+        self.assertEqual(cvd_status.group, "cvd-group")
+        self.assertEqual(cvd_status.name, "cvd-1")
+        self.assertEqual(cvd_status.status, "Running")
+        self.assertEqual(cvd_status.displays, ["1080x1920 (160)"])
+        self.assertEqual(cvd_status.webrtc_device_id, "cvd-1")
+        self.assertEqual(cvd_status.adb_serial, "0.0.0.0:6520")
+        self.assertEqual(cvd_status.adb_port, 6520)
+
+    def test_cvd_status_from_json_empty_data(self):
+        """Verifies parsing CvdStatus object from empty JSON dictionary."""
+        data = {}
+
+        cvd_status = ho_requests.CvdStatus.from_json(data)
+
+        self.assertEqual(cvd_status.group, "")
+        self.assertEqual(cvd_status.name, "")
+        self.assertEqual(cvd_status.status, "")
+        self.assertEqual(cvd_status.displays, [])
+        self.assertEqual(cvd_status.webrtc_device_id, "")
+        self.assertEqual(cvd_status.adb_serial, "")
+        self.assertEqual(cvd_status.adb_port, 0)
+
     def test_operation_from_json_valid_data(self):
         """Verifies Operation object creation from a populated JSON dictionary.
 
@@ -97,6 +159,14 @@ class HoRequestsFactoryTest(unittest.TestCase):
         request = ho_requests.list_cvds()
 
         self.assertEqual(request.path, "cvds")
+        self.assertEqual(request.method, api_client.HttpMethod.GET)
+        self.assertIsNone(request.payload)
+
+    def test_cvd_status_factory(self):
+        """Verifies the cvd_status factory returns the correct ApiRequest."""
+        request = ho_requests.cvd_status("cvd-group", "cvd-1")
+
+        self.assertEqual(request.path, "cvds/cvd-group/cvd-1")
         self.assertEqual(request.method, api_client.HttpMethod.GET)
         self.assertIsNone(request.payload)
 
