@@ -1,0 +1,171 @@
+# Copyright (C) 2026 The Android Open Source Project
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+uuid: "d1ecd19e-42bc-4da7-99fa-847205015504"
+version: 3758096386
+descriptor_protos {
+  name: "adhoc.proto"
+  package: "aaos.sdv.telemetry.adhoc"
+  dependency: "google/protobuf/duration.proto"
+  message_type {
+    name: "timestamp_payload"
+    field { name: "timestamp" number: 1 type: TYPE_INT64 }
+  }
+  message_type {
+    name: "time_report_msg"
+    field { name: "timestamp_start_msg" number: 1 type: TYPE_MESSAGE type_name: ".google.protobuf.Timestamp" }
+    field { name: "timestamp_end_msg" number: 2 type: TYPE_MESSAGE type_name: ".google.protobuf.Timestamp" }
+    field { name: "duration_msg" number: 3 type: TYPE_MESSAGE type_name: ".google.protobuf.Duration" }
+  }
+  syntax: "proto2"
+}
+triggers {
+  name: "start_trigger"
+  periodic_trigger {
+    interval { nanos: 50000000 }
+    count: 1
+  }
+}
+triggers {
+  name: "end_trigger"
+  periodic_trigger {
+    interval { seconds: 1 }
+    trigger_names: "start_trigger"
+    count: 1
+  }
+}
+sources {
+  name: "timestamp_start"
+  aggregator {
+    trigger_names: "start_trigger"
+    message_builder {
+      message_type: ".aaos.sdv.telemetry.adhoc.timestamp_payload"
+      field_assignments {
+        field_name: "timestamp"
+        no_aggregation { expression_node_index: 0 }
+      }
+    }
+  }
+}
+sources {
+  name: "timestamp_end"
+  aggregator {
+    trigger_names: "end_trigger"
+    message_builder {
+      message_type: ".aaos.sdv.telemetry.adhoc.timestamp_payload"
+      field_assignments {
+        field_name: "timestamp"
+        no_aggregation { expression_node_index: 0 }
+      }
+    }
+  }
+}
+# Expression Node 0: get_current_timestamp (REALTIME_CLOCK, in microseconds since epoch, INT64)
+expression_nodes { function_leaf_node { get_current_timestamp { time_source: REALTIME_CLOCK } } }
+# Expression Node 1: Constant 1000 (for nanos conversions)
+expression_nodes { constant_leaf_node { int32_value: 1000 } }
+# Expression Node 2: Constant 1,000,000 (for us -> s conversions)
+expression_nodes { constant_leaf_node { int32_value: 1000000 } }
+# Expression Node 3: timestamp_start.timestamp (start time, in us, INT64)
+expression_nodes { field_leaf_node { source_name: "timestamp_start" field_names: "timestamp" } }
+# Expression Node 4: timestamp_end.timestamp (end time, in us, INT64)
+expression_nodes { field_leaf_node { source_name: "timestamp_end" field_names: "timestamp" } }
+# Expression Node 5: elapsed duration in microseconds (Node 4 - Node 3 -> exact INT64)
+expression_nodes { combination_node { left_index: 4 right_index: 3 arithmetic_operator: SUBTRACT } }
+# Expression Node 6 (timestamp_end_us / 1,000,000 -> float seconds)
+expression_nodes { combination_node { left_index: 4 right_index: 2 arithmetic_operator: DIVIDE } }
+# Expression Node 7 (FLOOR(Node 6) -> seconds as int64)
+expression_nodes { combination_node { left_index: 6 rounding_operator: FLOOR } }
+# Expression Node 8 (timestamp_end_us % 1,000,000 -> remaining microseconds as int64)
+expression_nodes { combination_node { left_index: 4 right_index: 2 arithmetic_operator: MODULO_TRUNC } }
+# Expression Node 9 ((timestamp_end_us % 1,000,000) * 1,000 -> nanos as int64)
+expression_nodes { combination_node { left_index: 8 right_index: 1 arithmetic_operator: MULTIPLY } }
+# Expression Node 10 (google.protobuf.Timestamp MessageBuilderNode)
+expression_nodes {
+  message_builder_node {
+    message_type: ".google.protobuf.Timestamp"
+    field_assignments {
+      field_name: "seconds"
+      expression_node_index: 7
+    }
+    field_assignments {
+      field_name: "nanos"
+      expression_node_index: 9
+    }
+  }
+}
+# Expression Node 11 (duration_us / 1,000,000 -> float seconds)
+expression_nodes { combination_node { left_index: 5 right_index: 2 arithmetic_operator: DIVIDE } }
+# Expression Node 12 (FLOOR(duration_s) -> seconds as int64)
+expression_nodes { combination_node { left_index: 11 rounding_operator: FLOOR } }
+# Expression Node 13 (duration_us % 1,000,000 -> remaining microseconds as int64)
+expression_nodes { combination_node { left_index: 5 right_index: 2 arithmetic_operator: MODULO_TRUNC } }
+# Expression Node 14 ((duration_us % 1,000,000) * 1,000 -> nanos as int64)
+expression_nodes { combination_node { left_index: 13 right_index: 1 arithmetic_operator: MULTIPLY } }
+# Expression Node 15 (google.protobuf.Duration MessageBuilderNode)
+expression_nodes {
+  message_builder_node {
+    message_type: ".google.protobuf.Duration"
+    field_assignments {
+      field_name: "seconds"
+      expression_node_index: 12
+    }
+    field_assignments {
+      field_name: "nanos"
+      expression_node_index: 14
+    }
+  }
+}
+# Expression Node 16 (timestamp_start_us / 1,000,000 -> float seconds)
+expression_nodes { combination_node { left_index: 3 right_index: 2 arithmetic_operator: DIVIDE } }
+# Expression Node 17 (FLOOR(Node 16) -> seconds as int64)
+expression_nodes { combination_node { left_index: 16 rounding_operator: FLOOR } }
+# Expression Node 18 (timestamp_start_us % 1,000,000 -> remaining microseconds as int64)
+expression_nodes { combination_node { left_index: 3 right_index: 2 arithmetic_operator: MODULO_TRUNC } }
+# Expression Node 19 ((timestamp_start_us % 1,000,000) * 1,000 -> nanos as int64)
+expression_nodes { combination_node { left_index: 18 right_index: 1 arithmetic_operator: MULTIPLY } }
+# Expression Node 20 (google.protobuf.Timestamp MessageBuilderNode for timestamp_start_msg)
+expression_nodes {
+  message_builder_node {
+    message_type: ".google.protobuf.Timestamp"
+    field_assignments {
+      field_name: "seconds"
+      expression_node_index: 17
+    }
+    field_assignments {
+      field_name: "nanos"
+      expression_node_index: 19
+    }
+  }
+}
+metrics_report_configs {
+  name: "time_report_msg"
+  trigger_names: "end_trigger"
+  report_incomplete: true
+  message_builder {
+    message_type: ".aaos.sdv.telemetry.adhoc.time_report_msg"
+    field_assignments {
+      field_name: "timestamp_start_msg"
+      no_aggregation { expression_node_index: 20 }
+    }
+    field_assignments {
+      field_name: "timestamp_end_msg"
+      no_aggregation { expression_node_index: 10 }
+    }
+    field_assignments {
+      field_name: "duration_msg"
+      no_aggregation { expression_node_index: 15 }
+    }
+  }
+}

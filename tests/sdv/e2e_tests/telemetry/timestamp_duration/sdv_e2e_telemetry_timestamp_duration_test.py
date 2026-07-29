@@ -17,6 +17,7 @@
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+from android.platform.test.flag import RequiresFlagsEnabled
 from sdv_telemetry_test_execution import expects, telemetry_base_test
 from sdv_telemetry_test_execution.telemetry_utils import parse_descriptor_protos
 from sdv_test_fw.device.sdv_property import SdvDeviceProperty
@@ -28,8 +29,11 @@ class SdvE2ETelemetryTimestampDurationTest(
 ):
     METRICS_CONFIG_UUID = 'd1ecd19e-42bc-4da7-99fa-847205015503'
     METRICS_CONFIG_REPORT_NAME = 'time_report'
-
     METRICS_CONFIG_FILE_NAME = 'timestamp_duration.textproto'
+
+    MESSAGE_BUILDER_CONFIG_UUID = 'd1ecd19e-42bc-4da7-99fa-847205015504'
+    MESSAGE_BUILDER_REPORT_NAME = 'time_report_msg'
+    MESSAGE_BUILDER_FILE_NAME = 'timestamp_duration_message_builder.textproto'
 
     def test_timestamp_and_duration(self):
         simulation_start = self.get_time(self.sdv_device1)
@@ -145,6 +149,104 @@ class SdvE2ETelemetryTimestampDurationTest(
             f' end_trigger, got {rounded_duration_s}',
         )
 
+    @RequiresFlagsEnabled(
+        ['com.android.sdv.telemetry.flags.message_builder_node_enabled'],
+        device_name='sdv_device1',
+    )
+    def test_timestamp_and_duration_message_builder(self):
+        simulation_start = self.get_time(self.sdv_device1)
+
+        simulation_result = self.run_simulation(
+            device=self.sdv_device1,
+            simulation_time=timedelta(seconds=2),
+            metrics_config_file_names=[self.MESSAGE_BUILDER_FILE_NAME],
+            max_report_count=1,
+            descriptor_protos=self.message_builder_descriptor_protos,
+        )
+
+        simulation_end = self.get_time(self.sdv_device1)
+
+        report = simulation_result.get_report(
+            config_uuid=self.MESSAGE_BUILDER_CONFIG_UUID,
+            report_name=self.MESSAGE_BUILDER_REPORT_NAME,
+            report_number=1,
+        )
+
+        # ======================================================================
+        # Phase 3: Protobuf Message Verification (Message Builder Node)
+        # ======================================================================
+        timestamp_start_msg = report.payload.timestamp_start_msg.ToDatetime(
+            tzinfo=timezone.utc
+        )
+        expects.expect_greater_equal(
+            timestamp_start_msg,
+            simulation_start,
+            f'Timestamp proto {timestamp_start_msg} must be >= session start'
+            f' {simulation_start}',
+        )
+        expects.expect_less_equal(
+            timestamp_start_msg,
+            simulation_end,
+            f'Timestamp proto {timestamp_start_msg} must be <= session end'
+            f' {simulation_end}',
+        )
+        timestamp_end_msg = report.payload.timestamp_end_msg.ToDatetime(
+            tzinfo=timezone.utc
+        )
+        expects.expect_greater_equal(
+            timestamp_end_msg,
+            simulation_start,
+            f'Timestamp proto {timestamp_end_msg} must be >= session start'
+            f' {simulation_start}',
+        )
+        expects.expect_less_equal(
+            timestamp_end_msg,
+            simulation_end,
+            f'Timestamp proto {timestamp_end_msg} must be <= session end'
+            f' {simulation_end}',
+        )
+        expects.expect_less(
+            timestamp_start_msg,
+            timestamp_end_msg,
+            f'Timestamp proto start {timestamp_start_msg} must precede end'
+            f' {timestamp_end_msg}',
+        )
+
+        duration_msg = report.payload.duration_msg.ToTimedelta()
+        expects.expect_equal(
+            round(duration_msg.total_seconds()),
+            1,
+            f'Unexpected duration_msg: {duration_msg}',
+        )
+
+        # Verify structural normalization of protobuf nanos fields
+        expects.expect_less(
+            report.payload.timestamp_end_msg.nanos,
+            1_000_000_000,
+            (
+                'Protobuf Timestamp nanos field must be normalized (<'
+                ' 1,000,000_000)'
+            ),
+        )
+        expects.expect_greater_equal(
+            report.payload.timestamp_end_msg.nanos,
+            0,
+            'Protobuf Timestamp nanos field must be non-negative',
+        )
+        expects.expect_less(
+            report.payload.duration_msg.nanos,
+            1_000_000_000,
+            (
+                'Protobuf Duration nanos field must be normalized (<'
+                ' 1,000,000_000)'
+            ),
+        )
+        expects.expect_greater_equal(
+            report.payload.duration_msg.nanos,
+            0,
+            'Protobuf Duration nanos field must be non-negative',
+        )
+
     def teardown_class(self):
         self.sdv_device1.adb().prop.set(
             SdvDeviceProperty.AUTHZ_ENABLE, self.original_authz_enable
@@ -167,6 +269,9 @@ class SdvE2ETelemetryTimestampDurationTest(
 
         self.descriptor_protos = parse_descriptor_protos(
             Path(self.METRICS_CONFIG_FILE_NAME)
+        )
+        self.message_builder_descriptor_protos = parse_descriptor_protos(
+            Path(self.MESSAGE_BUILDER_FILE_NAME)
         )
 
 
