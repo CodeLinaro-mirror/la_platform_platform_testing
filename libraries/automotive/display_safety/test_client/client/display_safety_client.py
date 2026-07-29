@@ -15,13 +15,6 @@
 import logging
 from typing import Any
 
-import grpc
-
-import vehicle_tire_pb2
-import vehicledata_grpc_service_pb2
-import vehicledata_grpc_service_pb2_grpc
-import vehicledata_pb2
-
 
 class DisplaySafetyClientError(Exception):
   """
@@ -33,7 +26,7 @@ class DisplaySafetyClientError(Exception):
 
 class DisplaySafetyClient:
   """
-    A gRPC client for the Display Safety test service.
+    A client for the Display Safety test service using on-device harry_rpc_client.
   """
 
   _LOG_TAG = 'DisplaySafetyClient'
@@ -55,101 +48,68 @@ class DisplaySafetyClient:
       device_port: str = _DEFAULT_DEVICE_PORT,
   ):
     if not self._is_singleton_initialized:
-      # Forward host port to device port has to be done before using the client.
-      device.adb.forward(f'tcp:{host_port}', f'tcp:{device_port}')
-
-      self._device_serial = device.adb.serial
-      self._server_address = f'{self._device_serial.split(':', 1)[0]}:{host_port}'
-      self._channel = None
-      self._stub = None
+      self._device = device
+      self._device_port = device_port
+      self._server_address = f'127.0.0.1:{device_port}'
       self._is_singleton_initialized = True
 
   def __enter__(self):
-    """
-      Establishes the gRPC channel and creates the stub.
-    """
     logging.info(
-        f'{self._LOG_TAG}: Connecting to server at {self._server_address}')
-    try:
-      self._channel = grpc.insecure_channel(self._server_address)
-      self._stub = vehicledata_grpc_service_pb2_grpc.SdvVehicleDataGrpcStub(
-          self._channel
-      )
-    except grpc.RpcError as e:
-      raise DisplaySafetyClientError(
-          f'Failed to connect to gRPC server: {e}') from e
+        f'{self._LOG_TAG}: Ready to send RPCs to {self._server_address}'
+    )
     return self
 
   def __exit__(self, exc_type, exc_val, exc_tb):
-    """
-      Closes the gRPC channel.
-    """
-    if self._channel:
-      self._channel.close()
-    logging.info(f'{self._LOG_TAG}: Disconnected from server.')
+    logging.info(f'{self._LOG_TAG}: Client context closed.')
 
-  def _make_grpc_call(self, method_name: str, request: Any) -> Any:
+  def _make_rpc_call(self, cmd_args: str) -> Any:
     """
-      Makes a gRPC call to the specified method with the given request.
-
-      Args:
-          method_name: The name of the gRPC method to call.
-          request: The request object for the gRPC call.
-
-      Returns:
-          The status from the gRPC response.
-
-      Raises:
-          DisplaySafetyClientError: If the gRPC call fails.
+      Executes a harry_rpc_client command on the target device via ADB.
+      Returns 1 (StatusOk) on success to maintain compatibility with existing tests.
     """
-    if not self._stub:
-      raise DisplaySafetyClientError(
-          'Client is not connected. Use within a `with` statement.'
-      )
+    command = (
+        f'harry_rpc_client --address {self._server_address} {cmd_args}'
+    )
+    logging.debug(f'{self._LOG_TAG}: Executing shell command: {command}')
     try:
-      logging.debug(
-          f'{self._LOG_TAG}: Calling "{method_name}" with request: {request}')
-      method = getattr(self._stub, method_name)
-      response = method(request)
-      logging.debug(
-          f'{self._LOG_TAG}: Received response status: {response.status}')
-      return response.status
-    except grpc.RpcError as e:
-      raise DisplaySafetyClientError(
-          f'gRPC call "{method_name}" failed: {e}'
-      ) from e
+      output = self._device.adb.execute_shell_command(command)
+      logging.debug(f'{self._LOG_TAG}: Received output: {output}')
+      if 'Successfully sent request.' in output:
+        return 1
+      err_msg = (
+          f'harry_rpc_client command "{command}" failed to publish. '
+          f'Unexpected output: {output}'
+      )
+      logging.error(f'{self._LOG_TAG}: {err_msg}')
+      raise DisplaySafetyClientError(err_msg)
+    except DisplaySafetyClientError:
+      raise
+    except Exception as e:
+      stdout = getattr(e, 'stdout', '')
+      stderr = getattr(e, 'stderr', '')
+      retcode = getattr(e, 'retcode', 'unknown')
+      err_msg = (
+          f'harry_rpc_client command "{command}" failed to publish.\n'
+          f'Return code: {retcode}\n'
+          f'stdout: {stdout}\n'
+          f'stderr: {stderr}\n'
+          f'Exception details: {e}'
+      )
+      logging.error(f'{self._LOG_TAG}: {err_msg}')
+      raise DisplaySafetyClientError(err_msg) from e
 
   def post_vehicle_speed(self, topic: str, value: float) -> Any:
-    speed = vehicledata_pb2.VehicleSpeed(precise_speed=value)
-    request = vehicledata_grpc_service_pb2.PublishVehicleSpeedRequest(
-        topic=topic, speed=speed
-    )
-    return self._make_grpc_call('PublishVehicleSpeed', request)
+    return self._make_rpc_call(f'speed {value}')
 
   def post_telltale_status(self, topic: str, is_on: bool) -> Any:
-    status = vehicledata_pb2.TellTaleStatus(alert=is_on)
-    request = vehicledata_grpc_service_pb2.PublishTelltaleStatusRequest(
-        topic=topic, status=status
-    )
-    return self._make_grpc_call('PublishTelltaleStatus', request)
+    alert_str = 'true' if is_on else 'false'
+    return self._make_rpc_call(f'telltale {topic} {alert_str}')
 
   def post_current_gear(self, topic: str, gear_value: str) -> Any:
-    gear = vehicledata_pb2.CurrentGear(gear=gear_value)
-    request = vehicledata_grpc_service_pb2.PublishCurrentGearRequest(
-        topic=topic, gear=gear
-    )
-    return self._make_grpc_call('PublishCurrentGear', request)
+    return self._make_rpc_call(f'gear {gear_value}')
 
   def post_tire_pressure(self, topic: str, value: int) -> Any:
-    pressure = vehicle_tire_pb2.TirePressure(pressure=value)
-    request = vehicledata_grpc_service_pb2.PublishTirePressureRequest(
-        topic=topic, pressure=pressure
-    )
-    return self._make_grpc_call('PublishTirePressure', request)
+    return self._make_rpc_call(f'tire-pressure {topic} {int(value)}')
 
   def post_engine_rpm(self, topic: str, value: int) -> Any:
-    rpm = vehicledata_pb2.EngineRpm(rpm=value)
-    request = vehicledata_grpc_service_pb2.PublishEngineRpmRequest(
-        topic=topic, rpm=rpm
-    )
-    return self._make_grpc_call('PublishEngineRpm', request)
+    return self._make_rpc_call(f'engine-rpm {int(value)}')
