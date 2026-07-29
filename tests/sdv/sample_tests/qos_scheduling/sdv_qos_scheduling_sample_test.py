@@ -33,6 +33,11 @@ class SdvQosSchedulingSampleTest(sdv_base_test.SdvBaseTestClass):
     # Threshold for speedup (Elevated vs Normal).
     MIN_SPEEDUP_THRESHOLD = 1.5
 
+    # Expected test presets config path.
+    EXPECTED_PRESETS_PATH = (
+        "/system/etc/scheduling/lifecycle_test_presets.textproto"
+    )
+
     def setup_class(self):
         super().setup_class()
         self.sdv_device = self.get_device("device1")
@@ -74,7 +79,21 @@ class SdvQosSchedulingSampleTest(sdv_base_test.SdvBaseTestClass):
 
         self.log_test_info("Starting QoS Scheduling Performance Test")
 
+        # Verify that the VM was booted with the test presets configuration.
+        boot_prop = self.adb.prop.get(
+            SdvDeviceProperty.LIFECYCLE_CONFIG_PATH_BOOT
+        )
+        asserts.assert_true(
+            boot_prop,
+            "Boot property"
+            f" '{SdvDeviceProperty.LIFECYCLE_CONFIG_PATH_BOOT.value}' is"
+            f" not set to test presets ({self.EXPECTED_PRESETS_PATH}). The"
+            " VM must be booted with extra kernel command line parameters"
+            " configuring the test presets before running this test.",
+        )
+
         # 1. Set the orchestrator configuration path.
+
         logging.info(
             "Setting orchestrator config path to"
             f" {self.SAMPLE_ORCH_CONFIG_PATH}"
