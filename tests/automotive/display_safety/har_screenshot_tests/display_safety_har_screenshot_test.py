@@ -33,11 +33,13 @@ class DisplaySafetyHarScreenshotTest(
     using --test_args=<test_name>_golden_image_path='/path/to/golden/image.jpg'
   """
 
-  def setup_test(self):
+  def test_har_display(self):
     """
-      Sets the vehicle state and prepares paths for the test.
+      Takes a screenshot and compares it against a golden image.
     """
-    super().setup_test()
+    logging.info(
+        f'{self.test_class_name}: Running test: {self.current_test_info.name}')
+
     self.golden_image_path = self.get_golden_image_path(
         test_name=self.current_test_info.name,
         pkg_name='display_safety_har_test_resources',
@@ -48,13 +50,6 @@ class DisplaySafetyHarScreenshotTest(
     self.diff_image_path = self.get_output_path_for_image(
         f'{self.current_test_info.name}_diff_image.jpg'
     )
-
-  def test_har_display(self):
-    """
-      Takes a screenshot and compares it against a golden image.
-    """
-    logging.info(
-        f'{self.test_class_name}: Running test: {self.current_test_info.name}')
 
     device1_system_datetime = '2025-10-02T09:00:00'
     speed = 5.0
@@ -68,9 +63,9 @@ class DisplaySafetyHarScreenshotTest(
 
     self.device1.adb.execute_shell_command(f'date -s {device1_system_datetime}')
     with self.display_safety_client() as client:
-      client.post_vehicle_speed('vehicle_speed', speed)
-      client.post_current_gear('vehicle_gear', gear)
-      client.post_engine_rpm('engine_rpm', engine_rpm)
+      client.post_vehicle_speed('vehicle-speed', speed)
+      client.post_current_gear('current-gear', gear)
+      client.post_engine_rpm('engine-rpm', engine_rpm)
 
     # Wait for the vehicle state to be applied.
     time.sleep(5)
