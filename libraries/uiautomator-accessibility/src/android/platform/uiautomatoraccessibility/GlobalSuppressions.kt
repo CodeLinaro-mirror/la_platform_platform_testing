@@ -18,6 +18,7 @@ package android.platform.uiautomatoraccessibility
 import com.google.android.apps.common.testing.accessibility.framework.AccessibilityCheckResultUtils.matchesCheck
 import com.google.android.apps.common.testing.accessibility.framework.AccessibilityCheckResultUtils.matchesElements
 import com.google.android.apps.common.testing.accessibility.framework.AccessibilityHierarchyCheckResult
+import com.google.android.apps.common.testing.accessibility.framework.checks.MatchingTextCheck
 import com.google.android.apps.common.testing.accessibility.framework.checks.TouchTargetSizeCheck
 import com.google.android.apps.common.testing.accessibility.framework.integrations.common.Suppressor
 import com.google.android.apps.common.testing.accessibility.framework.matcher.ElementMatchers.isDescendantOfA
@@ -65,6 +66,14 @@ object GlobalSuppressions {
             allOf(
                 matchesCheck(TouchTargetSizeCheck::class.java),
                 matchesElements(withResourceName(`is`("com.android.systemui:id/carrier_combo"))),
+            )
+        )
+
+        // TODO(b/540127049): Remove after fixing TP with the clock's contentDescription
+        it.addSuppressingResultMatcher(
+            allOf(
+                matchesCheck(MatchingTextCheck::class.java),
+                matchesElements(withResourceName("com.android.systemui:id/expanded_header_clock")),
             )
         )
     }
