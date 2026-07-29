@@ -24,10 +24,25 @@ class SdvSampleAuthzTest(sdv_base_test.SdvBaseTestClass):
     AUTHZ_TEST_DRIVER_LOG_TAG = "authz_test_driver"
 
     EXPECTED_AUTHZ_DENIAL_LOGS = [
-        "Non-connectable RPC server was not discovered due to permissions configuration as it was expected.",
-        "Non-connectable RPC server denied connection due to permissions configuration as it was expected.",
-        "Non-connectable DT publisher was not discovered due to permissions configuration as it was expected.",
-        "Non-connectable DT publisher denied connection due to permissions configuration as it was expected."
+        (
+            r"Non-connectable RPC server was not discovered due to permissions"
+            r" configuration as it was expected\.|VM-denied RPC server was"
+            r" discovered locally, which is expected on single VM\."
+        ),
+        (
+            r"Non-connectable RPC server denied connection due to permissions"
+            r" configuration as it was expected\."
+        ),
+        (
+            r"Non-connectable DT publisher was not discovered due to"
+            r" permissions configuration as it was expected\.|VM-denied DT"
+            r" publisher was discovered locally, which is expected on"
+            r" single VM\."
+        ),
+        (
+            r"Non-connectable DT publisher denied connection due to permissions"
+            r" configuration as it was expected\."
+        )
     ]
 
     def setup_class(self):

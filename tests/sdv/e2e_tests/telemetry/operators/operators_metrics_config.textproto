@@ -85,6 +85,14 @@ descriptor_protos {
     name: "subscript_msg_report"
     field { name: "value" number: 1 type: TYPE_INT32 }
   }
+  message_type {
+    name: "message_builder_report"
+    field { name: "nested_msg" number: 1 type: TYPE_MESSAGE type_name: ".aaos.sdv.telemetry.adhoc.nested_message" }
+  }
+  message_type {
+    name: "nested_message"
+    field { name: "val" number: 1 type: TYPE_INT32 }
+  }
   syntax: "proto2"
 }
 descriptor_protos {
@@ -266,6 +274,16 @@ expression_nodes { constant_leaf_node { int32_value: 0 } }
 expression_nodes { combination_node { left_index: 57 right_index: 58 list_operator: SUBSCRIPT } }
 # Expression Node 60
 expression_nodes { field_leaf_node { expression_node_index: 59 field_names: "value" } }
+# Expression Node 61
+expression_nodes {
+  message_builder_node {
+    message_type: ".aaos.sdv.telemetry.adhoc.nested_message"
+    field_assignments {
+      field_name: "val"
+      expression_node_index: 3
+    }
+  }
+}
 metrics_report_configs {
   name: "boolean_report"
   trigger_names: "periodic_1s"
@@ -486,6 +504,17 @@ metrics_report_configs {
     field_assignments {
       field_name: "value"
       no_aggregation { expression_node_index: 60 }
+    }
+  }
+}
+metrics_report_configs {
+  name: "message_builder_report"
+  trigger_names: "periodic_1s"
+  message_builder {
+    message_type: ".aaos.sdv.telemetry.adhoc.message_builder_report"
+    field_assignments {
+      field_name: "nested_msg"
+      no_aggregation { expression_node_index: 61 }
     }
   }
 }

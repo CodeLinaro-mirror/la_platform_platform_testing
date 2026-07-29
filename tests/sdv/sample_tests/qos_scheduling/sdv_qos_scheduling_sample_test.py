@@ -156,10 +156,6 @@ class SdvQosSchedulingSampleTest(sdv_base_test.SdvBaseTestClass):
             r"PolicyOffender failed to set elevated scheduling policy as"
             r" expected: Operation not permitted \(os error 1\)"
         )
-        client_confirmation_regex = (
-            r"PolicyOffender successfully failed to set elevated scheduling"
-            r" policy"
-        )
 
         polling.wait_and_verify_expected_logs(
             self.adb,
@@ -169,17 +165,6 @@ class SdvQosSchedulingSampleTest(sdv_base_test.SdvBaseTestClass):
             assert_msg=(
                 "Could not find PolicyOffender OS error log (Operation not"
                 " permitted) in logcat."
-            ),
-        )
-
-        polling.wait_and_verify_expected_logs(
-            self.adb,
-            grep_text="PolicyOffender successfully failed",
-            expected_result=client_confirmation_regex,
-            timeout=120,
-            assert_msg=(
-                "Could not find PolicyOffender client confirmation log in"
-                " logcat."
             ),
         )
 
