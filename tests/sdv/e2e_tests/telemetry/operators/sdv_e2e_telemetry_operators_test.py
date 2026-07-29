@@ -20,8 +20,8 @@ from sdv_telemetry_test_execution import expects, telemetry_base_test
 from sdv_telemetry_test_execution.telemetry_utils import parse_descriptor_protos, shlex_join
 from sdv_test_fw.device import sdv_device
 from sdv_test_fw.device.sdv_property import SdvDeviceProperty
-from sdv_test_fw.test_execution import sdv_test_runner
 from sdv_test_fw.feature_flags.sdv_feature_flag_annotation import skip_if_feature_disabled
+from sdv_test_fw.test_execution import sdv_test_runner
 
 
 class SdvE2ETelemetryOperatorsTest(
@@ -45,7 +45,12 @@ class SdvE2ETelemetryOperatorsTest(
         # TODO(b/531646399): Remove this block once 'array_subscript_enabled' flag is cleaned up.
         self.sdv_device.adb().root_device()
         self.sdv_device.adb().execute_shell_command(
-            "aflags enable com.android.sdv.telemetry.flags.array_subscript_enabled"
+            "aflags enable"
+            " com.android.sdv.telemetry.flags.array_subscript_enabled"
+        )
+        self.sdv_device.adb().execute_shell_command(
+            "aflags enable"
+            " com.android.sdv.telemetry.flags.message_builder_node_enabled"
         )
         self.sdv_device.adb().reboot_device()
 
@@ -88,6 +93,7 @@ class SdvE2ETelemetryOperatorsTest(
         self._validate_float_report(simulation_result)
         self._validate_boolean_report(simulation_result)
         self._validate_subscript_msg_report(simulation_result)
+        self._validate_message_builder_report(simulation_result)
 
     def _validate_integer_report(self, simulation_result):
         # Load and Decode Report
@@ -415,6 +421,22 @@ class SdvE2ETelemetryOperatorsTest(
         )
         expects.expect_equal(
             report.payload.value, 42, "Unexpected value of subscript_msg_report"
+        )
+
+    def _validate_message_builder_report(self, simulation_result):
+        # Load and Decode Report
+        report = simulation_result.get_report(
+            config_uuid=self.METRICS_CONFIG_UUID,
+            report_name="message_builder_report",
+            report_number=1,
+        )
+
+        # value of nested_msg.val (set from integer constant expression node 3 which is 30)
+        expects.expect_equal(
+            report.payload.nested_msg.val,
+            30,
+            "Unexpected value of nested_msg.val constructed by"
+            " MessageBuilderNode",
         )
 
 
