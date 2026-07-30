@@ -28,7 +28,9 @@ import org.junit.rules.TestRule;
 import org.junit.runner.Description;
 import org.junit.runners.model.Statement;
 
+import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
@@ -58,6 +60,7 @@ public final class SetFlagsRule implements TestRule {
     // Store instances for entire life of a SetFlagsRule instance
     private final Map<Class<?>, Object> mFlagsClassToFakeFlagsImpl = new HashMap<>();
     private final Map<Class<?>, Object> mFlagsClassToRealFlagsImpl = new HashMap<>();
+    private final Map<Field, Object> mRestorableStaticFields = new HashMap<>();
 
     // Store classes that are currently mutated by this rule
     private final Set<Class<?>> mMutatedFlagsClasses = new HashSet<>();
@@ -184,7 +187,7 @@ public final class SetFlagsRule implements TestRule {
     }
 
     private void ensureFlagsAreUnset() {
-        if (!mFlagsClassToFakeFlagsImpl.isEmpty()) {
+        if (!mMutatedFlagsClasses.isEmpty() || !mRestorableStaticFields.isEmpty()) {
             throw new IllegalStateException("Some flags were set before the rule was initialized");
         }
     }
@@ -310,12 +313,12 @@ public final class SetFlagsRule implements TestRule {
                 // the passed in flag
             }
         }
-        packageToRepackage.put(packageName, packageSet);
         if (packageSet.isEmpty()) {
             throw new FlagSetException(
                     fullFlagName,
                     "Cannot find package containing Flags class referencing to this flag.");
         }
+        packageToRepackage.put(packageName, packageSet);
         return packageSet;
     }
 
@@ -325,42 +328,32 @@ public final class SetFlagsRule implements TestRule {
         }
 
         Class<?> flagsClass = getFlagClassFromFlag(flag);
+
         boolean isOptimized = isOptimizedFlag(flagsClass);
         if (isOptimized) {
+            Field field = getOptimizedRwStaticFieldFromFeatureFlagsImpl(flagsClass, flag);
+            if (field != null) {
+                saveAndSetStaticField(field, value);
+                return;
+            }
             assumeFalse(
                     String.format(
-                            "Flag %s code is optimized. "
-                                    + " The flag value should not be modified on this build"
+                            "Flag %s is read_only, and the code is optimized. "
+                                    + " The flag value should not be modified on this build."
                                     + " Skipping this test.",
                             flag.fullFlagName()),
                     checkDefaultValueDiffersFromSetValue(flagsClass, flag, value));
             return;
         }
 
-        Object fakeFlagsImplInstance = getOrCreateFakeFlagsImp(flagsClass);
+        Object fakeFlagsImplInstance = getOrCreateFakeFlagsImpl(flagsClass);
 
-        if (!mMutatedFlagsClasses.contains(flagsClass)) {
+        if (mMutatedFlagsClasses.add(flagsClass)) {
             // Replace FeatureFlags in Flags class with FakeFeatureFlagsImpl
             replaceFlagsImpl(flagsClass, fakeFlagsImplInstance);
-            mMutatedFlagsClasses.add(flagsClass);
         }
 
-        // If the test is trying to set the flag value on a read_only flag in an optimized build,
-        // skip this test if the override value differs from the read-only value.
-        // The reason for skipping instead of throwning error here is all read_write flag will be
-        // change to read_only in the final release configuration. Thus the test could be executed
-        // in other release configuration cases
-        // This isRoFlag check could be removed once RO optimization is done
-        boolean isRoFlag =
-                verifyFlag(fakeFlagsImplInstance, flag, IS_FLAG_READ_ONLY_OPTIMIZED_METHOD_NAME);
-        if (isRoFlag) {
-            assumeFalse(
-                    String.format(
-                            "Flag %s is read_only, and the code is optimized. "
-                                    + " The flag value should not be modified on this build"
-                                    + " Skip this test.",
-                            flag.fullFlagName()),
-                    checkDefaultValueDiffersFromSetValue(flagsClass, flag, value));
+        if (handleReadOnlyFlag(flagsClass, fakeFlagsImplInstance, flag, value)) {
             return;
         }
 
@@ -376,6 +369,29 @@ public final class SetFlagsRule implements TestRule {
 
         // Set desired flag value in the FakeFeatureFlagsImpl
         setFlagValueInFakeFeatureFlagsImpl(fakeFlagsImplInstance, flag, value);
+    }
+
+    private boolean handleReadOnlyFlag(
+            Class<?> flagsClass, Object fakeFlagsImplInstance, Flag flag, boolean value) {
+        // If the test is trying to set the flag value on a read_only flag in an optimized build,
+        // skip this test if the override value differs from the read-only value.
+        // The reason for skipping instead of throwing error here is all read_write flag will be
+        // change to read_only in the final release configuration. Thus the test could be executed
+        // in other release configuration cases.
+        // This isRoFlag check could be removed once RO optimization is done.
+        boolean isRoFlag =
+                verifyFlag(fakeFlagsImplInstance, flag, IS_FLAG_READ_ONLY_OPTIMIZED_METHOD_NAME);
+        if (isRoFlag) {
+            assumeFalse(
+                    String.format(
+                            "Flag %s is read_only, and the code is optimized. "
+                                    + " The flag value should not be modified on this build"
+                                    + " Skipping this test.",
+                            flag.fullFlagName()),
+                    checkDefaultValueDiffersFromSetValue(flagsClass, flag, value));
+            return true;
+        }
+        return false;
     }
 
     private static Class<?> getFlagClassFromFlag(Flag flag) {
@@ -451,8 +467,35 @@ public final class SetFlagsRule implements TestRule {
         }
     }
 
-    private String getFlagMethodName(Flag flag) {
+    private static String getFlagMethodName(Flag flag) {
+        // TODO(b/337449119): Address Guava CaseFormat vs Rust heck camelCase formatting divergence
+        // for flags with numbers or double underscores.
         return CaseFormat.LOWER_UNDERSCORE.to(CaseFormat.LOWER_CAMEL, flag.simpleFlagName());
+    }
+
+    private static Field getOptimizedRwStaticFieldFromFeatureFlagsImpl(Class<?> flagsClass, Flag flag) {
+        return FlagsClassInfo.get(flagsClass).getOptimizedRwStaticField(flag);
+    }
+
+    private void saveAndSetStaticField(Field field, boolean value) {
+        // TODO(b/337449119): Address (1) cross-thread memory visibility/concurrency when setting
+        // static boolean fields, and (2) R8 static field stripping/inlining in optimized builds.
+        String fieldIdentifier = field.getDeclaringClass().getName() + "." + field.getName();
+        field.setAccessible(true);
+        if (!mRestorableStaticFields.containsKey(field)) {
+            try {
+                Object originalValue = field.get(null);
+                mRestorableStaticFields.put(field, originalValue);
+            } catch (IllegalAccessException e) {
+                throw new FlagSetException(
+                        fieldIdentifier, "Cannot read original static field value", e);
+            }
+        }
+        try {
+            field.set(null, value);
+        } catch (IllegalAccessException e) {
+            throw new FlagSetException(fieldIdentifier, "Cannot set static field value", e);
+        }
     }
 
     private void setFlagValueInFakeFeatureFlagsImpl(
@@ -476,16 +519,7 @@ public final class SetFlagsRule implements TestRule {
     }
 
     private static boolean isOptimizedFlag(Class<?> flagsClass) {
-        try {
-            Field featureFlagsField = getFeatureFlagsField(flagsClass);
-            featureFlagsField.get(null);
-        } catch (UnsupportedOperationException | ReflectiveOperationException e) {
-            // If the field is missing (UnsupportedOperationException),
-            // or the interface class cannot be loaded, or access is denied,
-            // we assume the flag is optimized/inlined.
-            return true;
-        }
-        return false;
+        return FlagsClassInfo.get(flagsClass).isOptimized();
     }
 
     private static boolean verifyFlag(Object fakeFeatureFlagsImpl, Flag flag, String methodName) {
@@ -520,7 +554,7 @@ public final class SetFlagsRule implements TestRule {
     }
 
     @Nonnull
-    private Object getOrCreateFakeFlagsImp(Class<?> flagsClass) {
+    private Object getOrCreateFakeFlagsImpl(Class<?> flagsClass) {
         Object fakeFlagsImplInstance = mFlagsClassToFakeFlagsImpl.get(flagsClass);
         if (fakeFlagsImplInstance != null) {
             return fakeFlagsImplInstance;
@@ -535,8 +569,12 @@ public final class SetFlagsRule implements TestRule {
         mFlagsClassToRealFlagsImpl.put(flagsClass, realFlagsImplInstance);
 
         try {
-            Class<?> flagImplClass = Class.forName(fakeClassName);
-            Class<?> flagInterface = Class.forName(interfaceName);
+            ClassLoader classLoader =
+                    flagsClass.getClassLoader() != null
+                            ? flagsClass.getClassLoader()
+                            : SetFlagsRule.class.getClassLoader();
+            Class<?> flagImplClass = Class.forName(fakeClassName, true, classLoader);
+            Class<?> flagInterface = Class.forName(interfaceName, true, classLoader);
             fakeFlagsImplInstance =
                     flagImplClass
                             .getConstructor(flagInterface)
@@ -555,61 +593,192 @@ public final class SetFlagsRule implements TestRule {
     }
 
     private static void replaceFlagsImpl(Class<?> flagsClass, Object flagsImplInstance) {
-        Field featureFlagsField = getFeatureFlagsField(flagsClass);
-        try {
-            featureFlagsField.set(null, flagsImplInstance);
-        } catch (IllegalAccessException e) {
-            throw new UnsupportedOperationException(
-                    String.format(
-                            "Cannot replace FeatureFlagsImpl to %s.",
-                            flagsImplInstance.getClass().getName()),
-                    e);
-        }
+        FlagsClassInfo.get(flagsClass).replaceFlagsImpl(flagsImplInstance);
     }
 
     private static Object readFlagsImpl(Class<?> flagsClass) {
-        Field featureFlagsField = getFeatureFlagsField(flagsClass);
-        try {
-            return featureFlagsField.get(null);
-        } catch (IllegalAccessException e) {
-            throw new UnsupportedOperationException(
-                    String.format(
-                            "Cannot get FeatureFlags from Flags class %s.", flagsClass.getName()),
-                    e);
-        }
+        return FlagsClassInfo.get(flagsClass).readFlagsImpl();
     }
 
-    private static Field getFeatureFlagsField(Class<?> flagsClass) {
-        Field featureFlagsField = null;
-        try {
-            featureFlagsField = flagsClass.getDeclaredField(FEATURE_FLAGS_FIELD_NAME);
-        } catch (ReflectiveOperationException e) {
-            throw new UnsupportedOperationException(
-                    String.format(
-                            "Cannot store FeatureFlagsImpl in Flag %s.", flagsClass.getName()),
-                    e);
+    /** Cached reflection metadata for a Flags class. */
+    private static final class FlagsClassInfo {
+        private static final Map<Class<?>, FlagsClassInfo> sCache = new ConcurrentHashMap<>();
+
+        private final Class<?> mFlagsClass;
+        @Nullable private final Field mFeatureFlagsField;
+        @Nullable private final Class<?> mImplClass;
+
+        static FlagsClassInfo get(Class<?> flagsClass) {
+            return sCache.computeIfAbsent(flagsClass, FlagsClassInfo::new);
         }
-        featureFlagsField.setAccessible(true);
-        return featureFlagsField;
+
+        private FlagsClassInfo(Class<?> flagsClass) {
+            mFlagsClass = flagsClass;
+            Field field = null;
+            try {
+                field = flagsClass.getDeclaredField(FEATURE_FLAGS_FIELD_NAME);
+                field.setAccessible(true);
+            } catch (NoSuchFieldException e) {
+                field = null;
+            } catch (SecurityException e) {
+                throw new FlagSetException(
+                        flagsClass.getName(), "Failed to access FEATURE_FLAGS field", e);
+            }
+            mFeatureFlagsField = field;
+
+            String implClassName =
+                    String.format(
+                            "%s.%s",
+                            flagsClass.getPackageName(), REAL_FEATURE_FLAGS_IMPL_CLASS_NAME);
+            Class<?> implClass = null;
+            try {
+                ClassLoader classLoader =
+                        flagsClass.getClassLoader() != null
+                                ? flagsClass.getClassLoader()
+                                : SetFlagsRule.class.getClassLoader();
+                implClass = Class.forName(implClassName, false, classLoader);
+            } catch (ClassNotFoundException | NoClassDefFoundError e) {
+                implClass = null;
+            }
+            mImplClass = implClass;
+        }
+
+        boolean isOptimized() {
+            return mFeatureFlagsField == null;
+        }
+
+        @Nullable
+        Field getOptimizedRwStaticField(Flag flag) {
+            if (mImplClass == null) {
+                return null;
+            }
+            String simpleName = flag.simpleFlagName();
+            String upperSnake =
+                    CaseFormat.LOWER_UNDERSCORE.to(CaseFormat.UPPER_UNDERSCORE, simpleName);
+            // Try candidate field names because different aconfig codegen backends,
+            // legacy templates, and compiler optimizations use different naming conventions:
+            // - lowerCamel (getFlagMethodName): Standard field name generated in FeatureFlagsImpl.
+            // - lower_snake (simpleName): Raw flag name as defined in .aconfig files.
+            // - UPPER_SNAKE (upperSnake): Constant-style field name used in certain build variants.
+            // - FLAG_UPPER_SNAKE (FLAG_CONSTANT_PREFIX + upperSnake): Matches names in Flags.java.
+            String[] candidateNames =
+                    new String[] {
+                        getFlagMethodName(flag),
+                        simpleName,
+                        upperSnake,
+                        FLAG_CONSTANT_PREFIX + upperSnake
+                    };
+            for (String candidate : candidateNames) {
+                try {
+                    Field field = mImplClass.getDeclaredField(candidate);
+                    int modifiers = field.getModifiers();
+                    if (Modifier.isStatic(modifiers) && !Modifier.isFinal(modifiers)) {
+                        field.setAccessible(true);
+                        return field;
+                    }
+                } catch (NoSuchFieldException e) {
+                    // Try next candidate
+                }
+            }
+            return null;
+        }
+
+        void replaceFlagsImpl(Object flagsImplInstance) {
+            if (mFeatureFlagsField == null) {
+                return;
+            }
+            try {
+                mFeatureFlagsField.set(null, flagsImplInstance);
+            } catch (IllegalAccessException e) {
+                throw new UnsupportedOperationException(
+                        String.format(
+                                "Cannot replace FeatureFlagsImpl to %s.",
+                                flagsImplInstance.getClass().getName()),
+                        e);
+            }
+        }
+
+        @Nullable
+        Object readFlagsImpl() {
+            if (mFeatureFlagsField != null) {
+                try {
+                    return mFeatureFlagsField.get(null);
+                } catch (IllegalAccessException e) {
+                    throw new UnsupportedOperationException(
+                            String.format(
+                                    "Cannot get FeatureFlags from Flags class %s.",
+                                    mFlagsClass.getName()),
+                            e);
+                }
+            }
+            if (mImplClass != null) {
+                try {
+                    Constructor<?> ctor = mImplClass.getDeclaredConstructor();
+                    ctor.setAccessible(true);
+                    return ctor.newInstance();
+                } catch (ReflectiveOperationException | SecurityException e) {
+                    return null;
+                }
+            }
+            return null;
+        }
     }
 
     private void resetFlags() {
-        String flagsClassName = null;
+        Throwable firstException = null;
+
         try {
             for (Class<?> flagsClass : mMutatedFlagsClasses) {
-                flagsClassName = flagsClass.getName();
-                Object fakeFlagsImplInstance = mFlagsClassToFakeFlagsImpl.get(flagsClass);
-                Object flagsImplInstance = mFlagsClassToRealFlagsImpl.get(flagsClass);
-                // Replace FeatureFlags in Flags class with real FeatureFlagsImpl
-                replaceFlagsImpl(flagsClass, flagsImplInstance);
-                fakeFlagsImplInstance
-                        .getClass()
-                        .getMethod(RESET_ALL_METHOD_NAME)
-                        .invoke(fakeFlagsImplInstance);
+                try {
+                    Object fakeFlagsImplInstance = mFlagsClassToFakeFlagsImpl.get(flagsClass);
+                    Object flagsImplInstance = mFlagsClassToRealFlagsImpl.get(flagsClass);
+                    replaceFlagsImpl(flagsClass, flagsImplInstance);
+                    if (fakeFlagsImplInstance != null) {
+                        fakeFlagsImplInstance
+                                .getClass()
+                                .getMethod(RESET_ALL_METHOD_NAME)
+                                .invoke(fakeFlagsImplInstance);
+                    }
+                } catch (Exception e) {
+                    Throwable cause =
+                            (e instanceof java.lang.reflect.InvocationTargetException
+                                            && e.getCause() != null)
+                                    ? e.getCause()
+                                    : e;
+                    if (firstException == null) {
+                        firstException =
+                                new FlagSetException(
+                                        "Failed to reset fake FeatureFlagsImpl", cause);
+                    } else {
+                        firstException.addSuppressed(cause);
+                    }
+                }
             }
+        } finally {
             mMutatedFlagsClasses.clear();
-        } catch (Exception e) {
-            throw new FlagSetException(flagsClassName, e);
+        }
+
+        try {
+            for (Map.Entry<Field, Object> entry : mRestorableStaticFields.entrySet()) {
+                try {
+                    Field field = entry.getKey();
+                    Object originalValue = entry.getValue();
+                    field.setAccessible(true);
+                    field.set(null, originalValue);
+                } catch (Exception e) {
+                    if (firstException == null) {
+                        firstException = new FlagSetException("Failed to restore static fields", e);
+                    } else {
+                        firstException.addSuppressed(e);
+                    }
+                }
+            }
+        } finally {
+            mRestorableStaticFields.clear();
+        }
+
+        if (firstException != null) {
+            throw (RuntimeException) firstException;
         }
     }
 
