@@ -114,6 +114,42 @@ class HostOrchestrator:
             device_index, cvd_common.CvdAction.RESTART, timeout=90
         )
 
+    def status(self, device_index: int) -> ho_requests.CvdStatus:
+        """Retrieves the status and details of a specific CVD.
+
+        Args:
+            device_index: The zero-based index of the device in the host's
+              device list.
+
+        Returns:
+            A CvdStatus object containing the status and details of the CVD.
+            The status string inside CvdStatus can be one of:
+              - "Unspecified"
+              - "Preparing"
+              - "Starting"
+              - "Running"
+              - "Stopping"
+              - "Stopped"
+              - "Prepare Failed"
+              - "Boot Failed"
+              - "Unreachable"
+              - "Cancelled"
+
+        Raises:
+            HostOrchestratorError: If the device_index is out of bounds or
+            the API request fails.
+        """
+        try:
+            cvd = self._get_device_cvd(device_index)
+            response = self._api_client.execute(
+                ho_requests.cvd_status(group=cvd.group, name=cvd.name)
+            )
+            return ho_requests.CvdStatus.from_json(response)
+        except api_client.ApiClientError as e:
+            raise HostOrchestratorError(
+                f"Failed to get status of device {device_index}: {e}"
+            ) from e
+
     # ==========================================================================
     # Internal Logic
     # ==========================================================================
