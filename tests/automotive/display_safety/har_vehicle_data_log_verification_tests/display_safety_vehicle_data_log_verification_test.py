@@ -28,8 +28,8 @@ class DisplaySafetyVehicleDataLogVerificationTest(
 
   def setup_class(self):
     self.default_log_level = 'D'
-    self.stop_fake_publisher = False
     super().setup_class()
+    self.start_vehicle_data()
 
   def setup_test(self):
     super().setup_test()
@@ -38,6 +38,36 @@ class DisplaySafetyVehicleDataLogVerificationTest(
     logging.info(f'{self._LOG_TAG}: Clearing logcat buffer.')
     self.device1.adb.clear_logcat()
 
+
+  def test_demo_publisher_service_bundle_destroyed(self):
+    """Validates that sdv_service_bundle destroy command successfully stops the demo vehicle data publisher service bundle."""
+    logging.info(
+        f'{self._LOG_TAG}: Validating destroy for {self._DEMO_PUBLISHER_SERVICE}'
+    )
+    # Ensure service is running before destroying
+    self.start_vehicle_data()
+    self.asserts.assert_true(
+        self._is_demo_publisher_service_running(),
+        'Demo publisher process failed to start before destroy test.',
+    )
+
+    # Destroy the service
+    self.stop_vehicle_data()
+    self.asserts.assert_false(
+        self._is_demo_publisher_service_running(),
+        'Demo publisher process is still active after sdv_service_bundle'
+        ' destroy command.',
+    )
+
+    # Restart service so subsequent tests (e.g. test_publisher_is_running) have a running publisher
+    logging.info(
+        f'{self._LOG_TAG}: Restarting demo publisher after destroy test.'
+    )
+    self.start_vehicle_data()
+    self.asserts.assert_true(
+        self._is_demo_publisher_service_running(),
+        'Demo publisher process failed to restart after destroy test.',
+    )
 
   def test_publisher_is_running(self):
     """Verifies that demo publisher is sending data by checking logs iteratively."""
