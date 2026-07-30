@@ -28,10 +28,12 @@ import com.android.tradefed.result.FailureDescription;
 import com.android.tradefed.result.ITestInvocationListener;
 import com.android.tradefed.result.InputStreamSource;
 import com.android.tradefed.result.LogDataType;
+import com.android.tradefed.result.TestDescription;
 import com.android.tradefed.result.proto.TestRecordProto.FailureStatus;
 import com.android.tradefed.testtype.IDeviceTest;
 import com.android.tradefed.testtype.IRemoteTest;
 import com.android.tradefed.testtype.ITestFilterReceiver;
+import com.android.tradefed.testtype.ITestInformationReceiver;
 
 import java.util.Collections;
 import java.util.HashMap;
@@ -54,6 +56,11 @@ public abstract class BasePerformanceTest
     @Option(name = "iterations", description = "Number of iterations to run.")
     private int mIterations = 1;
 
+    @Option(
+            name = "test-method-name",
+            description = "The test method name to report in Tradefed test lifecycle events.")
+    private String mTestMethodName = "performanceTest";
+
     @Override
     public void run(TestInformation testInfo, ITestInvocationListener listener)
             throws DeviceNotAvailableException {
@@ -74,12 +81,15 @@ public abstract class BasePerformanceTest
             }
 
             long startTime = System.currentTimeMillis();
+            TestDescription testId =
+                    new TestDescription(getClass().getName(), mTestMethodName);
             try {
                 // For now we only allow 1 test per run. This limitation comes from Tradefed
                 // not allowing <test> tags to have nested <object> tags, which means that our
                 // configuration files are limited to have 1 <test> tag because matching metrics
                 // to tests would become underspecified.
                 listener.testRunStarted(getClass().getSimpleName(), /* testCount= */ 1);
+                listener.testStarted(testId);
 
                 for (int i = 0; i < mIterations; i++) {
                     runIteration(i);
@@ -95,6 +105,7 @@ public abstract class BasePerformanceTest
                     logRawMetricData(listener, metric);
                 }
             } finally {
+                listener.testEnded(testId, new HashMap<String, String>());
                 long elapsedTime = System.currentTimeMillis() - startTime;
                 // We are not processing runMetrics for now.
                 listener.testRunEnded(elapsedTime, /* runMetrics= */ new HashMap<String, String>());
