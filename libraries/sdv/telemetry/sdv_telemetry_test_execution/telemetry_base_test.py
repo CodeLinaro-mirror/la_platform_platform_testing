@@ -13,7 +13,7 @@
 # limitations under the License.
 
 import contextlib
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 import os
 from pathlib import Path
 import re
@@ -172,6 +172,19 @@ class SdvTelemetryBaseTestClass(sdv_base_test.SdvBaseTestClass):
             return self.IVI_SIMULATOR_BINARY
         else:
             return self.CORE_SIMULATOR_BINARY
+
+    def get_uptime(self, device: sdv_device.SdvDevice) -> timedelta:
+        """Returns the device uptime as a timedelta."""
+        # The file contains two numbers separated by a space, the first of which
+        # is the uptime as a float.
+        # https://man7.org/linux/man-pages/man5/proc_uptime.5.html
+        uptime_file = device.adb().read_file('/proc/uptime')
+        return timedelta(seconds=float(uptime_file.split(' ')[0]))
+
+    def get_time(self, device: sdv_device.SdvDevice) -> datetime:
+        """Returns the device UTC time as a datetime object."""
+        epoch_str = device.adb().execute_shell_command('date +%s.%N')
+        return datetime.fromtimestamp(float(epoch_str.strip()), tz=timezone.utc)
 
     def run_simulation(
         self,
