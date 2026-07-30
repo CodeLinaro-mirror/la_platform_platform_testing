@@ -16,6 +16,7 @@
 
 from unittest import mock
 
+from sdv_test_fw.host import ho_requests
 from sdv_test_fw.host import qvm_manager
 
 
@@ -43,4 +44,13 @@ def MockQvmManager():
 def MockHostOrchestrator():
     """A factory that returns a configured MagicMock mimicking a HostOrchestrator."""
     ho = mock.MagicMock()
+    ho.status.return_value = ho_requests.CvdStatus(
+        group="g1",
+        name="cvd-1",
+        status="Running",
+        displays=[],
+        webrtc_device_id="",
+        adb_serial="",
+        adb_port=0,
+    )
     return ho

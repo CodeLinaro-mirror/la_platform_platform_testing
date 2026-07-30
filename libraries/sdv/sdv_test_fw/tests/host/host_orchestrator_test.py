@@ -139,6 +139,16 @@ class HostOrchestratorLogicTest(BaseHostOrchestratorTest):
         with self.assertRaises(host_orchestrator.HostOrchestratorError):
             self.ho.powerbtn(0)
 
+    def test_status_api_failure_propagation(self):
+        """Verifies that exceptions during the status request are wrapped in HostOrchestratorError."""
+        self.mock_api_client.execute.side_effect = [
+            self.cvd_list_response,
+            api_client.HttpError(500, "Internal Server Error"),
+        ]
+
+        with self.assertRaises(host_orchestrator.HostOrchestratorError):
+            self.ho.status(0)
+
 
 class HostOrchestratorInterfaceTest(BaseHostOrchestratorTest):
     """Tests for the public API contract of HostOrchestrator.
@@ -199,6 +209,31 @@ class HostOrchestratorInterfaceTest(BaseHostOrchestratorTest):
         expected_request = ho_requests.cvd_action(
             "g1", "cvd-1", cvd_common.CvdAction.RESTART, payload=None
         )
+        self.mock_api_client.execute.assert_any_call(expected_request)
+
+    def test_status(self):
+        self.mock_api_client.execute.side_effect = [
+            self.cvd_list_response,
+            {
+                "cvds": [
+                    {
+                        "group": "g1",
+                        "name": "cvd-1",
+                        "status": "Running",
+                        "displays": ["1080x1920 (160)"],
+                        "webrtc_device_id": "cvd-1",
+                        "adb_serial": "0.0.0.0:6520",
+                        "adb_port": 6520,
+                    }
+                ]
+            },
+        ]
+
+        status = self.ho.status(0)
+
+        self.assertEqual(status.status, "Running")
+        self.assertEqual(status.adb_port, 6520)
+        expected_request = ho_requests.cvd_status("g1", "cvd-1")
         self.mock_api_client.execute.assert_any_call(expected_request)
 
 

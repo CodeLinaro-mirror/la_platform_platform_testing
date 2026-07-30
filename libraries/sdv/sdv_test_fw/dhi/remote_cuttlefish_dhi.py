@@ -142,6 +142,25 @@ class RemoteCuttlefishDHI(device_host_interaction.DeviceHostInteraction):
         # returning, so we simply need to verify the device is back online.
         self._device_goes_online_and_responds()
 
+    def status(self) -> device_host_interaction.VMStatus:
+        self.log.info('Checking status of VM')
+        try:
+            status_output = self._host_vm_manager.status(self._device_id)
+            cvd_status = device_host_interaction.VMStatus.from_str(
+                status_output.status
+            )
+            # If the VM is running, we check if ADB is reachable. If it is not,
+            # we consider the VM suspended.
+            if cvd_status == device_host_interaction.VMStatus.RUNNING:
+                if not self._adb_device.is_shell_reachable():
+                    cvd_status = device_host_interaction.VMStatus.SUSPENDED
+            self.log.info('VM status: %s', cvd_status)
+            return cvd_status
+        except host_orchestrator.HostOrchestratorError as e:
+            raise device_host_interaction.DeviceHostInteractionError(
+                f'Failed to get status of remote CF VM: {e}'
+            ) from e
+
     def checkpoint_no_silent_restart(self):
         self.log.warning(
             'No-silent-restart verification is not supported in Cuttlefish.'
@@ -151,9 +170,3 @@ class RemoteCuttlefishDHI(device_host_interaction.DeviceHostInteraction):
         self.log.warning(
             'No-silent-restart verification is not supported in Cuttlefish.'
         )
-
-    # Not implemented methods must raise an error to ensure they are not used.
-    # Move methods up once supported.
-    def status(self) -> device_host_interaction.VMStatus:
-        # TODO(b/505242819): Not supported in Host Orchestrator.
-        self._not_implemented_error('status')

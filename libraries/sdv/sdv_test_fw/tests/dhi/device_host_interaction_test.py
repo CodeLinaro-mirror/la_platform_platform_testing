@@ -24,6 +24,7 @@ from sdv_test_fw.dhi import hardware_dhi
 from sdv_test_fw.dhi import local_cuttlefish_dhi
 from sdv_test_fw.dhi import remote_cuttlefish_dhi
 from sdv_test_fw.host import cvd
+from sdv_test_fw.host import ho_requests
 from sdv_test_fw.host import host_orchestrator
 from sdv_test_fw.host import qvm_manager
 
@@ -517,11 +518,11 @@ class RemoteCuttlefishTest(DhiTestCase):
                 'name': 'powerbtn',
                 'host_method': self.host_vm_manager_mock.powerbtn,
             },
+            {
+                'name': 'status',
+                'host_method': self.host_vm_manager_mock.status,
+            },
         ]
-
-    def test_not_implemented_methods_raise_error(self):
-        # Verify that calling methods that are not implemented raises an error.
-        self.assert_not_implemented_methods(['status'])
 
     def test_implementation(self):
         # Verify the implementation is instantiated correctly by retrieving its info.
@@ -537,6 +538,50 @@ class RemoteCuttlefishTest(DhiTestCase):
 
     def test_methods_success(self):
         self.assert_methods_called_with(self.implemented_methods, 0)
+
+    def test_status_returns_running(self):
+        self.sdv_adb_mock.is_shell_reachable.return_value = True
+
+        self.assertEqual(
+            self.dhi.status(), device_host_interaction.VMStatus.RUNNING
+        )
+
+    def test_status_returns_suspended_when_running_but_unreachable(self):
+        self.sdv_adb_mock.is_shell_reachable.return_value = False
+
+        self.assertEqual(
+            self.dhi.status(), device_host_interaction.VMStatus.SUSPENDED
+        )
+
+    def test_status_returns_stopped(self):
+        self.host_vm_manager_mock.status.return_value = ho_requests.CvdStatus(
+            group='g1',
+            name='cvd-1',
+            status='Stopped',
+            displays=[],
+            webrtc_device_id='',
+            adb_serial='',
+            adb_port=0,
+        )
+
+        self.assertEqual(
+            self.dhi.status(), device_host_interaction.VMStatus.STOPPED
+        )
+
+    def test_status_returns_unknown(self):
+        self.host_vm_manager_mock.status.return_value = ho_requests.CvdStatus(
+            group='g1',
+            name='cvd-1',
+            status='Starting',
+            displays=[],
+            webrtc_device_id='',
+            adb_serial='',
+            adb_port=0,
+        )
+
+        self.assertEqual(
+            self.dhi.status(), device_host_interaction.VMStatus.UNKNOWN
+        )
 
     def test_methods_raise_dhi_error_on_ho_error(self):
         self.assert_methods_raise_dhi_error(
