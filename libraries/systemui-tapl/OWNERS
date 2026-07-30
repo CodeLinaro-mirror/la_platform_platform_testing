@@ -4,3 +4,4 @@ yuzhechen@google.com
 kurucz@google.com
 
 per-file *Notification* = juliacr@google.com, jeffdq@google.com
+per-file *Bubble* = file:platform/frameworks/base:/libs/WindowManager/Shell/bubbles/src/com/android/wm/shell/bubbles/OWNERS
