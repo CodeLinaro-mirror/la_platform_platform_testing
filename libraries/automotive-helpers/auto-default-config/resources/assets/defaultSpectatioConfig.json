@@ -912,7 +912,7 @@
       "SPECIFIERS": [
         {
           "TYPE": "RESOURCE_ID",
-          "VALUE": "car_ui_internal_recycler_view"
+          "VALUE": "car_ui_recycler_view"
         },
         {
           "TYPE": "DESCRIPTION",
@@ -2181,7 +2181,7 @@
     },
     "SETTINGS_SUB_SETTING_SCROLL_ELEMENT": {
       "TYPE": "RESOURCE_ID",
-      "VALUE": "car_ui_internal_recycler_view"
+      "VALUE": "car_ui_recycler_view"
     },
     "SETTINGS_SUB_PRIVACY_SETTING_SCROLL_ELEMENT": {
       "TYPE": "RESOURCE_ID",

@@ -25,6 +25,10 @@
         key="timestamp_duration.textproto"
         value="/data/local/tmp/timestamp_duration.textproto"
       />
+      <option name="push-file"
+        key="timestamp_duration_message_builder.textproto"
+        value="/data/local/tmp/timestamp_duration_message_builder.textproto"
+      />
     </target_preparer>
   </device>
   <!-- Test: mobly-par-file-name should match the module name -->

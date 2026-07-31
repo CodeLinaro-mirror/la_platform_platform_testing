@@ -11,102 +11,118 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
+
+# Trigger schedule:
+# - periodic_5s triggers at T=5s and captures start timestamp.
+# - periodic_6s triggers at T=6s and captures end timestamp.
+# - periodic_7s evaluates at T=7s, calculating the ~1.0s duration delta between start and end.
 uuid: "d1ecd19e-42bc-4da7-99fa-847205015503"
 version: 3758096386
 descriptor_protos {
   name: "adhoc.proto"
   package: "aaos.sdv.telemetry.adhoc"
   message_type {
-    name: "timestamp_6s"
-    field { name: "timestamp" number: 1 type: TYPE_DOUBLE }
+    name: "timestamp_payload"
+    field { name: "timestamp" number: 1 type: TYPE_INT64 }
   }
-  message_type {
-    name: "timestamp_5s"
-    field { name: "timestamp" number: 1 type: TYPE_DOUBLE }
-  }
+  # The _ms fields are there just to show how the timestamp can be transformed
+  # into other units easily using arithmetic expression nodes.
   message_type {
     name: "time_report"
-    field { name: "timestamp_start" number: 1 type: TYPE_DOUBLE }
-    field { name: "timestamp_end" number: 2 type: TYPE_DOUBLE }
-    field { name: "duration_plain" number: 3 type: TYPE_DOUBLE }
-    field { name: "duration_rounded" number: 4 type: TYPE_INT64 }
+    field { name: "timestamp_start_us" number: 1 type: TYPE_INT64 }
+    field { name: "timestamp_end_us" number: 2 type: TYPE_INT64 }
+    field { name: "timestamp_start_ms" number: 3 type: TYPE_DOUBLE }
+    field { name: "timestamp_end_ms" number: 4 type: TYPE_DOUBLE }
+    field { name: "duration_us" number: 5 type: TYPE_INT64 }
+    field { name: "duration_ms" number: 6 type: TYPE_DOUBLE }
   }
   syntax: "proto2"
 }
 triggers {
-  name: "periodic_5s"
-  periodic_trigger { interval { seconds: 5 } }
+  name: "start_trigger"
+  periodic_trigger {
+    interval { nanos: 50000000 }
+    count: 1
+  }
 }
 triggers {
-  name: "periodic_6s"
-  periodic_trigger { interval { seconds: 6 } }
-}
-triggers {
-  name: "periodic_7s"
-  periodic_trigger { interval { seconds: 7 } }
+  name: "end_trigger"
+  periodic_trigger {
+    interval { seconds: 1 }
+    trigger_names: "start_trigger"
+    count: 1
+  }
 }
 sources {
-  name: "timestamp_6s"
+  name: "timestamp_start"
   aggregator {
-    trigger_names: "periodic_6s"
+    trigger_names: "start_trigger"
     message_builder {
-      message_type: ".aaos.sdv.telemetry.adhoc.timestamp_6s"
+      message_type: ".aaos.sdv.telemetry.adhoc.timestamp_payload"
       field_assignments {
         field_name: "timestamp"
-        no_aggregation { expression_node_index: 2 }
+        no_aggregation { expression_node_index: 0 }
       }
     }
   }
 }
 sources {
-  name: "timestamp_5s"
+  name: "timestamp_end"
   aggregator {
-    trigger_names: "periodic_5s"
+    trigger_names: "end_trigger"
     message_builder {
-      message_type: ".aaos.sdv.telemetry.adhoc.timestamp_5s"
+      message_type: ".aaos.sdv.telemetry.adhoc.timestamp_payload"
       field_assignments {
         field_name: "timestamp"
-        no_aggregation { expression_node_index: 2 }
+        no_aggregation { expression_node_index: 0 }
       }
     }
   }
 }
-# Expression Node 0
+# Expression Node 0: get_current_timestamp (REALTIME_CLOCK, in microseconds since epoch, INT64)
 expression_nodes { function_leaf_node { get_current_timestamp { time_source: REALTIME_CLOCK } } }
-# Expression Node 1
+# Expression Node 1: Constant 1000 (for us -> ms conversion)
 expression_nodes { constant_leaf_node { int32_value: 1000 } }
-# Expression Node 2
-expression_nodes { combination_node { left_index: 0 right_index: 1 arithmetic_operator: DIVIDE } }
-# Expression Node 3
-expression_nodes { field_leaf_node { source_name: "timestamp_5s" field_names: "timestamp" } }
-# Expression Node 4
-expression_nodes { field_leaf_node { source_name: "timestamp_6s" field_names: "timestamp" } }
-# Expression Node 5
-expression_nodes { combination_node { left_index: 4 right_index: 3 arithmetic_operator: SUBTRACT } }
-# Expression Node 6
-expression_nodes { combination_node { left_index: 5 right_index: 1 arithmetic_operator: DIVIDE } }
-# Expression Node 7
-expression_nodes { combination_node { left_index: 6 rounding_operator: ROUND } }
+# Expression Node 2: timestamp_start.timestamp (start time, in us, INT64)
+expression_nodes { field_leaf_node { source_name: "timestamp_start" field_names: "timestamp" } }
+# Expression Node 3: timestamp_end.timestamp (end time, in us, INT64)
+expression_nodes { field_leaf_node { source_name: "timestamp_end" field_names: "timestamp" } }
+# Expression Node 4: timestamp_start in milliseconds (Node 2 / Node 1 -> float ms)
+expression_nodes { combination_node { left_index: 2 right_index: 1 arithmetic_operator: DIVIDE } }
+# Expression Node 5: timestamp_end in milliseconds (Node 3 / Node 1 -> float ms)
+expression_nodes { combination_node { left_index: 3 right_index: 1 arithmetic_operator: DIVIDE } }
+# Expression Node 6: elapsed duration in microseconds (Node 3 - Node 2 -> exact INT64)
+expression_nodes { combination_node { left_index: 3 right_index: 2 arithmetic_operator: SUBTRACT } }
+# Expression Node 7: duration in milliseconds (Node 6 / Node 1 -> float milliseconds)
+expression_nodes { combination_node { left_index: 6 right_index: 1 arithmetic_operator: DIVIDE } }
 metrics_report_configs {
   name: "time_report"
-  trigger_names: "periodic_7s"
+  trigger_names: "end_trigger"
   report_incomplete: true
   message_builder {
     message_type: ".aaos.sdv.telemetry.adhoc.time_report"
     field_assignments {
-      field_name: "timestamp_start"
+      field_name: "timestamp_start_us"
+      no_aggregation { expression_node_index: 2 }
+    }
+    field_assignments {
+      field_name: "timestamp_end_us"
       no_aggregation { expression_node_index: 3 }
     }
     field_assignments {
-      field_name: "timestamp_end"
+      field_name: "timestamp_start_ms"
       no_aggregation { expression_node_index: 4 }
     }
     field_assignments {
-      field_name: "duration_plain"
+      field_name: "timestamp_end_ms"
+      no_aggregation { expression_node_index: 5 }
+    }
+    field_assignments {
+      field_name: "duration_us"
       no_aggregation { expression_node_index: 6 }
     }
     field_assignments {
-      field_name: "duration_rounded"
+      field_name: "duration_ms"
       no_aggregation { expression_node_index: 7 }
     }
   }
