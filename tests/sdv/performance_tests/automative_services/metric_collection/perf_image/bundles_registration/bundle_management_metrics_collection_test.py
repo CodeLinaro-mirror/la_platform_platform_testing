@@ -28,6 +28,7 @@ from sdv_perfetto import perfetto_trace_processor
 from sdv_test_fw.device.sdv_property import SdvDeviceProperty
 from sdv_test_fw.test_execution import sdv_base_test
 from sdv_test_fw.test_execution import sdv_test_runner
+from sdv_test_fw.verification import polling
 
 
 # Python 3.10 style StrEnum, CI runner uses 3.10
@@ -87,21 +88,30 @@ class BundleManagementMetricsCollectionTest(sdv_base_test.SdvBaseTestClass):
         super().teardown_class()
 
     def set_and_wait_for_default_vm_state(self):
-        # clear logat, wait for main ring buffer
+        # clear logcat, wait for main ring buffer
         self.sdv_device.adb().clear_logcat()
-        self._poll_logcat_grep(re="beginning of main")
+        polling.wait_and_verify_expected_logs(
+            self.sdv_device.adb(),
+            grep_text=r"beginning of main",
+            logcat_args="-v time,monotonic",
+            grep_args="-E",
+        )
 
-        # reset any vpm state persisted by previous test
+        # reset any vpm state persisted by the previous test
         self.sdv_device.adb().prop.set(
             SdvDeviceProperty.VPM_POWER_STATE, "POWER_OFF_EXIT"
         )
-
         self.sdv_device.adb().reboot_device_and_verify_logcat()
 
-        # Restore PWM config after reboot clears it
+        # Re-initialize PWM setup because it is wiped during reboot.
         self.sdv_device.pwm.setup()
 
-        self._poll_logcat_grep(r"Finished enforcing mode .*POWER_OFF_EXIT")
+        polling.wait_and_verify_expected_logs(
+            self.sdv_device.adb(),
+            grep_text=r"Finished enforcing mode .*POWER_OFF_EXIT",
+            logcat_args="-v time,monotonic",
+            grep_args="-E",
+        )
         self._poll_orch_dump_bundle_state(BundleState.STARTED)
 
     def test_collect_bundle_metrics_cold_boot(self):
@@ -331,25 +341,30 @@ class BundleManagementMetricsCollectionTest(sdv_base_test.SdvBaseTestClass):
         return te - ts
 
     def _get_log_message_timestamp(self, re: str):
-        log_grep_last_line = self._poll_logcat_grep(re).splitlines()[-1]
+        def _search_logcat():
+            lines = self.sdv_device.adb().grep_from_logcat(
+                re,
+                logcat_args="-v time,monotonic",
+                grep_args="-E",
+            )
+            return lines if lines else None
+
+        lines = polling.wait_and_return_result(_search_logcat)
+        asserts.assert_is_not_none(
+            lines,
+            f"Found no loglines for regex {re}!",
+        )
+        logging.info(f'Found lines "{lines}" for regex "{re}"')
+
+        log_grep_last_line = lines.splitlines()[-1]
         time_s = float(log_grep_last_line.split()[0])
         return time_s
-
-    def _poll_logcat_grep(self, re):
-        lines = BundleManagementMetricsCollectionTest._poll_fun(
-            lambda: self.sdv_device.adb().grep_from_logcat(
-                re, logcat_args="-v time,monotonic", grep_args="-E"
-            ),
-        )
-        asserts.assert_is_not_none(lines, f"Found no loglines for regex {re}!")
-        logging.info(f'Found lines "{lines}" for regex "{re}"')
-        return lines
 
     def _poll_orch_dump_bundle_state(self, expected_state: BundleState):
         def is_expected_state() -> bool:
             BUNDLE_NAME_PATTERN = "com.android.sdv.performance.apex"
-            dump = self.sdv_device.adb().execute_shell_command(
-                "dumpsys com.google.sdv.ISdvAgent/orch"
+            dump = self.sdv_device.adb().dumpsys(
+                "com.google.sdv.ISdvAgent/orch"
             )
             for line in dump.splitlines():
                 if BUNDLE_NAME_PATTERN in line and expected_state not in line:
@@ -360,21 +375,13 @@ class BundleManagementMetricsCollectionTest(sdv_base_test.SdvBaseTestClass):
                     return False
             return True
 
-        asserts.assert_true(
-            BundleManagementMetricsCollectionTest._poll_fun(is_expected_state),
-            "Orch reports perf bundles in unexpected state",
+        polling.wait_for_true(
+            is_expected_state,
+            assert_msg="Orch reports perf bundles in unexpected state",
         )
         logging.info(
             f"Orch reports perf bundles in expected state: {expected_state}"
         )
-
-    def _poll_fun(fun: Callable[[], str | bool | None], timeout: int = 30):
-        deadline = time.perf_counter() + timeout
-        while time.perf_counter() < deadline:
-            lines = fun()
-            if lines:
-                return lines
-            time.sleep(0.5)
 
     def teardown_test(self):
         super().teardown_test()
