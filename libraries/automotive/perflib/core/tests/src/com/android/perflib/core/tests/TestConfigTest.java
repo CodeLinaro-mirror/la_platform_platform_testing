@@ -19,6 +19,7 @@ import com.android.perflib.core.base.BasePerformanceTest;
 import com.android.perflib.core.base.TestConfig;
 import com.android.perflib.core.metrics.Kpi;
 import com.android.perflib.core.metrics.Metric;
+import com.android.perflib.core.metrics.MetricConfig;
 import com.android.tradefed.config.ConfigurationException;
 import com.android.tradefed.config.IConfiguration;
 import com.android.tradefed.config.Option;
@@ -93,7 +94,8 @@ public class TestConfigTest {
         test.run(mTestInfo, mListener);
 
         // Verify iterations override worked
-        Mockito.verify(mMockMetric, Mockito.times(1)).init();
+        Mockito.verify(mMockMetric, Mockito.times(1))
+                .init(Mockito.any(ITestDevice.class), Mockito.any(MetricConfig.class));
         Mockito.verify(mMockMetric, Mockito.times(3)).startSession();
         Mockito.verify(mMockMetric, Mockito.times(3)).stopSession();
 
@@ -160,7 +162,8 @@ public class TestConfigTest {
 
         test.run(mTestInfo, mListener);
 
-        Mockito.verify(mMockMetric, Mockito.times(1)).init();
+        Mockito.verify(mMockMetric, Mockito.times(1))
+                .init(Mockito.any(ITestDevice.class), Mockito.any(MetricConfig.class));
         Mockito.verify(mMockMetric, Mockito.times(4)).startSession();
         Mockito.verify(mMockMetric, Mockito.times(4)).stopSession();
 

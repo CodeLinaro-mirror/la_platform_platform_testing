@@ -18,6 +18,7 @@ package com.android.perflib.core.tests;
 import com.android.perflib.core.base.BasePerformanceTest;
 import com.android.perflib.core.metrics.Kpi;
 import com.android.perflib.core.metrics.Metric;
+import com.android.perflib.core.metrics.MetricConfig;
 import com.android.tradefed.config.IConfiguration;
 import com.android.tradefed.device.DeviceNotAvailableException;
 import com.android.tradefed.device.ITestDevice;
@@ -147,7 +148,7 @@ public class MetricLifecycleTest {
         private boolean mStopSessionCalled = false;
 
         @Override
-        public void init() {
+        public void init(ITestDevice device, MetricConfig metricConfig) {
             mInitCalled = true;
         }
 

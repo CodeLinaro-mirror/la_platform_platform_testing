@@ -17,6 +17,8 @@ package com.android.perflib.core.base;
 
 import com.android.perflib.core.metrics.Kpi;
 import com.android.perflib.core.metrics.Metric;
+import com.android.perflib.core.metrics.MetricConfig;
+import com.android.tradefed.build.IBuildInfo;
 import com.android.tradefed.config.ConfigurationException;
 import com.android.tradefed.config.IConfiguration;
 import com.android.tradefed.config.IConfigurationReceiver;
@@ -83,13 +85,14 @@ public abstract class BasePerformanceTest
         try {
             setUp();
 
+            ITestDevice device = getDevice();
             for (Metric metric : mMetrics) {
-                metric.init();
+                IBuildInfo buildInfo = testInfo.getBuildInfo().clone();
+                metric.init(device, new MetricConfig(buildInfo));
             }
 
             long startTime = System.currentTimeMillis();
-            TestDescription testId =
-                    new TestDescription(getClass().getName(), mTestMethodName);
+            TestDescription testId = new TestDescription(getClass().getName(), mTestMethodName);
             try {
                 // For now we only allow 1 test per run. This limitation comes from Tradefed
                 // not allowing <test> tags to have nested <object> tags, which means that our
