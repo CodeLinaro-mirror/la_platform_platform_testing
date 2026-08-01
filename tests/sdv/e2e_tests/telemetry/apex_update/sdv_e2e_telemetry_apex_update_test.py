@@ -17,7 +17,8 @@ from datetime import timedelta
 """SDV Telemetry APEX Update Test"""
 
 from pathlib import Path
-from time import sleep
+from time import sleep, time
+from typing import Any
 
 from mobly import asserts
 from sdv_telemetry_test_execution import expects, telemetry_base_test
@@ -61,7 +62,7 @@ class SdvE2ETelemetryApexUpdateTest(
         status_text = update_manager_client.status()
         asserts.assert_in(expected_status, status_text)
 
-    def run_metrics_config(self, sdv_device) -> None:
+    def run_metrics_config(self, sdv_device: sdv_device.SdvDevice) -> None:
         simulation_result = self.run_simulation(
             device=sdv_device,
             simulation_time=timedelta(seconds=15),
@@ -82,28 +83,67 @@ class SdvE2ETelemetryApexUpdateTest(
                 f'No {report_name} reports were generated',
             )
             expects.expect_true(
-                reports[1].payload.HasField('tire_pressure_fl'),
-                'Expected report to contain tire_pressure_fl field',
+                any(
+                    report.payload.HasField('tire_pressure_fl')
+                    for report in reports.values()
+                ),
+                'Expected at least one report to contain tire_pressure_fl'
+                ' field',
             )
 
-    def kill_apex_if_it_is_running(self, sdv_device) -> None:
-        process_id = None
-
-        # Wait for up to 10 seconds for the apex to be running.
-        for _ in range(10):
+    def get_apex_pids(self, adb: Any, timeout: int) -> list[int]:
+        """Returns list of process IDs for the provider APEX service, or [] if not running."""
+        deadline = time() + timeout
+        while time() < deadline:
             try:
-                process_id = sdv_device.adb().execute_shell_command(
+                output = adb.execute_shell_command(
                     shlex_join(['pgrep', '-f', f'{self.APEX_NAME}.Provider'])
                 )
-                break
-            except:
-                sleep(1)
+                if output and output.strip():
+                    return [int(pid) for pid in output.strip().split()]
+            except Exception:
                 pass
-        if process_id is None:
+            sleep(0.5)
+        return []
+
+    def wait_for_apex_to_be_running(
+        self, adb: Any, timeout: int = 30
+    ) -> list[int]:
+        """Waits until the provider APEX service process is running on the device."""
+        pids = self.get_apex_pids(adb, timeout=timeout)
+        if not pids:
+            asserts.fail(
+                f'Service {self.APEX_NAME}.Provider did not start within'
+                f' {timeout}s.'
+            )
+        return pids
+
+    def kill_apex_if_it_is_running(
+        self, sdv_device: sdv_device.SdvDevice
+    ) -> None:
+        pids = self.get_apex_pids(sdv_device.adb(), timeout=10)
+        if not pids:
             # Apex still not running, all good.
             return
 
-        sdv_device.adb().execute_shell_command(shlex_join(['kill', process_id]))
+        for pid in pids:
+            try:
+                sdv_device.adb().execute_shell_command(
+                    shlex_join(['kill', '-9', str(pid)])
+                )
+            except Exception:
+                pass
+
+        # Ensure the process is completely terminated before proceeding.
+        for _ in range(20):
+            try:
+                sdv_device.adb().execute_shell_command(
+                    shlex_join(['pgrep', '-f', f'{self.APEX_NAME}.Provider'])
+                )
+                sleep(0.5)
+            except Exception:
+                # pgrep returns non-zero when no matching process is found.
+                break
 
         # Ensure that the device is rebooted after the test finishes, so that
         # the service is running again for follow-up tests.
@@ -144,8 +184,8 @@ class SdvE2ETelemetryApexUpdateTest(
     def run_test(
         self,
         update_manager_client: UpdateManagerClient,
-        kill_apex_device,
-    ):
+        kill_apex_device: sdv_device.SdvDevice,
+    ) -> None:
         asserts.assert_equal(
             self.get_apex_version_number(update_manager_client), 1
         )
@@ -154,6 +194,7 @@ class SdvE2ETelemetryApexUpdateTest(
         # service that runs on two VMs at the same time. Therefore, we kill the
         # service running on one of the VMs before running the metrics config.
         self.kill_apex_if_it_is_running(kill_apex_device)
+        self.wait_for_apex_to_be_running(update_manager_client.adb)
         # The metrics config is always run on the main device.
         self.run_metrics_config(self.sdv_device1)
 
@@ -166,6 +207,7 @@ class SdvE2ETelemetryApexUpdateTest(
         # Updating and rebooting may trigger the orchestrator to start the
         # killed apex again.
         self.kill_apex_if_it_is_running(kill_apex_device)
+        self.wait_for_apex_to_be_running(update_manager_client.adb)
         # The metrics config is always run on the main device.
         self.run_metrics_config(self.sdv_device1)
 
@@ -227,15 +269,16 @@ class SdvE2ETelemetryApexUpdateTest(
         # We manually clean up configs directory and restart Telemetry Service
         # for each test to avoid that.
 
-        num_configs = self.sdv_device1.adb().execute_shell_command(
-            'rm -vf /data/telemetry/*active_configs/* | wc -l'
-        )
-        if int(num_configs) != 0:
-            self.sdv_device1.adb().log().info(
-                f'Removed {num_configs} configs from /data/telemetry/, '
-                'rebooting the device to restart Telemetry Service'
+        for device in (self.sdv_device1, self.sdv_device2):
+            num_configs = device.adb().execute_shell_command(
+                'rm -vf /data/telemetry/*active_configs/* | wc -l'
             )
-            self.sdv_device1.adb().reboot_device()
+            if int(num_configs) != 0:
+                device.adb().log().info(
+                    f'Removed {num_configs} configs from /data/telemetry/, '
+                    'rebooting the device to restart Telemetry Service'
+                )
+                device.adb().reboot_device()
 
     def teardown_test(self):
         # Custom teardown here

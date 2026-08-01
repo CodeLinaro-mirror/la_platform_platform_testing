@@ -18,6 +18,8 @@ package com.android.perflib.core.tests;
 import com.android.perflib.core.base.BasePerformanceTest;
 import com.android.perflib.core.metrics.Kpi;
 import com.android.perflib.core.metrics.Metric;
+import com.android.perflib.core.metrics.MetricConfig;
+import com.android.tradefed.build.IBuildInfo;
 import com.android.tradefed.config.IConfiguration;
 import com.android.tradefed.device.DeviceNotAvailableException;
 import com.android.tradefed.device.ITestDevice;
@@ -46,6 +48,7 @@ public class MetricLifecycleTest {
     private TestInformation mTestInfo;
     private ITestDevice mDevice;
     private List<Metric> mMetrics;
+    private IBuildInfo mBuildInfo;
 
     @Before
     public void setUp() {
@@ -53,8 +56,11 @@ public class MetricLifecycleTest {
         mConfig = Mockito.mock(IConfiguration.class);
         mTestInfo = Mockito.mock(TestInformation.class);
         mDevice = Mockito.mock(ITestDevice.class);
+        mBuildInfo = Mockito.mock(IBuildInfo.class);
         mMetrics = new ArrayList<>();
 
+        Mockito.doReturn(mBuildInfo).when(mTestInfo).getBuildInfo();
+        Mockito.doReturn(mBuildInfo).when(mBuildInfo).clone();
         Mockito.doReturn(mMetrics).when(mConfig).getConfigurationObjectList("metric");
     }
 
@@ -147,7 +153,7 @@ public class MetricLifecycleTest {
         private boolean mStopSessionCalled = false;
 
         @Override
-        public void init() {
+        public void init(ITestDevice device, MetricConfig metricConfig) {
             mInitCalled = true;
         }
 

@@ -15,6 +15,7 @@
  */
 package com.android.perflib.core.metrics;
 
+import com.android.tradefed.device.ITestDevice;
 import com.android.tradefed.result.InputStreamSource;
 import com.android.tradefed.result.LogDataType;
 
@@ -30,8 +31,11 @@ public interface Metric {
     /**
      * Initializes the metric processor classes prior to executing the test iterations. Invoked
      * during the initial setup phase of the performance test.
+     *
+     * @param device The primary hardware device allocated to the test.
+     * @param metricConfig The runtime setup and environment configurations relevant to the metrics.
      */
-    void init();
+    void init(ITestDevice device, MetricConfig metricConfig);
 
     /**
      * Starts a data collection session for a singular test iteration. Invoked immediately before
