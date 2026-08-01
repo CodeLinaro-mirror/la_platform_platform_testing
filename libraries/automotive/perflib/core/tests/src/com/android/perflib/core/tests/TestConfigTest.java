@@ -20,6 +20,7 @@ import com.android.perflib.core.base.TestConfig;
 import com.android.perflib.core.metrics.Kpi;
 import com.android.perflib.core.metrics.Metric;
 import com.android.perflib.core.metrics.MetricConfig;
+import com.android.tradefed.build.IBuildInfo;
 import com.android.tradefed.config.ConfigurationException;
 import com.android.tradefed.config.IConfiguration;
 import com.android.tradefed.config.Option;
@@ -49,6 +50,7 @@ public class TestConfigTest {
     private ITestDevice mDevice;
     private List<Metric> mMetrics;
     private Metric mMockMetric;
+    private IBuildInfo mBuildInfo;
 
     @Before
     public void setUp() {
@@ -56,7 +58,11 @@ public class TestConfigTest {
         mConfig = Mockito.mock(IConfiguration.class);
         mTestInfo = Mockito.mock(TestInformation.class);
         mDevice = Mockito.mock(ITestDevice.class);
+        mBuildInfo = Mockito.mock(IBuildInfo.class);
         mMetrics = new ArrayList<>();
+
+        Mockito.doReturn(mBuildInfo).when(mTestInfo).getBuildInfo();
+        Mockito.doReturn(mBuildInfo).when(mBuildInfo).clone();
 
         mMockMetric = Mockito.mock(Metric.class);
         mMetrics.add(mMockMetric);
