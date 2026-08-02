@@ -25,7 +25,6 @@ import android.platform.uiautomatorhelpers.DeviceHelpers.hasObject
 import android.platform.uiautomatorhelpers.DeviceHelpers.uiDevice
 import android.platform.uiautomatorhelpers.DeviceHelpers.waitForPossibleEmpty
 import androidx.test.uiautomator.UiObject2
-import com.android.wm.shell.Flags
 import com.google.common.truth.Truth.assertWithMessage
 import java.time.Duration
 
@@ -107,7 +106,7 @@ class Bubble internal constructor(private val bubbleView: UiObject2) : BubbleDra
         internal val bubbleViews: List<UiObject2>
             get() {
                 val bubbleViews =
-                    if (CommonUtils.isLargeScreen() && Flags.enableBubbleBar()) {
+                    if (CommonUtils.isLargeScreen()) {
                         // Check bubble bar first if we're large screen
                         waitForPossibleEmpty(BUBBLE_BAR_VIEWS, timeout = FIND_OBJECT_TIMEOUT)
                             .ifEmpty {
