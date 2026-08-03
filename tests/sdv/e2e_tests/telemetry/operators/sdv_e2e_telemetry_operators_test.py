@@ -42,15 +42,15 @@ class SdvE2ETelemetryOperatorsTest(
             SdvDeviceProperty.AUTHZ_ENABLE
         )
 
-        # TODO(b/531646399): Remove this block once 'array_subscript_enabled' flag is cleaned up.
+        # TODO(b/531646399): Remove this block once 'array_subscript_enabled2' flag is cleaned up.
         self.sdv_device.adb().root_device()
         self.sdv_device.adb().execute_shell_command(
             "aflags enable"
-            " com.android.sdv.telemetry.flags.array_subscript_enabled"
+            " com.android.sdv.telemetry.flags.array_subscript_enabled2"
         )
         self.sdv_device.adb().execute_shell_command(
             "aflags enable"
-            " com.android.sdv.telemetry.flags.message_builder_node_enabled"
+            " com.android.sdv.telemetry.flags.message_builder_node_enabled2"
         )
         self.sdv_device.adb().reboot_device()
 
