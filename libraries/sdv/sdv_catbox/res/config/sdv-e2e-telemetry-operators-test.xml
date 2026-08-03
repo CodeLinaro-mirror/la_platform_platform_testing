@@ -22,6 +22,10 @@
     <target_preparer class="com.android.tradefed.targetprep.PushFilePreparer">
       <option name="cleanup" value="true" />
       <option name="push-file"
+        key="operators_message_builder_metrics_config.textproto"
+        value="/data/local/tmp/operators_message_builder_metrics_config.textproto"
+      />
+      <option name="push-file"
         key="operators_metrics_config.textproto"
         value="/data/local/tmp/operators_metrics_config.textproto"
       />
@@ -32,6 +36,10 @@
       <option name="push-file"
         key="operators_publisher_data.csv"
         value="/data/local/tmp/operators_publisher_data.csv"
+      />
+      <option name="push-file"
+        key="operators_subscript_metrics_config.textproto"
+        value="/data/local/tmp/operators_subscript_metrics_config.textproto"
       />
     </target_preparer>
   </device>
