@@ -13,6 +13,18 @@
 
 # SDV Sample QoS Scheduling Test
 
+> **Note**: This test suite and its test presets (`lifecycle_test_presets.textproto`) are designed for testing rlimit and performance scenarios. To run this test, the VM must be booted with the `ro.boot.sdv.lifecycle.config_path` boot property pointing to the test presets configuration.
+
+## Prerequisites
+
+When launching a Cuttlefish instance for this test, specify the `lifecycle_test_presets.textproto` path in the kernel command line:
+
+```shell
+cvd create --extra_kernel_cmdline="androidboot.sdv.lifecycle.config_path=/system/etc/scheduling/lifecycle_test_presets.textproto"
+```
+
+In CI environments, ensure the boot property `ro.boot.sdv.lifecycle.config_path` is configured to point to `/system/etc/scheduling/lifecycle_test_presets.textproto`.
+
 ## Test Execution
 
 ### Atest
