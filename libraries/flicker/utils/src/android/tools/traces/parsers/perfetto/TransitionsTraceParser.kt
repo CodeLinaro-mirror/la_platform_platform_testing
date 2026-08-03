@@ -130,7 +130,7 @@ open class TransitionsTraceParser :
                         type = args.getChild("type")?.getInt()?.toTransitionType(),
                         changes =
                             args
-                                .getChildren("targets")
+                                .getChildren("changes")
                                 ?.map {
                                     TransitionChange(
                                         it.getChild("mode")?.getInt()?.toTransitionType()
