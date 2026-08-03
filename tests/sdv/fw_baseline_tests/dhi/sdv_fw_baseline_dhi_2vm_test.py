@@ -116,6 +116,12 @@ class SdvFWBaselineDHITwoVMTest(
         device = self.get_device(device_tag)
         self.verify_powerbtn_vm(device)
 
+    @parameterized.named_parameters(*_DHI_TEST_PARAMS)
+    def test_status_vm(self, device_tag):
+        """Test status query of the VM."""
+        device = self.get_device(device_tag)
+        self.verify_status_vm(device)
+
     @parameterized.named_parameters(
         {
             "testcase_name": "device1",
