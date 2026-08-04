@@ -30,12 +30,15 @@ import com.android.tradefed.result.FailureDescription;
 import com.android.tradefed.result.ITestInvocationListener;
 import com.android.tradefed.result.InputStreamSource;
 import com.android.tradefed.result.LogDataType;
+import com.android.tradefed.result.MultiFailureDescription;
 import com.android.tradefed.result.TestDescription;
 import com.android.tradefed.result.proto.TestRecordProto.FailureStatus;
 import com.android.tradefed.testtype.IDeviceTest;
 import com.android.tradefed.testtype.IRemoteTest;
 import com.android.tradefed.testtype.ITestFilterReceiver;
+import com.android.tradefed.util.StreamUtil;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -75,7 +78,17 @@ public abstract class BasePerformanceTest
         }
         mMetrics = (List<Metric>) configMetrics;
 
+        long startTime = System.currentTimeMillis();
+        TestDescription testId = new TestDescription(getClass().getName(), mTestMethodName);
+        boolean doCleanup = true;
         try {
+            // For now we only allow 1 test per run. This limitation comes from Tradefed
+            // not allowing <test> tags to have nested <object> tags, which means that our
+            // configuration files are limited to have 1 <test> tag because matching metrics
+            // to tests would become underspecified.
+            listener.testRunStarted(getClass().getSimpleName(), /* testCount= */ 1);
+            listener.testStarted(testId);
+
             setUp();
 
             ITestDevice device = getDevice();
@@ -84,28 +97,38 @@ public abstract class BasePerformanceTest
                 metric.init(device, new MetricConfig(buildInfo));
             }
 
-            long startTime = System.currentTimeMillis();
-            TestDescription testId = new TestDescription(getClass().getName(), mTestMethodName);
-            try {
-                // For now we only allow 1 test per run. This limitation comes from Tradefed
-                // not allowing <test> tags to have nested <object> tags, which means that our
-                // configuration files are limited to have 1 <test> tag because matching metrics
-                // to tests would become underspecified.
-                listener.testRunStarted(getClass().getSimpleName(), /* testCount= */ 1);
-                listener.testStarted(testId);
+            for (int i = 0; i < mIterations; i++) {
+                runIteration(i);
+            }
 
-                for (int i = 0; i < mIterations; i++) {
-                    runIteration(i);
+            List<FailureDescription> failures = new ArrayList<>();
+            for (Metric metric : mMetrics) {
+                Kpi kpi = metric.assertThreshold();
+                if (kpi.succeeded()) {
+                    logKpiSummary(listener, kpi);
+                } else {
+                    failures.add(kpi.getFailure());
                 }
+                logRawMetricData(listener, metric);
+            }
 
-                for (Metric metric : mMetrics) {
-                    Kpi kpi = metric.assertThreshold();
-                    if (kpi.succeeded()) {
-                        logKpiSummary(listener, kpi);
-                    } else {
-                        listener.testRunFailed(kpi.getFailure());
-                    }
-                    logRawMetricData(listener, metric);
+            if (failures.size() == 1) {
+                listener.testFailed(testId, failures.get(0));
+            } else if (failures.size() > 1) {
+                listener.testFailed(testId, new MultiFailureDescription(failures));
+            }
+        } catch (Exception e) {
+            listener.testFailed(testId, createTestFailure(e));
+        } catch (Error e) {
+            listener.testFailed(testId, createTestFailure(e));
+            if (!(e instanceof AssertionError)) {
+                doCleanup = false;
+                throw e;
+            }
+        } finally {
+            try {
+                if (doCleanup) {
+                    cleanUp();
                 }
             } finally {
                 listener.testEnded(testId, new HashMap<String, String>());
@@ -113,8 +136,6 @@ public abstract class BasePerformanceTest
                 // We are not processing runMetrics for now.
                 listener.testRunEnded(elapsedTime, /* runMetrics= */ new HashMap<String, String>());
             }
-        } finally {
-            cleanUp();
         }
     }
 
@@ -219,5 +240,10 @@ public abstract class BasePerformanceTest
     @Override
     public Set<String> getExcludeFilters() {
         return Collections.emptySet();
+    }
+
+    private FailureDescription createTestFailure(Throwable t) {
+        return FailureDescription.create(StreamUtil.getStackTrace(t), FailureStatus.TEST_FAILURE)
+                .setCause(t);
     }
 }
