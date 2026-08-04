@@ -134,11 +134,6 @@ public class DialHelperImpl extends AbstractStandardAppHelper implements IAutoDi
     }
 
     /** {@inheritDoc} */
-    public void open() {
-        executeWorkflow(AutomotiveConfigConstants.OPEN_DIALER_WORKFLOW);
-    }
-
-    /** {@inheritDoc} */
     @Override
     public int getNumberOfCallHistoryEntries() {
         BySelector historyEntrySelector =
@@ -157,7 +152,19 @@ public class DialHelperImpl extends AbstractStandardAppHelper implements IAutoDi
     /** {@inheritDoc} */
     @Override
     public String getLauncherName() {
-        throw new UnsupportedOperationException("Operation not supported.");
+        // The display name of the launcher is stored in the PACKAGES section of the config.
+        return getPackageFromConfig(AutomotiveConfigConstants.DIAL_LAUNCHER_NAME);
+    }
+
+    @Override
+    protected void launchAppInternal(String pkg) {
+        if (isKillAppAllowed()) {
+            // Cold Startup (or standard): Execute workflow that ensures state reset.
+            executeWorkflow(AutomotiveConfigConstants.OPEN_DIALER_WORKFLOW);
+        } else {
+            // Hot Startup: Use standard launch (which doesn't kill)
+            super.launchAppInternal(pkg);
+        }
     }
 
     /** {@inheritDoc} */
