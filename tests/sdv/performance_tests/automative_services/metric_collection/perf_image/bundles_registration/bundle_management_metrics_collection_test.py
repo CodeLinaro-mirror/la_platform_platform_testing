@@ -12,7 +12,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-""" Note: metrics should be collected on sdv_core_perf* image.
+"""Note: metrics should be collected on sdv_core_perf* image.
+
 Depends on CustomModeDispatcherServiceBundle, available only on perf image
 """
 
@@ -21,14 +22,13 @@ from enum import Enum
 import logging
 import time
 from typing import Callable
-
-from common_hw import arm_hardware_suspend_resume
 from mobly import asserts
 import numpy as np
 from sdv_perfetto import perfetto_trace_processor
 from sdv_test_fw.device.sdv_property import SdvDeviceProperty
 from sdv_test_fw.test_execution import sdv_base_test
 from sdv_test_fw.test_execution import sdv_test_runner
+from sdv_test_fw.verification import polling
 
 
 # Python 3.10 style StrEnum, CI runner uses 3.10
@@ -56,7 +56,8 @@ class BundleManagementMetricsCollectionTest(sdv_base_test.SdvBaseTestClass):
         super().setup_class()
 
         self.sdv_device = self.get_device("device1")
-        arm_hardware_suspend_resume.setup_device(self.sdv_device)
+        # Prepare Power Management functionality.
+        self.sdv_device.pwm.setup()
 
         self.metrics_dict = {}
 
@@ -87,19 +88,30 @@ class BundleManagementMetricsCollectionTest(sdv_base_test.SdvBaseTestClass):
         super().teardown_class()
 
     def set_and_wait_for_default_vm_state(self):
-        # clear logat, wait for main ring buffer
+        # clear logcat, wait for main ring buffer
         self.sdv_device.adb().clear_logcat()
-        self._poll_logcat_grep(re="beginning of main")
+        polling.wait_and_verify_expected_logs(
+            self.sdv_device.adb(),
+            grep_text=r"beginning of main",
+            logcat_args="-v time,monotonic",
+            grep_args="-E",
+        )
 
-        # reset any vpm state persisted by previous test
+        # reset any vpm state persisted by the previous test
         self.sdv_device.adb().prop.set(
             SdvDeviceProperty.VPM_POWER_STATE, "POWER_OFF_EXIT"
         )
-
         self.sdv_device.adb().reboot_device_and_verify_logcat()
 
-        self._poll_logcat_grep(
-            r"Finished enforcing mode .*POWER_OFF_EXIT")
+        # Re-initialize PWM setup because it is wiped during reboot.
+        self.sdv_device.pwm.setup()
+
+        polling.wait_and_verify_expected_logs(
+            self.sdv_device.adb(),
+            grep_text=r"Finished enforcing mode .*POWER_OFF_EXIT",
+            logcat_args="-v time,monotonic",
+            grep_args="-E",
+        )
         self._poll_orch_dump_bundle_state(BundleState.STARTED)
 
     def test_collect_bundle_metrics_cold_boot(self):
@@ -108,7 +120,9 @@ class BundleManagementMetricsCollectionTest(sdv_base_test.SdvBaseTestClass):
             configs=[
                 MetricConfiguration(
                     name="cold_boot_process_bundles_",
-                    start_event_re=r"VPM callback received vpm update.*POWER_OFF_EXIT",
+                    start_event_re=(
+                        r"VPM callback received vpm update.*POWER_OFF_EXIT"
+                    ),
                     end_event_re=r"Finished enforcing mode .*POWER_OFF_EXIT",
                 )
             ],
@@ -121,24 +135,37 @@ class BundleManagementMetricsCollectionTest(sdv_base_test.SdvBaseTestClass):
             # VPM logic allows ram suspension only post power-on state, move to power-on first:
             session.send_command_and_wait_for_outputs(
                 "vepsm power-state power-on",
-                ["Received power-state-report from VPM ON , reason HOST_REQUESTED",]
+                [
+                    (
+                        "Received power-state-report from VPM ON , reason"
+                        " HOST_REQUESTED"
+                    ),
+                ],
             )
             self._poll_orch_dump_bundle_state(BundleState.STARTED)
             session.send_command_and_wait_for_outputs(
                 "vepsm power-state prepare ram",
-                ["Received power-state-report from VPM WAIT_FOR_FINISH",],
+                [
+                    "Received power-state-report from VPM WAIT_FOR_FINISH",
+                ],
             )
             session.close()
             self._poll_orch_dump_bundle_state(BundleState.CREATED)
+
         self.collect_metrics(
             state_setup_command=reboot_and_change_vpm_power_state,
             configs=[
                 MetricConfiguration(
                     name="pre_suspend_stop_bundles_",
-                    start_event_re=r"VPM callback received vpm update.*SUSPEND_TO_RAM_ENTER",
-                    end_event_re=r"Finished enforcing mode .*SUSPEND_TO_RAM_ENTER",
+                    start_event_re=(
+                        r"VPM callback received vpm"
+                        r" update.*SUSPEND_TO_RAM_ENTER"
+                    ),
+                    end_event_re=(
+                        r"Finished enforcing mode .*SUSPEND_TO_RAM_ENTER"
+                    ),
                 )
-            ]
+            ],
         )
 
     def test_collect_bundle_metrics_custom_mode_destroy_bundles(self):
@@ -147,19 +174,26 @@ class BundleManagementMetricsCollectionTest(sdv_base_test.SdvBaseTestClass):
             session = self.sdv_device.adb().interactive_session()
             session.send_command_and_wait_for_outputs(
                 "performance_custom_mode_dispatcher destroy",
-                [r"Set custom mode result was: Ok\(SetCustomStateResponse",]
+                [
+                    r"Set custom mode result was: Ok\(SetCustomStateResponse",
+                ],
             )
             session.close()
             self._poll_orch_dump_bundle_state(BundleState.DESTROYED)
+
         self.collect_metrics(
             state_setup_command=reboot_and_send_custom_mode,
             configs=[
                 MetricConfiguration(
                     name="destroy_bundles_",
-                    start_event_re=r"VPM callback received vpm update.*performance_control",
-                    end_event_re=r"Finished enforcing mode .*performance_control",
+                    start_event_re=(
+                        r"VPM callback received vpm update.*performance_control"
+                    ),
+                    end_event_re=(
+                        r"Finished enforcing mode .*performance_control"
+                    ),
                 )
-            ]
+            ],
         )
 
     def test_collect_bundle_metrics_resume_from_ram_cuttlefish(self):
@@ -168,87 +202,122 @@ class BundleManagementMetricsCollectionTest(sdv_base_test.SdvBaseTestClass):
             session = self.sdv_device.adb().interactive_session()
             session.send_command_and_wait_for_outputs(
                 "vepsm power-state power-on",
-                ["Received power-state-report from VPM ON , reason HOST_REQUESTED",]
+                [
+                    (
+                        "Received power-state-report from VPM ON , reason"
+                        " HOST_REQUESTED"
+                    ),
+                ],
             )
             session.send_command_and_wait_for_outputs(
                 "vepsm power-state prepare ram",
-                ["Received power-state-report from VPM WAIT_FOR_FINISH",],
+                [
+                    "Received power-state-report from VPM WAIT_FOR_FINISH",
+                ],
             )
             self._poll_orch_dump_bundle_state(BundleState.CREATED)
             self.sdv_device.adb().execute_shell_command("rtcwake -m no -s 5")
             session.send_command_and_wait_for_outputs(
                 "vepsm power-state finish ram",
-                ["Received power-state-report from VPM SUSPEND_TO_RAM_EXIT , reason HOST_REQUESTED",],
+                [
+                    (
+                        "Received power-state-report from VPM"
+                        " SUSPEND_TO_RAM_EXIT , reason HOST_REQUESTED"
+                    ),
+                ],
             )
             session.close()
 
             self._poll_orch_dump_bundle_state(BundleState.STARTED)
 
-        asserts.skip_if(self.architecture != 'x86_64', 'Device architecture is not x86_64')
+        asserts.skip_if(
+            self.architecture != "x86_64", "Device architecture is not x86_64"
+        )
 
         configs = [
             MetricConfiguration(
                 name="orch_start_bundle_post_resume_",
-                start_event_re=r"VPM callback received vpm update.*SUSPEND_TO_RAM_EXIT",
-                end_event_re=r"Finished enforcing mode .*SUSPEND_TO_RAM_EXIT"
+                start_event_re=(
+                    r"VPM callback received vpm update.*SUSPEND_TO_RAM_EXIT"
+                ),
+                end_event_re=r"Finished enforcing mode .*SUSPEND_TO_RAM_EXIT",
             ),
             MetricConfiguration(
                 name="notify_oem_post_resume_",
-                start_event_re=r"sdv_vpm::power_state: sdv_vpm_agent has resumed successfully",
-                end_event_re=r"sdv_vpm::power_service: Successfully notified all callbacks, notifying OEM for SUSPEND_TO_RAM_EXIT!"
+                start_event_re=(
+                    r"sdv_vpm::power_state: sdv_vpm_agent has resumed"
+                    r" successfully"
+                ),
+                end_event_re=(
+                    r"sdv_vpm::power_service: Successfully notified all"
+                    r" callbacks, notifying OEM for SUSPEND_TO_RAM_EXIT!"
+                ),
             ),
             MetricConfiguration(
                 name="full_start_bundle_post_resume_",
                 start_event_re=r"pm_system_irq_wakeup:.*triggered",
-                end_event_re=r"Finished enforcing mode .*SUSPEND_TO_RAM_EXIT"
-            )
+                end_event_re=r"Finished enforcing mode .*SUSPEND_TO_RAM_EXIT",
+            ),
         ]
 
         self.collect_metrics(
             state_setup_command=reboot_suspend_to_ram_and_resume,
-            configs=configs
+            configs=configs,
         )
 
     def test_collect_bundle_metrics_resume_from_ram_arm64(self):
         def reboot_suspend_to_ram_and_resume():
             self.set_and_wait_for_default_vm_state()
-            arm_hardware_suspend_resume.suspend_and_resume_device(
-                self.sdv_device,
-            )
+            self.sdv_device.pwm.suspend_resume_ram()
             self._poll_orch_dump_bundle_state(BundleState.STARTED)
 
-        asserts.skip_if(self.architecture != 'arm64-v8a', 'Device architecture is not arm64-v8a')
+        asserts.skip_if(
+            self.architecture != "arm64-v8a",
+            "Device architecture is not arm64-v8a",
+        )
 
         configs = [
             MetricConfiguration(
                 name="orch_start_bundle_post_resume_",
-                start_event_re=r"VPM callback received vpm update.*SUSPEND_TO_RAM_EXIT",
-                end_event_re=r"Finished enforcing mode .*SUSPEND_TO_RAM_EXIT"
+                start_event_re=(
+                    r"VPM callback received vpm update.*SUSPEND_TO_RAM_EXIT"
+                ),
+                end_event_re=r"Finished enforcing mode .*SUSPEND_TO_RAM_EXIT",
             ),
             MetricConfiguration(
                 name="notify_oem_post_resume_",
-                start_event_re=r"sdv_vpm::power_state: sdv_vpm_agent has resumed successfully",
-                end_event_re=r"sdv_vpm::power_service: Successfully notified all callbacks, notifying OEM for SUSPEND_TO_RAM_EXIT!"
+                start_event_re=(
+                    r"sdv_vpm::power_state: sdv_vpm_agent has resumed"
+                    r" successfully"
+                ),
+                end_event_re=(
+                    r"sdv_vpm::power_service: Successfully notified all"
+                    r" callbacks, notifying OEM for SUSPEND_TO_RAM_EXIT!"
+                ),
             ),
             MetricConfiguration(
                 name="full_start_bundle_post_resume_",
                 start_event_re=r"pm_system_irq_wakeup:.*triggered",
-                end_event_re=r"Finished enforcing mode .*SUSPEND_TO_RAM_EXIT"
-            )
+                end_event_re=r"Finished enforcing mode .*SUSPEND_TO_RAM_EXIT",
+            ),
         ]
 
         self.collect_metrics(
             state_setup_command=reboot_suspend_to_ram_and_resume,
-            configs=configs
+            configs=configs,
         )
 
-    def collect_metrics(self, state_setup_command, configs: list[MetricConfiguration]):
-        ds = {}
+    def collect_metrics(
+        self, state_setup_command, configs: list[MetricConfiguration]
+    ):
+        ds = {config.name: [] for config in configs}
         for _ in range(self.NR_MEASUREMENTS):
             state_setup_command()
             for config in configs:
-                ds[config.name] = self.get_duration_between_log_events(
-                    config.start_event_re, config.end_event_re
+                ds[config.name].append(
+                    self.get_duration_between_log_events(
+                        config.start_event_re, config.end_event_re
+                    )
                 )
 
         for metric_name, d in ds.items():
@@ -262,61 +331,62 @@ class BundleManagementMetricsCollectionTest(sdv_base_test.SdvBaseTestClass):
         d_max = np.max(d_array)
         d_p90 = np.percentile(d_array, 90)
 
-        return {
-            "avg_s": d_avg,
-            "max_s": d_max,
-            "p90_s": d_p90
-        }
+        return {"avg_s": d_avg, "max_s": d_max, "p90_s": d_p90}
 
-    def get_duration_between_log_events(self, start_event_re: str, end_event_re: str):
+    def get_duration_between_log_events(
+        self, start_event_re: str, end_event_re: str
+    ):
         ts = self._get_log_message_timestamp(start_event_re)
         te = self._get_log_message_timestamp(end_event_re)
         return te - ts
 
     def _get_log_message_timestamp(self, re: str):
-        log_grep_last_line = self._poll_logcat_grep(re).splitlines()[-1]
+        def _search_logcat():
+            lines = self.sdv_device.adb().grep_from_logcat(
+                re,
+                logcat_args="-v time,monotonic",
+                grep_args="-E",
+            )
+            return lines if lines else None
+
+        lines = polling.wait_and_return_result(_search_logcat)
+        asserts.assert_is_not_none(
+            lines,
+            f"Found no loglines for regex {re}!",
+        )
+        logging.info(f'Found lines "{lines}" for regex "{re}"')
+
+        log_grep_last_line = lines.splitlines()[-1]
         time_s = float(log_grep_last_line.split()[0])
         return time_s
-
-    def _poll_logcat_grep(self, re):
-        lines = BundleManagementMetricsCollectionTest._poll_fun(
-            lambda: self.sdv_device.adb().grep_from_logcat(
-                re, logcat_args="-v time,monotonic", grep_args="-E"),)
-        asserts.assert_is_not_none(lines, f'Found no loglines for regex {re}!')
-        logging.info(f'Found lines "{lines}" for regex "{re}"')
-        return lines
 
     def _poll_orch_dump_bundle_state(self, expected_state: BundleState):
         def is_expected_state() -> bool:
             BUNDLE_NAME_PATTERN = "com.android.sdv.performance.apex"
-            dump = self.sdv_device.adb().execute_shell_command(
-                "dumpsys com.google.sdv.ISdvAgent/orch"
+            dump = self.sdv_device.adb().dumpsys(
+                "com.google.sdv.ISdvAgent/orch"
             )
             for line in dump.splitlines():
                 if BUNDLE_NAME_PATTERN in line and expected_state not in line:
                     logging.info(
-                        f"Unexpected orch dump report. Expected: {expected_state}, Dump: {dump}")
+                        "Unexpected orch dump report. Expected:"
+                        f" {expected_state}, Dump: {dump}"
+                    )
                     return False
             return True
 
-        asserts.assert_true(
-            BundleManagementMetricsCollectionTest._poll_fun(is_expected_state),
-            "Orch reports perf bundles in unexpected state")
+        polling.wait_for_true(
+            is_expected_state,
+            assert_msg="Orch reports perf bundles in unexpected state",
+        )
         logging.info(
-            f"Orch reports perf bundles in expected state: {expected_state}")
-
-    def _poll_fun(fun: Callable[[], str | bool | None], timeout: int = 30):
-        deadline = time.perf_counter() + timeout
-        while time.perf_counter() < deadline:
-            lines = fun()
-            if lines:
-                return lines
-            time.sleep(0.5)
+            f"Orch reports perf bundles in expected state: {expected_state}"
+        )
 
     def teardown_test(self):
         super().teardown_test()
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     # Start Test Execution Using SDV Test Framework ( STF )
     sdv_test_runner.run()

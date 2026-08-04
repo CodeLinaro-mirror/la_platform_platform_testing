@@ -92,3 +92,11 @@ class SdvFwBaselineDHICommon:
             device.vm.powerbtn()
         except device_host_interaction.DeviceHostInteractionError as e:
             asserts.fail(f"Not possible to trigger powerbtn in VM: {e}")
+
+    def verify_status_vm(self, device: sdv_device.SdvDevice):
+        status = device.vm.status()
+        asserts.assert_equal(
+            status,
+            device_host_interaction.VMStatus.RUNNING,
+            msg=f"Expected VM status to be RUNNING, but got {status}.",
+        )

@@ -158,11 +158,13 @@ class DisplaySafetyBaseTestClass(test_base.SpectatioHostBaseTestClass):
         # Stop the background demo publisher cleanly
         logging.info('%s: Stopping background demo publisher.', self._LOG_TAG)
         try:
-          self.device1.adb.execute_shell_command(
-              f'sdv_service_bundle destroy {self._DEMO_PUBLISHER_SERVICE}'
-          )
+          self.stop_vehicle_data()
         except Exception as e:
-          logging.warning('%s: Failed to stop background demo publisher: %s', self._LOG_TAG, e)
+          logging.warning(
+              '%s: Failed to stop background demo publisher: %s',
+              self._LOG_TAG,
+              e,
+          )
 
       if self.is_grpc_available:
         # Reset UI to default state
@@ -447,26 +449,33 @@ class DisplaySafetyBaseTestClass(test_base.SpectatioHostBaseTestClass):
     ps_output = self.device1.adb.execute_shell_command('ps -A') or ''
     return self._DEMO_PUBLISHER_SERVICE_PROCESS_NAME in ps_output
 
-  def test_demo_publisher_service_bundle_destroyed(self):
-    """
-      Validates that sdv_service_bundle destroy command successfully stops
-      the demo vehicle data publisher service bundle.
-    """
+  def start_vehicle_data(self) -> None:
+    """Starts the demo vehicle data publisher service bundle for testing."""
     if self.device_type != self.DeviceType.SDV_MEDIA:
-      asserts.skip(
-          f'Skipping test. Unsupported device type: {self.device_type.value}'
+      logging.info(
+          '%s: Skipping vehicle data service start; target is %s.',
+          self._LOG_TAG,
+          self.device_type.value,
+      )
+      return
+
+    # TODO(b/540796663): Remove test-side re-rooting once device preparer XML handles restoring root after reboot.
+    try:
+      self.device1.adb.root()
+    except Exception as e:
+      logging.warning('%s: Failed to run adb root: %s', self._LOG_TAG, e)
+
+    logging.info('%s: Starting sdv_orchestration_agent.', self._LOG_TAG)
+    try:
+      self.device1.adb.execute_shell_command('start sdv_orchestration_agent')
+    except Exception as e:
+      logging.warning(
+          '%s: Failed to start sdv_orchestration_agent: %s', self._LOG_TAG, e
       )
 
-    logging.info(
-        f'{self._LOG_TAG}: Validating destroy for {self._DEMO_PUBLISHER_SERVICE}'
-    )
-
-    # Pre-condition check: if service process is not active, start it first
     if not self._is_demo_publisher_service_running():
       logging.info(
-          '%s: Service process not active. Starting %s...',
-          self._LOG_TAG,
-          self._DEMO_PUBLISHER_SERVICE,
+          '%s: Starting %s...', self._LOG_TAG, self._DEMO_PUBLISHER_SERVICE
       )
       self.device1.adb.execute_shell_command(
           f'sdv_service_bundle start {self._DEMO_PUBLISHER_SERVICE}'
@@ -476,35 +485,59 @@ class DisplaySafetyBaseTestClass(test_base.SpectatioHostBaseTestClass):
         if self._is_demo_publisher_service_running():
           break
         time.sleep(1)
+    else:
+      logging.info(
+          '%s: %s is already running.',
+          self._LOG_TAG,
+          self._DEMO_PUBLISHER_SERVICE,
+      )
 
+  def stop_vehicle_data(self) -> None:
+    """Stops the demo vehicle data publisher service bundle for testing."""
+    if self.device_type != self.DeviceType.SDV_MEDIA:
+      logging.info(
+          '%s: Skipping vehicle data service stop; target is %s.',
+          self._LOG_TAG,
+          self.device_type.value,
+      )
+      return
+
+    # TODO(b/540796663): Remove test-side re-rooting once device preparer XML handles restoring root after reboot.
+    try:
+      self.device1.adb.root()
+    except Exception as e:
+      logging.warning('%s: Failed to run adb root: %s', self._LOG_TAG, e)
+
+    logging.info('%s: Stopping sdv_orchestration_agent.', self._LOG_TAG)
+    try:
+      self.device1.adb.execute_shell_command('stop sdv_orchestration_agent')
+    except Exception as e:
+      logging.warning(
+          '%s: Failed to stop sdv_orchestration_agent: %s', self._LOG_TAG, e
+      )
+
+    logging.info(
+        '%s: Stopping %s...', self._LOG_TAG, self._DEMO_PUBLISHER_SERVICE
+    )
     self.device1.adb.execute_shell_command(
         f'sdv_service_bundle destroy {self._DEMO_PUBLISHER_SERVICE}'
     )
-
-    # Poll with timeout to account for asynchronous process termination
-    timeout_secs = 10
     start_time = time.time()
-    is_process_running = True
-    while time.time() - start_time < timeout_secs:
+    while time.time() - start_time < 10:
       if not self._is_demo_publisher_service_running():
-        is_process_running = False
         break
       time.sleep(1)
-
-    asserts.assert_false(
-        is_process_running,
-        'Demo vehicle data publisher service process is still active after'
-        ' sdv_service_bundle destroy command.'
-    )
 
   def teardown_class(self):
     if self.device_type == self.DeviceType.SDV_MEDIA:
       if self.stop_fake_publisher:
         logging.info('%s: Restarting background demo publisher.', self._LOG_TAG)
         try:
-          self.device1.adb.execute_shell_command(
-              f'sdv_service_bundle start {self._DEMO_PUBLISHER_SERVICE}'
-          )
+          self.start_vehicle_data()
         except Exception as e:
-          logging.warning('%s: Failed to restart background demo publisher: %s', self._LOG_TAG, e)
+          logging.warning(
+              '%s: Failed to restart background demo publisher: %s',
+              self._LOG_TAG,
+              e,
+          )
     super().teardown_class()

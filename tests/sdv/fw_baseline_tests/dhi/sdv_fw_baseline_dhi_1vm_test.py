@@ -79,6 +79,10 @@ class SdvFWBaselineDHIOneVMTest(
         """Test powerbtn event in the VM."""
         self.verify_powerbtn_vm(self.sdv_device)
 
+    def test_status_vm(self):
+        """Test status query of the VM."""
+        self.verify_status_vm(self.sdv_device)
+
 
 if __name__ == "__main__":
     sdv_test_runner.run()

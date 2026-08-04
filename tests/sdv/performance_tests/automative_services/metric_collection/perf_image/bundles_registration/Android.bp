@@ -24,7 +24,6 @@ python_test_host {
         "bundle_management_metrics_collection_test.py",
     ],
     libs: [
-        "common_hw_lib",
     ],
     data: [
         ":sdv_test_fw_device_configs",

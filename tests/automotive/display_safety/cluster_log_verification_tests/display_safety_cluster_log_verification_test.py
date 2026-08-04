@@ -117,6 +117,11 @@ class DisplaySafetyClusterLogVerificationTest(
     # Wait a bit after boot for services to settle
     time.sleep(5)
 
+    # TODO(b/540796663): Remove test-side re-rooting once device preparer XML handles restoring root after reboot.
+    # Ensure adb root after reboot so sdv_service_bundle can bind to ILifecycleManager without aborting (ret: 134)
+    logging.info(f'{self._LOG_TAG}: Re-establishing adb root on HAR device after reboot.')
+    self.device1.adb.root()
+
     # Start DriverUI
     logging.info(f'{self._LOG_TAG}: Starting DriverUI process.')
     self.device2.adb.execute_shell_command('am start --user 0 -n com.android.car.driverui/.MainActivity', raise_exception=False)

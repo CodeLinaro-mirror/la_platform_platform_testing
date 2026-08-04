@@ -16,19 +16,20 @@
 
 import logging
 from absl.testing import parameterized
-from sdv_test_fw.test_execution import sdv_base_test, sdv_test_runner
 from cuj22_common.sdv_cuj22_base_hw import SdvCuj22BaseHW
-from common_hw import arm_hardware_suspend_resume
+from sdv_test_fw.test_execution import sdv_base_test, sdv_test_runner
 
 
 class SdvSampleSuspendResumeClientTest(
     sdv_base_test.SdvBaseTestClass, parameterized.TestCase, SdvCuj22BaseHW
 ):
+
     def setup_class(self):
         super().setup_class()
 
         self.setup_cuj22_devices_hw()
-        arm_hardware_suspend_resume.setup_device(self.sdv_device_client)
+        # Prepare Power Management functionality.
+        self.sdv_device_client.pwm.setup()
 
     @parameterized.named_parameters(
         {
@@ -43,10 +44,7 @@ class SdvSampleSuspendResumeClientTest(
 
         self.verify_logcat_content_suspend_resume_tests()
 
-        arm_hardware_suspend_resume.suspend_and_resume_device(
-            self.sdv_device_client,
-            extra_wait_in_suspend=wait_time
-        )
+        self.sdv_device_client.pwm.suspend_resume_ram(suspension_time=wait_time)
 
         self.verify_logcat_content_suspend_resume_tests()
 

@@ -45,6 +45,12 @@ class TransitionsTraceParserTest {
             ->
             val trace = TransitionsTraceParser().parse(session)
             Truth.assertWithMessage("Unable to parse dump").that(trace.entries).hasSize(4)
+
+            val allChanges = trace.entries.flatMap { it.wmData.changes.orEmpty() }
+
+            Truth.assertWithMessage("Parsed transition changes should not be empty")
+                .that(allChanges)
+                .isNotEmpty()
         }
     }
 
