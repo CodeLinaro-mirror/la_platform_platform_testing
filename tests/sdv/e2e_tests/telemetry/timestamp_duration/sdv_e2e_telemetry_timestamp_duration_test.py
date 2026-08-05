@@ -150,7 +150,7 @@ class SdvE2ETelemetryTimestampDurationTest(
         )
 
     @RequiresFlagsEnabled(
-        ['com.android.sdv.telemetry.flags.message_builder_node_enabled'],
+        ['com.android.sdv.telemetry.flags.message_builder_node_enabled2'],
         device_name='sdv_device1',
     )
     def test_timestamp_and_duration_message_builder(self):

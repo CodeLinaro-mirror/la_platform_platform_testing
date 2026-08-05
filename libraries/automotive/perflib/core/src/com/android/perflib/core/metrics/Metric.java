@@ -15,6 +15,7 @@
  */
 package com.android.perflib.core.metrics;
 
+import com.android.tradefed.config.ConfigurationException;
 import com.android.tradefed.device.ITestDevice;
 import com.android.tradefed.result.InputStreamSource;
 import com.android.tradefed.result.LogDataType;
@@ -34,8 +35,9 @@ public interface Metric {
      *
      * @param device The primary hardware device allocated to the test.
      * @param metricConfig The runtime setup and environment configurations relevant to the metrics.
+     * @throws ConfigurationException if the metric is not properly configured.
      */
-    void init(ITestDevice device, MetricConfig metricConfig);
+    void init(ITestDevice device, MetricConfig metricConfig) throws ConfigurationException;
 
     /**
      * Starts a data collection session for a singular test iteration. Invoked immediately before

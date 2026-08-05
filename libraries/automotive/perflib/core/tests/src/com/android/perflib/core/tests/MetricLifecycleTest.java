@@ -109,7 +109,8 @@ public class MetricLifecycleTest {
 
         test.run(mTestInfo, mListener);
 
-        Mockito.verify(mListener, Mockito.times(1)).testRunFailed(metric.getFailure());
+        Mockito.verify(mListener, Mockito.times(1))
+                .testFailed(Mockito.any(), Mockito.eq(metric.getFailure()));
         Mockito.verify(mListener, Mockito.never())
                 .testLog(
                         Mockito.eq("FailingMetric_summary"),
