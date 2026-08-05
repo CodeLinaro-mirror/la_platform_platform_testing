@@ -53,3 +53,71 @@ extend google.protobuf.FieldOptions {
   // }
   repeated string cdd = 49526266;
 }
+
+// Annotation for marking and configuring numeric metrics within proto messages.
+//
+// By annotating proto messages with `message_numeric_metrics`, you provide
+// rich semantic metadata about the test results. This enables downstream
+// pipelines to automatically extract, standardize, and analyze performance
+// metrics without requiring custom parsing code.
+//
+// Example Usage:
+//
+//   import
+//   "wireless/android/partner/adl/proto/annotations/field_annotation.proto";
+//
+//   message MyTestResult {
+//     option (message_numeric_metrics) = {
+//       metrics: [
+//         {
+//           metric_name: "my_metric_name"
+//           value_field: "my_value_field"
+//           threshold_field: "my_threshold_field" // Optional
+//           result_type: RESULT_TYPE_HIGHER_BETTER
+//         }
+//       ]
+//     };
+//
+//     float my_value_field = 1;
+//     float my_threshold_field = 2;
+//   }
+extend google.protobuf.MessageOptions {
+  MessageNumericMetrics message_numeric_metrics = 456123792;
+}
+
+message MessageNumericMetrics {
+  repeated MetricConfig metrics = 1;
+}
+
+message MetricConfig {
+  // The static name of the metric as it will appear in the target metrics
+  // table.
+  string metric_name = 1;
+
+  // (Optional) Use for dynamic names in repeated fields.
+  // E.g., "magnitude_{test_description}" or "band_{_index}_level".
+  string metric_name_template = 2;
+
+  // The name of the field in the parent message containing the actual metric
+  // value.
+  string value_field = 3;
+
+  // (Optional) The name of the field in the parent message containing the
+  // threshold.
+  string threshold_field = 4;
+
+  // (Optional) The name of the field in the parent message containing the
+  // sample count.
+  string sample_count_field = 5;
+
+  enum ResultType {
+    RESULT_TYPE_UNSPECIFIED = 0;
+    RESULT_TYPE_LOWER_BETTER = 1;
+    RESULT_TYPE_HIGHER_BETTER = 2;
+    RESULT_TYPE_NEUTRAL = 3;
+    RESULT_TYPE_WARNING = 4;
+    RESULT_TYPE_EQUAL_OR_LOWER_BETTER = 5;
+    RESULT_TYPE_EQUAL_OR_HIGHER_BETTER = 6;
+  }
+  ResultType result_type = 6;
+}
