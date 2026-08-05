@@ -500,7 +500,7 @@
     },
     "HOME_BOTTOM_CARD": {
       "TYPE": "RESOURCE_ID",
-      "VALUE": "bottom_card",
+      "VALUE": "adaptive_control_bar",
       "PACKAGE": "com.android.car.carlauncher"
     },
     "CONTROL_CENTER_DISPLAY": {
