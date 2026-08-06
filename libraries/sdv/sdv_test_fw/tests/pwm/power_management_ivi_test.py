@@ -18,7 +18,9 @@ from pwm import pwm_test_case
 from sdv_test_fw.pwm import power_management_ivi
 
 
-class PowerManagementIviTest(pwm_test_case.PwmTestCase):
+class PowerManagementIviTest(
+    pwm_test_case.PwmTestCase, pwm_test_case.PwmCommonSuspendToRamTestsMixin
+):
 
     def setUp(self) -> None:
         super().setUp()
@@ -34,7 +36,6 @@ class PowerManagementIviTest(pwm_test_case.PwmTestCase):
         """Verifies abstract methods raise NotImplementedError initially."""
         methods = [
             'cancel',
-            'prepare_to_suspend_to_ram',
             'prepare_to_suspend_to_disk',
             'suspend_to_disk',
             'resume_from_disk',
