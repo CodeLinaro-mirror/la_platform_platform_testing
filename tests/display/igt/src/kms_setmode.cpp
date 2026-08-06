@@ -43,6 +43,10 @@ IgtSubtestParams subtests[] = {
      .desc = "Tests the vblank timing by iterating through all valid "
              "crtc/connector combinations",
      .rationale = "basic functionality"},
+    {.name = "basic-no-cpu-idle",
+     .desc = "Tests vblank timing with CPU deep sleep disabled to verify "
+             "timestamp accuracy without CPU idle interference",
+     .rationale = "timestamp accuracy verification"},
 };
 
 TEST_P(KmsSetmodeTests, RunSubTests) { runSubTest(GetParam()); }

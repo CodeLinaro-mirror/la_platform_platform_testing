@@ -500,7 +500,7 @@
     },
     "HOME_BOTTOM_CARD": {
       "TYPE": "RESOURCE_ID",
-      "VALUE": "bottom_card",
+      "VALUE": "adaptive_control_bar",
       "PACKAGE": "com.android.car.carlauncher"
     },
     "CONTROL_CENTER_DISPLAY": {
@@ -532,7 +532,7 @@
     },
     "HOME_PROFILE_ICON_BUTTON": {
       "TYPE": "RESOURCE_ID",
-      "VALUE": "user_name_text",
+      "VALUE": "user_icon",
       "PACKAGE": "com.android.systemui"
     },
     "HOME_GUEST_BUTTON": {
@@ -1653,7 +1653,7 @@
     },
     "USER_SETTINGS_SCROLL_ELEMENT": {
       "TYPE": "RESOURCE_ID",
-      "VALUE": "fragment_container",
+      "VALUE": "car_ui_recycler_view",
       "PACKAGE": "com.android.car.settings"
     },
     "USER_SETTINGS_MANAGE_OTHER_PROFILES": {

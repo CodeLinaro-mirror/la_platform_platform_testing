@@ -20,6 +20,7 @@
 #include <gtest/gtest.h>
 
 #include <array>
+#include <cctype>
 #include <cstdio>
 #include <cstdlib>
 #include <memory>
@@ -81,26 +82,36 @@ TestResult getTestResultFromLog(std::string &log) {
   std::string lowerLog = log;
   std::for_each(lowerLog.begin(), lowerLog.end(), [](char &c) { c = ::tolower(c); });
 
-  const auto countOccurrences = [&lowerLog](std::string_view pattern) {
+  // Count result markers from IGT output. A marker is only counted when it is
+  // either a subtest result ("Subtest foo: SUCCESS") or a bare result line
+  // printed by igt_simple_main ("SUCCESS (0.041s)"). Requiring the marker to
+  // follow ": " or start a line avoids false matches from informational text
+  // such as "rtcwake test failed with 1" when the subtest result is SKIP.
+  const auto countResults = [&lowerLog](std::string_view marker) {
     int count = 0;
     size_t pos = 0;
 
-    while ((pos = lowerLog.find(pattern, pos)) != std::string::npos) {
-      count++;
-      pos += pattern.size();
+    while ((pos = lowerLog.find(marker, pos)) != std::string::npos) {
+      const bool atLineStart = (pos == 0) || lowerLog[pos - 1] == '\n';
+      const bool afterColon = (pos >= 2) && lowerLog[pos - 2] == ':' &&
+                              lowerLog[pos - 1] == ' ';
+      // Require a trailing word boundary so "fail" does not match inside
+      // "failed"/"failure" (which would cause a false FAIL/SKIP/SUCCESS).
+      const size_t end = pos + marker.size();
+      const bool wordBoundary =
+          (end == lowerLog.size()) ||
+          !std::isalpha(static_cast<unsigned char>(lowerLog[end]));
+      if ((atLineStart || afterColon) && wordBoundary)
+        count++;
+      pos += marker.size();
     }
 
     return count;
   };
 
-  // Parse structured result markers from IGT output. This avoids false
-  // failures from informational strings such as "rtcwake test failed with 1"
-  // when the subtest result is actually SKIP.
-  const int failCount = countOccurrences(": fail");
-
-  // Count occurrences of "success" and "skip" to provide better info.
-  const int successCount = countOccurrences(": success");
-  const int skipCount = countOccurrences(": skip");
+  const int failCount = countResults("fail");
+  const int successCount = countResults("success");
+  const int skipCount = countResults("skip");
 
   LOG(INFO) << "IGT Binary Execution Summary: Fails=" << failCount
             << ", Successes=" << successCount << ", Skips=" << skipCount;
