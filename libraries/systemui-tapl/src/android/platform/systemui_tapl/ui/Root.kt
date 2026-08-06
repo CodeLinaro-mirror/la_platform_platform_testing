@@ -549,19 +549,16 @@ class Root private constructor(val displayId: Int = DEFAULT_DISPLAY) {
         }
     }
 
-    /**
-     * Simulates a volume up key press event and verifying that the volume slider appears on screen.
-     * The volume is reset to its original level if the action fails.
-     */
-    fun increaseVolumeByKey(volumeController: VolumeController) {
+    private fun adjustVolumeByKey(volumeController: VolumeController, keyCode: Int) {
+        val keyName = KeyEvent.keyCodeToString(keyCode)
         val volumeBefore = volumeController.volume
         executeWithRetry(
-            description = "Press volume up key and verify slider visibility",
+            description = "Press $keyName and verify slider visibility",
             resetAction = { volumeController.volume = volumeBefore },
         ) {
-            val result = uiDevice.pressKeyCode(KeyEvent.KEYCODE_VOLUME_UP)
+            val result = uiDevice.pressKeyCode(keyCode)
             if (!result) {
-                throw IllegalStateException("Failed to inject VOLUME_UP key event.")
+                throw IllegalStateException("Failed to inject $keyName key event.")
             }
 
             volumeSliderContainerSelector.assertVisible(timeout = SHORT_WAIT)
@@ -569,22 +566,27 @@ class Root private constructor(val displayId: Int = DEFAULT_DISPLAY) {
     }
 
     /**
+     * Simulates a volume up key press event and verifying that the volume slider appears on screen.
+     * The volume is reset to its original level if the action fails.
+     */
+    fun increaseVolumeByKey(volumeController: VolumeController) {
+        adjustVolumeByKey(volumeController, KeyEvent.KEYCODE_VOLUME_UP)
+    }
+
+    /**
+     * Simulates a volume down key press event and verifying that the volume slider appears on
+     * screen. The volume is reset to its original level if the action fails.
+     */
+    fun decreaseVolumeByKey(volumeController: VolumeController) {
+        adjustVolumeByKey(volumeController, KeyEvent.KEYCODE_VOLUME_DOWN)
+    }
+
+    /**
      * Mutes the volume by pressing the mute key and verifies that the volume slider appears on
      * screen. The volume is reset to its original level if the action fails.
      */
     fun muteVolumeByKey(volumeController: VolumeController) {
-        val volumeBefore = volumeController.volume
-        executeWithRetry(
-            description = "Press mute key and verify slider visibility",
-            resetAction = { volumeController.volume = volumeBefore },
-        ) {
-            val result = uiDevice.pressKeyCode(KeyEvent.KEYCODE_VOLUME_MUTE)
-            if (!result) {
-                throw IllegalStateException("Failed to inject VOLUME_MUTE key event.")
-            }
-
-            volumeSliderContainerSelector.assertVisible(timeout = SHORT_WAIT)
-        }
+        adjustVolumeByKey(volumeController, KeyEvent.KEYCODE_VOLUME_MUTE)
     }
 
     /** Gets status bar. */
