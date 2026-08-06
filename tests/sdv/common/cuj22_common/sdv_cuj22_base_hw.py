@@ -14,8 +14,14 @@
 
 from cuj22_common.sdv_cuj22_base import SdvCuj22Base
 
-SETPROP_PERSIST_ORCH_FOO_SERVER = 'setprop persist.sdv.orchestrator_config_path "etc/orch/vm_foo_orch_config.textproto"'
-SETPROP_PERSIST_ORCH_BAR_CLIENT = 'setprop persist.sdv.orchestrator_config_path "etc/orch/vm_bar_orch_config.textproto"'
+SETPROP_PERSIST_ORCH_FOO_SERVER = (
+    'setprop persist.sdv.orchestrator_config_path'
+    ' "etc/orch/vm_foo_orch_config.textproto"'
+)
+SETPROP_PERSIST_ORCH_BAR_CLIENT = (
+    'setprop persist.sdv.orchestrator_config_path'
+    ' "etc/orch/vm_bar_orch_config.textproto"'
+)
 
 
 class SdvCuj22BaseHW(SdvCuj22Base):
@@ -40,8 +46,14 @@ class SdvCuj22BaseHW(SdvCuj22Base):
         )
         self.sdv_device_client.adb().reboot_device_and_verify_logcat()
 
-    def verify_logcat_content_suspend_resume_tests(self):
+    def verify_logcat_content_suspend_resume_tests(
+        self, n_occurrences=3, timeout=60
+    ):
         self.verify_logs_pub_sub_foo_message()
-        self.verify_increasing_occurrences_of_pub_sub_foo_message()
+        self.verify_increasing_occurrences_of_pub_sub_foo_message(
+            n_occurrences=n_occurrences, timeout=timeout
+        )
         self.verify_logs_rpc_foo_in_client()
-        self.verify_increasing_occurrences_of_rpc_foo_in_client()
+        self.verify_increasing_occurrences_of_rpc_foo_in_client(
+            n_occurrences=n_occurrences, timeout=timeout
+        )

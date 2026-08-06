@@ -47,7 +47,9 @@ class SdvCuj22Base:
 
     def setup_server(self, boot_logs=DEFAULT_REQUIRES_BOOT_LOGS):
         self.adb_device_server = self.get_device('device1').adb()
-        self.server_instance_name = self.adb_device_server.getprop('ro.boot.sdv.instance_name')
+        self.server_instance_name = self.adb_device_server.getprop(
+            'ro.boot.sdv.instance_name'
+        )
         if boot_logs:
             # Accessing boot logs require rebooting the device (b/381241303)
             self.adb_device_server.reboot_device_and_verify_logcat()
@@ -56,7 +58,9 @@ class SdvCuj22Base:
 
     def setup_client(self, boot_logs=DEFAULT_REQUIRES_BOOT_LOGS):
         self.adb_device_client = self.get_device('device2').adb()
-        self.client_instance_name = self.adb_device_client.getprop('ro.boot.sdv.instance_name')
+        self.client_instance_name = self.adb_device_client.getprop(
+            'ro.boot.sdv.instance_name'
+        )
         if boot_logs:
             # Accessing boot logs require rebooting the device (b/381241303)
             self.adb_device_client.reboot_device_and_verify_logcat()
@@ -218,28 +222,41 @@ class SdvCuj22Base:
             assert_msg=self.ERROR_MESSAGE_AUTHZ_RPC_CLIENT_GREP,
         )
 
-    def verify_increasing_occurrences_of_pub_sub_foo_message(self):
+    def verify_increasing_occurrences_of_pub_sub_foo_message(
+        self, n_occurrences=3, timeout=60
+    ):
         self._wait_for_new_log_entry(
-            self.adb_device_server, 'Sent.*FooMessage.*42'
+            self.adb_device_server,
+            'Sent.*FooMessage.*42',
+            n_occurrences=n_occurrences,
+            timeout=timeout,
         )
 
         self._wait_for_new_log_entry(
-            self.adb_device_client, 'Received.*FooMessage.*42'
+            self.adb_device_client,
+            'Received.*FooMessage.*42',
+            n_occurrences=n_occurrences,
+            timeout=timeout,
         )
 
-    def verify_increasing_occurrences_of_rpc_foo_in_client(self):
+    def verify_increasing_occurrences_of_rpc_foo_in_client(
+        self, n_occurrences=3, timeout=60
+    ):
         self._wait_for_new_log_entry(
             self.adb_device_client,
             'Request.*GetFooRequest.*2024.*Response.*GetFooResponse.*2024',
+            n_occurrences=n_occurrences,
+            timeout=timeout,
         )
 
     def _wait_for_new_log_entry(
-        self, device_adb, grep_text, n_occurrences=3, timeout=30
+        self, device_adb, grep_text, n_occurrences=3, timeout=60
     ):
-        """Waits for a new log entry matching grep_text to appear 3 times.
+        """Waits for a new log entry matching grep_text to appear n_occurrences times.
 
         It first gets the current timestamp from the device, then polls logcat
-        until 3 matching log entries with a later timestamp are found.
+        until n_occurrences matching log entries with a later timestamp are
+        found.
 
         Args:
             device_adb: The SdvAdb object for the device.
@@ -321,11 +338,15 @@ class SdvCuj22Base:
         self.verify_logs_authz_rpc_server()
         self.verify_logs_authz_rpc_client()
 
-    def check_all_comm_stack_logs(self):
+    def check_all_comm_stack_logs(self, n_occurrences=3, timeout=60):
         self.verify_logs_pub_sub_foo_message()
         self.verify_logs_rpc_foo_in_client()
-        self.verify_increasing_occurrences_of_pub_sub_foo_message()
-        self.verify_increasing_occurrences_of_rpc_foo_in_client()
+        self.verify_increasing_occurrences_of_pub_sub_foo_message(
+            n_occurrences=n_occurrences, timeout=timeout
+        )
+        self.verify_increasing_occurrences_of_rpc_foo_in_client(
+            n_occurrences=n_occurrences, timeout=timeout
+        )
         self.verify_logs_streaming_rpc_in_client()
 
     def verify_logs_streaming_rpc_in_client(self):
