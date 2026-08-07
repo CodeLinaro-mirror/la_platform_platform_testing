@@ -27,7 +27,7 @@ from sdv_test_fw.test_execution import sdv_base_test, sdv_test_runner
 
 class SdvSamplePackageManagerProxydTest(sdv_base_test.SdvBaseTestClass):
 
-    TARGET_PACKAGE_NAME = "com.google.android.car.evs"
+    TARGET_PACKAGE_NAME = "com.android.car.carlauncher"
     TEST_CLIENT_CMD_FORMAT = (
         "/vendor/bin/packagemanagerproxyd_testclient {package_name}"
     )
