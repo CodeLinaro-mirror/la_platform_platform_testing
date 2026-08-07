@@ -1,0 +1,85 @@
+// Copyright (C) 2026 The Android Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+package {
+    default_team: "trendy_team_motion",
+    default_applicable_licenses: ["Android-Apache-2.0"],
+}
+
+// Defaults for motion test libraries
+
+// Library code in the "main" folder
+java_defaults {
+    name: "motiontesting_main_defaults",
+    defaults: [
+        "motiontesting_defaults",
+    ],
+    srcs: [
+        "src/main/kotlin/**/*.kt",
+    ],
+    visibility: ["//visibility:public"],
+    defaults_visibility: ["//platform_testing/libraries/motion/experimental:__subpackages__"],
+}
+
+// Library code in the "testFixtures" folder
+java_defaults {
+    name: "motiontesting_testFixtures_defaults",
+    defaults: [
+        "motiontesting_defaults",
+    ],
+    srcs: [
+        "src/testFixtures/kotlin/**/*.kt",
+    ],
+    visibility: ["//platform_testing/libraries/motion/experimental:__subpackages__"],
+    defaults_visibility: ["//platform_testing/libraries/motion/experimental:__subpackages__"],
+}
+
+// Represents code in the "test" folder (deviceless)
+java_defaults {
+    name: "motiontesting_ravenwoodtest_defaults",
+    defaults: [
+        "motiontesting_defaults",
+    ],
+    srcs: [
+        "src/test/kotlin/**/*.kt",
+    ],
+    static_libs: [
+        "androidx.annotation_annotation",
+        "androidx.test.ext.junit",
+        "androidx.test.monitor",
+        "androidx.test.monitor-nodeps",
+        "androidx.test.rules",
+        "junit",
+        "kotlin-test",
+        "kotlinx_coroutines_test",
+        "ravenwood-junit",
+        "truth",
+    ],
+    uses_libs: [
+        "android.test.base",
+        "android.test.runner",
+    ],
+    auto_gen_config: true,
+    defaults_visibility: ["//platform_testing/libraries/motion/experimental:__subpackages__"],
+}
+
+java_defaults {
+    name: "motiontesting_defaults",
+    strict_deps: "error",
+
+    kotlincflags: [
+        "-Xjvm-default=all",
+    ],
+    defaults_visibility: ["//platform_testing/libraries/motion/experimental:__subpackages__"],
+}
