@@ -35,6 +35,11 @@ class SdvE2ETelemetryTimestampDurationTest(
     MESSAGE_BUILDER_REPORT_NAME = 'time_report_msg'
     MESSAGE_BUILDER_FILE_NAME = 'timestamp_duration_message_builder.textproto'
 
+    @property
+    def android_device1(self):
+        """Underlying Mobly AndroidDevice for FlagValueProvider / RequiresFlagsEnabled."""
+        return self.sdv_device1.adb()._SdvAdb__android_device
+
     def test_timestamp_and_duration(self):
         simulation_start = self.get_time(self.sdv_device1)
 
@@ -151,7 +156,7 @@ class SdvE2ETelemetryTimestampDurationTest(
 
     @RequiresFlagsEnabled(
         ['com.android.sdv.telemetry.flags.message_builder_node_enabled2'],
-        device_name='sdv_device1',
+        device_name='android_device1',
     )
     def test_timestamp_and_duration_message_builder(self):
         simulation_start = self.get_time(self.sdv_device1)
