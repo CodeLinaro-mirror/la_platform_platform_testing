@@ -16,8 +16,6 @@
 
 package com.android.helpers;
 
-import static com.android.helpers.MetricUtility.constructKey;
-
 import com.google.common.annotations.VisibleForTesting;
 import com.google.common.base.Verify;
 
@@ -392,5 +390,9 @@ public abstract class AbstractJankCollectionHelper implements ICollectorHelper<D
                 results.put(metricKey, Double.valueOf(matcher.group(2)));
             }
         }
+    }
+
+    private String constructKey(String... parts) {
+        return String.join("_", parts);
     }
 }
