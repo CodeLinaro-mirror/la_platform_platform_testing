@@ -93,6 +93,36 @@ class PwmCommonCancelTestsMixin:
 
         self.pwm.cancel()
 
+
+class PwmCommonRecoveryTestsMixin:
+    """Shared tests that verify the standard PowerManagement recovery logic."""
+
+    def test_recover_device_no_ops_when_active(self) -> None:
+        """Verifies recover_device does nothing if status is ACTIVE."""
+        # Status defaults to ACTIVE
+        self.pwm.recover_device()
+        self.assertEqual(self.pwm.status(), power_management.PWMStatus.ACTIVE)
+
+    def test_recover_device_cleans_up_prepared_state(self) -> None:
+        """Verifies recover_device cleans up and resets status from prepared."""
+        self.pwm.prepare_to_suspend_to_ram()
+
+        # Note: TradeFed fails Python tests if they write anything to stderr.
+        # recover_device() intentionally logs a warning (which goes to stderr)
+        # when recovering a dirty state. We must mock the logger to suppress it
+        # and prevent TradeFed from falsely failing the test.
+        with mock.patch.object(self.pwm.log, "warning"):
+            self.pwm.recover_device()
+
+        self.assertEqual(self.pwm.status(), power_management.PWMStatus.ACTIVE)
+
+    def test_recover_device_cleans_up_suspended_state(self) -> None:
+        """Verifies recover_device resumes the device if suspended."""
+        self.pwm.suspend_to_ram()
+
+        with mock.patch.object(self.pwm.log, "warning"):
+            self.pwm.recover_device()
+
         self.assertEqual(self.pwm.status(), power_management.PWMStatus.ACTIVE)
 
 

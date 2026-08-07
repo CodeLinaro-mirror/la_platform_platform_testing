@@ -103,6 +103,43 @@ class PowerManagement(abc.ABC):
         # Performs the one-time VM setup required before executing Power Management actions
         self._dhi.prepare()
 
+    def recover_device(self) -> None:
+        """Recovers the device OS if left in a dirty state after a test abort.
+
+        This acts as the PWM recovery layer.
+
+        If a test crashes in the middle of a suspension flow, this will trigger
+        the appropriate lifecycle completion methods to clean up the
+        PowerManager state natively.
+        """
+        if self._status == PWMStatus.ACTIVE:
+            return
+
+        self.log.warning(
+            "PWM left in dirty state (%s). Executing state"
+            " recovery to restore device for subsequent tests.",
+            self._status.name,
+        )
+
+        try:
+            if self._status == PWMStatus.PREPARED_FOR_RAM_SUSPEND:
+                self.cancel()
+            elif self._status == PWMStatus.SUSPENDED_TO_RAM:
+                self.resume_from_ram()
+            else:
+                raise PowerManagementError(
+                    f"No specific recovery path for {self._status.name}. "
+                    "Cannot safely proceed with subsequent tests."
+                )
+        except Exception as e:
+            self.log.error("State recovery failed: %s", e)
+            raise signals.TestAbortClass(
+                "Device left in an unrecoverable power state. Aborting test"
+                f" suite: {e}"
+            ) from e
+
+        self.log.info("Device successfully recovered to ACTIVE state.")
+
     def status(self) -> PWMStatus:
         """Retrieves the power management state of the device based on the internal test library.
 
@@ -193,9 +230,9 @@ class PowerManagement(abc.ABC):
             )
 
         self._dhi.powerbtn()
-        self._status = PWMStatus.ACTIVE
-
         self._finalize_resume_from_ram()
+
+        self._status = PWMStatus.ACTIVE
 
         # Required to detect if the VM restarted silently during suspend/resume
         # cycle. See b/484317350 for more information.

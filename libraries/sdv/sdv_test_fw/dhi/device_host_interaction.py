@@ -197,6 +197,42 @@ class DeviceHostInteraction(abc.ABC):
             that prevents from preparing the VM.
         """
 
+    def recover_device(self) -> None:
+        """Recovers the VM to a RUNNING state if it was left suspended or stopped.
+
+        This acts as the DHI recovery layer. If a test crashes while the
+        VM is suspended or stopped, this ensures the VM is turned back on for
+        the next test case.
+        """
+        try:
+            current_status = self.status()
+            if current_status == VMStatus.RUNNING:
+                self.log.debug('VM is currently RUNNING. No recovery needed.')
+                return
+
+            if current_status == VMStatus.SUSPENDED:
+                self.log.info(
+                    'VM left in SUSPENDED state after test failure. Waking it'
+                    ' up via powerbtn...'
+                )
+                self.powerbtn()
+            elif current_status == VMStatus.STOPPED:
+                self.log.info(
+                    'VM left in STOPPED state after test failure. Starting'
+                    ' it...'
+                )
+                self.start()
+            else:
+                raise DeviceHostInteractionError(
+                    f'VM is in an unrecoverable state: {current_status.name}. '
+                    'Cannot safely proceed with subsequent tests.'
+                )
+        except Exception as e:
+            self.log.error('Failed to recover VM state: %s', e)
+            raise signals.TestAbortClass(
+                f'VM left in an unrecoverable state. Aborting test suite: {e}'
+            ) from e
+
     @abc.abstractmethod
     def status(self) -> VMStatus:
         """Retrieves the status of the device host.

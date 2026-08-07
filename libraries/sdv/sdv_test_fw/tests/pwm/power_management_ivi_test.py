@@ -22,6 +22,7 @@ class PowerManagementIviTest(
     pwm_test_case.PwmTestCase,
     pwm_test_case.PwmCommonCancelTestsMixin,
     pwm_test_case.PwmCommonSuspendToRamTestsMixin,
+    pwm_test_case.PwmCommonRecoveryTestsMixin,
 ):
 
     def setUp(self) -> None:

@@ -105,6 +105,45 @@ class SdvDevicePropertyTest(BaseSdvDeviceTest):
             self.sdv_device.services(), self.android_device_mock.services
         )
 
+    def test_recover_device_safely_skips_uninitialized_controllers(self):
+        """Verifies recover_device does not instantiate lazy properties."""
+        self.sdv_device.recover_device()
+        self.assertIsNone(self.sdv_device._vm_instance)
+        self.assertIsNone(self.sdv_device._pwm_instance)
+
+    @mock.patch(
+        "sdv_test_fw.device.sdv_device.dhi_factory.create_dhi_controller"
+    )
+    def test_recover_device_calls_vm_recovery_when_instantiated(
+        self, mock_create_dhi_controller
+    ):
+        """Verifies recover_device invokes recovery on the VM controller if initialized."""
+        # Triggers lazy initialization of vm only
+        _ = self.sdv_device.vm
+
+        self.sdv_device.recover_device()
+
+        mock_create_dhi_controller.return_value.recover_device.assert_called_once()
+        self.assertIsNone(self.sdv_device._pwm_instance)
+
+    @mock.patch(
+        "sdv_test_fw.device.sdv_device.power_management_factory.create_power_management_controller"
+    )
+    @mock.patch(
+        "sdv_test_fw.device.sdv_device.dhi_factory.create_dhi_controller"
+    )
+    def test_recover_device_calls_pwm_recovery_when_instantiated(
+        self, mock_create_dhi_controller, mock_create_pwm_controller
+    ):
+        """Verifies recover_device invokes recovery on the PWM controller if initialized."""
+        # Triggers lazy initialization of pwm.
+        # Note: initializing pwm internally accesses vm, so both are created.
+        _ = self.sdv_device.pwm
+
+        self.sdv_device.recover_device()
+
+        mock_create_pwm_controller.return_value.recover_device.assert_called_once()
+
 
 if __name__ == "__main__":
     unittest.main()
