@@ -1,6 +1,17 @@
 {
   "presubmit": [
     {
+      "name": "platform.test.motion.experimental.timeseries_ravenwoodtest",
+      "options": [
+        {
+          "exclude-annotation": "org.junit.Ignore"
+        },
+        {
+          "exclude-annotation": "androidx.test.filters.FlakyTest"
+        }
+      ]
+    },
+    {
       "name": "PlatformMotionTestingTests",
       "options": [
         {
