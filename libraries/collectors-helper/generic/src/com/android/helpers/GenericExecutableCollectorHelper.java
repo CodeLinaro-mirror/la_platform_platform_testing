@@ -18,10 +18,6 @@ package com.android.helpers;
 
 import android.util.Log;
 
-import androidx.annotation.VisibleForTesting;
-import androidx.test.InstrumentationRegistry;
-import androidx.test.uiautomator.UiDevice;
-
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -43,7 +39,6 @@ public class GenericExecutableCollectorHelper implements ICollectorHelper<String
     private static final String METRIC_KEY_SEPARATOR = "_";
 
     private Path mExecutableDir;
-    private UiDevice mUiDevice;
     private List<Path> mExecutableFilePaths;
 
     /**
@@ -53,7 +48,6 @@ public class GenericExecutableCollectorHelper implements ICollectorHelper<String
      */
     public void setUp(String executableDir) {
         mExecutableDir = Paths.get(executableDir);
-        mUiDevice = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation());
         if (mExecutableDir == null || !Files.isDirectory(mExecutableDir)) {
             throw new IllegalArgumentException(
                     "Executable directory was not a directory or was not specified.");
@@ -148,13 +142,8 @@ public class GenericExecutableCollectorHelper implements ICollectorHelper<String
         return result;
     }
 
-    /**
-     * Execute a shell command and return its output.
-     *
-     * @param command a string of command
-     */
-    @VisibleForTesting
+    @Override
     public String executeShellCommand(String command) throws IOException {
-        return mUiDevice.executeShellCommand(command);
+        return CommandUtility.executeShellCommand(command);
     }
 }

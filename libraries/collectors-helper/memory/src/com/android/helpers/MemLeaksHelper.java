@@ -19,12 +19,10 @@ package com.android.helpers;
 import android.util.Log;
 
 import androidx.annotation.VisibleForTesting;
-import androidx.test.InstrumentationRegistry;
-import androidx.test.uiautomator.UiDevice;
 
 import java.io.IOException;
-import java.util.Map;
 import java.util.HashMap;
+import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -47,7 +45,6 @@ public class MemLeaksHelper implements ICollectorHelper<Long> {
     private boolean mCollectAllProcFlag = true;
     private String[] mProcessNames;
     private String mPidOutput;
-    private UiDevice mUiDevice;
     private Map<String, Long> mPrevious = new HashMap<>();
 
     /**
@@ -59,7 +56,6 @@ public class MemLeaksHelper implements ICollectorHelper<Long> {
         mDiffOnFlag = diffOn;
         mCollectAllProcFlag = collectAllflag;
         mProcessNames = procNames;
-        mUiDevice = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation());
     }
 
     @Override
@@ -214,9 +210,8 @@ public class MemLeaksHelper implements ICollectorHelper<Long> {
         return pids;
     }
 
-    /* Execute a shell command and return its output. */
-    @VisibleForTesting
+    @Override
     public String executeShellCommand(String command) throws IOException {
-        return mUiDevice.executeShellCommand(command);
+        return CommandUtility.executeShellCommand(command);
     }
 }

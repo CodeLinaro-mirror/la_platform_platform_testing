@@ -21,8 +21,6 @@ import static com.android.helpers.MetricUtility.constructKey;
 import android.util.Log;
 
 import androidx.annotation.VisibleForTesting;
-import androidx.test.InstrumentationRegistry;
-import androidx.test.uiautomator.UiDevice;
 
 import java.io.BufferedWriter;
 import java.io.File;
@@ -89,7 +87,6 @@ public class ShowmapSnapshotHelper implements ICollectorHelper<String> {
     private String mSysProcessFile = null;
     private int mDropCacheOption;
     private boolean mCollectForAllProcesses = false;
-    private UiDevice mUiDevice;
     private boolean mRunGcPrecollection;
     private boolean mRunCountThreads;
 
@@ -106,7 +103,6 @@ public class ShowmapSnapshotHelper implements ICollectorHelper<String> {
         mDropCacheOption = 0;
         mRunGcPrecollection = false;
         mRunCountThreads = false;
-        mUiDevice = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation());
     }
 
     @Override
@@ -285,7 +281,7 @@ public class ShowmapSnapshotHelper implements ICollectorHelper<String> {
                             // Perform a synchronous GC which happens when we request meminfo
                             // This save us the need of setting up timeouts that may or may not
                             // match with the end time of GC.
-                            mUiDevice.executeShellCommand("dumpsys meminfo -a " + pid);
+                            executeShellCommand("dumpsys meminfo -a " + pid);
                             android.os.Trace.endSection();
                         }
 
@@ -395,8 +391,7 @@ public class ShowmapSnapshotHelper implements ICollectorHelper<String> {
         try {
             // Execute shell does not support shell substitution so it has to be executed twice.
             childrenCmdOutput =
-                    mUiDevice.executeShellCommand(
-                            "pgrep -P " + mUiDevice.executeShellCommand("pidof " + processName));
+                    executeShellCommand("pgrep -P " + executeShellCommand("pidof " + processName));
         } catch (IOException e) {
             Log.e(TAG, "Exception occurred reading children for process " + processName);
         }
@@ -460,7 +455,7 @@ public class ShowmapSnapshotHelper implements ICollectorHelper<String> {
      */
     private void dropCache(int cacheOption) throws RuntimeException {
         try {
-            mUiDevice.executeShellCommand(String.format(DROP_CACHES_CMD, cacheOption));
+            executeShellCommand(String.format(DROP_CACHES_CMD, cacheOption));
         } catch (IOException e) {
             throw new RuntimeException("Unable to drop caches", e);
         }
@@ -474,8 +469,7 @@ public class ShowmapSnapshotHelper implements ICollectorHelper<String> {
      */
     private List<Integer> getPids(String processName) throws RuntimeException {
         try {
-            String pidofOutput =
-                    mUiDevice.executeShellCommand(String.format(PIDOF_CMD, processName));
+            String pidofOutput = executeShellCommand(String.format(PIDOF_CMD, processName));
 
             // Sample output for the process with more than 1 pid.
             // Sample command : "pidof init"
@@ -500,7 +494,7 @@ public class ShowmapSnapshotHelper implements ICollectorHelper<String> {
      */
     private String execShowMap(String processName, long pid) throws IOException {
         try {
-            return mUiDevice.executeShellCommand(String.format(SHOWMAP_CMD, pid));
+            return executeShellCommand(String.format(SHOWMAP_CMD, pid));
         } catch (IOException e) {
             throw new RuntimeException(
                     String.format("Unable to execute showmap command for %s ", processName), e);
@@ -682,8 +676,7 @@ public class ShowmapSnapshotHelper implements ICollectorHelper<String> {
                             "Retrieving child processes count for process name: %s with"
                                     + " process id %d.",
                             processName, pid));
-            String childProcessesStr =
-                    mUiDevice.executeShellCommand(String.format(CHILD_PROCESSES_CMD, pid));
+            String childProcessesStr = executeShellCommand(String.format(CHILD_PROCESSES_CMD, pid));
             Log.i(TAG, String.format("Child processes cmd output: %s", childProcessesStr));
 
             int childProcessCount = 0;
@@ -744,7 +737,7 @@ public class ShowmapSnapshotHelper implements ICollectorHelper<String> {
     private String[] getAllProcessNames() {
         Set<String> allProcessNames = new LinkedHashSet<>();
         try {
-            String psOutput = mUiDevice.executeShellCommand(ALL_PROCESSES_CMD);
+            String psOutput = executeShellCommand(ALL_PROCESSES_CMD);
             // Split the lines
             String allProcesses[] = psOutput.split("\\n");
             for (String invidualProcessDetails : allProcesses) {
@@ -772,9 +765,8 @@ public class ShowmapSnapshotHelper implements ICollectorHelper<String> {
         return allProcessNames.toArray(new String[0]);
     }
 
-    /* Execute a shell command and return its output. */
-    @VisibleForTesting
+    @Override
     public String executeShellCommand(String command) throws IOException {
-        return mUiDevice.executeShellCommand(command);
+        return CommandUtility.executeShellCommand(command);
     }
 }

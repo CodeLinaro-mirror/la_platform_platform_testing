@@ -22,7 +22,13 @@ java_library_static {
     defaults: ["tradefed_errorprone_defaults"],
 
     srcs: [
-        "src/**/*.java"
+        "src/**/*.java",
+    ],
+
+    static_libs: [
+        "androidx.test.runner",
+        "androidx.test.uiautomator_uiautomator",
+        "error_prone_annotations",
     ],
 
     sdk_version: "current",
