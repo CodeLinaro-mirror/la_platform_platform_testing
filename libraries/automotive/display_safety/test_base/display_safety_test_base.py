@@ -154,18 +154,6 @@ class DisplaySafetyBaseTestClass(test_base.SpectatioHostBaseTestClass):
     self.is_grpc_available = True
     self.stop_fake_publisher = getattr(self, 'stop_fake_publisher', True)
     if self.device_type == self.DeviceType.SDV_MEDIA:
-      if self.stop_fake_publisher:
-        # Stop the background demo publisher cleanly
-        logging.info('%s: Stopping background demo publisher.', self._LOG_TAG)
-        try:
-          self.stop_vehicle_data()
-        except Exception as e:
-          logging.warning(
-              '%s: Failed to stop background demo publisher: %s',
-              self._LOG_TAG,
-              e,
-          )
-
       if self.is_grpc_available:
         # Reset UI to default state
         logging.info('%s: Resetting UI to default state.', self._LOG_TAG)
@@ -529,15 +517,4 @@ class DisplaySafetyBaseTestClass(test_base.SpectatioHostBaseTestClass):
       time.sleep(1)
 
   def teardown_class(self):
-    if self.device_type == self.DeviceType.SDV_MEDIA:
-      if self.stop_fake_publisher:
-        logging.info('%s: Restarting background demo publisher.', self._LOG_TAG)
-        try:
-          self.start_vehicle_data()
-        except Exception as e:
-          logging.warning(
-              '%s: Failed to restart background demo publisher: %s',
-              self._LOG_TAG,
-              e,
-          )
     super().teardown_class()

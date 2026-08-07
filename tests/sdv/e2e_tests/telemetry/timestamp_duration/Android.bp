@@ -35,6 +35,7 @@ python_test_host {
         unit_test: false,
     },
     data: [
+        ":sdv_telemetry_flags",
         ":sdv_test_fw_device_configs",
         "timestamp_duration.textproto",
         "timestamp_duration_message_builder.textproto",

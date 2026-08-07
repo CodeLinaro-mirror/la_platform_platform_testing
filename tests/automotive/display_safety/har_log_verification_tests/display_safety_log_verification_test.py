@@ -43,7 +43,10 @@ class DisplaySafetyLogVerificationTest(
     status = client_method(**kwargs)
     success_status = 1
     self.asserts.assert_equal(
-        status, success_status, f'Failed to post data with args: {kwargs}'
+        status,
+        success_status,
+        f'Failed to post data with args: {kwargs}. '
+        f'Expected status={success_status}, got status={status}.',
     )
 
     # Poll logcat for the expected log message.
