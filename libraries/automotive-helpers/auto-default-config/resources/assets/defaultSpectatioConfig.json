@@ -830,7 +830,7 @@
     },
     "SECURITY_SETTINGS_SCROLL_ELEMENT": {
       "TYPE": "RESOURCE_ID",
-      "VALUE": "fragment_container",
+      "VALUE": "car_ui_recycler_view",
       "PACKAGE": "com.android.car.settings"
     },
     "SECURITY_SETTINGS_SCROLL_FORWARD": {
@@ -1366,7 +1366,7 @@
     },
     "SOUND_SETTINGS_SCROLL_ELEMENT": {
       "TYPE": "RESOURCE_ID",
-      "VALUE": "fragment_container",
+      "VALUE": "car_ui_recycler_view",
       "PACKAGE": "com.android.car.settings"
     },
     "SOUND_SETTINGS_SCROLL_FORWARD_BUTTON": {
@@ -1479,7 +1479,7 @@
     },
     "DATE_TIME_SETTINGS_SCROLL_ELEMENT": {
       "TYPE": "RESOURCE_ID",
-      "VALUE": "fragment_container",
+      "VALUE": "car_ui_recycler_view",
       "PACKAGE": "com.android.car.settings"
     },
     "USER_SETTINGS_ADD_PROFILE": {
@@ -1708,7 +1708,7 @@
     },
     "ACCOUNT_SETTINGS_SCROLL_ELEMENT": {
       "TYPE": "RESOURCE_ID",
-      "VALUE": "fragment_container",
+      "VALUE": "car_ui_recycler_view",
       "PACKAGE": "com.android.car.settings"
     },
     "START_ANDROID_AUTO_POPUP": {
@@ -3531,7 +3531,7 @@
           "SCROLL_DIRECTION": "VERTICAL",
           "SCROLL_ELEMENT": {
             "TYPE": "RESOURCE_ID",
-            "VALUE": "fragment_container",
+            "VALUE": "car_ui_recycler_view",
             "PACKAGE": "com.android.car.settings"
           }
         }
