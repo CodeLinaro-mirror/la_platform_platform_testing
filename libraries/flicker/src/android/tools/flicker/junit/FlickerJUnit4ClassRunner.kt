@@ -26,13 +26,17 @@ import android.tools.FLICKER_TAG
 import android.tools.Scenario
 import android.tools.device.apphelpers.MessagingAppHelper
 import android.tools.flicker.FlickerBuilder
+import android.tools.flicker.FlickerTestData
 import android.tools.flicker.datastore.CachedResultWriter
 import android.tools.flicker.rules.ChangeDisplayOrientationRule
 import android.tools.flicker.rules.LaunchAppRule
 import android.tools.flicker.rules.RemoveAllTasksButHomeRule
-import android.tools.flicker.runner.TransitionRunner
+import android.tools.flicker.runner.SetupTeardownRule
+import android.tools.flicker.runner.TraceMonitorRule
+import android.tools.flicker.runner.TransitionExecutionRule
 import android.tools.flicker.runner.TransitionRunnerImpl
 import android.tools.rules.StopAllTracesRule
+import android.tools.traces.io.ResultWriter
 import android.tools.withTracing
 import android.util.Log
 import androidx.test.platform.app.InstrumentationRegistry
@@ -110,14 +114,23 @@ class FlickerJUnit4ClassRunner(
                     val builder = getFlickerBuilder(test)
                     Log.v(FLICKER_TAG, "Creating flicker object for $testIdentifier")
                     val flicker = builder.build()
-                    val runner =
-                        TransitionRunnerImpl(
-                            testIdentifier,
-                            setupRules = defaultSetupRules(scenario, instrumentation),
-                            resultWriter = CachedResultWriter(),
-                        )
+                    val resultWriter =
+                        CachedResultWriter()
+                            .withName(testIdentifier)
+                            .withOutputDir(flicker.outputDir)
+                    val runner = TransitionRunnerImpl(resultWriter = resultWriter)
                     Log.v(FLICKER_TAG, "Running transition for $scenario")
-                    runner.execute(flicker, description)
+                    runner.execute(
+                        rules =
+                            getRules(
+                                testIdentifier,
+                                scenario,
+                                instrumentation,
+                                flicker,
+                                resultWriter,
+                            ),
+                        description,
+                    )
                 }
             }
 
@@ -289,11 +302,14 @@ class FlickerJUnit4ClassRunner(
 
     override fun shouldRunAfterOn(method: FrameworkMethod): Boolean = true
 
-    private fun defaultSetupRules(
+    private fun getRules(
+        testIdentifier: String,
         scenario: Scenario,
         instrumentation: Instrumentation,
-    ): List<TestRule> =
-        listOf(
+        flicker: FlickerTestData,
+        resultWriter: ResultWriter,
+    ): List<TestRule> {
+        return listOf(
             StopAllTracesRule(),
             UnlockScreenRule(),
             NavigationModeRule(scenario.navBarMode.value, false),
@@ -305,7 +321,12 @@ class FlickerJUnit4ClassRunner(
                 clearCacheAfterParsing = false,
             ),
             PressHomeRule(),
+            TraceMonitorRule(flicker.traceMonitors, testIdentifier, flicker.wmHelper, resultWriter),
+            *flicker.rules.toTypedArray(),
+            SetupTeardownRule(flicker, resultWriter, testIdentifier),
+            TransitionExecutionRule(flicker, resultWriter, testIdentifier),
         )
+    }
 
     /**
      * ********************************************************************************************

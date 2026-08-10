@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2026 The Android Open Source Project
+ * Copyright (C) 2023 The Android Open Source Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,7 +16,6 @@
 
 package android.tools.flicker.runner
 
-import android.tools.flicker.FlickerTestData
 import android.tools.flicker.rules.ArtifactSaverRule
 import android.tools.traces.io.IResultData
 import android.tools.traces.io.ResultWriter
@@ -25,21 +24,12 @@ import org.junit.rules.RuleChain
 import org.junit.rules.TestRule
 import org.junit.runner.Description
 
-/**
- * Transition runner that executes a default device setup (based on [testIdentifier]) as well as the
- * flicker setup/transition/teardown
- */
-class TransitionRunnerImpl(
-    private val testIdentifier: String,
-    private val setupRules: List<TestRule>,
-    private val resultWriter: ResultWriter,
-) : TransitionRunner {
-    /** Executes [flicker] transition and returns the result */
-    override fun execute(flicker: FlickerTestData, description: Description?): IResultData {
+/** Transition runner that executes the rules and collects artifacts in case of errors */
+class TransitionRunnerImpl(private val resultWriter: ResultWriter) : TransitionRunner {
+    /** Executes [rules] transition and returns the result */
+    override fun execute(rules: List<TestRule>, description: Description?): IResultData {
         return withTracing("TransitionRunner:execute") {
-            resultWriter.withName(testIdentifier).withOutputDir(flicker.outputDir)
-
-            val ruleChain = buildTestRuleChain(flicker)
+            val ruleChain = buildTestRuleChain(rules)
             try {
                 ruleChain.apply(null, description).evaluate()
                 resultWriter.setRunComplete()
@@ -63,22 +53,8 @@ class TransitionRunnerImpl(
      * first app launch is handled as a screen size change (similar to a rotation), this causes
      * different problems during testing (e.g. IME now shown on app launch)
      */
-    private fun buildTestRuleChain(flicker: FlickerTestData): RuleChain {
+    private fun buildTestRuleChain(rules: List<TestRule>): RuleChain {
         val errorRule = ArtifactSaverRule()
-
-        val rules =
-            setupRules +
-                listOf(
-                    TraceMonitorRule(
-                        flicker.traceMonitors,
-                        testIdentifier,
-                        flicker.wmHelper,
-                        resultWriter,
-                    ),
-                    *flicker.rules.toTypedArray(),
-                    SetupTeardownRule(flicker, resultWriter, testIdentifier),
-                    TransitionExecutionRule(flicker, resultWriter, testIdentifier),
-                )
 
         return rules.foldIndexed(RuleChain.outerRule(errorRule)) { index, chain, rule ->
             chain.around(rule).let {

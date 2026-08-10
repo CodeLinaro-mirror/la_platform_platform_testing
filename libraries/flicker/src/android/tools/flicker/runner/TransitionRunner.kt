@@ -16,15 +16,15 @@
 
 package android.tools.flicker.runner
 
-import android.tools.flicker.FlickerTestData
 import android.tools.traces.io.IResultData
+import org.junit.rules.TestRule
 import org.junit.runner.Description
 
 /**
- * Transition runner that executes a default device setup as well as the
- * flicker setup/transition/teardown
+ * Transition runner that executes a default device setup as well as the flicker
+ * setup/transition/teardown
  */
 interface TransitionRunner {
-    /** Executes [flicker] transition and returns the result */
-    fun execute(flicker: FlickerTestData, description: Description?): IResultData
+    /** Executes [rules] transition and returns the result */
+    fun execute(rules: List<TestRule>, description: Description?): IResultData
 }

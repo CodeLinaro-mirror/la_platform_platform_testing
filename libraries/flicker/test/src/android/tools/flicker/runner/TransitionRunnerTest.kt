@@ -20,8 +20,10 @@ import android.annotation.SuppressLint
 import android.os.SystemClock
 import android.tools.createMockedFlicker
 import android.tools.flicker.FlickerTestData
+import android.tools.flicker.runner.TraceMonitorRule
 import android.tools.io.RunStatus
 import android.tools.testutils.CleanFlickerEnvironmentRule
+import android.tools.testutils.TEST_SCENARIO_KEY
 import android.tools.testutils.assertExceptionMessage
 import android.tools.traces.io.ResultReader
 import android.tools.traces.io.ResultWriter
@@ -66,8 +68,6 @@ class TransitionRunnerTest {
 
     @Test
     fun runsTransition() {
-        val runner =
-            TransitionRunnerImpl("test", setupRules = emptyList(), resultWriter = ResultWriter())
         val dummyMonitor = dummyMonitor()
         val mockedFlicker =
             createMockedFlicker(
@@ -76,7 +76,16 @@ class TransitionRunnerTest {
                 transitions = listOf(runTransition),
                 extraMonitor = dummyMonitor,
             )
-        val result = runner.execute(mockedFlicker, Consts.description(this))
+        val writer = ResultWriter().withName(TEST_SCENARIO_KEY).withOutputDir(mockedFlicker.outputDir)
+        val runner = TransitionRunnerImpl(resultWriter = writer)
+        val rules =
+            listOf(
+                TraceMonitorRule(mockedFlicker.traceMonitors, TEST_SCENARIO_KEY, mockedFlicker.wmHelper, writer),
+                *mockedFlicker.rules.toTypedArray(),
+                SetupTeardownRule(mockedFlicker, writer, TEST_SCENARIO_KEY),
+                TransitionExecutionRule(mockedFlicker, writer, TEST_SCENARIO_KEY),
+            )
+        val result = runner.execute(rules, description = Consts.description(this))
         val reader = ResultReader(result)
 
         validateExecutionOrder(hasTransition = true)
@@ -89,8 +98,6 @@ class TransitionRunnerTest {
 
     @Test
     fun failsWithNoTransitions() {
-        val runner =
-            TransitionRunnerImpl("test", setupRules = emptyList(), resultWriter = ResultWriter())
         val dummyMonitor = dummyMonitor()
         val mockedFlicker =
             createMockedFlicker(
@@ -98,7 +105,16 @@ class TransitionRunnerTest {
                 teardown = listOf(runTeardown),
                 extraMonitor = dummyMonitor,
             )
-        val result = runner.execute(mockedFlicker, Consts.description(this))
+        val writer = ResultWriter().withName(TEST_SCENARIO_KEY).withOutputDir(mockedFlicker.outputDir)
+        val runner = TransitionRunnerImpl(resultWriter = writer)
+        val rules =
+            listOf(
+                TraceMonitorRule(mockedFlicker.traceMonitors, TEST_SCENARIO_KEY, mockedFlicker.wmHelper, writer),
+                *mockedFlicker.rules.toTypedArray(),
+                SetupTeardownRule(mockedFlicker, writer, TEST_SCENARIO_KEY),
+                TransitionExecutionRule(mockedFlicker, writer, TEST_SCENARIO_KEY),
+            )
+        val result = runner.execute(rules, description = Consts.description(this))
         val reader = ResultReader(result)
 
         validateExecutionOrder(hasTransition = false)
@@ -110,8 +126,6 @@ class TransitionRunnerTest {
 
     @Test
     fun failsWithTransitionError() {
-        val runner =
-            TransitionRunnerImpl("test", setupRules = emptyList(), resultWriter = ResultWriter())
         val dummyMonitor = dummyMonitor()
         val mockedFlicker =
             createMockedFlicker(
@@ -120,7 +134,16 @@ class TransitionRunnerTest {
                 transitions = listOf(throwError),
                 extraMonitor = dummyMonitor,
             )
-        val result = runner.execute(mockedFlicker, Consts.description(this))
+        val writer = ResultWriter().withName(TEST_SCENARIO_KEY).withOutputDir(mockedFlicker.outputDir)
+        val runner = TransitionRunnerImpl(resultWriter = writer)
+        val rules =
+            listOf(
+                TraceMonitorRule(mockedFlicker.traceMonitors, TEST_SCENARIO_KEY, mockedFlicker.wmHelper, writer),
+                *mockedFlicker.rules.toTypedArray(),
+                SetupTeardownRule(mockedFlicker, writer, TEST_SCENARIO_KEY),
+                TransitionExecutionRule(mockedFlicker, writer, TEST_SCENARIO_KEY),
+            )
+        val result = runner.execute(rules, description = Consts.description(this))
         val reader = ResultReader(result)
 
         validateExecutionOrder(hasTransition = false)
@@ -132,8 +155,6 @@ class TransitionRunnerTest {
 
     @Test
     fun failsWithSetupErrorAndHasTraces() {
-        val runner =
-            TransitionRunnerImpl("test", setupRules = emptyList(), resultWriter = ResultWriter())
         val dummyMonitor = dummyMonitor()
         val mockedFlicker =
             createMockedFlicker(
@@ -142,7 +163,16 @@ class TransitionRunnerTest {
                 transitions = listOf(runTransition),
                 extraMonitor = dummyMonitor,
             )
-        val result = runner.execute(mockedFlicker, Consts.description(this))
+        val writer = ResultWriter().withName(TEST_SCENARIO_KEY).withOutputDir(mockedFlicker.outputDir)
+        val runner = TransitionRunnerImpl(resultWriter = writer)
+        val rules =
+            listOf(
+                TraceMonitorRule(mockedFlicker.traceMonitors, TEST_SCENARIO_KEY, mockedFlicker.wmHelper, writer),
+                *mockedFlicker.rules.toTypedArray(),
+                SetupTeardownRule(mockedFlicker, writer, TEST_SCENARIO_KEY),
+                TransitionExecutionRule(mockedFlicker, writer, TEST_SCENARIO_KEY),
+            )
+        val result = runner.execute(rules, description = Consts.description(this))
         val reader = ResultReader(result)
 
         validateExecutionOrder(hasTransition = false)
@@ -154,8 +184,6 @@ class TransitionRunnerTest {
 
     @Test
     fun failsWithTeardownErrorAndHasTraces() {
-        val runner =
-            TransitionRunnerImpl("test", setupRules = emptyList(), resultWriter = ResultWriter())
         val dummyMonitor = dummyMonitor()
         val mockedFlicker =
             createMockedFlicker(
@@ -164,7 +192,16 @@ class TransitionRunnerTest {
                 transitions = listOf(runTransition),
                 extraMonitor = dummyMonitor,
             )
-        val result = runner.execute(mockedFlicker, Consts.description(this))
+        val writer = ResultWriter().withName(TEST_SCENARIO_KEY).withOutputDir(mockedFlicker.outputDir)
+        val runner = TransitionRunnerImpl(resultWriter = writer)
+        val rules =
+            listOf(
+                TraceMonitorRule(mockedFlicker.traceMonitors, TEST_SCENARIO_KEY, mockedFlicker.wmHelper, writer),
+                *mockedFlicker.rules.toTypedArray(),
+                SetupTeardownRule(mockedFlicker, writer, TEST_SCENARIO_KEY),
+                TransitionExecutionRule(mockedFlicker, writer, TEST_SCENARIO_KEY),
+            )
+        val result = runner.execute(rules, description = Consts.description(this))
         val reader = ResultReader(result)
 
         validateExecutionOrder(hasTransition = true)
