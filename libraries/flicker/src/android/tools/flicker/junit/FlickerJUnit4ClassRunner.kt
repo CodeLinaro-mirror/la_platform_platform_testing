@@ -31,6 +31,7 @@ import android.tools.flicker.rules.ChangeDisplayOrientationRule
 import android.tools.flicker.rules.LaunchAppRule
 import android.tools.flicker.rules.RemoveAllTasksButHomeRule
 import android.tools.flicker.runner.TransitionRunner
+import android.tools.flicker.runner.TransitionRunnerImpl
 import android.tools.rules.StopAllTracesRule
 import android.tools.withTracing
 import android.util.Log
@@ -110,7 +111,7 @@ class FlickerJUnit4ClassRunner(
                     Log.v(FLICKER_TAG, "Creating flicker object for $testIdentifier")
                     val flicker = builder.build()
                     val runner =
-                        TransitionRunner(
+                        TransitionRunnerImpl(
                             testIdentifier,
                             setupRules = defaultSetupRules(scenario, instrumentation),
                             resultWriter = CachedResultWriter(),

@@ -57,6 +57,9 @@ class SetupTeardownRule(
     }
 
     private fun doRunTransitionSetup(description: Description?) {
+        if (setupCommands.isEmpty()) {
+            return
+        }
         withTracing("doRunTransitionSetup") {
             Utils.notifyRunnerProgress(testIdentifier, "Running transition setup for $description")
             setupCommands.forEach { it.invoke(flicker) }
@@ -65,6 +68,9 @@ class SetupTeardownRule(
     }
 
     private fun doRunTransitionTeardown(description: Description?) {
+        if (teardownCommands.isEmpty()) {
+            return
+        }
         withTracing("doRunTransitionTeardown") {
             Utils.notifyRunnerProgress(
                 testIdentifier,

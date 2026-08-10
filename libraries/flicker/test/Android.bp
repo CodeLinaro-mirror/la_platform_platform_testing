@@ -67,7 +67,9 @@ android_test {
     libs: ["mockito"],
     static_libs: [
         // keep-sorted start
+        "androidx.test.ext.junit-nodeps",
         "androidx.test.monitor-nodeps",
+        "androidx.test.rules",
         "androidx.test.runner-nodeps",
         "androidx.test.uiautomator_uiautomator",
         "collector-device-lib",
@@ -101,7 +103,9 @@ android_test {
     static_libs: [
         // keep-sorted start
         "//frameworks/base/packages/SystemUI/aconfig:com_android_systemui_flags_lib",
+        "androidx.test.ext.junit-nodeps",
         "androidx.test.monitor-nodeps",
+        "androidx.test.rules",
         "androidx.test.runner-nodeps",
         "androidx.test.uiautomator_uiautomator",
         "compatibility-device-util-axt",
@@ -111,6 +115,7 @@ android_test {
         "junit",
         "libprotobuf-java-lite",
         "perfetto_config-lite",
+        "platform-test-core-rules",
         // keep-sorted end
     ],
 }

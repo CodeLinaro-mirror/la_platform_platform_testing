@@ -24,6 +24,7 @@ import android.tools.flicker.FlickerBuilder
 import android.tools.flicker.datastore.CachedResultWriter
 import android.tools.flicker.datastore.DataStore
 import android.tools.flicker.runner.TransitionRunner
+import android.tools.flicker.runner.TransitionRunnerImpl
 import android.tools.testutils.TEST_SCENARIO
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.runner.Description
@@ -63,7 +64,7 @@ object TestUtils {
         val flicker = createFlicker(onExecuted)
 
         val runner =
-            TransitionRunner(
+            TransitionRunnerImpl(
                 TEST_SCENARIO.key,
                 setupRules = emptyList(),
                 resultWriter = CachedResultWriter(),

@@ -24,6 +24,7 @@ import android.tools.testutils.newTestResultWriter
 import android.tools.testutils.outputFileName
 import android.tools.traces.deleteIfExists
 import android.tools.traces.io.IResultData
+import android.tools.traces.io.ResultReaderWithLru
 import android.tools.traces.monitors.PerfettoTraceMonitor
 import com.google.common.truth.Truth
 import org.junit.Before
@@ -55,7 +56,7 @@ class ArtifactAssertionRunnerTest {
     @Test
     fun executes() {
         val result = newResultReaderWithEmptySubject()
-        val runner = ArtifactAssertionRunner(result)
+        val runner = ArtifactAssertionRunner(result, ResultReaderWithLru(result))
         val firstAssertionResult = runner.runAssertion(assertionSuccess)
         val lastAssertionResult = runner.runAssertion(assertionSuccess)
 
@@ -70,7 +71,7 @@ class ArtifactAssertionRunnerTest {
     @Test
     fun executesFailure() {
         val result = newResultReaderWithEmptySubject()
-        val runner = ArtifactAssertionRunner(result)
+        val runner = ArtifactAssertionRunner(result, ResultReaderWithLru(result))
         val firstAssertionResult = runner.runAssertion(assertionFailure)
         val lastAssertionResult = runner.runAssertion(assertionFailure)
 
@@ -90,7 +91,7 @@ class ArtifactAssertionRunnerTest {
     @Test
     fun updatesRunStatusFailureFirst() {
         val result = newResultReaderWithEmptySubject()
-        val runner = ArtifactAssertionRunner(result)
+        val runner = ArtifactAssertionRunner(result, ResultReaderWithLru(result))
         val firstAssertionResult = runner.runAssertion(assertionFailure)
         val lastAssertionResult = runner.runAssertion(assertionSuccess)
         Truth.assertWithMessage("Executed").that(executionCount).isEqualTo(2)
@@ -104,7 +105,7 @@ class ArtifactAssertionRunnerTest {
     @Test
     fun updatesRunStatusFailureLast() {
         val result = newResultReaderWithEmptySubject()
-        val runner = ArtifactAssertionRunner(result)
+        val runner = ArtifactAssertionRunner(result, ResultReaderWithLru(result))
         val firstAssertionResult = runner.runAssertion(assertionSuccess)
         val lastAssertionResult = runner.runAssertion(assertionFailure)
         Truth.assertWithMessage("Executed").that(executionCount).isEqualTo(2)
