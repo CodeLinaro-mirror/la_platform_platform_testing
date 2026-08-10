@@ -16,6 +16,7 @@
 
 package android.platform.test.rule
 
+import android.device.collectors.BaseMetricListener.IterationMetadata
 import android.util.Log
 import androidx.benchmark.junit4.PerfettoTraceRule
 import androidx.benchmark.perfetto.ExperimentalPerfettoCaptureApi
@@ -26,6 +27,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.rules.TestWatcher
 import org.junit.runner.Description
 import org.junit.runners.model.Statement
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * A JUnit rule for capturing instantaneous Perfetto traces with Java Heap dumps before and/or after
@@ -49,6 +51,22 @@ class TestJavaHeapTraceCollectorRule : TestWatcher() {
 
     private val perfettoTraceConfig = generateConfig()
 
+    // Parse allowed iterations once during initialization
+    private val allowedIterations: Set<Int> by lazy {
+        val args = InstrumentationRegistry.getArguments()
+        val iterationsStr = args.getString(JAVA_HEAP_ALLOW_ITERATIONS, "")
+        if (iterationsStr.isEmpty() || iterationsStr == "all") {
+            emptySet()
+        } else {
+            iterationsStr.split(',').mapNotNull { it.trim().toIntOrNull() }.toSet()
+        }
+    }
+
+    private val preWarmingIterations: Int by lazy {
+        val args = InstrumentationRegistry.getArguments()
+        args.getString(PRE_WARMING_ITERATIONS_KEY, "0")?.toIntOrNull() ?: 0
+    }
+
     override fun apply(base: Statement, description: Description): Statement {
         if (readTestArgument(JAVA_HEAP_COLLECTOR_OVERRIDE_KEY)) {
             return captureJavaHeapTraces(base, description)
@@ -62,7 +80,7 @@ class TestJavaHeapTraceCollectorRule : TestWatcher() {
         val emptyStatement: Statement =
             object : Statement() {
                 @kotlin.Throws(Throwable::class)
-                public override fun evaluate() {
+                override fun evaluate() {
                     // The evaluate() call on this object will complete without any action.
                 }
             }
@@ -98,23 +116,63 @@ class TestJavaHeapTraceCollectorRule : TestWatcher() {
         val perfettoStatementAfterTest =
             perfettoTraceAfterTestRule.apply(emptyStatement, description)
 
-        val finalStatement: Statement =
-            object : Statement() {
-                @kotlin.Throws(Throwable::class)
-                public override fun evaluate() {
-                    // Capture an instantaneous trace with java before test method.
-                    if (readTestArgument(JAVA_HEAP_BEFORE_TEST)) {
-                        perfettoStatementBeforeTest.evaluate()
-                    }
-                    // Execute test method.
-                    base.evaluate()
-                    // Capture an instantaneous trace with java after test method.
-                    if (readTestArgument(JAVA_HEAP_AFTER_TEST)) {
-                        perfettoStatementAfterTest.evaluate()
-                    }
+        return object : Statement() {
+            @kotlin.Throws(Throwable::class)
+            override fun evaluate() {
+                val iteration = getIteration(description)
+                val shouldCollect =
+                    !isPrewarm(description) &&
+                        (allowedIterations.isEmpty() || allowedIterations.contains(iteration))
+
+                if (shouldCollect) {
+                    Log.i(TAG, "Iteration $iteration is allowed. Capturing traces for $testName.")
+                }
+
+                // Capture before test if enabled and allowed.
+                if (shouldCollect && readTestArgument(JAVA_HEAP_BEFORE_TEST)) {
+                    perfettoStatementBeforeTest.evaluate()
+                }
+
+                // Execute test method.
+                base.evaluate()
+
+                // Capture after test if enabled and allowed.
+                if (shouldCollect && readTestArgument(JAVA_HEAP_AFTER_TEST)) {
+                    perfettoStatementAfterTest.evaluate()
                 }
             }
-        return super.apply(finalStatement, description)
+        }
+    }
+
+    /** Returns iteration number for the test excluding prewarm iterations. */
+    private fun getIteration(description: Description): Int {
+        description.annotations.forEach { annotation ->
+            if (annotation is IterationMetadata) {
+                if (annotation.isPreWarm) {
+                    return 0
+                }
+                return (annotation.iteration - preWarmingIterations).coerceAtLeast(1)
+            }
+        }
+        val testId = description.displayName
+        val count = testInvocationCount.getOrDefault(testId, 0) + 1
+        testInvocationCount[testId] = count
+        if (count <= preWarmingIterations) {
+            return 0
+        }
+        return count - preWarmingIterations
+    }
+
+    /** Returns true if the test is a prewarm iteration. */
+    private fun isPrewarm(description: Description): Boolean {
+        description.annotations.forEach { annotation ->
+            if (annotation is IterationMetadata) {
+                return annotation.isPreWarm
+            }
+        }
+        val testId = description.displayName
+        val count = testInvocationCount.getOrDefault(testId, 0)
+        return count <= preWarmingIterations
     }
 
     /**
@@ -141,9 +199,7 @@ class TestJavaHeapTraceCollectorRule : TestWatcher() {
      */
     private fun getProcessNames(): String {
         val args = InstrumentationRegistry.getArguments()
-        val processNames =
-            args.getString(JAVA_HEAP_PROCESSES_TO_TRACK, "com.android.systemui").toString()
-        return processNames
+        return args.getString(JAVA_HEAP_PROCESSES_TO_TRACK, "com.android.systemui")
     }
 
     /**
@@ -177,12 +233,11 @@ class TestJavaHeapTraceCollectorRule : TestWatcher() {
           config {
             name: "android.java_hprof"
             java_hprof_config {
-$processCmdlinesBlock
+              $processCmdlinesBlock
               dump_smaps: true
             }
           }
         }
-
         data_sources: {
           config {
             name: "linux.process_stats"
@@ -201,7 +256,12 @@ $processCmdlinesBlock
         private const val JAVA_HEAP_PROCESSES_TO_TRACK = "process-names-to-trace"
         private const val JAVA_HEAP_BEFORE_TEST = "collect-before-test"
         private const val JAVA_HEAP_AFTER_TEST = "collect-after-test"
+        private const val JAVA_HEAP_ALLOW_ITERATIONS = "java-heap-allow-iterations"
+        private const val PRE_WARMING_ITERATIONS_KEY = "pre-warming-iterations"
         private const val JAVA_HEAP_BEFORE_TEST_LABEL = "before_test_java_heap"
         private const val JAVA_HEAP_AFTER_TEST_LABEL = "after_test_java_heap"
+
+        // Use a static thread-safe map to persist counts across rule re-instantiations
+        private val testInvocationCount = ConcurrentHashMap<String, Int>()
     }
 }

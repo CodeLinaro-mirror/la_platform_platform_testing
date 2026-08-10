@@ -804,7 +804,8 @@ public class BaseMetricListenerInstrumentedTest {
         Bundle args = new Bundle();
         args.putString(BaseMetricListener.ADDITIONAL_ARTIFACT_ITERATION_OPTION, "true");
         args.putString("iterations", "2");
-        args.putString(BaseMetricListener.ADDITIONAL_ITERATION_COLLECTORS_OPTION, "MyAdditionalCollector");
+        args.putString(
+                BaseMetricListener.ADDITIONAL_ITERATION_COLLECTORS_OPTION, "MyAdditionalCollector");
 
         MyAdditionalCollector additionalCollector = new MyAdditionalCollector(args);
         MyDisabledCollector disabledCollector = new MyDisabledCollector(args);
@@ -817,12 +818,24 @@ public class BaseMetricListenerInstrumentedTest {
         additionalCollector.testRunStarted(runDescription);
         disabledCollector.testRunStarted(runDescription);
 
-        Description iter1Desc = Description.createTestDescription(
-                "class", "method", new BaseMetricListener.IterationMetadata(1, false));
-        Description iter2Desc = Description.createTestDescription(
-                "class", "method", new BaseMetricListener.IterationMetadata(2, false));
-        Description iter3Desc = Description.createTestDescription(
-                "class", "method", new BaseMetricListener.IterationMetadata(3, true));
+        // Iteration 1 (Normal)
+        Description iter1Desc =
+                Description.createTestDescription(
+                        "class",
+                        "method",
+                        new BaseMetricListener.IterationMetadata(1, false, false));
+        // Iteration 2 (Normal)
+        Description iter2Desc =
+                Description.createTestDescription(
+                        "class",
+                        "method",
+                        new BaseMetricListener.IterationMetadata(2, false, false));
+        // Iteration 3 (Additional)
+        Description iter3Desc =
+                Description.createTestDescription(
+                        "class",
+                        "method",
+                        new BaseMetricListener.IterationMetadata(3, true, false));
 
         // Iteration 1 (Normal)
         additionalCollector.testStarted(iter1Desc);
@@ -853,4 +866,59 @@ public class BaseMetricListenerInstrumentedTest {
         // MyDisabledCollector is NOT in the list, so it skips the additional iteration!
         assertFalse(disabledCollector.mCalled);
     }
+
+    @MetricOption(group = "testGroup")
+    @Test
+    public void testPreWarmingIteration_filtering() throws Exception {
+        mListener = createWithArgs(null);
+        mListener.setInstrumentation(mMockInstrumentation);
+
+        Description runDescription = Description.createSuiteDescription("run");
+        mListener.testRunStarted(runDescription);
+
+        // Prewarm iteration metadata (iteration = 1, isAdditional = false, isPreWarm = true)
+        Description prewarmDesc =
+                Description.createTestDescription(
+                        "class",
+                        "method",
+                        new BaseMetricListener.IterationMetadata(1, false, true));
+        // Normal iteration metadata (iteration = 1, isAdditional = false, isPreWarm = false)
+        Description iter1Desc =
+                Description.createTestDescription(
+                        "class",
+                        "method",
+                        new BaseMetricListener.IterationMetadata(1, false, false));
+
+        // Prewarm iteration should skip collection
+        mListener.testStarted(prewarmDesc);
+        mListener.testFinished(prewarmDesc);
+
+        // Normal iteration should execute collection
+        mListener.testStarted(iter1Desc);
+        mListener.testFinished(iter1Desc);
+
+        // Verify that sendStatus was called exactly once (only for the normal iteration)
+        ArgumentCaptor<Bundle> capture = ArgumentCaptor.forClass(Bundle.class);
+        Mockito.verify(mMockInstrumentation, Mockito.times(1))
+                .sendStatus(
+                        Mockito.eq(SendToInstrumentation.INST_STATUS_IN_PROGRESS),
+                        capture.capture());
+
+        List<Bundle> capturedBundle = capture.getAllValues();
+        assertEquals(1, capturedBundle.size());
+        Bundle check = capturedBundle.get(0);
+        assertEquals(TEST_START_VALUE + "method", check.getString(TEST_START_KEY));
+        assertEquals(TEST_END_VALUE + "method", check.getString(TEST_END_KEY));
+    }
+
+    @MetricOption(group = "testGroup")
+    @Test
+    public void testIterationMetadataConstructor() {
+        BaseMetricListener.IterationMetadata metadata =
+                new BaseMetricListener.IterationMetadata(5, true);
+        assertEquals(5, metadata.getIteration());
+        assertTrue(metadata.isAdditional());
+        assertFalse(metadata.isPreWarm());
+    }
 }
+

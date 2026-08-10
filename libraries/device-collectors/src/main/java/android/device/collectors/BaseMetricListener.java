@@ -130,6 +130,9 @@ public class BaseMetricListener extends InstrumentationRunListener {
     // to 3. Metric will not be collected for 1st,2nd and 3rd iteration.
     public static final String SKIP_METRIC_UNTIL_ITERATION = "skip_metric_until_iteration";
 
+    // Number of pre-warming iterations executed before target measured iterations.
+    public static final String PRE_WARMING_ITERATIONS_KEY = "pre-warming-iterations";
+
     private static final String NAMESPACE_SEPARATOR = ":";
 
     private DataRecord mRunData;
@@ -143,6 +146,7 @@ public class BaseMetricListener extends InstrumentationRunListener {
     private Map<String, Integer> mTestIdInvocationCount = new HashMap<>();
     private int mCollectIterationInterval = 1;
     private int mSkipMetricUntilIteration = 0;
+    private int mPreWarmingIterations = 0;
     private boolean mUseTemporaryStorage = false;
     private boolean mIsTestIgnored = false;
 
@@ -256,14 +260,14 @@ public class BaseMetricListener extends InstrumentationRunListener {
                 // Prevent exception from reporting events.
                 Log.e(getTag(), "Exception during onTestStart.", e);
             }
+            getTestData()
+                    .addStringMetric(
+                            String.format(
+                                    "cb_health_%s_testStarted_duration_ms",
+                                    this.getClass().getSimpleName()),
+                            String.valueOf(System.currentTimeMillis() - startTime));
         }
         super.testStarted(description);
-        getTestData()
-                .addStringMetric(
-                        String.format(
-                                "cb_health_%s_testStarted_duration_ms",
-                                this.getClass().getSimpleName()),
-                        String.valueOf(System.currentTimeMillis() - startTime));
         Trace.endSection();
     }
 
@@ -279,14 +283,14 @@ public class BaseMetricListener extends InstrumentationRunListener {
                 // Prevent exception from reporting events.
                 Log.e(getTag(), "Exception during onTestFail.", e);
             }
+            getTestData()
+                    .addStringMetric(
+                            String.format(
+                                    "cb_health_%s_testFailure_duration_ms",
+                                    this.getClass().getSimpleName()),
+                            String.valueOf(System.currentTimeMillis() - startTime));
         }
         super.testFailure(failure);
-        getTestData()
-                .addStringMetric(
-                        String.format(
-                                "cb_health_%s_testFailure_duration_ms",
-                                this.getClass().getSimpleName()),
-                        String.valueOf(System.currentTimeMillis() - startTime));
         Trace.endSection();
     }
 
@@ -597,6 +601,8 @@ public class BaseMetricListener extends InstrumentationRunListener {
                         args.getString(
                                 SKIP_METRIC_UNTIL_ITERATION,
                                 String.valueOf(SKIP_UNTIL_DEFAULT_ITERATION)));
+        mPreWarmingIterations =
+                Integer.parseInt(args.getString(PRE_WARMING_ITERATIONS_KEY, String.valueOf(0)));
 
         if (mCollectIterationInterval < 1) {
             Log.i(
@@ -666,6 +672,10 @@ public class BaseMetricListener extends InstrumentationRunListener {
      * @return True if the collector should run.
      */
     private boolean shouldRun(Description desc) {
+        if (isPreWarmingIteration(desc)) {
+            return false;
+        }
+
         if (isAdditionalArtifactIteration(desc)) {
             return isCollectorEnabledForAdditionalIteration();
         }
@@ -723,19 +733,42 @@ public class BaseMetricListener extends InstrumentationRunListener {
     }
 
     /**
+     * Checks if the current iteration is the pre-warming iteration.
+     *
+     * <p>The pre-warming iteration runs before all the target iterations and is enabled via {@link
+     * #PRE_WARMING_ITERATIONS_OPTION}.
+     *
+     * <p><strong>Deduplication Suffix Note:</strong> When iteration renaming is enabled, the
+     * pre-warming iteration is named with a non-numeric suffix (e.g. {@code testMethod$prewarm}
+     * instead of {@code testMethod$0}). This prevents Tradefed's {@code MetricUtility} from
+     * stripping the iteration suffix and grouping the pre-warming run under the main test case,
+     * which would otherwise incorrectly increment the divisor count and corrupt the
+     * mean-across-iterations calculations for performance metrics.
+     */
+    private boolean isPreWarmingIteration(Description desc) {
+        for (Annotation annotation : desc.getAnnotations()) {
+            if (annotation instanceof IterationMetadata) {
+                return ((IterationMetadata) annotation).isPreWarm();
+            }
+        }
+        int count = mTestIdInvocationCount.getOrDefault(desc.toString(), 0);
+        return count <= mPreWarmingIterations;
+    }
+
+    /**
      * Checks if the current iteration is the additional artifact-only iteration.
      *
-     * <p>The additional iteration runs after all target iterations have completed (i.e. as iteration
-     * {@code targetIterations + 1}) and is enabled via {@link #ADDITIONAL_ARTIFACT_ITERATION_OPTION}.
+     * <p>The additional iteration runs after all target iterations have completed (i.e. as
+     * iteration {@code targetIterations + 1}) and is enabled via {@link
+     * #ADDITIONAL_ARTIFACT_ITERATION_OPTION}.
      *
      * <p><strong>Deduplication Suffix Note:</strong> When iteration renaming is enabled, the
      * additional iteration is named with a non-numeric suffix (e.g. {@code testMethod$additional}
      * instead of {@code testMethod$11}). This prevents Tradefed's {@code MetricUtility} from
      * stripping the iteration suffix and grouping the extra run under the main test case, which
-     * would otherwise incorrectly increment the divisor count and corrupt the mean-across-iterations
-     * calculations for performance metrics.
+     * would otherwise incorrectly increment the divisor count and corrupt the
+     * mean-across-iterations calculations for performance metrics.
      */
-
     private boolean isAdditionalArtifactIteration(Description desc) {
         for (Annotation annotation : desc.getAnnotations()) {
             if (annotation instanceof IterationMetadata) {
@@ -768,16 +801,35 @@ public class BaseMetricListener extends InstrumentationRunListener {
         return false;
     }
 
-    /** Returns iteration number for the test or 0 if the test hasn't started executing yet */
+    /**
+     * Returns target test iteration number excluding pre-warming runs, or 0 if it is a pre-warming,
+     * additional artifact, or unexecuted run.
+     */
     protected int getIteration(Description description) {
+        return getTargetIteration(description, getArgsBundle(), mTestIdInvocationCount);
+    }
+
+    /**
+     * Public helper to calculate target test iteration excluding pre-warming and additional
+     * artifact runs. Useful for external test rules that do not inherit from BaseMetricListener.
+     */
+    public static int getTargetIteration(
+            Description description, Bundle args, Map<String, Integer> invocationCount) {
+        int preWarmingCount = Integer.parseInt(args.getString(PRE_WARMING_ITERATIONS_KEY, "0"));
         for (Annotation annotation : description.getAnnotations()) {
-            // If IterationMetadata annotation is present, return the iteration number from it
-            // As likely the test was renamed, so counting using mTestIdInvocationCount won't work
             if (annotation instanceof IterationMetadata) {
-                return ((IterationMetadata) annotation).getIteration();
+                IterationMetadata metadata = (IterationMetadata) annotation;
+                if (metadata.isPreWarm() || metadata.isAdditional()) {
+                    return 0;
+                }
+                return Math.max(1, metadata.getIteration() - preWarmingCount);
             }
         }
-        return mTestIdInvocationCount.getOrDefault(description.toString(), 0);
+        int count = invocationCount.getOrDefault(description.toString(), 0);
+        if (count <= preWarmingCount) {
+            return 0;
+        }
+        return count - preWarmingCount;
     }
 
     /**
@@ -789,14 +841,20 @@ public class BaseMetricListener extends InstrumentationRunListener {
 
         private final int mIteration;
         private final boolean mIsAdditional;
+        private final boolean mIsPreWarm;
 
         public IterationMetadata(int iteration) {
             this(iteration, false);
         }
 
         public IterationMetadata(int iteration, boolean isAdditional) {
+            this(iteration, isAdditional, false);
+        }
+
+        public IterationMetadata(int iteration, boolean isAdditional, boolean isPreWarm) {
             mIteration = iteration;
             mIsAdditional = isAdditional;
+            mIsPreWarm = isPreWarm;
         }
 
         public int getIteration() {
@@ -807,6 +865,10 @@ public class BaseMetricListener extends InstrumentationRunListener {
             return mIsAdditional;
         }
 
+        public boolean isPreWarm() {
+            return mIsPreWarm;
+        }
+
         @Override
         public Class<? extends Annotation> annotationType() {
             return IterationMetadata.class;
@@ -815,12 +877,14 @@ public class BaseMetricListener extends InstrumentationRunListener {
         @Override
         public boolean equals(Object o) {
             if (!(o instanceof IterationMetadata that)) return false;
-            return mIteration == that.mIteration && mIsAdditional == that.mIsAdditional;
+            return mIteration == that.mIteration
+                    && mIsAdditional == that.mIsAdditional
+                    && mIsPreWarm == that.mIsPreWarm;
         }
 
         @Override
         public int hashCode() {
-            return Objects.hash(mIteration, mIsAdditional);
+            return Objects.hash(mIteration, mIsAdditional, mIsPreWarm);
         }
     }
 }

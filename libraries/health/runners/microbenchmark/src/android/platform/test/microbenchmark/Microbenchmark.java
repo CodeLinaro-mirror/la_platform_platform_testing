@@ -142,6 +142,8 @@ public class Microbenchmark extends BlockJUnit4ClassRunner {
     public static final String RENAME_ITERATION_OPTION = "rename-iterations";
     @VisibleForTesting static final String ITERATION_SEP_OPTION = "iteration-separator";
     @VisibleForTesting static final String ITERATION_SEP_DEFAULT = "$";
+    // Whether to run a pre-warming iteration before all the target iterations (if set).
+    @VisibleForTesting static final String PRE_WARMING_ITERATIONS_OPTION = "pre-warming-iterations";
 
     // Stop running tests after any failure is encountered (if set to true).
     private static final String TERMINATE_ON_TEST_FAIL_OPTION = "terminate-on-test-fail";
@@ -163,6 +165,7 @@ public class Microbenchmark extends BlockJUnit4ClassRunner {
     private final Bundle mArguments;
     private final boolean mRenameIterations;
     private final boolean mAdditionalArtifactIteration;
+    private final int mPreWarmingIterations;
     private final int mMinBatteryLevel;
     private final int mMaxBatteryDrain;
     private final int mCounterDecrementTimeoutMs;
@@ -194,6 +197,8 @@ public class Microbenchmark extends BlockJUnit4ClassRunner {
                 arguments.containsKey(ITERATION_SEP_OPTION)
                         ? arguments.getString(ITERATION_SEP_OPTION)
                         : ITERATION_SEP_DEFAULT;
+        String preWarmStr = arguments.getString(PRE_WARMING_ITERATIONS_OPTION);
+        mPreWarmingIterations = preWarmStr == null ? 0 : Integer.parseInt(preWarmStr);
         mMinBatteryLevel = Integer.parseInt(arguments.getString(MIN_BATTERY_LEVEL_OPTION, "-1"));
         mMaxBatteryDrain = Integer.parseInt(arguments.getString(MAX_BATTERY_DRAIN_OPTION, "100"));
         mCounterDecrementTimeoutMs =
@@ -254,6 +259,10 @@ public class Microbenchmark extends BlockJUnit4ClassRunner {
                     @Override
                     public void evaluate() throws Throwable {
                         long startTime = SystemClock.uptimeMillis();
+                        if (isCurrentIterationWarmup(method)) {
+                            baseStatement.evaluate();
+                            return;
+                        }
                         try {
                             baseStatement.evaluate();
                         } finally {
@@ -332,13 +341,16 @@ public class Microbenchmark extends BlockJUnit4ClassRunner {
 
     private Bundle getArgumentsWithAdditionalIteration() {
         Bundle iteratedArgs = new Bundle(mArguments);
-        // If additional artifact iteration is enabled, we want to run one extra
-        // iteration. We increment the "iterations" argument by 1 so that the Iterate
-        // helper duplicates the methods correctly. We only do this if "iterations"
-        // is explicitly set to avoid setting a default if it wasn't provided.
-        if (mAdditionalArtifactIteration && mArguments.containsKey("iterations")) {
+        // If additional artifact iteration or pre-warming iteration is enabled, we want to run
+        // extra iterations. We increment the "iterations" argument so that the Iterate helper
+        // duplicates the methods correctly.
+        if (mArguments.containsKey("iterations")) {
             int iterations = Integer.parseInt(mArguments.getString("iterations"));
-            iteratedArgs.putString("iterations", String.valueOf(iterations + 1));
+            int totalIterations = iterations + mPreWarmingIterations;
+            if (mAdditionalArtifactIteration) {
+                totalIterations += 1;
+            }
+            iteratedArgs.putString("iterations", String.valueOf(totalIterations));
         }
         return iteratedArgs;
     }
@@ -404,14 +416,22 @@ public class Microbenchmark extends BlockJUnit4ClassRunner {
     protected Description describeChild(FrameworkMethod method) {
         Description original = super.describeChild(method);
         boolean isAdditional = isCurrentIterationAdditional(method);
+        boolean isWarmup = isCurrentIterationWarmup(method);
 
         final int iteration = mIterations.getOrDefault(original, 0);
         final List<Annotation> annotations = new ArrayList<>(original.getAnnotations());
-        annotations.add(new IterationMetadata(iteration, isAdditional));
+        annotations.add(new IterationMetadata(iteration, isAdditional, isWarmup));
 
         String methodName = original.getMethodName();
         if (mRenameIterations) {
-            String suffix = isAdditional ? "additional" : String.valueOf(iteration);
+            String suffix;
+            if (isWarmup) {
+                suffix = "prewarm" + iteration;
+            } else if (isAdditional) {
+                suffix = "additional";
+            } else {
+                suffix = String.valueOf(iteration - mPreWarmingIterations);
+            }
             methodName = String.join(mIterationSep, methodName, suffix);
         }
 
@@ -605,7 +625,7 @@ public class Microbenchmark extends BlockJUnit4ClassRunner {
         }
         try {
             int targetIterations = Integer.parseInt(mArguments.getString("iterations"));
-            return currentIteration == targetIterations + 1;
+            return currentIteration == targetIterations + mPreWarmingIterations + 1;
         } catch (NumberFormatException e) {
             return false;
         }
@@ -617,8 +637,21 @@ public class Microbenchmark extends BlockJUnit4ClassRunner {
         return isAdditionalArtifactIteration(currentIteration);
     }
 
-    private Statement withNoMetricsBefores(EachTestNotifier eachNotifier, Object test,
-            Statement next) {
+    private boolean isPreWarmingIteration(int currentIteration) {
+        if (mPreWarmingIterations <= 0) {
+            return false;
+        }
+        return currentIteration <= mPreWarmingIterations;
+    }
+
+    private boolean isCurrentIterationWarmup(FrameworkMethod method) {
+        Description original = super.describeChild(method);
+        int currentIteration = mIterations.getOrDefault(original, 0);
+        return isPreWarmingIteration(currentIteration);
+    }
+
+    private Statement withNoMetricsBefores(
+            EachTestNotifier eachNotifier, Object test, Statement next) {
         return new Statement() {
             @Override
             public void evaluate() throws Throwable {
