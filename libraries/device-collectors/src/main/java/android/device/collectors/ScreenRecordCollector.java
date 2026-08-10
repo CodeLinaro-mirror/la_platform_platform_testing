@@ -49,6 +49,8 @@ public class ScreenRecordCollector extends BaseMetricListener {
     // *  "low" is 1/8 the resolution.
     // *  Otherwise, use the resolution.
     @VisibleForTesting static final String QUALITY_ARG = "video-quality";
+    // Option for setting the video bit rate (e.g. "20M", "50M", "50000000").
+    @VisibleForTesting static final String BIT_RATE_ARG = "video-bit-rate";
     // Option for whether to empty the output directory before collecting. Defaults to true. Setting
     // to false is useful when multiple test classes need recordings and recordings are pulled at
     // the end of the test run.
@@ -67,6 +69,7 @@ public class ScreenRecordCollector extends BaseMetricListener {
     private RecordingThread mCurrentThread;
 
     private String mVideoDimensions;
+    private String mVideoBitRate;
     private boolean mEmptyOutputDir;
     private boolean mAwaitStart;
 
@@ -97,6 +100,7 @@ public class ScreenRecordCollector extends BaseMetricListener {
         mAwaitStart =
                 Boolean.parseBoolean(
                         getArgsBundle().getString(AWAIT_START_ARG, String.valueOf(false)));
+        mVideoBitRate = getArgsBundle().getString(BIT_RATE_ARG, null);
 
         try {
             long scaleDown = 1;
@@ -276,15 +280,15 @@ public class ScreenRecordCollector extends BaseMetricListener {
                     // Make sure not to block on this background command in the main thread so
                     // that the test continues to run, but block in this thread so it does not
                     // trigger a new screen recording session before the prior one completes.
-                    String dimensionsOpt =
-                            mVideoDimensions == null
-                                    ? ""
-                                    : String.format("--size=%s", mVideoDimensions);
-                    getDevice()
-                            .executeShellCommand(
-                                    String.format(
-                                            "screenrecord %s %s",
-                                            dimensionsOpt, output.getAbsolutePath()));
+                    StringBuilder commandBuilder = new StringBuilder("screenrecord");
+                    if (mVideoDimensions != null) {
+                        commandBuilder.append(String.format(" --size=%s", mVideoDimensions));
+                    }
+                    if (mVideoBitRate != null) {
+                        commandBuilder.append(String.format(" --bit-rate=%s", mVideoBitRate));
+                    }
+                    commandBuilder.append(String.format(" %s", output.getAbsolutePath()));
+                    getDevice().executeShellCommand(commandBuilder.toString());
                 }
             } catch (IOException e) {
                 throw new RuntimeException("Caught exception while screen recording.");
