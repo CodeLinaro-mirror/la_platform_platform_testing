@@ -67,7 +67,7 @@ class TransitionRunnerTest {
     @Test
     fun runsTransition() {
         val runner =
-            TransitionRunner("test", setupRules = emptyList(), resultWriter = ResultWriter())
+            TransitionRunnerImpl("test", setupRules = emptyList(), resultWriter = ResultWriter())
         val dummyMonitor = dummyMonitor()
         val mockedFlicker =
             createMockedFlicker(
@@ -90,7 +90,7 @@ class TransitionRunnerTest {
     @Test
     fun failsWithNoTransitions() {
         val runner =
-            TransitionRunner("test", setupRules = emptyList(), resultWriter = ResultWriter())
+            TransitionRunnerImpl("test", setupRules = emptyList(), resultWriter = ResultWriter())
         val dummyMonitor = dummyMonitor()
         val mockedFlicker =
             createMockedFlicker(
@@ -111,7 +111,7 @@ class TransitionRunnerTest {
     @Test
     fun failsWithTransitionError() {
         val runner =
-            TransitionRunner("test", setupRules = emptyList(), resultWriter = ResultWriter())
+            TransitionRunnerImpl("test", setupRules = emptyList(), resultWriter = ResultWriter())
         val dummyMonitor = dummyMonitor()
         val mockedFlicker =
             createMockedFlicker(
@@ -133,7 +133,7 @@ class TransitionRunnerTest {
     @Test
     fun failsWithSetupErrorAndHasTraces() {
         val runner =
-            TransitionRunner("test", setupRules = emptyList(), resultWriter = ResultWriter())
+            TransitionRunnerImpl("test", setupRules = emptyList(), resultWriter = ResultWriter())
         val dummyMonitor = dummyMonitor()
         val mockedFlicker =
             createMockedFlicker(
@@ -155,7 +155,7 @@ class TransitionRunnerTest {
     @Test
     fun failsWithTeardownErrorAndHasTraces() {
         val runner =
-            TransitionRunner("test", setupRules = emptyList(), resultWriter = ResultWriter())
+            TransitionRunnerImpl("test", setupRules = emptyList(), resultWriter = ResultWriter())
         val dummyMonitor = dummyMonitor()
         val mockedFlicker =
             createMockedFlicker(

@@ -30,7 +30,7 @@ import android.tools.traces.component.ILayerMatcher
 import android.tools.traces.component.IWindowMatcher
 import android.tools.withTracing
 
-class AssertionFactory {
+open class AssertionFactory {
     private val wmAssertionFactory =
         AssertionDataFactory(WindowManagerStateSubject::class, WindowManagerTraceSubject::class)
     private val layersAssertionFactory =
@@ -42,7 +42,7 @@ class AssertionFactory {
      *
      * @param assertion Assertion predicate
      */
-    fun createWmStartAssertion(assertion: WindowManagerStateSubject.() -> Unit): AssertionData =
+    open fun createWmStartAssertion(assertion: WindowManagerStateSubject.() -> Unit): AssertionData =
         withTracing("createWmStartAssertion") {
             wmAssertionFactory.createStartStateAssertion(assertion as FlickerSubject.() -> Unit)
         }
@@ -52,7 +52,7 @@ class AssertionFactory {
      *
      * @param assertion Assertion predicate
      */
-    fun createWmEndAssertion(assertion: WindowManagerStateSubject.() -> Unit): AssertionData =
+    open fun createWmEndAssertion(assertion: WindowManagerStateSubject.() -> Unit): AssertionData =
         withTracing("createWmEndAssertion") {
             wmAssertionFactory.createEndStateAssertion(assertion as FlickerSubject.() -> Unit)
         }
@@ -62,7 +62,7 @@ class AssertionFactory {
      *
      * @param assertion Assertion predicate
      */
-    fun createWmAssertion(assertion: WindowManagerTraceSubject.() -> Unit): AssertionData =
+    open fun createWmAssertion(assertion: WindowManagerTraceSubject.() -> Unit): AssertionData =
         withTracing("createWmAssertion") {
             wmAssertionFactory.createTraceAssertion(
                 assertion as (FlickerTraceSubject<FlickerSubject>) -> Unit
@@ -74,7 +74,7 @@ class AssertionFactory {
      *
      * @param assertion Assertion predicate
      */
-    fun createWmTagAssertion(
+    open fun createWmTagAssertion(
         tag: String,
         assertion: WindowManagerStateSubject.() -> Unit,
     ): AssertionData =
@@ -88,7 +88,7 @@ class AssertionFactory {
      * @param componentMatcher Components to search
      * @param assertion Assertion predicate
      */
-    fun createWmVisibleRegionAssertion(
+    open fun createWmVisibleRegionAssertion(
         componentMatcher: IWindowMatcher,
         assertion: RegionTraceSubject.() -> Unit,
     ): AssertionData =
@@ -113,7 +113,7 @@ class AssertionFactory {
      *
      * @param assertion Assertion predicate
      */
-    fun createLayersStartAssertion(assertion: LayerTraceEntrySubject.() -> Unit): AssertionData =
+    open fun createLayersStartAssertion(assertion: LayerTraceEntrySubject.() -> Unit): AssertionData =
         withTracing("createLayersStartAssertion") {
             layersAssertionFactory.createStartStateAssertion(assertion as FlickerSubject.() -> Unit)
         }
@@ -123,7 +123,7 @@ class AssertionFactory {
      *
      * @param assertion Assertion predicate
      */
-    fun createLayersEndAssertion(assertion: LayerTraceEntrySubject.() -> Unit): AssertionData =
+    open fun createLayersEndAssertion(assertion: LayerTraceEntrySubject.() -> Unit): AssertionData =
         withTracing("createLayersEndAssertion") {
             layersAssertionFactory.createEndStateAssertion(assertion as FlickerSubject.() -> Unit)
         }
@@ -133,7 +133,7 @@ class AssertionFactory {
      *
      * @param assertion Assertion predicate
      */
-    fun createLayersAssertion(assertion: LayersTraceSubject.() -> Unit): AssertionData =
+    open fun createLayersAssertion(assertion: LayersTraceSubject.() -> Unit): AssertionData =
         withTracing("createLayersAssertion") {
             layersAssertionFactory.createTraceAssertion(
                 assertion as (FlickerTraceSubject<FlickerSubject>) -> Unit
@@ -145,7 +145,7 @@ class AssertionFactory {
      *
      * @param assertion Assertion predicate
      */
-    fun createLayersTagAssertion(
+    open fun createLayersTagAssertion(
         tag: String,
         assertion: LayerTraceEntrySubject.() -> Unit,
     ): AssertionData =
@@ -163,7 +163,7 @@ class AssertionFactory {
      *   visible region when the information is not available from the CE
      * @param assertion Assertion predicate
      */
-    fun createLayersVisibleRegionAssertion(
+    open fun createLayersVisibleRegionAssertion(
         componentMatcher: ILayerMatcher,
         useCompositionEngineRegionOnly: Boolean = true,
         assertion: RegionTraceSubject.() -> Unit,
@@ -191,7 +191,7 @@ class AssertionFactory {
      *
      * @param assertion Assertion predicate
      */
-    fun createFocusAssertion(assertion: FocusEventSubject.() -> Unit): AssertionData =
+    open fun createFocusAssertion(assertion: FocusEventSubject.() -> Unit): AssertionData =
         withTracing("createFocusAssertion") {
             protoLogAssertionFactory.createTagAssertion(
                 Tag.ALL,

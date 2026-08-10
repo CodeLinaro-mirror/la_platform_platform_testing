@@ -60,7 +60,7 @@ import kotlin.time.Duration
  *    }
  * ```
  */
-class LayersTraceSubject
+open class LayersTraceSubject
 @JvmOverloads
 constructor(
     val trace: LayersTrace,
@@ -449,16 +449,18 @@ constructor(
         @JvmField
         val VISIBLE_FOR_MORE_THAN_ONE_ENTRY_IGNORE_LAYERS: List<ILayerMatcher> =
             listOf(
-                ComponentNameMatcher.SPLASH_SCREEN,
-                ComponentNameMatcher.SNAPSHOT,
+                // keep-sorted start
+                ComponentNameMatcher.COLOR_FADE,
+                ComponentNameMatcher.EDGE_BACK_GESTURE_HANDLER,
+                ComponentNameMatcher.FLOATING_ROTATION_BUTTON,
                 ComponentNameMatcher.IME_SCREENSHOT,
                 ComponentNameMatcher.PIP_CONTENT_OVERLAY,
-                ComponentNameMatcher.EDGE_BACK_GESTURE_HANDLER,
-                ComponentNameMatcher.COLOR_FADE,
+                ComponentNameMatcher.SNAPSHOT,
+                ComponentNameMatcher.SPLASH_SCREEN,
                 ComponentNameMatcher.TRANSITION_SNAPSHOT,
-                ComponentNameMatcher.FLOATING_ROTATION_BUTTON,
                 ComponentNameMatcher.WIRED_CHARGING_ANIMATION,
                 SurfaceViewBackgroundMatcher(),
+                // keep-sorted end
             )
     }
 }
