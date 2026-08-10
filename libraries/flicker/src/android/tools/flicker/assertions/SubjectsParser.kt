@@ -37,7 +37,7 @@ import kotlin.reflect.KClass
  * @param resultReader to read the result artifacts
  */
 open class SubjectsParser(private val resultReader: Reader) {
-    fun getSubjectOfType(
+    open fun getSubjectOfType(
         tag: String,
         expectedSubjectClass: KClass<out FlickerSubject>,
     ): FlickerSubject? {

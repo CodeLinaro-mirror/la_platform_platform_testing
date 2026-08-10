@@ -19,7 +19,6 @@ package android.tools.flicker.assertions
 import android.tools.io.Reader
 import android.tools.io.RunStatus
 import android.tools.traces.io.IResultData
-import android.tools.traces.io.ResultReaderWithLru
 import android.tools.withTracing
 
 /**
@@ -30,7 +29,7 @@ import android.tools.withTracing
  */
 class ArtifactAssertionRunner(
     private val result: IResultData,
-    resultReader: Reader = ResultReaderWithLru(result),
+    resultReader: Reader,
 ) : BaseAssertionRunner(resultReader) {
     override fun doUpdateStatus(newStatus: RunStatus) {
         withTracing("ArtifactAssertionRunner#doUpdateStatus") { result.updateStatus(newStatus) }
