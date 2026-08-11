@@ -66,6 +66,36 @@ class PwmTestCase(unittest.TestCase):
                     getattr(self.pwm, method_name)()
 
 
+class PwmCommonCancelTestsMixin:
+    """Shared tests that verify the standard PowerManagement cancel contract."""
+
+    def test_cancel_raises_error_if_not_prepared(self) -> None:
+        """Verifies cancel raises PowerManagementError if not prepared."""
+        invalid_statuses = (
+            power_management.PWMStatus.ACTIVE,
+            power_management.PWMStatus.SUSPENDED_TO_DISK,
+            power_management.PWMStatus.SUSPENDED_TO_RAM,
+            power_management.PWMStatus.POWERED_OFF,
+        )
+        for status in invalid_statuses:
+            with self.subTest(status=status):
+                self.pwm._status = status
+                with self.assertRaisesRegex(
+                    power_management.PowerManagementError,
+                    "cannot be cancelled",
+                ):
+                    self.pwm.cancel()
+
+    def test_cancel_sets_active_when_prepared(self) -> None:
+        """Verifies cancel resets state to ACTIVE when called after prepare."""
+        self.pwm._status = power_management.PWMStatus.PREPARED_FOR_RAM_SUSPEND
+        self.pwm._pwm_session = self.mock_adb.interactive_session.return_value
+
+        self.pwm.cancel()
+
+        self.assertEqual(self.pwm.status(), power_management.PWMStatus.ACTIVE)
+
+
 class PwmCommonSuspendToRamTestsMixin:
     """Shared tests that verify the standard PowerManagement contract."""
 
