@@ -19,6 +19,9 @@ infrastructure for One VM.
 """
 
 from absl.testing import parameterized
+from mobly import asserts
+import sdv_fw_baseline_suspend_resume_test_verification as test_verification
+from sdv_test_fw.pwm import power_management
 from sdv_test_fw.test_execution import sdv_base_test
 from sdv_test_fw.test_execution import sdv_test_runner
 
@@ -26,6 +29,7 @@ from sdv_test_fw.test_execution import sdv_test_runner
 class SdvFwBaselineSuspendResumeOneVmTest(
     sdv_base_test.SdvBaseTestClass,
     parameterized.TestCase,
+    test_verification.SdvFwBaselineSuspendResumeTestVerification,
 ):
 
     def setup_class(self):
@@ -47,6 +51,9 @@ class SdvFwBaselineSuspendResumeOneVmTest(
     )
     def test_suspend_resume(self, idle_seconds):
         self.sdv_device1.pwm.suspend_resume_ram(suspension_time=idle_seconds)
+
+    def test_suspend_prepare_and_cancel(self):
+        self.verify_suspend_prepare_and_cancel(self.sdv_device1)
 
 
 if __name__ == "__main__":
