@@ -88,6 +88,18 @@ object ShadeUtils {
             context.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
     }
 
+    /**
+     * Whether the device is in a configuration that uses desktop status bar.
+     *
+     * @param context The context containing the configuration of the display that is hosting the
+     *   shade.
+     */
+    @JvmStatic
+    @JvmOverloads
+    fun isDesktopStatusBarConfig(context: Context = getShadeDisplayContext()): Boolean {
+        return context.getBoolResource("config_useDesktopStatusBar") == true
+    }
+
     private fun isDualShadeEnabled(): Boolean {
         // Dual Shade can be enabled by the dual_shade flag, or forced on desktop devices by the
         // status_bar_popup_chips flag.
