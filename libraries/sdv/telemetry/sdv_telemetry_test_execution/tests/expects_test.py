@@ -124,7 +124,3 @@ class ExpectsTest(unittest.TestCase):
         self.assertIsInstance(
             mock_add_error.call_args.args[0], records.ExceptionRecord
         )
-
-
-if __name__ == "__main__":
-    unittest.main(verbosity=2)
