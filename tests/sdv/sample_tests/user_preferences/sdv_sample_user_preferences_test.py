@@ -50,15 +50,36 @@ class SdvSampleUserPreferencesTest(sdv_base_test.SdvBaseTestClass):
         "Subscribing to setting changes",
         "Current HVAC settings",
         'Key ENABLED        , Value: Bool(false), Constraint: \\"None\\"',
-        'Key FAN_SPEED      , Value: Int64(1)  , Constraint: \\"Int64Constraints(Int64Constraints { min_value: Some(1), max_value: Some(5), step: None, special_fields: SpecialFields { unknown_fields: UnknownFields { fields: None }, cached_size: CachedSize { size: 0 } } })\\"',
-        'Key TEMPERATURE    , Value: Int64(16) , Constraint: \\"Int64Constraints(Int64Constraints { min_value: Some(16), max_value: Some(32), step: None, special_fields: SpecialFields { unknown_fields: UnknownFields { fields: None }, cached_size: CachedSize { size: 0 } } })\\"',
+        (
+            "Key FAN_SPEED      , Value: Int64(1)  , Constraint:"
+            ' \\"Int64Constraints(Int64Constraints { min_value: Some(1),'
+            " max_value: Some(5), step: None, special_fields: SpecialFields {"
+            " unknown_fields: UnknownFields { fields: None }, cached_size:"
+            ' CachedSize { size: 0 } } })\\"'
+        ),
+        (
+            "Key TEMPERATURE    , Value: Int64(16) , Constraint:"
+            ' \\"Int64Constraints(Int64Constraints { min_value: Some(16),'
+            " max_value: Some(32), step: None, special_fields: SpecialFields {"
+            " unknown_fields: UnknownFields { fields: None }, cached_size:"
+            ' CachedSize { size: 0 } } })\\"'
+        ),
         "Adjusting HVAC temperature to 32",
-        "The following settings were changed in settings group instance1:com.android.sdv.sample.user_preferences.HvacService/default/HVAC",
+        (
+            "The following settings were changed in settings group"
+            " instance1:com.android.sdv.sample.user_preferences.HvacService/default/HVAC"
+        ),
         "Key TEMPERATURE     Value: Int64(32)",
         "Attempting to Adjust HVAC temperature to invalid value 100",
-        "Request to set invalid temperature denied SdvStatusCode::InvalidArgument(3)",
+        (
+            "Request to set invalid temperature denied"
+            " SdvStatusCode::InvalidArgument(3)"
+        ),
         "Creating another user",
-        "The following settings were changed in settings group instance1:com.android.sdv.sample.user_preferences.HvacService/default/HVAC",
+        (
+            "The following settings were changed in settings group"
+            " instance1:com.android.sdv.sample.user_preferences.HvacService/default/HVAC"
+        ),
         "Key ENABLED         Value: Bool(false)",
         "Key FAN_SPEED       Value: Int64(1)",
         "Key TEMPERATURE     Value: Int64(16)",
@@ -71,17 +92,28 @@ class SdvSampleUserPreferencesTest(sdv_base_test.SdvBaseTestClass):
 
     def setup_class(self):
         super().setup_class()
-        self.sdv_device = self.get_device('device1').adb()
+        self.sdv_device = self.get_device("device1").adb()
 
         # Save the current value of sdv.authz.enable
-        self.sdv_authz_enable_value = self.sdv_device.prop.get(SdvDeviceProperty.AUTHZ_ENABLE)
+        self.sdv_authz_enable_value = self.sdv_device.prop.get(
+            SdvDeviceProperty.AUTHZ_ENABLE
+        )
 
         # Enforce SDV Comm Stack authorization
-        self.sdv_device.prop.set(SdvDeviceProperty.AUTHZ_ENABLE, "permissions_only")
+        self.sdv_device.prop.set(
+            SdvDeviceProperty.AUTHZ_ENABLE, "permissions_only"
+        )
+
+        # Override the framework's global verbose logging to INFO level
+        # since all expected logs in this test are emitted at INFO level.
+        # This prevents the logcat buffer from filling up with system noise.
+        self.sdv_device.prop.set(SdvDeviceProperty.LOG_TAG, "I")
 
     def teardown_class(self):
         # Reset SDV Comm Stack authorization
-        self.sdv_device.prop.set(SdvDeviceProperty.AUTHZ_ENABLE, self.sdv_authz_enable_value)
+        self.sdv_device.prop.set(
+            SdvDeviceProperty.AUTHZ_ENABLE, self.sdv_authz_enable_value
+        )
         super().teardown_class()
 
     def _wait_and_verify_expected_logs(self, log_entries_to_find):
@@ -90,24 +122,27 @@ class SdvSampleUserPreferencesTest(sdv_base_test.SdvBaseTestClass):
             # Use a lambda function to define the check that wait_for_true
             # will poll. The check returns True if grep finds the log entry.
             polling.wait_for_true(
-                func=lambda: len(
-                    self.sdv_device.grep_from_logcat(log_entry)
-                ) != 0,
-                assert_msg=f'Could not find "{log_entry}" in logcat'
+                func=lambda: len(self.sdv_device.grep_from_logcat(log_entry))
+                != 0,
+                assert_msg=f'Could not find "{log_entry}" in logcat',
             )
 
     def test_persistent_database(self):
-        self.sdv_device.prop.set(SdvDeviceProperty.ORCHESTRATOR_CONFIG_PATH, '/etc/orch/vm_user_preferences_sample_orch_config.textproto')
+        self.sdv_device.prop.set(
+            SdvDeviceProperty.ORCHESTRATOR_CONFIG_PATH,
+            "/etc/orch/vm_user_preferences_sample_orch_config.textproto",
+        )
         self.sdv_device.reboot_device()
         self.sdv_device.wait_for_device_online()
 
         logging.info(
-            f'{self.get_suite_name()}#{self.current_test_info.name} started'
+            f"{self.get_suite_name()}#{self.current_test_info.name} started"
         )
 
         self._wait_and_verify_expected_logs(self.HVAC_EXPECTED_LOG)
         self._wait_and_verify_expected_logs(self.HMI_EXPECTED_LOG)
 
-if __name__ == '__main__':
+
+if __name__ == "__main__":
     # Start Test Execution Using SDV Test Framework
     sdv_test_runner.run()
