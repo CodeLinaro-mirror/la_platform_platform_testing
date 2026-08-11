@@ -16,11 +16,11 @@
 
 from datetime import timedelta
 from pathlib import Path
+
+from android.platform.test.flag import RequiresFlagsEnabled
 from sdv_telemetry_test_execution import expects, telemetry_base_test
-from sdv_telemetry_test_execution.telemetry_utils import parse_descriptor_protos, shlex_join
-from sdv_test_fw.device import sdv_device
+from sdv_telemetry_test_execution.telemetry_utils import parse_descriptor_protos
 from sdv_test_fw.device.sdv_property import SdvDeviceProperty
-from sdv_test_fw.feature_flags.sdv_feature_flag_annotation import skip_if_feature_disabled
 from sdv_test_fw.test_execution import sdv_test_runner
 
 
@@ -29,10 +29,25 @@ class SdvE2ETelemetryOperatorsTest(
 ):
     SIMULATION_TIME = timedelta(seconds=2)
 
-    METRICS_CONFIG_UUID = "f910f4ef-573f-40c6-b75e-289ce8f67b1d"
+    _METRICS_CONFIG_UUID = "f910f4ef-573f-40c6-b75e-289ce8f67b1d"
+    _SUBSCRIPT_METRICS_CONFIG_UUID = "f910f4ef-573f-40c6-b75e-289ce8f67b1e"
+    _MESSAGE_BUILDER_METRICS_CONFIG_UUID = (
+        "f910f4ef-573f-40c6-b75e-289ce8f67b1f"
+    )
 
     _METRICS_CONFIG_FILE_NAME = "operators_metrics_config.textproto"
+    _SUBSCRIPT_METRICS_CONFIG_FILE_NAME = (
+        "operators_subscript_metrics_config.textproto"
+    )
+    _MESSAGE_BUILDER_METRICS_CONFIG_FILE_NAME = (
+        "operators_message_builder_metrics_config.textproto"
+    )
     _METRICS_PUBLISHER_FILE_NAME = "operators_publisher.textproto"
+
+    @property
+    def android_device(self):
+        """Underlying Mobly AndroidDevice for FlagValueProvider / RequiresFlagsEnabled."""
+        return self.sdv_device.adb()._SdvAdb__android_device
 
     def setup_class(self):
         super().setup_class()
@@ -42,19 +57,6 @@ class SdvE2ETelemetryOperatorsTest(
             SdvDeviceProperty.AUTHZ_ENABLE
         )
 
-        # TODO(b/531646399): Remove this block once 'array_subscript_enabled2' flag is cleaned up.
-        self.sdv_device.adb().root_device()
-        self.sdv_device.adb().execute_shell_command(
-            "aflags enable"
-            " com.android.sdv.telemetry.flags.array_subscript_enabled2"
-        )
-        self.sdv_device.adb().execute_shell_command(
-            "aflags enable"
-            " com.android.sdv.telemetry.flags.message_builder_node_enabled2"
-        )
-        self.sdv_device.adb().reboot_device()
-
-        # Re-root and set non-persistent properties after reboot
         self.sdv_device.adb().root_device()
         self.sdv_device.adb().prop.set(
             SdvDeviceProperty.AUTHZ_ENABLE, "permissions_only"
@@ -62,6 +64,12 @@ class SdvE2ETelemetryOperatorsTest(
 
         self.descriptor_protos = parse_descriptor_protos(
             Path(self._METRICS_CONFIG_FILE_NAME)
+        )
+        self.subscript_descriptor_protos = parse_descriptor_protos(
+            Path(self._SUBSCRIPT_METRICS_CONFIG_FILE_NAME)
+        )
+        self.message_builder_descriptor_protos = parse_descriptor_protos(
+            Path(self._MESSAGE_BUILDER_METRICS_CONFIG_FILE_NAME)
         )
 
     def teardown_class(self):
@@ -89,16 +97,51 @@ class SdvE2ETelemetryOperatorsTest(
         )
 
         self._validate_integer_report(simulation_result)
-        self._validate_integer_list_report(simulation_result)
         self._validate_float_report(simulation_result)
         self._validate_boolean_report(simulation_result)
+
+    @RequiresFlagsEnabled(
+        [
+            "com.android.sdv.telemetry.flags.array_subscript_enabled2",
+        ],
+        device_name="android_device",
+    )
+    def test_subscript_operators(self):
+        simulation_result = self.run_simulation(
+            device=self.sdv_device,
+            simulation_time=self.SIMULATION_TIME,
+            metrics_config_file_names=[
+                self._SUBSCRIPT_METRICS_CONFIG_FILE_NAME
+            ],
+            publisher_config_file_names=[self._METRICS_PUBLISHER_FILE_NAME],
+            descriptor_protos=self.subscript_descriptor_protos,
+        )
+
+        self._validate_integer_list_report(simulation_result)
         self._validate_subscript_msg_report(simulation_result)
+
+    @RequiresFlagsEnabled(
+        [
+            "com.android.sdv.telemetry.flags.message_builder_node_enabled2",
+        ],
+        device_name="android_device",
+    )
+    def test_message_builder_operators(self):
+        simulation_result = self.run_simulation(
+            device=self.sdv_device,
+            simulation_time=self.SIMULATION_TIME,
+            metrics_config_file_names=[
+                self._MESSAGE_BUILDER_METRICS_CONFIG_FILE_NAME
+            ],
+            descriptor_protos=self.message_builder_descriptor_protos,
+        )
+
         self._validate_message_builder_report(simulation_result)
 
     def _validate_integer_report(self, simulation_result):
         # Load and Decode Report
         report = simulation_result.get_report(
-            config_uuid=self.METRICS_CONFIG_UUID,
+            config_uuid=self._METRICS_CONFIG_UUID,
             report_name="integer_report",
             report_number=1,
         )
@@ -226,7 +269,7 @@ class SdvE2ETelemetryOperatorsTest(
     def _validate_integer_list_report(self, simulation_result):
         # Load and Decode Report
         report = simulation_result.get_report(
-            config_uuid=self.METRICS_CONFIG_UUID,
+            config_uuid=self._SUBSCRIPT_METRICS_CONFIG_UUID,
             report_name="integer_list_report",
             report_number=1,
         )
@@ -283,7 +326,7 @@ class SdvE2ETelemetryOperatorsTest(
     def _validate_float_report(self, simulation_result):
         # Load and Decode Report
         report = simulation_result.get_report(
-            config_uuid=self.METRICS_CONFIG_UUID,
+            config_uuid=self._METRICS_CONFIG_UUID,
             report_name="float_report",
             report_number=1,
         )
@@ -316,7 +359,7 @@ class SdvE2ETelemetryOperatorsTest(
     def _validate_boolean_report(self, simulation_result):
         # Load and Decode Report
         report = simulation_result.get_report(
-            config_uuid=self.METRICS_CONFIG_UUID,
+            config_uuid=self._METRICS_CONFIG_UUID,
             report_name="boolean_report",
             report_number=1,
         )
@@ -415,7 +458,7 @@ class SdvE2ETelemetryOperatorsTest(
 
     def _validate_subscript_msg_report(self, simulation_result):
         report = simulation_result.get_report(
-            config_uuid=self.METRICS_CONFIG_UUID,
+            config_uuid=self._SUBSCRIPT_METRICS_CONFIG_UUID,
             report_name="subscript_msg_report",
             report_number=1,
         )
@@ -426,12 +469,12 @@ class SdvE2ETelemetryOperatorsTest(
     def _validate_message_builder_report(self, simulation_result):
         # Load and Decode Report
         report = simulation_result.get_report(
-            config_uuid=self.METRICS_CONFIG_UUID,
+            config_uuid=self._MESSAGE_BUILDER_METRICS_CONFIG_UUID,
             report_name="message_builder_report",
             report_number=1,
         )
 
-        # value of nested_msg.val (set from integer constant expression node 3 which is 30)
+        # value of nested_msg.val (set from integer constant expression node 0 which is 30)
         expects.expect_equal(
             report.payload.nested_msg.val,
             30,

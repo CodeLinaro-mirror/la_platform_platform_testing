@@ -27,6 +27,7 @@ python_test_host {
     ],
     libs: [
         // keep-sorted start
+        "flag-py-test-lib",
         "sdv_telemetry_test_execution_library",
         // keep-sorted end
     ],
@@ -34,10 +35,13 @@ python_test_host {
         unit_test: false,
     },
     data: [
+        ":sdv_telemetry_flags",
         ":sdv_test_fw_device_configs",
+        "operators_message_builder_metrics_config.textproto",
         "operators_metrics_config.textproto",
         "operators_publisher.textproto",
         "operators_publisher_data.csv",
+        "operators_subscript_metrics_config.textproto",
     ],
     defaults: [
         "sdv_test_fw_defaults",

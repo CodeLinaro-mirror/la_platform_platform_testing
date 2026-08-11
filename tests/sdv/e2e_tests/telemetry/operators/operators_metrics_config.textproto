@@ -19,11 +19,6 @@ descriptor_protos {
   package: "aaos.sdv.telemetry.adhoc"
   dependency: "operators.proto"
   message_type {
-    name: "aggregations"
-    field { name: "integer_list" number: 1 label: LABEL_REPEATED type: TYPE_INT32 }
-    field { name: "sub_msg_list" number: 2 label: LABEL_REPEATED type: TYPE_MESSAGE type_name: ".google.sdv.telemetry_samples.SubMessage" }
-  }
-  message_type {
     name: "boolean_report"
     field { name: "boolean" number: 1 type: TYPE_BOOL }
     field { name: "logical_not_true" number: 2 type: TYPE_BOOL }
@@ -49,17 +44,6 @@ descriptor_protos {
     field { name: "rounding_ceil" number: 4 type: TYPE_INT64 }
   }
   message_type {
-    name: "integer_list_report"
-    field { name: "integer_list" number: 1 label: LABEL_REPEATED type: TYPE_INT32 }
-    field { name: "relational_contains_30" number: 2 type: TYPE_BOOL }
-    field { name: "relational_contains_30_0" number: 3 type: TYPE_BOOL }
-    field { name: "relational_contains_10" number: 4 type: TYPE_BOOL }
-    field { name: "relational_does_not_contain" number: 5 type: TYPE_BOOL }
-    field { name: "relational_all_equal_to" number: 6 type: TYPE_BOOL }
-    field { name: "length" number: 7 type: TYPE_INT64 }
-    field { name: "subscript" number: 8 type: TYPE_INT32 }
-  }
-  message_type {
     name: "integer_report"
     field { name: "integer" number: 1 type: TYPE_INT32 }
     field { name: "relational_equal" number: 2 type: TYPE_BOOL }
@@ -80,18 +64,6 @@ descriptor_protos {
     field { name: "arithmetic_power_minus_1" number: 17 type: TYPE_DOUBLE }
     field { name: "arithmetic_absolute_positive" number: 18 type: TYPE_INT64 }
     field { name: "arithmetic_absolute_negative" number: 19 type: TYPE_INT64 }
-  }
-  message_type {
-    name: "subscript_msg_report"
-    field { name: "value" number: 1 type: TYPE_INT32 }
-  }
-  message_type {
-    name: "message_builder_report"
-    field { name: "nested_msg" number: 1 type: TYPE_MESSAGE type_name: ".aaos.sdv.telemetry.adhoc.nested_message" }
-  }
-  message_type {
-    name: "nested_message"
-    field { name: "val" number: 1 type: TYPE_INT32 }
   }
   syntax: "proto2"
 }
@@ -117,23 +89,6 @@ sources {
   data_source {
     source_identifier: ".google.sdv.telemetry_samples.OperatorsTestdata"
     connection_type: SUBSCRIPTION
-  }
-}
-sources {
-  name: "aggregations"
-  aggregator {
-    trigger_names: "data_trigger"
-    message_builder {
-      message_type: ".aaos.sdv.telemetry.adhoc.aggregations"
-      field_assignments {
-        field_name: "integer_list"
-        vector_aggregation { expression_node_index: 0 }
-      }
-      field_assignments {
-        field_name: "sub_msg_list"
-        vector_aggregation { expression_node_index: 56 }
-      }
-    }
   }
 }
 # Expression Node 0
@@ -203,87 +158,44 @@ expression_nodes { combination_node { left_index: 0 arithmetic_operator: ABSOLUT
 # Expression Node 28
 expression_nodes { combination_node { left_index: 17 arithmetic_operator: ABSOLUTE } }
 # Expression Node 29
-expression_nodes { field_leaf_node { source_name: "aggregations" field_names: "integer_list" } }
-# Expression Node 30
-expression_nodes {
-  combination_node { left_index: 29 right_index: 3 relational_operator: CONTAINS }
-}
-# Expression Node 31
-expression_nodes {
-  combination_node { left_index: 29 right_index: 1 relational_operator: CONTAINS }
-}
-# Expression Node 32
-expression_nodes {
-  combination_node { left_index: 29 right_index: 11 relational_operator: CONTAINS }
-}
-# Expression Node 33
-expression_nodes {
-  combination_node { left_index: 29 right_index: 3 relational_operator: DOES_NOT_CONTAIN }
-}
-# Expression Node 34
-expression_nodes { combination_node { left_index: 29 right_index: 3 relational_operator: EQ } }
-# Expression Node 35
 expression_nodes { field_leaf_node { source_name: "data_publisher" field_names: "float" } }
-# Expression Node 36
-expression_nodes { combination_node { left_index: 35 rounding_operator: FLOOR } }
-# Expression Node 37
-expression_nodes { combination_node { left_index: 35 rounding_operator: ROUND } }
-# Expression Node 38
-expression_nodes { combination_node { left_index: 35 rounding_operator: CEIL } }
-# Expression Node 39
+# Expression Node 30
+expression_nodes { combination_node { left_index: 29 rounding_operator: FLOOR } }
+# Expression Node 31
+expression_nodes { combination_node { left_index: 29 rounding_operator: ROUND } }
+# Expression Node 32
+expression_nodes { combination_node { left_index: 29 rounding_operator: CEIL } }
+# Expression Node 33
 expression_nodes { field_leaf_node { source_name: "data_publisher" field_names: "boolean" } }
+# Expression Node 34
+expression_nodes { combination_node { left_index: 33 logical_operator: NOT } }
+# Expression Node 35
+expression_nodes { combination_node { left_index: 34 logical_operator: NOT } }
+# Expression Node 36
+expression_nodes { combination_node { left_index: 33 right_index: 33 logical_operator: AND } }
+# Expression Node 37
+expression_nodes { combination_node { left_index: 33 right_index: 34 logical_operator: AND } }
+# Expression Node 38
+expression_nodes { combination_node { left_index: 34 right_index: 33 logical_operator: AND } }
+# Expression Node 39
+expression_nodes { combination_node { left_index: 34 right_index: 34 logical_operator: AND } }
 # Expression Node 40
-expression_nodes { combination_node { left_index: 39 logical_operator: NOT } }
+expression_nodes { combination_node { left_index: 33 right_index: 33 logical_operator: OR } }
 # Expression Node 41
-expression_nodes { combination_node { left_index: 40 logical_operator: NOT } }
+expression_nodes { combination_node { left_index: 33 right_index: 34 logical_operator: OR } }
 # Expression Node 42
-expression_nodes { combination_node { left_index: 39 right_index: 39 logical_operator: AND } }
+expression_nodes { combination_node { left_index: 34 right_index: 33 logical_operator: OR } }
 # Expression Node 43
-expression_nodes { combination_node { left_index: 39 right_index: 40 logical_operator: AND } }
+expression_nodes { combination_node { left_index: 34 right_index: 34 logical_operator: OR } }
 # Expression Node 44
-expression_nodes { combination_node { left_index: 40 right_index: 39 logical_operator: AND } }
+expression_nodes { combination_node { left_index: 33 right_index: 33 logical_operator: XOR } }
 # Expression Node 45
-expression_nodes { combination_node { left_index: 40 right_index: 40 logical_operator: AND } }
+expression_nodes { combination_node { left_index: 33 right_index: 34 logical_operator: XOR } }
 # Expression Node 46
-expression_nodes { combination_node { left_index: 39 right_index: 39 logical_operator: OR } }
+expression_nodes { combination_node { left_index: 34 right_index: 33 logical_operator: XOR } }
 # Expression Node 47
-expression_nodes { combination_node { left_index: 39 right_index: 40 logical_operator: OR } }
-# Expression Node 48
-expression_nodes { combination_node { left_index: 40 right_index: 39 logical_operator: OR } }
-# Expression Node 49
-expression_nodes { combination_node { left_index: 40 right_index: 40 logical_operator: OR } }
-# Expression Node 50
-expression_nodes { combination_node { left_index: 39 right_index: 39 logical_operator: XOR } }
-# Expression Node 51
-expression_nodes { combination_node { left_index: 39 right_index: 40 logical_operator: XOR } }
-# Expression Node 52
-expression_nodes { combination_node { left_index: 40 right_index: 39 logical_operator: XOR } }
-# Expression Node 53
-expression_nodes { combination_node { left_index: 40 right_index: 40 logical_operator: XOR } }
-# Expression Node 54
-expression_nodes { combination_node { left_index: 29 list_operator: LENGTH } }
-# Expression Node 55
-expression_nodes { combination_node { left_index: 29 right_index: 25 list_operator: SUBSCRIPT } }
-# Expression Node 56
-expression_nodes { field_leaf_node { source_name: "data_publisher" field_names: "sub_msg" } }
-# Expression Node 57
-expression_nodes { field_leaf_node { source_name: "aggregations" field_names: "sub_msg_list" } }
-# Expression Node 58
-expression_nodes { constant_leaf_node { int32_value: 0 } }
-# Expression Node 59
-expression_nodes { combination_node { left_index: 57 right_index: 58 list_operator: SUBSCRIPT } }
-# Expression Node 60
-expression_nodes { field_leaf_node { expression_node_index: 59 field_names: "value" } }
-# Expression Node 61
-expression_nodes {
-  message_builder_node {
-    message_type: ".aaos.sdv.telemetry.adhoc.nested_message"
-    field_assignments {
-      field_name: "val"
-      expression_node_index: 3
-    }
-  }
-}
+expression_nodes { combination_node { left_index: 34 right_index: 34 logical_operator: XOR } }
+
 metrics_report_configs {
   name: "boolean_report"
   trigger_names: "periodic_1s"
@@ -291,63 +203,63 @@ metrics_report_configs {
     message_type: ".aaos.sdv.telemetry.adhoc.boolean_report"
     field_assignments {
       field_name: "boolean"
-      no_aggregation { expression_node_index: 39 }
+      no_aggregation { expression_node_index: 33 }
     }
     field_assignments {
       field_name: "logical_not_true"
-      no_aggregation { expression_node_index: 40 }
+      no_aggregation { expression_node_index: 34 }
     }
     field_assignments {
       field_name: "logical_not_false"
-      no_aggregation { expression_node_index: 41 }
+      no_aggregation { expression_node_index: 35 }
     }
     field_assignments {
       field_name: "logical_and_true_true"
-      no_aggregation { expression_node_index: 42 }
+      no_aggregation { expression_node_index: 36 }
     }
     field_assignments {
       field_name: "logical_and_true_false"
-      no_aggregation { expression_node_index: 43 }
+      no_aggregation { expression_node_index: 37 }
     }
     field_assignments {
       field_name: "logical_and_false_true"
-      no_aggregation { expression_node_index: 44 }
+      no_aggregation { expression_node_index: 38 }
     }
     field_assignments {
       field_name: "logical_and_false_false"
-      no_aggregation { expression_node_index: 45 }
+      no_aggregation { expression_node_index: 39 }
     }
     field_assignments {
       field_name: "logical_or_true_true"
-      no_aggregation { expression_node_index: 46 }
+      no_aggregation { expression_node_index: 40 }
     }
     field_assignments {
       field_name: "logical_or_true_false"
-      no_aggregation { expression_node_index: 47 }
+      no_aggregation { expression_node_index: 41 }
     }
     field_assignments {
       field_name: "logical_or_false_true"
-      no_aggregation { expression_node_index: 48 }
+      no_aggregation { expression_node_index: 42 }
     }
     field_assignments {
       field_name: "logical_or_false_false"
-      no_aggregation { expression_node_index: 49 }
+      no_aggregation { expression_node_index: 43 }
     }
     field_assignments {
       field_name: "logical_xor_true_true"
-      no_aggregation { expression_node_index: 50 }
+      no_aggregation { expression_node_index: 44 }
     }
     field_assignments {
       field_name: "logical_xor_true_false"
-      no_aggregation { expression_node_index: 51 }
+      no_aggregation { expression_node_index: 45 }
     }
     field_assignments {
       field_name: "logical_xor_false_true"
-      no_aggregation { expression_node_index: 52 }
+      no_aggregation { expression_node_index: 46 }
     }
     field_assignments {
       field_name: "logical_xor_false_false"
-      no_aggregation { expression_node_index: 53 }
+      no_aggregation { expression_node_index: 47 }
     }
   }
 }
@@ -358,58 +270,19 @@ metrics_report_configs {
     message_type: ".aaos.sdv.telemetry.adhoc.float_report"
     field_assignments {
       field_name: "float"
-      no_aggregation { expression_node_index: 35 }
-    }
-    field_assignments {
-      field_name: "rounding_floor"
-      no_aggregation { expression_node_index: 36 }
-    }
-    field_assignments {
-      field_name: "rounding_round"
-      no_aggregation { expression_node_index: 37 }
-    }
-    field_assignments {
-      field_name: "rounding_ceil"
-      no_aggregation { expression_node_index: 38 }
-    }
-  }
-}
-metrics_report_configs {
-  name: "integer_list_report"
-  trigger_names: "periodic_1s"
-  message_builder {
-    message_type: ".aaos.sdv.telemetry.adhoc.integer_list_report"
-    field_assignments {
-      field_name: "integer_list"
       no_aggregation { expression_node_index: 29 }
     }
     field_assignments {
-      field_name: "relational_contains_30"
+      field_name: "rounding_floor"
       no_aggregation { expression_node_index: 30 }
     }
     field_assignments {
-      field_name: "relational_contains_30_0"
+      field_name: "rounding_round"
       no_aggregation { expression_node_index: 31 }
     }
     field_assignments {
-      field_name: "relational_contains_10"
+      field_name: "rounding_ceil"
       no_aggregation { expression_node_index: 32 }
-    }
-    field_assignments {
-      field_name: "relational_does_not_contain"
-      no_aggregation { expression_node_index: 33 }
-    }
-    field_assignments {
-      field_name: "relational_all_equal_to"
-      no_aggregation { expression_node_index: 34 }
-    }
-    field_assignments {
-      field_name: "length"
-      no_aggregation { expression_node_index: 54 }
-    }
-    field_assignments {
-      field_name: "subscript"
-      no_aggregation { expression_node_index: 55 }
     }
   }
 }
@@ -493,28 +366,6 @@ metrics_report_configs {
     field_assignments {
       field_name: "arithmetic_absolute_negative"
       no_aggregation { expression_node_index: 28 }
-    }
-  }
-}
-metrics_report_configs {
-  name: "subscript_msg_report"
-  trigger_names: "periodic_1s"
-  message_builder {
-    message_type: ".aaos.sdv.telemetry.adhoc.subscript_msg_report"
-    field_assignments {
-      field_name: "value"
-      no_aggregation { expression_node_index: 60 }
-    }
-  }
-}
-metrics_report_configs {
-  name: "message_builder_report"
-  trigger_names: "periodic_1s"
-  message_builder {
-    message_type: ".aaos.sdv.telemetry.adhoc.message_builder_report"
-    field_assignments {
-      field_name: "nested_msg"
-      no_aggregation { expression_node_index: 61 }
     }
   }
 }
