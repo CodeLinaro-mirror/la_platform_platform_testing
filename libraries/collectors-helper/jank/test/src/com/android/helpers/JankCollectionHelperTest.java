@@ -15,24 +15,24 @@
  */
 package com.android.helpers;
 
-import static com.android.helpers.JankCollectionHelper.GFXINFO_COMMAND_GET;
-import static com.android.helpers.JankCollectionHelper.GFXINFO_COMMAND_RESET;
-import static com.android.helpers.JankCollectionHelper.GfxInfoMetric.FRAME_TIME_50TH;
-import static com.android.helpers.JankCollectionHelper.GfxInfoMetric.FRAME_TIME_90TH;
-import static com.android.helpers.JankCollectionHelper.GfxInfoMetric.FRAME_TIME_95TH;
-import static com.android.helpers.JankCollectionHelper.GfxInfoMetric.FRAME_TIME_99TH;
-import static com.android.helpers.JankCollectionHelper.GfxInfoMetric.JANKY_FRAMES_COUNT;
-import static com.android.helpers.JankCollectionHelper.GfxInfoMetric.JANKY_FRAMES_LEGACY_COUNT;
-import static com.android.helpers.JankCollectionHelper.GfxInfoMetric.JANKY_FRAMES_LEGACY_PRCNT;
-import static com.android.helpers.JankCollectionHelper.GfxInfoMetric.JANKY_FRAMES_PRCNT;
-import static com.android.helpers.JankCollectionHelper.GfxInfoMetric.NUM_FRAME_DEADLINE_MISSED;
-import static com.android.helpers.JankCollectionHelper.GfxInfoMetric.NUM_FRAME_DEADLINE_MISSED_LEGACY;
-import static com.android.helpers.JankCollectionHelper.GfxInfoMetric.NUM_HIGH_INPUT_LATENCY;
-import static com.android.helpers.JankCollectionHelper.GfxInfoMetric.NUM_MISSED_VSYNC;
-import static com.android.helpers.JankCollectionHelper.GfxInfoMetric.NUM_SLOW_BITMAP_UPLOADS;
-import static com.android.helpers.JankCollectionHelper.GfxInfoMetric.NUM_SLOW_DRAW;
-import static com.android.helpers.JankCollectionHelper.GfxInfoMetric.NUM_SLOW_UI_THREAD;
-import static com.android.helpers.JankCollectionHelper.GfxInfoMetric.TOTAL_FRAMES;
+import static com.android.helpers.AbstractJankCollectionHelper.GFXINFO_COMMAND_GET;
+import static com.android.helpers.AbstractJankCollectionHelper.GFXINFO_COMMAND_RESET;
+import static com.android.helpers.AbstractJankCollectionHelper.GfxInfoMetric.FRAME_TIME_50TH;
+import static com.android.helpers.AbstractJankCollectionHelper.GfxInfoMetric.FRAME_TIME_90TH;
+import static com.android.helpers.AbstractJankCollectionHelper.GfxInfoMetric.FRAME_TIME_95TH;
+import static com.android.helpers.AbstractJankCollectionHelper.GfxInfoMetric.FRAME_TIME_99TH;
+import static com.android.helpers.AbstractJankCollectionHelper.GfxInfoMetric.JANKY_FRAMES_COUNT;
+import static com.android.helpers.AbstractJankCollectionHelper.GfxInfoMetric.JANKY_FRAMES_LEGACY_COUNT;
+import static com.android.helpers.AbstractJankCollectionHelper.GfxInfoMetric.JANKY_FRAMES_LEGACY_PRCNT;
+import static com.android.helpers.AbstractJankCollectionHelper.GfxInfoMetric.JANKY_FRAMES_PRCNT;
+import static com.android.helpers.AbstractJankCollectionHelper.GfxInfoMetric.NUM_FRAME_DEADLINE_MISSED;
+import static com.android.helpers.AbstractJankCollectionHelper.GfxInfoMetric.NUM_FRAME_DEADLINE_MISSED_LEGACY;
+import static com.android.helpers.AbstractJankCollectionHelper.GfxInfoMetric.NUM_HIGH_INPUT_LATENCY;
+import static com.android.helpers.AbstractJankCollectionHelper.GfxInfoMetric.NUM_MISSED_VSYNC;
+import static com.android.helpers.AbstractJankCollectionHelper.GfxInfoMetric.NUM_SLOW_BITMAP_UPLOADS;
+import static com.android.helpers.AbstractJankCollectionHelper.GfxInfoMetric.NUM_SLOW_DRAW;
+import static com.android.helpers.AbstractJankCollectionHelper.GfxInfoMetric.NUM_SLOW_UI_THREAD;
+import static com.android.helpers.AbstractJankCollectionHelper.GfxInfoMetric.TOTAL_FRAMES;
 import static com.android.helpers.MetricUtility.constructKey;
 
 import static com.google.common.truth.Truth.assertThat;
@@ -45,12 +45,12 @@ import static org.mockito.Mockito.when;
 import androidx.test.runner.AndroidJUnit4;
 import androidx.test.uiautomator.UiDevice;
 
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.InOrder;
 import org.mockito.Mock;
-import org.mockito.Mockito;
 import org.mockito.MockitoAnnotations;
 
 import java.io.IOException;
@@ -100,8 +100,13 @@ public class JankCollectionHelperTest {
     @Before
     public void setUp() {
         MockitoAnnotations.initMocks(this);
-        mHelper = Mockito.spy(new JankCollectionHelper());
-        when(mHelper.getDevice()).thenReturn(mUiDevice);
+        mHelper = new JankCollectionHelper();
+        CommandUtility.setDevice(mUiDevice);
+    }
+
+    @After
+    public void tearDown() {
+        CommandUtility.setDevice(null);
     }
 
     /** Test track a single, valid package. */
@@ -158,14 +163,15 @@ public class JankCollectionHelperTest {
         mHelper.startCollecting();
         Map<String, Double> metrics = mHelper.getMetrics();
         for (String key : metrics.keySet()) {
-            if (key.equals(JankCollectionHelper.FAILED_PACKAGES_COUNT_METRIC)) continue;
+            if (key.equals(AbstractJankCollectionHelper.FAILED_PACKAGES_COUNT_METRIC)) continue;
             assertWithMessage(
                             "All keys must contains the single watched package name, except for the"
                                     + " failure count metric.")
                     .that(key)
                     .contains("pkg1");
         }
-        assertThat(metrics).containsEntry(JankCollectionHelper.FAILED_PACKAGES_COUNT_METRIC, 0d);
+        assertThat(metrics)
+                .containsEntry(AbstractJankCollectionHelper.FAILED_PACKAGES_COUNT_METRIC, 0d);
         mHelper.stopCollecting();
     }
 
@@ -184,7 +190,7 @@ public class JankCollectionHelperTest {
         Map<String, Double> metrics = mHelper.getMetrics();
         // Assert against all keys that they only match expected packages.
         for (String key : metrics.keySet()) {
-            if (key.equals(JankCollectionHelper.FAILED_PACKAGES_COUNT_METRIC)) continue;
+            if (key.equals(AbstractJankCollectionHelper.FAILED_PACKAGES_COUNT_METRIC)) continue;
             assertWithMessage(
                             "All keys must contains one of the 2 watched package names, except for"
                                     + " the failure count metric.")
@@ -199,6 +205,8 @@ public class JankCollectionHelperTest {
         // Assert that it contains keys for both packages being watched.
         assertThat(metrics).containsKey(buildMetricKey("pkg1", TOTAL_FRAMES.getMetricId()));
         assertThat(metrics).containsKey(buildMetricKey("pkg2", TOTAL_FRAMES.getMetricId()));
+        assertThat(metrics)
+                .containsEntry(AbstractJankCollectionHelper.FAILED_PACKAGES_COUNT_METRIC, 0d);
         mHelper.stopCollecting();
     }
 
@@ -236,7 +244,8 @@ public class JankCollectionHelperTest {
         assertThat(metrics).containsKey(buildMetricKey("pkg2", TOTAL_FRAMES.getMetricId()));
         assertThat(metrics).containsKey(buildMetricKey("pkg3", TOTAL_FRAMES.getMetricId()));
         // No failures.
-        assertThat(metrics).containsEntry(JankCollectionHelper.FAILED_PACKAGES_COUNT_METRIC, 0d);
+        assertThat(metrics)
+                .containsEntry(AbstractJankCollectionHelper.FAILED_PACKAGES_COUNT_METRIC, 0d);
         mHelper.stopCollecting();
     }
 
@@ -283,7 +292,7 @@ public class JankCollectionHelperTest {
                         buildMetricKey("pkg1", NUM_SLOW_BITMAP_UPLOADS.getMetricId()),
                         buildMetricKey("pkg1", NUM_SLOW_DRAW.getMetricId()),
                         buildMetricKey("pkg1", NUM_FRAME_DEADLINE_MISSED.getMetricId()),
-                        JankCollectionHelper.FAILED_PACKAGES_COUNT_METRIC);
+                        AbstractJankCollectionHelper.FAILED_PACKAGES_COUNT_METRIC);
         mHelper.stopCollecting();
     }
 
@@ -404,7 +413,7 @@ public class JankCollectionHelperTest {
                         buildMetricKey("pkg1", NUM_SLOW_DRAW.getMetricId()),
                         buildMetricKey("pkg1", NUM_FRAME_DEADLINE_MISSED.getMetricId()),
                         buildMetricKey("pkg1", NUM_FRAME_DEADLINE_MISSED_LEGACY.getMetricId()),
-                        JankCollectionHelper.FAILED_PACKAGES_COUNT_METRIC);
+                        AbstractJankCollectionHelper.FAILED_PACKAGES_COUNT_METRIC);
         mHelper.stopCollecting();
     }
 
@@ -462,7 +471,8 @@ public class JankCollectionHelperTest {
         assertThat(metrics).containsKey(buildMetricKey("pkg2", TOTAL_FRAMES.getMetricId()));
         assertThat(metrics).containsKey(buildMetricKey("pkg3", TOTAL_FRAMES.getMetricId()));
         // We should report that one package failed to collect.
-        assertThat(metrics).containsEntry(JankCollectionHelper.FAILED_PACKAGES_COUNT_METRIC, 1d);
+        assertThat(metrics)
+                .containsEntry(AbstractJankCollectionHelper.FAILED_PACKAGES_COUNT_METRIC, 1d);
     }
 
     /** Test that it fails if the {@code gfxinfo} metrics cannot be cleared. */
@@ -514,7 +524,7 @@ public class JankCollectionHelperTest {
         mHelper.addTrackedPackages("pkg1");
         mHelper.startCollecting();
         assertThat(mHelper.getMetrics())
-                .containsExactly(JankCollectionHelper.FAILED_PACKAGES_COUNT_METRIC, 1d);
+                .containsExactly(AbstractJankCollectionHelper.FAILED_PACKAGES_COUNT_METRIC, 1d);
     }
 
     private String buildMetricKey(String pkg, String id) {
