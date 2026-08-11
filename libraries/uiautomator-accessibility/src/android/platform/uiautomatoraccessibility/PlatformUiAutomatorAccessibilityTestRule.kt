@@ -63,6 +63,9 @@ import org.junit.runner.RunWith
  * @property waitUntilStableTimeoutMs The timeout in milliseconds to wait for the UI to become
  *   stable (e.g. for animations to complete). If 0, the screenshot will be taken immediately
  *   without waiting for the UI to become stable.
+ * @property runChecksFromRootView If true, accessibility checks will be evaluated on the entire
+ *   window hierarchy. If false, accessibility checks will be run on the subtree starting from the
+ *   node provided to [runChecks()], if any.
  * @see UiAutomatorAccessibilityTestRule
  */
 class PlatformUiAutomatorAccessibilityTestRule
@@ -72,12 +75,14 @@ constructor(
     runA11yCheckAfterTest: Boolean = true,
     deferCheckExceptions: Boolean = false,
     waitUntilStableTimeoutMs: Long = 5000L,
+    runChecksFromRootView: Boolean = false,
 ) :
     UiAutomatorAccessibilityTestRule<PlatformUiAutomatorAccessibilityTestRule>(
         checkOnPaused,
         runA11yCheckAfterTest,
         deferCheckExceptions,
         waitUntilStableTimeoutMs,
+        runChecksFromRootView,
     ) {
 
     private val resultsWriter =
