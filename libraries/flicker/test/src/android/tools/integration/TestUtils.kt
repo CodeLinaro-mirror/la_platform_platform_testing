@@ -23,7 +23,8 @@ import android.tools.device.apphelpers.MessagingAppHelper
 import android.tools.flicker.FlickerBuilder
 import android.tools.flicker.datastore.CachedResultWriter
 import android.tools.flicker.datastore.DataStore
-import android.tools.flicker.runner.TransitionRunner
+import android.tools.flicker.runner.SetupTeardownRule
+import android.tools.flicker.runner.TransitionExecutionRule
 import android.tools.flicker.runner.TransitionRunnerImpl
 import android.tools.testutils.TEST_SCENARIO
 import androidx.test.platform.app.InstrumentationRegistry
@@ -63,12 +64,15 @@ object TestUtils {
         DataStore.clear()
         val flicker = createFlicker(onExecuted)
 
-        val runner =
-            TransitionRunnerImpl(
-                TEST_SCENARIO.key,
-                setupRules = emptyList(),
-                resultWriter = CachedResultWriter(),
+        val writer = CachedResultWriter().withName(TEST_SCENARIO.key).withOutputDir(flicker.outputDir)
+        val runner = TransitionRunnerImpl(resultWriter = writer)
+        val rules =
+            listOf(
+                android.tools.flicker.runner.TraceMonitorRule(flicker.traceMonitors, TEST_SCENARIO.key, flicker.wmHelper, writer),
+                *flicker.rules.toTypedArray(),
+                SetupTeardownRule(flicker, writer, TEST_SCENARIO.key),
+                TransitionExecutionRule(flicker, writer, TEST_SCENARIO.key),
             )
-        runner.execute(flicker, Description.createTestDescription(this::class.java, "test"))
+        runner.execute(rules, Description.createTestDescription(this::class.java, "test"))
     }
 }

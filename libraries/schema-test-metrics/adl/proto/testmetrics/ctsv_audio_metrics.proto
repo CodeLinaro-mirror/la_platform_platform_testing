@@ -21,6 +21,7 @@ package android.testmetrics.adl.proto;
 
 import "adl/proto/annotations/field_annotation.proto";
 
+option features.default_symbol_visibility = LOCAL_ALL;
 option features.enforce_naming_style = STYLE_LEGACY;
 option features.utf8_validation = NONE;
 option java_package = "com.google.android.testmetrics.adl.proto";
@@ -28,7 +29,7 @@ option java_outer_classname = "CtsVerifierAudioTestCasesProto";
 
 // Test metrics collected from CTS-Verifier gts module.
 // Next Id: 43
-message CtsVerifierAudioTestCases {
+export message CtsVerifierAudioTestCases {
   // Status of a test or a sub-test.
   // Next Id: 9
   enum TestStatus {
@@ -67,7 +68,6 @@ message CtsVerifierAudioTestCases {
 
     // The test passed marginally (e.g., passed but hit a warning threshold).
     // Corresponds to PASS* in Camera ITS and ARTS status reporting.
-
     TEST_STATUS_MARGINAL_PASSED = 8;
   }
 
@@ -119,6 +119,7 @@ message CtsVerifierAudioTestCases {
 
     // Name of the test.
     string test_name = 1;
+
     // Display mode of the device. (folded or unfolded)
     string display_mode = 2;
 
@@ -149,8 +150,10 @@ message CtsVerifierAudioTestCases {
         (cdd) = "5.6/H-1-2",
         (cdd) = "5.6/H-1-3"
       ];
+
       ProAudioActivity pro_audio_activity = 3
           [(cdd) = "5.10/C-1-1", (cdd) = "5.10/C-1-3", (cdd) = "5.10/C-1-4"];
+
       AnalogHeadsetAudioActivity analog_headset_activity = 4 [
         (cdd) = "7.8.2.1/C-1-1",
         (cdd) = "7.8.2.1/C-1-2",
@@ -158,12 +161,16 @@ message CtsVerifierAudioTestCases {
         (cdd) = "7.8.2.1/C-1-4",
         (cdd) = "7.8.2.1/C-2-1"
       ];
+
       AECActivity aec_activity = 5;
       InColdLatency in_coldlatency_activity = 6 [(cdd) = "5.6/C-3-2"];
+
       OutColdLatency out_coldlatency_activity = 7 [(cdd) = "5.6/C-1-2"];
+
       InDeviceNotifications input_device_notifications = 8;
       OutDeviceNotifications output_device_notifications = 9;
       TapToToneLatency tap_to_tone_latency = 10 [(cdd) = "5.6/H-1-1"];
+
       ImmersiveAudioLatency immersive_audio_latency = 11;
       AudioFrequencyLine audio_frequency_line = 12;
       AudioFrequencyMic audio_frequency_mic = 13;
@@ -175,6 +182,7 @@ message CtsVerifierAudioTestCases {
         (cdd) = "5.11/C-1-4",
         (cdd) = "5.11/C-1-5"
       ];
+
       AudioFrequencyVoiceRecognition audio_frequency_voice_recognition = 16;
       DataPathList data_paths_analog = 17;
       DataPathList data_paths_speaker_mic = 18;
@@ -182,6 +190,7 @@ message CtsVerifierAudioTestCases {
       DataPathList data_paths_usb_interface = 20;
       AudioDescriptorsActivity audio_descriptors_activity = 21;
       AudioWorkloadTest audio_workload_test = 22 [(cdd) = "5.6/H-3-1"];
+
       AudioInputDeviceNotificationsTest audio_input_device_notifications_test =
           23;
       AudioOutputDeviceNotificationsTest
@@ -196,6 +205,7 @@ message CtsVerifierAudioTestCases {
         (cdd) = "7.8.2/C-1-1",
         (cdd) = "7.8.2/C-1-2"
       ];
+
       UsbAudioPeripheralNotificationsActivity
           usb_audio_peripheral_notifications_activity = 28 [
             (cdd) = "7.8.2.2/H-2-1",
@@ -205,23 +215,32 @@ message CtsVerifierAudioTestCases {
             (cdd) = "7.8.2.2/H-4-4",
             (cdd) = "7.8.2.2/H-4-5"
           ];
+
       AudioDisconnectActivity audio_disconnect_activity = 29;
       AudioMultiChannelMixdown audio_multi_channel_mixdown = 30;
       AudioPreferredMixerAttributes audio_preferred_mixer_attributes = 31;
       RingerModeActivity ringer_mode_activity = 32;
       MidiActivity midi_java = 33 [(cdd) = "5.9/C-1-4", (cdd) = "5.9/C-1-2"];
+
       MidiActivity midi_native = 34 [(cdd) = "5.9/C-1-3", (cdd) = "5.9/C-1-2"];
+
       HiFiUltrasoundTest hifi_ultrasound_test = 35;
       HiFiUltrasoundSpeakerTest hifi_ultrasound_speaker_test = 36
           [(cdd) = "7.8.3/C-1-1", (cdd) = "7.8.3/C-1-2", (cdd) = "7.8.3/C-2-1"];
+
       UsbAudioPeripheralButtons usb_audio_peripheral_buttons = 37;
       AudioCommunicationLatencyActivity audio_communication_latency_activity =
           38;
       PlaybackParamsActivity playback_params_activity = 39 [(cdd) = "5.5.5"];
+
       AudioMmapOffloadTest mmap_offload_test = 40
           [(cdd) = "5.5.4/C-1-1", (cdd) = "5.5.4/C-1-2"];
-      DataPathList data_paths_usb_multichannel_output = 41 [(cdd) = "5.6/H-1-10"];
-      DataPathList data_paths_usb_multichannel_input = 42 [(cdd) = "5.6/H-1-11"];
+
+      DataPathList data_paths_usb_multichannel_output = 41
+          [(cdd) = "5.6/H-1-10"];
+
+      DataPathList data_paths_usb_multichannel_input = 42
+          [(cdd) = "5.6/H-1-11"];
     }
   }
 
@@ -361,6 +380,23 @@ message CtsVerifierAudioTestCases {
 
   // Next Id: 17
   message TapToToneLatency {
+    option (message_numeric_metrics) = {
+      metrics: {
+        metric_name: "latency_ave_built_in"
+        value_field: "latency_ave_0"
+        threshold_field: "latency_threshold_0"
+        sample_count_field: "latency_num_measurements_0"
+        result_type: RESULT_TYPE_LOWER_BETTER
+      }
+      metrics: {
+        metric_name: "latency_ave_java"
+        value_field: "latency_ave_1"
+        threshold_field: "latency_threshold_1"
+        sample_count_field: "latency_num_measurements_1"
+        result_type: RESULT_TYPE_LOWER_BETTER
+      }
+    };
+
     float latency_min_0 = 1;
     float latency_max_0 = 2;
     float latency_ave_0 = 3;
@@ -376,6 +412,7 @@ message CtsVerifierAudioTestCases {
     int32 latency_num_measurements_1 = 8;
     int32 num_average_filter_used_1 = 16;
     int32 version_code = 9;
+
     // Deprecated. Use TestInfo.test_status instead.
     TestStatus status = 12 [deprecated = true];
   }
@@ -403,6 +440,21 @@ message CtsVerifierAudioTestCases {
 
   // Next Id: 19
   message DataPath {
+    option (message_numeric_metrics) = {
+      metrics: {
+        metric_name_template: "magnitude_{test_description}"
+        value_field: "magnitude"
+        threshold_field: "criteria_magnitude"
+        result_type: RESULT_TYPE_HIGHER_BETTER
+      }
+      metrics: {
+        metric_name_template: "phase_jitter_{test_description}"
+        value_field: "phase_jitter"
+        threshold_field: "criteria_jitter"
+        result_type: RESULT_TYPE_LOWER_BETTER
+      }
+    };
+
     int32 test_api = 1;
     int32 test_step = 2;
     string test_description = 3;
@@ -416,10 +468,15 @@ message CtsVerifierAudioTestCases {
     int32 in_device_chans = 11;
     int32 in_preset = 12;
     float magnitude = 13 [(optional_field) = true];
+
     float max_magnitude = 14 [(optional_field) = true];
+
     float phase = 15 [(optional_field) = true];
+
     float phase_jitter = 16 [(optional_field) = true];
+
     float criteria_magnitude = 17 [(optional_field) = true];
+
     float criteria_jitter = 18 [(optional_field) = true];
   }
 
@@ -740,6 +797,7 @@ message CtsVerifierAudioTestCases {
     // Corresponds to android.media.AudioDeviceInfo.TYPE_*
     int32 device_type = 2;
     int32 num_test_runs = 3;
+
     // Deprecated. Use TestInfo.test_status instead.
     TestStatus test_status = 4 [deprecated = true];
 
@@ -760,6 +818,7 @@ message CtsVerifierAudioTestCases {
   // Next Id: 3
   message AudioCommunicationLatencyActivity {
     repeated CommunicationDeviceLatencyResult latency_results = 1;
+
     // Deprecated. Use TestInfo.test_status instead.
     TestStatus overall_status = 2 [deprecated = true];
   }
@@ -803,12 +862,14 @@ message CtsVerifierAudioTestCases {
     (cdd) = "5.6/H-1-3",
     deprecated = true
   ];
+
   ProAudioActivity pro_audio_activity = 2 [
     (cdd) = "5.10/C-1-1",
     (cdd) = "5.10/C-1-3",
     (cdd) = "5.10/C-1-4",
     deprecated = true
   ];
+
   AnalogHeadsetAudioActivity analog_headset_activity = 3 [
     (cdd) = "7.8.2.1/C-1-1",
     (cdd) = "7.8.2.1/C-1-2",
@@ -817,13 +878,19 @@ message CtsVerifierAudioTestCases {
     (cdd) = "7.8.2.1/C-2-1",
     deprecated = true
   ];
+
   AECActivity aec_activity = 4 [deprecated = true];
+
   InColdLatency in_coldlatency_activity = 5
       [(cdd) = "5.6/C-3-2", deprecated = true];
+
   OutColdLatency out_coldlatency_activity = 6
       [(cdd) = "5.6/C-1-2", deprecated = true];
+
   InDeviceNotifications input_device_notifications = 7 [deprecated = true];
+
   OutDeviceNotifications output_device_notifications = 8 [deprecated = true];
+
   TapToToneLatency tap_to_tone_latency = 9
       [(cdd) = "5.6/H-1-1", deprecated = true];
 
@@ -832,9 +899,13 @@ message CtsVerifierAudioTestCases {
   DataPaths audio_datapaths = 10 [deprecated = true];
 
   ImmersiveAudioLatency immersive_audio_latency = 11 [deprecated = true];
+
   AudioFrequencyLine audio_frequency_line = 12 [deprecated = true];
+
   AudioFrequencyMic audio_frequency_mic = 13 [deprecated = true];
+
   AudioFrequencySpeaker audio_frequency_speaker = 14 [deprecated = true];
+
   AudioFrequencyUnprocessed audio_frequency_unprocessed = 15 [
     (cdd) = "5.11/C-1-1",
     (cdd) = "5.11/C-1-2",
@@ -843,23 +914,35 @@ message CtsVerifierAudioTestCases {
     (cdd) = "5.11/C-1-5",
     deprecated = true
   ];
+
   AudioFrequencyVoiceRecognition audio_frequency_voice_recognition = 16
       [deprecated = true];
+
   DataPathList data_paths_analog = 17 [deprecated = true];
+
   DataPathList data_paths_speaker_mic = 18 [deprecated = true];
+
   DataPathList data_paths_usb_headset = 19 [deprecated = true];
+
   DataPathList data_paths_usb_interface = 20 [deprecated = true];
+
   AudioDescriptorsActivity audio_descriptors_activity = 21 [deprecated = true];
+
   AudioWorkloadTest audio_workload_test = 22
       [(cdd) = "5.6/H-3-1", deprecated = true];
+
   AudioInputDeviceNotificationsTest audio_input_device_notifications_test = 23
       [deprecated = true];
+
   AudioOutputDeviceNotificationsTest audio_output_device_notifications_test = 24
       [deprecated = true];
+
   AudioInputDeviceRoutingNotificationsTest
       audio_input_device_routing_notifications_test = 25 [deprecated = true];
+
   AudioOutputDeviceRoutingNotificationsTest
       audio_output_device_routing_notifications_test = 26 [deprecated = true];
+
   UsbMidiAudioTest usb_midi_audio_test = 27 [
     (cdd) = "5.9/C-1-2",
     (cdd) = "5.9/C-1-3",
@@ -867,6 +950,7 @@ message CtsVerifierAudioTestCases {
     (cdd) = "7.8.2/C-1-2",
     deprecated = true
   ];
+
   UsbAudioPeripheralNotificationsActivity
       usb_audio_peripheral_notifications_activity = 28 [
         (cdd) = "7.8.2.2/H-2-1",
@@ -877,30 +961,43 @@ message CtsVerifierAudioTestCases {
         (cdd) = "7.8.2.2/H-4-5",
         deprecated = true
       ];
+
   AudioDisconnectActivity audio_disconnect_activity = 29 [deprecated = true];
+
   AudioMultiChannelMixdown audio_multi_channel_mixdown = 30 [deprecated = true];
+
   AudioPreferredMixerAttributes audio_preferred_mixer_attributes = 31
       [deprecated = true];
+
   RingerModeActivity ringer_mode_activity = 32 [deprecated = true];
+
   MidiActivity midi_java = 33
       [(cdd) = "5.9/C-1-4", (cdd) = "5.9/C-1-2", deprecated = true];
+
   MidiActivity midi_native = 34
       [(cdd) = "5.9/C-1-3", (cdd) = "5.9/C-1-2", deprecated = true];
+
   HiFiUltrasoundTest hifi_ultrasound_test = 35 [deprecated = true];
+
   HiFiUltrasoundSpeakerTest hifi_ultrasound_speaker_test = 36 [
     (cdd) = "7.8.3/C-1-1",
     (cdd) = "7.8.3/C-1-2",
     (cdd) = "7.8.3/C-2-1",
     deprecated = true
   ];
+
   UsbAudioPeripheralButtons usb_audio_peripheral_buttons = 37
       [deprecated = true];
+
   AudioCommunicationLatencyActivity audio_communication_latency_activity = 38
       [deprecated = true];
+
   PlaybackParamsActivity playback_params_activity = 39
       [(cdd) = "5.5.5", deprecated = true];
+
   DataPathList data_paths_usb_multichannel_output = 41
       [(cdd) = "5.6/H-1-10", deprecated = true];
+
   DataPathList data_paths_usb_multichannel_input = 42
       [(cdd) = "5.6/H-1-11", deprecated = true];
 

@@ -19,24 +19,25 @@ package android.tools.flicker.rules
 import android.app.Instrumentation
 import android.platform.test.rule.TestWatcher
 import android.tools.FLICKER_TAG
+import android.tools.flicker.FlickerBuilder
+import android.tools.flicker.FlickerTestData
 import android.tools.flicker.Utils.ALL_MONITORS
 import android.tools.flicker.assertions.ArtifactAssertionRunner
 import android.tools.flicker.assertions.AssertionData
 import android.tools.flicker.assertions.AssertionFactory
 import android.tools.flicker.assertions.AssertionRunner
 import android.tools.flicker.assertions.FlickerChecker
-import android.tools.flicker.FlickerBuilder
-import android.tools.flicker.FlickerTestData
-import android.tools.flicker.runner.TransitionRunner
+import android.tools.flicker.runner.SetupTeardownRule
+import android.tools.flicker.runner.TraceMonitorRule
+import android.tools.flicker.runner.TransitionExecutionRule
 import android.tools.flicker.runner.TransitionRunnerImpl
+import android.tools.flicker.subject.events.FocusEventSubject
 import android.tools.flicker.subject.layers.LayerTraceEntrySubject
 import android.tools.flicker.subject.layers.LayersTraceSubject
 import android.tools.flicker.subject.region.RegionTraceSubject
 import android.tools.flicker.subject.wm.WindowManagerStateSubject
 import android.tools.flicker.subject.wm.WindowManagerTraceSubject
-import android.tools.flicker.subject.events.FocusEventSubject
 import android.tools.io.Reader
-import android.tools.traces.component.IComponentMatcher
 import android.tools.traces.getDefaultFlickerOutputDir
 import android.tools.traces.io.IResultData
 import android.tools.traces.io.ResultReader
@@ -56,10 +57,7 @@ class FlickerTestRule(
     private val flickerBuilderProvider: () -> FlickerBuilder = {
         FlickerBuilder(instrumentation, outputDir, traceMonitors = traceMonitors.toMutableList())
     },
-    setupRules: List<TestRule> = emptyList(),
-    private val transitionRunnerProvider: (String) -> TransitionRunner = {
-        TransitionRunnerImpl(it, setupRules = setupRules, resultWriter = ResultWriter())
-    },
+    private val setupRules: List<TestRule> = emptyList(),
     private val resultReaderProvider: (IResultData) -> Reader = { ResultReader(it) },
     private val assertionRunnerProvider: (IResultData) -> AssertionRunner = {
         val reader = resultReaderProvider(it)
@@ -86,9 +84,26 @@ class FlickerTestRule(
             val localResult = result
             if (localResult == null) {
                 Log.v(FLICKER_TAG, "Test not executed yet, executing")
-                val runner = transitionRunnerProvider(description.className)
+                val testIdentifier = description.className
                 val flickerTestData = flickerBuilderProvider().transitions(transition).build()
-                result = runner.execute(flickerTestData, description)
+                val resultWriter =
+                    ResultWriter().withName(testIdentifier).withOutputDir(flickerTestData.outputDir)
+                val runner = TransitionRunnerImpl(resultWriter)
+
+                val rules =
+                    setupRules +
+                        listOf(
+                            TraceMonitorRule(
+                                flickerTestData.traceMonitors,
+                                testIdentifier,
+                                flickerTestData.wmHelper,
+                                resultWriter,
+                            ),
+                            *flickerTestData.rules.toTypedArray(),
+                            SetupTeardownRule(flickerTestData, resultWriter, testIdentifier),
+                            TransitionExecutionRule(flickerTestData, resultWriter, testIdentifier),
+                        )
+                result = runner.execute(rules, description)
             }
             result?.executionError?.let { throw it }
         }

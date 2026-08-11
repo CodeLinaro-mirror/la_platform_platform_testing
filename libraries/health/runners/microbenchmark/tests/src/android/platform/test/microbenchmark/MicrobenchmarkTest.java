@@ -19,6 +19,7 @@ import static com.google.common.truth.Truth.assertThat;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assume.assumeFalse;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doReturn;
@@ -1481,6 +1482,110 @@ public final class MicrobenchmarkTest {
             assertTrue("Expected iteration 2 metric", foundIteration2Metric);
             assertThat(foundIteration3Metric).isTrue();
             assertThat(tightRuleMetricCount).isEqualTo(3); // MetricTrackingRule still tracks it
+
+        } finally {
+            InstrumentationRegistry.registerInstance(originalInstrumentation, originalArguments);
+        }
+    }
+
+    @Test
+    public void testIterationCountWithPreWarming() throws InitializationError {
+        Bundle args = new Bundle();
+        args.putString("iterations", "10");
+        args.putString("pre-warming-iterations", "2");
+        Microbenchmark microbench = new Microbenchmark(BasicTest.class, args);
+        // Total count should be 10 (target) + 2 (pre-warming) = 12
+        assertThat(microbench.testCount()).isEqualTo(12);
+    }
+
+    @Test
+    public void testMultipleIterationsWithPreWarming() throws InitializationError {
+        Bundle args = new Bundle();
+        args.putString("iterations", "1");
+        args.putString("pre-warming-iterations", "1");
+        args.putString("rename-iterations", "true");
+        LoggingMicrobenchmark loggingRunner = new LoggingMicrobenchmark(LoggingTest.class, args);
+        Result result = new JUnitCore().run(loggingRunner);
+        assertThat(result.wasSuccessful()).isTrue();
+        assertThat(sLogs)
+                .containsExactly(
+                        "@NoMetricRule starting",
+                        "@NoMetricBefore",
+                        "@Before",
+                        "@TightMethodRule before",
+                        "begin: testMethod$prewarm1("
+                                + "android.platform.test.microbenchmark.MicrobenchmarkTest$"
+                                + "LoggingTest)",
+                        "@Test method body",
+                        "end",
+                        "@TightMethodRule after",
+                        "@After",
+                        "@NoMetricAfter",
+                        "@NoMetricRule finished",
+                        "@NoMetricRule starting",
+                        "@NoMetricBefore",
+                        "@Before",
+                        "@TightMethodRule before",
+                        "begin: testMethod$1("
+                                + "android.platform.test.microbenchmark.MicrobenchmarkTest$"
+                                + "LoggingTest)",
+                        "@Test method body",
+                        "end",
+                        "@TightMethodRule after",
+                        "@After",
+                        "@NoMetricAfter",
+                        "@NoMetricRule finished")
+                .inOrder();
+    }
+
+    @Test
+    public void testPreWarmingBypassesMetrics() throws InitializationError {
+        android.app.Instrumentation mockInstrumentation =
+                Mockito.mock(android.app.Instrumentation.class);
+        Context mockContext = Mockito.mock(Context.class);
+        BatteryManager mockBatteryManager = Mockito.mock(BatteryManager.class);
+        Mockito.when(mockContext.getSystemService(Context.BATTERY_SERVICE))
+                .thenReturn(mockBatteryManager);
+        Mockito.when(mockInstrumentation.getContext()).thenReturn(mockContext);
+        android.app.Instrumentation originalInstrumentation =
+                InstrumentationRegistry.getInstrumentation();
+        Bundle originalArguments = InstrumentationRegistry.getArguments();
+
+        try {
+            InstrumentationRegistry.registerInstance(mockInstrumentation, originalArguments);
+
+            Bundle args = new Bundle();
+            args.putString("iterations", "1");
+            args.putString("pre-warming-iterations", "1");
+            args.putString("rename-iterations", "true");
+
+            LoggingMicrobenchmark loggingRunner =
+                    new LoggingMicrobenchmark(LoggingTest.class, args);
+            new JUnitCore().run(loggingRunner);
+
+            ArgumentCaptor<Bundle> bundleCaptor = ArgumentCaptor.forClass(Bundle.class);
+            verify(mockInstrumentation, Mockito.atLeastOnce())
+                    .sendStatus(Mockito.eq(2), bundleCaptor.capture());
+
+            List<Bundle> capturedBundles = bundleCaptor.getAllValues();
+            boolean foundTargetMetric = false;
+            boolean foundPrewarmMetric = false;
+
+            for (Bundle b : capturedBundles) {
+                for (String key : b.keySet()) {
+                    if (key.equals("cb_health_atTest_testMethod_1_duration_ms")) {
+                        foundTargetMetric = true;
+                    }
+                    if (key.contains("prewarm")) {
+                        foundPrewarmMetric = true;
+                    }
+                }
+            }
+
+            assertTrue("Expected target iteration metric", foundTargetMetric);
+            assertFalse(
+                    "Pre-warming iteration should not produce performance metrics",
+                    foundPrewarmMetric);
 
         } finally {
             InstrumentationRegistry.registerInstance(originalInstrumentation, originalArguments);

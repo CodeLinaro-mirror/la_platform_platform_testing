@@ -35,6 +35,9 @@ python_library_host {
     srcs: [
         "**/*.py",
     ],
+    exclude_srcs: [
+        "tests/**/*.py",
+    ],
     libs: [
         // keep-sorted start
         "libprotobuf-python",
@@ -47,11 +50,9 @@ python_library_host {
 
 python_test_host {
     name: "sdv_telemetry_test_execution_library_unit_tests",
-    main: "expects_test.py",
+    main: "tests/__init__.py",
     srcs: [
-        // keep-sorted start
-        "expects_test.py",
-        // keep-sorted end
+        "tests/**/*.py",
     ],
     libs: [
         // keep-sorted start

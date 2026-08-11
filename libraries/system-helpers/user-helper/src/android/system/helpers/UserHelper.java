@@ -113,6 +113,6 @@ public class UserHelper {
     }
 
     public int getUserCount() {
-        return getUserManager().getUserCount();
+        return getAllUserIds().size();
     }
 }
