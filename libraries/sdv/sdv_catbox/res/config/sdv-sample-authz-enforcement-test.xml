@@ -11,7 +11,7 @@
   limitations under the License.
 -->
 <configuration description="SDV Sample Authz Enforcement Mobly Integration Test">
-    <template-include name="device-config" default="sdv-device-config/userbuild/one-device-noroot" />
+    <template-include name="device-config" default="sdv-device-config/one-device" />
 
     <option name="plan" value="sdv-sample-authz-enforcement-test" />
 
