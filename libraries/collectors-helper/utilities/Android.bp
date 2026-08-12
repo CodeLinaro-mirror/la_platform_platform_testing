@@ -17,19 +17,33 @@ package {
     default_applicable_licenses: ["Android-Apache-2.0"],
 }
 
-java_library_static {
-    name: "collector-helper-utilities",
+java_defaults {
+    name: "collector-helper-utilities-defaults",
     defaults: ["tradefed_errorprone_defaults"],
-
     srcs: [
-        "src/**/*.java",
+        "src/com/android/helpers/ICollectorHelper.java",
     ],
+    static_libs: [
+        "error_prone_annotations",
+    ],
+}
 
+java_library {
+    name: "collector-helper-utilities",
+    defaults: ["collector-helper-utilities-defaults"],
+    srcs: [
+        "src/com/android/helpers/CommandUtility.java",
+        "src/com/android/helpers/LoggingUtility.java",
+        "src/com/android/helpers/MetricUtility.java",
+    ],
     static_libs: [
         "androidx.test.runner",
         "androidx.test.uiautomator_uiautomator",
-        "error_prone_annotations",
     ],
-
     sdk_version: "current",
+}
+
+java_library_host {
+    name: "collector-helper-utilities-host",
+    defaults: ["collector-helper-utilities-defaults"],
 }
