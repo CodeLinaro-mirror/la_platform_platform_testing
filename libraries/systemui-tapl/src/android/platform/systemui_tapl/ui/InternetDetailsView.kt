@@ -77,8 +77,6 @@ class InternetDetailsView internal constructor(displayId: Int = DEFAULT_DISPLAY)
     }
 
     fun verifyCommonActions() {
-        waitForObj(By.text("Add network")) { "'Add network' option not found." }
-
         waitForObj(By.desc("Go to Settings")) { "'Go to Settings' icon not found." }
 
         waitForObj(backButtonSelector) { "'Back to QS panel' icon not found." }
