@@ -19,8 +19,6 @@ package com.android.helpers;
 import android.util.Log;
 
 import androidx.annotation.VisibleForTesting;
-import androidx.test.InstrumentationRegistry;
-import androidx.test.uiautomator.UiDevice;
 
 import java.io.BufferedReader;
 import java.io.File;
@@ -37,8 +35,6 @@ import java.util.regex.Pattern;
  */
 public class PwrStatsUtilHelper implements ICollectorHelper<Long> {
     private static final String LOG_TAG = PwrStatsUtilHelper.class.getSimpleName();
-
-    private UiDevice mDevice = null;
 
     @VisibleForTesting protected int mUtilPid = 0;
     @VisibleForTesting protected File mLogFile;
@@ -97,15 +93,10 @@ public class PwrStatsUtilHelper implements ICollectorHelper<Long> {
         return processMetricsFromLogFile();
     }
 
-    @VisibleForTesting
-    /* Execute a shell command and return its output. */
-    protected String executeShellCommand(String command) throws IOException {
-        if (mDevice == null) {
-            mDevice = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation());
-        }
-
+    @Override
+    public String executeShellCommand(String command) throws IOException {
         Log.i(LOG_TAG, "Running '" + command + "'");
-        return mDevice.executeShellCommand(command);
+        return CommandUtility.executeShellCommand(command);
     }
 
     /* Parse each of the metrics into a key value pair and delete the log file. */

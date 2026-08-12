@@ -20,8 +20,6 @@ import android.app.pinner.PinnedFileStat;
 import android.app.pinner.PinnerServiceClient;
 import android.util.Log;
 
-import androidx.test.uiautomator.UiDevice;
-
 import java.io.File;
 import java.io.FileWriter;
 import java.io.IOException;
@@ -184,10 +182,9 @@ public class PinnerHelper implements ICollectorHelper<String> {
     mPinnerMap.put(TOTAL_SIZE_BYTES_KEY, String.valueOf(totalBytes));
   }
 
-  /* Execute a shell command and return its output. */
-  public String executeShellCommand(String command) throws IOException {
-    return UiDevice.getInstance(androidx.test.platform.app.InstrumentationRegistry.getInstrumentation())
-        .executeShellCommand(command);
+    @Override
+    public String executeShellCommand(String command) throws IOException {
+        return CommandUtility.executeShellCommand(command);
   }
 
     // Store dumpsys raw output in a text file.

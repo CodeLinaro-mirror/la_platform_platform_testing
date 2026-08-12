@@ -459,7 +459,10 @@ internal constructor(
 
     fun verifyStartedApp() {
         check(
-            uiDevice.wait(Until.hasObject(By.pkg(pkg!!).depth(0)), LAUNCH_APP_TIMEOUT.toMillis())
+            uiDevice.wait(
+                Until.hasObject(By.displayId(displayId).pkg(pkg!!)),
+                LAUNCH_APP_TIMEOUT.toMillis(),
+            )
         ) {
             "Did not find application, $pkg, in foreground"
         }

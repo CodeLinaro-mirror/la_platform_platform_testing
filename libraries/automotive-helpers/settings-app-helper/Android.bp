@@ -32,4 +32,8 @@ java_library {
     ],
     srcs: ["src/**/*.java"],
     sdk_version: "test_current",
+
+    lint: {
+        error_checks: ["FlaggedApi"],
+    },
 }
