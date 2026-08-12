@@ -18,13 +18,14 @@ package platform.test.motion.compose.values
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
 
 internal val LocalEnableMotionTestValueCollection = staticCompositionLocalOf { false }
 
 /** Whether we are composed inside a go/motion-test. */
 val isRunningMotionTest: Boolean
-    @Composable get() = LocalEnableMotionTestValueCollection.current
+    @Composable @ReadOnlyComposable get() = LocalEnableMotionTestValueCollection.current
 
 /** Enables capturing of test data provided to [motionTestValues]. */
 @Composable
