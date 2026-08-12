@@ -71,6 +71,17 @@ class VolumeDialog internal constructor() {
     }
 
     /**
+     * Opens the audio details view by clicking the setting icon on the volume dialog.
+     *
+     * NOTE: This flow is specific to large screen environments where clicking settings navigates to
+     * the Quick Settings audio details view.
+     */
+    fun openAudioDetailsView(): AudioDetailsView {
+        waitForObj(sysuiResSelector("volume_dialog_settings")).click()
+        return AudioDetailsView()
+    }
+
+    /**
      * Click the live caption button on the volume dialog.
      *
      * https://hsv.googleplex.com/4767031439130624
