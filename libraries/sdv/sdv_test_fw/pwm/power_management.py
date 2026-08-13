@@ -37,13 +37,19 @@ class PWMStatus(enum.Enum):
     synchronously and follow a sequential execution model.
     """
 
-    ACTIVE = 1
-    PREPARED_FOR_RAM_SUSPEND = 2
-    PREPARED_FOR_DISK_SUSPEND = 3
-    PREPARED_FOR_POWER_OFF = 4
-    SUSPENDED_TO_DISK = 5
-    SUSPENDED_TO_RAM = 6
-    POWERED_OFF = 7
+    ACTIVE = "Device is fully awake and responsive."
+    PREPARED_FOR_RAM_SUSPEND = (
+        "Prepared for RAM suspend; final sleep command not yet issued."
+    )
+    PREPARED_FOR_DISK_SUSPEND = (
+        "Prepared for hibernation; final sleep command not yet issued."
+    )
+    PREPARED_FOR_POWER_OFF = (
+        "Prepared for full shutdown; final power-off command not yet issued."
+    )
+    SUSPENDED_TO_DISK = "Device is hibernated to disk and unresponsive."
+    SUSPENDED_TO_RAM = "Device is suspended to RAM and unresponsive."
+    POWERED_OFF = "Device is completely shut down and unresponsive."
 
 
 class PwmLoggerAdapter(logging.LoggerAdapter):
@@ -67,6 +73,11 @@ class PowerManagement(abc.ABC):
         self._adb = adb
         self._info = device_info
         self._status = PWMStatus.ACTIVE
+
+        # Timestamp captured right before initiating a power state change.
+        # Used as a filter in logcat queries (-t '{timestamp}') to ensure we only
+        # verify logs generated during the current operation and ignore stale ones.
+        self._init_process_timestamp = None
 
         self.log = PwmLoggerAdapter(
             logging.getLogger(__name__),
@@ -93,10 +104,10 @@ class PowerManagement(abc.ABC):
         self._dhi.prepare()
 
     def status(self) -> PWMStatus:
-        """Retrieves the current power management status of the device.
+        """Retrieves the power management state of the device based on the internal test library.
 
         Returns:
-            PWMStatus: The standardized power management state of the device.
+            PWMStatus: The current internal state, as tracked by the framework.
         """
         return self._status
 
@@ -122,7 +133,16 @@ class PowerManagement(abc.ABC):
         """Suspends the device to RAM.
 
         This method automatically executes the required preparation steps
-        prior to issuing the final suspend command.
+        prior to issuing the final suspend command. It is allowed to be called
+        from the following states:
+
+        * ACTIVE: The device will be automatically prepared and then suspended.
+        * PREPARED_FOR_RAM_SUSPEND: The preparation phase will be skipped and
+          the device will just commit the suspend. This is intended for tests
+          that explicitly call `prepare_to_suspend_to_ram()` to perform custom
+          validations during the preparation window before suspending.
+
+        Calling from any other state raises an error.
 
         Raises:
             mobly.signals.TestFailure: If the device does not enter the

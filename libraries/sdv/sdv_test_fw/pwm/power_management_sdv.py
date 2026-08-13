@@ -50,7 +50,6 @@ class PowerManagementSdv(power_management.PowerManagement):
         """
         super().__init__(dhi, adb, device_info)
         self._pwm_session = None
-        self._init_process_timestamp = None
 
     @property
     def implementation_info(self) -> str:

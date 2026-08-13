@@ -16,10 +16,28 @@ from sdv_test_fw.device import sdv_adb
 from sdv_test_fw.device import sdv_info
 from sdv_test_fw.dhi import device_host_interaction
 from sdv_test_fw.pwm import power_management
+from sdv_test_fw.verification import polling
 
 
 class PowerManagementIvi(power_management.PowerManagement):
     """Power Management implementation for IVI targets."""
+
+    CAR_SERVICE_POWER_STATE = "cmd car_service {action}"
+    ACTION_RAM_SUSPEND_SIMULATE = "suspend --simulate"
+    ACTION_RAM_RESUME = "resume"
+
+    COMMIT_SUSPEND_CMD = "echo mem > /sys/power/state"
+    COMMIT_SUSPEND_SUBPROCESS_NAME = "commit_suspend_to_ram"
+
+    # We use the -t flag to filter for messages emitted after the specified
+    # timestamp to ensure we do not match stale logs from previous executions.
+    CAR_POWER_LOGCAT_FILTER = "-t '{timestamp}' -s CarPowerManagementService"
+
+    # Expected CPMS log format for modern AOSP
+    SHUTDOWN_PREPARE_LOG = "newState=SHUTDOWN_PREPARE"
+    SUSPEND_READY_LOG = "newState=SUSPEND"
+    RESUME_SUCCESS_LOG = "newState=ON"
+    RESUME_READY_LOG = "The current power policy is system_power_policy_all_on"
 
     def __init__(
         self,
@@ -32,7 +50,7 @@ class PowerManagementIvi(power_management.PowerManagement):
     @property
     def implementation_info(self) -> str:
         """String with information about the implementation class."""
-        return 'PowerManagementIvi'
+        return "PowerManagementIvi"
 
     # --------------------------------------------------------------------------
     # Base Overrides
@@ -40,23 +58,126 @@ class PowerManagementIvi(power_management.PowerManagement):
 
     def cancel(self) -> None:
         # TODO(b/528248265): Support canceling power management preparation.
-        self._not_implemented_error('cancel')
+        self._not_implemented_error("cancel")
 
     # --------------------------------------------------------------------------
     # Suspend / Resume RAM
     # --------------------------------------------------------------------------
 
     def prepare_to_suspend_to_ram(self) -> None:
-        # TODO(b/505352922): Support suspend and resume from RAM on IVI.
-        self._not_implemented_error('prepare_to_suspend_to_ram')
+        self.log.info("Preparing for RAM suspend on IVI.")
+
+        # The preparation phase for IVI involves two sequential states in CPMS:
+        # 1. SHUTDOWN_PREPARE: The device has acknowledged the suspend request.
+        # 2. SUSPEND: The device has finished Garage Mode and dropped its wakelocks.
+        # We explicitly wait for both to ensure we catch failures at the exact point they
+        # occur. Note that the CPMS 'SUSPEND' state merely indicates readiness;
+        # the device is not actually asleep until the hardware commit step later,
+        # which is not part of this method.
+
+        if self._status != power_management.PWMStatus.ACTIVE:
+            raise power_management.PowerManagementError(
+                "PWM is not in ACTIVE state. Current status:"
+                f" {self._status.name}"
+            )
+
+        self._init_process_timestamp = self._adb.get_current_device_timestamp()
+
+        # To ensure the verification of suspend resume is reliable, we update
+        # the restart checkpoint to verify it does not change after resumed.
+        # See b/484317350 for more information.
+        self._dhi.checkpoint_no_silent_restart()
+
+        self._adb.execute_shell_command(
+            self.CAR_SERVICE_POWER_STATE.format(
+                action=self.ACTION_RAM_SUSPEND_SIMULATE
+            )
+        )
+
+        # TODO(b/543851328): Investigate replacing log polling with dumpsys
+        # for more reliable power state verification.
+        self.log.info("Verifying suspend preparation via logcat.")
+        polling.wait_and_verify_expected_logs(
+            self._adb,
+            self.SHUTDOWN_PREPARE_LOG,
+            logcat_args=self.CAR_POWER_LOGCAT_FILTER.format(
+                timestamp=self._init_process_timestamp
+            ),
+            assert_msg=(
+                "CarPowerManagementService shutdown prepare log not found in"
+                " logcat."
+            ),
+        )
+
+        # It is critical that we wait for CPMS to fully reach the SUSPEND ready state
+        # (meaning it has completed Garage Mode, notified apps, and released its global
+        # SleepLock). If we commit the suspend to the kernel prematurely while CPMS
+        # is still in SHUTDOWN_PREPARE, the kernel will see active wakelocks and instantly
+        # abort the suspend, causing consecutive test cases to fail.
+        self.log.info(
+            "Waiting for CPMS to finish Garage Mode and release wakelocks."
+        )
+        polling.wait_and_verify_expected_logs(
+            self._adb,
+            self.SUSPEND_READY_LOG,
+            logcat_args=self.CAR_POWER_LOGCAT_FILTER.format(
+                timestamp=self._init_process_timestamp
+            ),
+            timeout=30,
+            assert_msg=(
+                "CarPowerManagementService did not reach SUSPEND ready state."
+            ),
+        )
+
+        self._status = power_management.PWMStatus.PREPARED_FOR_RAM_SUSPEND
+        self.log.info("Prepared successfully for RAM Suspend.")
 
     def _commit_suspend_to_ram(self) -> None:
-        # TODO(b/505352922): Support suspend and resume from RAM on IVI.
-        self._not_implemented_error('_commit_suspend_to_ram')
+        self.log.info("Committing suspend to RAM using echo mem.")
+        # Writing to /sys/power/state blocks the shell until the device resumes.
+        # We execute it asynchronously in a subprocess. If executed synchronously
+        # with a timeout, the framework will kill the adb process on timeout, which
+        # causes the device to abort the sleep state and instantly wake back up.
+        self._adb.execute_shell_command_in_subprocess(
+            self.COMMIT_SUSPEND_SUBPROCESS_NAME, self.COMMIT_SUSPEND_CMD
+        )
 
     def _finalize_resume_from_ram(self) -> None:
-        # TODO(b/505352922): Support suspend and resume from RAM on IVI.
-        self._not_implemented_error('_finalize_resume_from_ram')
+        self.log.info("Restoring Android state and verifying resume.")
+
+        # Clean up the suspend subprocess. Although the process typically dies naturally
+        # when the ADB connection drops during sleep, this ensures it is reaped and
+        # removed from the framework's internal tracking map to prevent leaks.
+        self._adb.terminate_subprocess(self.COMMIT_SUSPEND_SUBPROCESS_NAME)
+
+        self._adb.execute_shell_command(
+            self.CAR_SERVICE_POWER_STATE.format(action=self.ACTION_RAM_RESUME)
+        )
+
+        polling.wait_and_verify_expected_logs(
+            self._adb,
+            self.RESUME_SUCCESS_LOG,
+            logcat_args=self.CAR_POWER_LOGCAT_FILTER.format(
+                timestamp=self._init_process_timestamp
+            ),
+            assert_msg=(
+                "CarPowerManagementService resume success log not found in"
+                " logcat."
+            ),
+        )
+
+        self.log.info("Waiting for CPMS to fully restore power policy.")
+        polling.wait_and_verify_expected_logs(
+            self._adb,
+            self.RESUME_READY_LOG,
+            # We omit the '-s CarPowerManagementService' filter here because the
+            # power policy log is emitted by carpowerpolicyd.
+            logcat_args=f"-t '{self._init_process_timestamp}'",
+            assert_msg=(
+                "Timeout waiting for carpowerpolicyd to restore the system"
+                " power policy."
+            ),
+        )
 
     # --------------------------------------------------------------------------
     # Suspend / Resume Disk
@@ -64,15 +185,15 @@ class PowerManagementIvi(power_management.PowerManagement):
 
     def prepare_to_suspend_to_disk(self) -> None:
         # TODO(b/525021559): Support suspend and resume from disk on IVI.
-        self._not_implemented_error('prepare_to_suspend_to_disk')
+        self._not_implemented_error("prepare_to_suspend_to_disk")
 
     def _commit_suspend_to_disk(self) -> None:
         # TODO(b/525021559): Support suspend and resume from disk on IVI.
-        self._not_implemented_error('_commit_suspend_to_disk')
+        self._not_implemented_error("_commit_suspend_to_disk")
 
     def _finalize_resume_from_disk(self) -> None:
         # TODO(b/525021559): Support suspend and resume from disk on IVI.
-        self._not_implemented_error('_finalize_resume_from_disk')
+        self._not_implemented_error("_finalize_resume_from_disk")
 
     # --------------------------------------------------------------------------
     # Power Off / On
@@ -80,12 +201,12 @@ class PowerManagementIvi(power_management.PowerManagement):
 
     def prepare_to_power_off(self) -> None:
         # TODO(b/525021182): Support power-off and power-on on IVI.
-        self._not_implemented_error('prepare_to_power_off')
+        self._not_implemented_error("prepare_to_power_off")
 
     def _commit_power_off(self) -> None:
         # TODO(b/525021182): Support power-off and power-on on IVI.
-        self._not_implemented_error('_commit_power_off')
+        self._not_implemented_error("_commit_power_off")
 
     def _finalize_power_on(self) -> None:
         # TODO(b/525021182): Support power-off and power-on on IVI.
-        self._not_implemented_error('_finalize_power_on')
+        self._not_implemented_error("_finalize_power_on")
