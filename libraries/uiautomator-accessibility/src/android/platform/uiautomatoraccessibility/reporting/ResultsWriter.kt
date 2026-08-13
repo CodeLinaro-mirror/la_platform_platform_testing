@@ -15,10 +15,10 @@
  */
 package android.platform.uiautomatoraccessibility.reporting
 
+import android.content.Context
 import android.graphics.Bitmap
 import android.util.Log
 import android.view.Display
-import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.platform.app.InstrumentationRegistry
 import com.google.android.apps.common.testing.accessibility.framework.AccessibilityCheckResult
 import com.google.android.apps.common.testing.accessibility.framework.AccessibilityHierarchyCheckResult
@@ -51,12 +51,9 @@ class ResultsWriter {
      *
      * @param checkResults The check results record.
      */
-    fun saveResults(
-        checkResults:
-            AccessibilityCheckResults<AccessibilityNodeInfo, AccessibilityHierarchyCheckResult>
-    ) {
+    fun saveResults(checkResults: AccessibilityCheckResults<AccessibilityHierarchyCheckResult>) {
         saveResults(
-            checkResults.element,
+            checkResults.context,
             checkResults.results,
             (checkResults.parameters.screenCapture as? BitmapImage)?.bitmap,
         )
@@ -65,19 +62,18 @@ class ResultsWriter {
     /**
      * Saves a report with the screenshot and accessibility hierarchy to disk.
      *
-     * @param element The root element of the hierarchy.
+     * @param context The context in which the checks were run.
      * @param results The list of check results
      * @param screenshot The screenshot to save, or null if none.
      */
     fun saveResults(
-        element: AccessibilityNodeInfo,
+        context: Context,
         results: List<AccessibilityHierarchyCheckResult>,
         screenshot: Bitmap?,
     ) {
-        val severeResults =
-            results.filter {
-                it.type == AccessibilityCheckResult.AccessibilityCheckResultType.ERROR
-            }
+        val severeResults = results.filter {
+            it.type == AccessibilityCheckResult.AccessibilityCheckResultType.ERROR
+        }
         if (severeResults.isEmpty()) return
 
         val timestamp = timeFormatter.format(Instant.now())
@@ -99,7 +95,7 @@ class ResultsWriter {
 
         // Dump accessibility hierarchy from the immutable tree upon which the check is based
         try {
-            val displayId = element.window?.displayId ?: Display.DEFAULT_DISPLAY
+            val displayId = context.display?.displayId ?: Display.DEFAULT_DISPLAY
             val hierarchyElement = severeResults.first().element
             if (hierarchyElement != null) {
                 val hierarchyProto = hierarchyElement.window.accessibilityHierarchy.toProto()
