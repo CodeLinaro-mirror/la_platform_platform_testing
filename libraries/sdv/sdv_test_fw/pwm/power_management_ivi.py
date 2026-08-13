@@ -23,6 +23,13 @@ class PowerManagementIvi(power_management.PowerManagement):
     """Power Management implementation for IVI targets."""
 
     CAR_SERVICE_POWER_STATE = "cmd car_service {action}"
+
+    # Note: --simulate forces CPMS into a holding pattern without invoking the
+    # actual hardware kernel sleep. This allows us to safely test the PREPARE
+    # and CANCEL states cleanly in the framework. If --simulate is ever removed,
+    # CPMS will automatically commit the sleep and resume operations natively,
+    # meaning both prepare_to_suspend_to_ram() and cancel() will need to be
+    # entirely redesigned.
     ACTION_RAM_SUSPEND_SIMULATE = "suspend --simulate"
     ACTION_RAM_RESUME = "resume"
 
@@ -57,8 +64,40 @@ class PowerManagementIvi(power_management.PowerManagement):
     # --------------------------------------------------------------------------
 
     def cancel(self) -> None:
-        # TODO(b/528248265): Support canceling power management preparation.
-        self._not_implemented_error("cancel")
+        # The framework only supports RAM suspension.
+        # TODO(b/525021182) Add cancellation for power-off preparation.
+        # TODO(b/525021559) Add cancellation for disk suspension preparation.
+        if self._status != power_management.PWMStatus.PREPARED_FOR_RAM_SUSPEND:
+            raise power_management.PowerManagementError(
+                "PWM is not in the prepared state, so it cannot be cancelled. "
+                f"Current status: {self._status.name}"
+            )
+
+        self.log.info("Canceling power management preparation.")
+
+        # Note: This logic heavily relies on the fact that --simulate was used
+        # during the prepare phase. By sending the resume command, we force CPMS
+        # to manually abort the simulated sleep holding pattern. If --simulate is
+        # ever removed from prepare(), this cancel logic will no longer work and
+        # must be updated.
+        self._adb.execute_shell_command(
+            self.CAR_SERVICE_POWER_STATE.format(action=self.ACTION_RAM_RESUME)
+        )
+
+        self.log.info("Verifying cancellation via logcat.")
+        polling.wait_and_verify_expected_logs(
+            self._adb,
+            self.RESUME_SUCCESS_LOG,
+            logcat_args=self.CAR_POWER_LOGCAT_FILTER.format(
+                timestamp=self._init_process_timestamp
+            ),
+            assert_msg=(
+                "CarPowerManagementService cancellation log not found in"
+                " logcat."
+            ),
+        )
+        self._status = power_management.PWMStatus.ACTIVE
+        self.log.info("Preparation canceled. Device is ACTIVE.")
 
     # --------------------------------------------------------------------------
     # Suspend / Resume RAM

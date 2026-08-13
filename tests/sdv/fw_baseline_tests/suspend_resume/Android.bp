@@ -23,6 +23,7 @@ python_test_host {
     main: "sdv_fw_baseline_suspend_resume_1vm_test.py",
     srcs: [
         "sdv_fw_baseline_suspend_resume_1vm_test.py",
+        "sdv_fw_baseline_suspend_resume_test_verification.py",
     ],
     data: [
         ":sdv_test_fw_device_configs",
@@ -42,6 +43,7 @@ python_test_host {
     main: "sdv_fw_baseline_suspend_resume_2vm_test.py",
     srcs: [
         "sdv_fw_baseline_suspend_resume_2vm_test.py",
+        "sdv_fw_baseline_suspend_resume_test_verification.py",
     ],
     data: [
         ":sdv_test_fw_device_configs",

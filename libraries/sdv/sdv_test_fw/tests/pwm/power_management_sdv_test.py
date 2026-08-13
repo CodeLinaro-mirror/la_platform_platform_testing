@@ -20,7 +20,10 @@ from sdv_test_fw.pwm import power_management_sdv
 
 
 class PowerManagementSdvTest(
-    pwm_test_case.PwmTestCase, pwm_test_case.PwmCommonSuspendToRamTestsMixin
+    pwm_test_case.PwmTestCase,
+    pwm_test_case.PwmCommonCancelTestsMixin,
+    pwm_test_case.PwmCommonSuspendToRamTestsMixin,
+    pwm_test_case.PwmCommonRecoveryTestsMixin,
 ):
 
     def setUp(self) -> None:
@@ -37,7 +40,6 @@ class PowerManagementSdvTest(
         """Verifies abstract methods raise NotImplementedError initially."""
         self.assert_not_implemented_methods(
             [
-                'cancel',
                 'prepare_to_suspend_to_disk',
                 'suspend_to_disk',
                 'resume_from_disk',

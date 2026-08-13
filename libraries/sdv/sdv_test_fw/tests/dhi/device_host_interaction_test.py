@@ -642,6 +642,57 @@ class RemoteCuttlefishTest(DhiTestCase):
         ):
             multivm_dhi.stop()
 
+    def test_recover_device_wakes_up_suspended_vm(self):
+        """Verifies recover_device calls powerbtn if VM is suspended."""
+        self.host_vm_manager_mock.status.return_value = ho_requests.CvdStatus(
+            group='g1',
+            name='cvd-1',
+            status='Suspended',
+            displays=[],
+            webrtc_device_id='',
+            adb_serial='',
+            adb_port=0,
+        )
+        # Return true to simulate successful recovery and avoid warning
+        self.sdv_adb_mock.is_shell_reachable.return_value = True
+        self.dhi.recover_device()
+        self.host_vm_manager_mock.powerbtn.assert_called_once()
+
+    def test_recover_device_starts_stopped_vm(self):
+        """Verifies recover_device calls start if VM is stopped."""
+        self.host_vm_manager_mock.status.return_value = ho_requests.CvdStatus(
+            group='g1',
+            name='cvd-1',
+            status='Stopped',
+            displays=[],
+            webrtc_device_id='',
+            adb_serial='',
+            adb_port=0,
+        )
+        self.sdv_adb_mock.is_shell_reachable.return_value = True
+        self.dhi.recover_device()
+        self.host_vm_manager_mock.start.assert_called_once()
+
+    def test_recover_device_no_ops_when_running(self):
+        """Verifies recover_device does nothing if VM is running."""
+        # Explicitly inject the Running status
+        self.host_vm_manager_mock.status.return_value = ho_requests.CvdStatus(
+            group='g1',
+            name='cvd-1',
+            status='Running',
+            displays=[],
+            webrtc_device_id='',
+            adb_serial='',
+            adb_port=0,
+        )
+        self.sdv_adb_mock.is_shell_reachable.return_value = True
+
+        self.dhi.recover_device()
+
+        # Explicitly verify it was a no-op
+        self.host_vm_manager_mock.powerbtn.assert_not_called()
+        self.host_vm_manager_mock.start.assert_not_called()
+
 
 if __name__ == '__main__':
     unittest.main()
