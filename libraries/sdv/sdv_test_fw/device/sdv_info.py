@@ -46,16 +46,15 @@ class SdvDeviceInfoError(signals.ControllerError):
 
 class SdvTarget(enum.Enum):
     CORE = 'core'
-    IVI = 'ivi'
     MEDIA = 'media'
+    # IVI targets. Legacy ivi is kept for backwards compatibility.
+    AUTO_SDV = 'auto_sdv'
+    IVI = 'ivi'
 
     @classmethod
     def from_flavor(cls, device_flavor: str) -> 'SdvTarget':
         # The flavor property contains information about the target.
         # SdvTarget values must match with the targets in the property.
-        # e.g. core: sdv_core_cf-userdebug
-        # e.g. ivi: sdv_ivi_cf-userdebug
-        # e.g. media: sdv_media_cf-userdebug
         for target in cls:
             if target.value in device_flavor:
                 return target
@@ -138,7 +137,11 @@ class SdvInfo:
             The formatted config name string (e.g., 'sdv_core_instance1',
             `sdv_core_instance2`, `sdv_ivi_instance1`, etc).
         """
-        return f'sdv_{self._target.value}_{self.instance_name}'
+        # The config file for both IVI and AUTO_SDV targets keeps the IVI naming.
+        target_value = (
+            SdvTarget.IVI.value if self.is_ivi else self._target.value
+        )
+        return f'sdv_{target_value}_{self.instance_name}'
 
     @property
     def instance_number(self) -> int:
@@ -209,10 +212,13 @@ class SdvInfo:
     def is_ivi(self) -> bool:
         """Checks if the target of the device is IVI.
 
+        We consider both the original target name and the one after the
+        consolidation of the targets.
+
         Returns:
           bool: True if the device is identified as IVI, False otherwise.
         """
-        return self._target is SdvTarget.IVI
+        return self._target in (SdvTarget.IVI, SdvTarget.AUTO_SDV)
 
     @property
     def is_media(self) -> bool:

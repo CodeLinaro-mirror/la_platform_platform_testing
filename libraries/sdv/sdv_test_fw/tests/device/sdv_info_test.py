@@ -31,22 +31,31 @@ class SdvDeviceTagTests(unittest.TestCase):
 class SdvTargetTests(unittest.TestCase):
 
     def test_core_from_flavor(self):
-        device_flavor = "sdv_core_cf-userdebug"
-
-        result = sdv_info.SdvTarget.from_flavor(device_flavor)
-        self.assertEqual(result, sdv_info.SdvTarget.CORE)
+        for device_flavor in ["prefix_core_suffix", "prefix_core-suffix"]:
+            with self.subTest(flavor=device_flavor):
+                result = sdv_info.SdvTarget.from_flavor(device_flavor)
+                self.assertEqual(result, sdv_info.SdvTarget.CORE)
 
     def test_ivi_from_flavor(self):
-        device_flavor = "sdv_ivi_cf-userdebug"
-
-        result = sdv_info.SdvTarget.from_flavor(device_flavor)
-        self.assertEqual(result, sdv_info.SdvTarget.IVI)
+        for device_flavor in ["prefix_ivi_suffix", "prefix_ivi-suffix"]:
+            with self.subTest(flavor=device_flavor):
+                result = sdv_info.SdvTarget.from_flavor(device_flavor)
+                self.assertEqual(result, sdv_info.SdvTarget.IVI)
 
     def test_media_from_flavor(self):
-        device_flavor = "sdv_media_cf-userdebug"
+        for device_flavor in ["prefix_media_suffix", "prefix_media-suffix"]:
+            with self.subTest(flavor=device_flavor):
+                result = sdv_info.SdvTarget.from_flavor(device_flavor)
+                self.assertEqual(result, sdv_info.SdvTarget.MEDIA)
 
-        result = sdv_info.SdvTarget.from_flavor(device_flavor)
-        self.assertEqual(result, sdv_info.SdvTarget.MEDIA)
+    def test_auto_sdv_from_flavor(self):
+        for device_flavor in [
+            "prefix_auto_sdv_suffix",
+            "prefix_auto_sdv-suffix",
+        ]:
+            with self.subTest(flavor=device_flavor):
+                result = sdv_info.SdvTarget.from_flavor(device_flavor)
+                self.assertEqual(result, sdv_info.SdvTarget.AUTO_SDV)
 
 
 class SdvVmTests(unittest.TestCase):
@@ -137,6 +146,13 @@ class SdvInfoProperties(unittest.TestCase):
             self.info.default_local_config_name, "sdv_media_instance3"
         )
 
+    def test_default_local_config_name_for_auto_sdv(self):
+        self.set_info_members(target=sdv_info.SdvTarget.AUTO_SDV)
+        self.info.instance_name = "instance4"
+        self.assertEqual(
+            self.info.default_local_config_name, "sdv_ivi_instance4"
+        )
+
     def test_when_vm_is_cf(self):
         self.set_info_members(vm=sdv_info.SdvVm.CF)
 
@@ -187,6 +203,22 @@ class SdvInfoProperties(unittest.TestCase):
         )
         self.assertFalse(
             self.info.is_core, "Should be False for a media target."
+        )
+
+    def test_when_target_is_auto_sdv(self):
+        self.set_info_members(target=sdv_info.SdvTarget.AUTO_SDV)
+
+        self.assertTrue(
+            self.info.is_ivi, "Should be True for an AUTO_SDV target."
+        )
+        self.assertFalse(
+            self.info.is_sdv, "Should be False for an AUTO_SDV target."
+        )
+        self.assertFalse(
+            self.info.is_core, "Should be False for an AUTO_SDV target."
+        )
+        self.assertFalse(
+            self.info.is_media, "Should be False for an AUTO_SDV target."
         )
 
     @mock.patch.object(
