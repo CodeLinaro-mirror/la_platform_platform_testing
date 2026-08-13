@@ -19,11 +19,9 @@ import com.google.android.apps.common.testing.accessibility.framework.Accessibil
 import com.google.android.apps.common.testing.accessibility.framework.AccessibilityCheckResultUtils.matchesElements
 import com.google.android.apps.common.testing.accessibility.framework.AccessibilityHierarchyCheckResult
 import com.google.android.apps.common.testing.accessibility.framework.checks.MatchingTextCheck
-import com.google.android.apps.common.testing.accessibility.framework.checks.TouchTargetSizeCheck
 import com.google.android.apps.common.testing.accessibility.framework.integrations.common.Suppressor
 import com.google.android.apps.common.testing.accessibility.framework.matcher.ElementMatchers.withResourceName
 import org.hamcrest.Matchers.allOf
-import org.hamcrest.Matchers.`is`
 
 /**
  * Configures global suppression matchers to be used on all UI Automator tests, spanning SysUi etc
@@ -31,16 +29,6 @@ import org.hamcrest.Matchers.`is`
 object GlobalSuppressions {
     /** Add all suppressions to the given suppressor */
     fun addAll(it: Suppressor<AccessibilityHierarchyCheckResult>) {
-
-        // TODO(b/466186277): remove this suppression after verifying with the latest Flexiglass
-        // flow.
-        it.addSuppressingResultMatcher(
-            allOf(
-                matchesCheck(TouchTargetSizeCheck::class.java),
-                matchesElements(withResourceName(`is`("com.android.systemui:id/carrier_combo"))),
-            )
-        )
-
         // TODO(b/540127049): Remove after fixing TP with the clock's contentDescription
         it.addSuppressingResultMatcher(
             allOf(
