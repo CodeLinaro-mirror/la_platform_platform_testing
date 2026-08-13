@@ -233,6 +233,8 @@ class SdvBaseTestClass(base_test.BaseTestClass):
 
     def clear_all_devices(self):
         for _, device in self.__device_list.items():
+            # Recover device state to ensure a clean state for the next test.
+            device.recover_device()
             device.adb().remove_all_temp_files()
             device.adb().terminate_all_subprocesses()
 

@@ -17,20 +17,38 @@ package {
     default_applicable_licenses: ["Android-Apache-2.0"],
 }
 
+java_defaults {
+    name: "jank-helper-defaults",
+    defaults: ["tradefed_errorprone_defaults"],
+    srcs: [
+        "src/com/android/helpers/AbstractJankCollectionHelper.java",
+    ],
+    static_libs: [
+        "guava",
+        "jspecify",
+    ],
+}
+
 java_library {
     name: "jank-helper",
-    defaults: ["tradefed_errorprone_defaults"],
-
+    defaults: ["jank-helper-defaults"],
     srcs: [
-        "src/**/*.java",
+        "src/com/android/helpers/JankCollectionHelper.java",
+        "src/com/android/helpers/BinderCollectionHelper.java",
+        "src/com/android/helpers/SfStatsCollectionHelper.java",
     ],
-
     static_libs: [
         "androidx.test.runner",
         "androidx.test.uiautomator_uiautomator",
         "collector-helper-utilities",
-        "guava",
     ],
-
     sdk_version: "current",
+}
+
+java_library_host {
+    name: "jank-helper-host",
+    defaults: ["jank-helper-defaults"],
+    static_libs: [
+        "collector-helper-utilities-host",
+    ],
 }

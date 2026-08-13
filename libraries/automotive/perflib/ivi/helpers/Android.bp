@@ -22,4 +22,7 @@ java_library_host {
         "compatibility-tradefed",
         "compatibility-host-util",
     ],
+    static_libs: [
+        "jank-helper-host",
+    ],
 }

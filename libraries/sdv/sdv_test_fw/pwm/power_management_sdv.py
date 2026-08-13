@@ -50,7 +50,6 @@ class PowerManagementSdv(power_management.PowerManagement):
         """
         super().__init__(dhi, adb, device_info)
         self._pwm_session = None
-        self._init_process_timestamp = None
 
     @property
     def implementation_info(self) -> str:
@@ -89,8 +88,28 @@ class PowerManagementSdv(power_management.PowerManagement):
     # --------------------------------------------------------------------------
 
     def cancel(self) -> None:
-        # TODO(b/528248265): Support canceling power management preparation.
-        self._not_implemented_error("cancel")
+        # The framework only supports RAM suspension.
+        # TODO(b/505352921) Add cancellation for power-off preparation.
+        if self._status != power_management.PWMStatus.PREPARED_FOR_RAM_SUSPEND:
+            raise power_management.PowerManagementError(
+                "PWM is not in the prepared state, so it cannot be cancelled. "
+                f"Current status: {self._status.name}"
+            )
+
+        self.log.info("Canceling power management preparation.")
+
+        self._pwm_session.send_command_and_wait_for_outputs(
+            self.VEPSM_POWER_STATE.format(vpm_action="cancel"),
+            [
+                self.VEPSM_POWER_STATE_OUTPUT.format(
+                    vpm_status="SHUTDOWN_CANCELLED"
+                )
+            ],
+        )
+
+        self._close_pwm_session()
+        self._status = power_management.PWMStatus.ACTIVE
+        self.log.info("Preparation canceled. Device is ACTIVE.")
 
     # --------------------------------------------------------------------------
     # Suspend / Resume RAM

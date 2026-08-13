@@ -43,11 +43,10 @@ public class MediaCardTest {
     @Rule public ConditionalIgnoreRule rule = new ConditionalIgnoreRule();
     private static final String MEDIA_APP = "media-app";
 
-    private static final String NEWS_APP = "News";
-    private static final String NEWS_CHANNEL_NAME = "Reuters TV (U.S.)";
+    private static final String RADIO_APP = "Radio";
     private static final String TEST_MEDIA_APP = "Test Media App";
 
-    private static final String DEFAULT_SONG_NAME = "NPV links";
+    private static final String DEFAULT_SONG_NAME = "A normal 1H song";
 
     private static final String RADIO_STATION = "99.7 Now!";
     private static final String RADIO_STATION_ON_MEDIACARD = "99.7 FM";
@@ -59,7 +58,6 @@ public class MediaCardTest {
     public static StringOption mMediaTestApp = new StringOption(MEDIA_APP).setRequired(false);
 
     public static String mDefaultSongName = new String(DEFAULT_SONG_NAME);
-    public static String mNewsChannelName = new String(NEWS_CHANNEL_NAME);
     private HelperAccessor<IAutoMediaHelper> mMediaCenterHelper =
             new HelperAccessor<>(IAutoMediaHelper.class);
     private HelperAccessor<IAutoAppGridHelper> mAppGridHelper =
@@ -163,22 +161,26 @@ public class MediaCardTest {
         Log.i(LOG_TAG, "Act: Exit Appgrid");
         mAppGridHelper.get().goToHomePage();
     }
-    private void openNewsFromGrid() {
+
+    private void openRadioFromGrid() {
         Log.i(LOG_TAG, "Act: Open Appgrid");
         mAppGridHelper.get().open();
 
-        Log.i(LOG_TAG, "Act: Open News App");
-        mAppGridHelper.get().openApp(NEWS_APP);
+        Log.i(LOG_TAG, "Act: Open Radio App");
+        mAppGridHelper.get().openApp(RADIO_APP);
 
-        Log.i(LOG_TAG, "Assert: News App is Open");
+        Log.i(LOG_TAG, "Assert: Radio App is Open");
         assertTrue(
-                "News app is not opened",
+                "Radio app is not opened",
                 mAppGridHelper
                         .get()
-                        .checkPackageInForeground(AutomotiveConfigConstants.MEDIA_CENTER_PACKAGE));
+                        .checkPackageInForeground(AutomotiveConfigConstants.RADIO_PACKAGE));
 
-        Log.i(LOG_TAG, "Act: Select News track");
-        mMediaCenterHelper.get().selectNewsTrack(mNewsChannelName);
+        mMediaCenterHelper
+                .get()
+                .navigateMediaAppCategories(AutomotiveConfigConstants.BROWSE_RADIO_CATEGORY);
+        Log.i(LOG_TAG, "Act: Select Radio station");
+        mMediaCenterHelper.get().selectMediaTrack(RADIO_STATION);
 
         Log.i(LOG_TAG, "Act: Minimize playing track");
         mMediaCenterHelper.get().minimizeNowPlaying();
@@ -232,7 +234,7 @@ public class MediaCardTest {
     public void testSwitchMediaAppsFromAppLauncher() {
         for (int i = 0; i < 2; i++) {
             openMediaAppFromGrid();
-            openNewsFromGrid();
+            openRadioFromGrid();
         }
     }
 

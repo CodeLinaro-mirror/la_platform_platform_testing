@@ -374,7 +374,13 @@ class SdvAdb:
         try:
             # Execute Shell Command In Subprocess
             proc = subprocess.Popen(
-                cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True
+                cmd,
+                # Explicitly close standard input to prevent ADB from getting stuck
+                # waiting for terminal input in headless CI environments.
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
             )
             # Wait briefly to catch immediate remote errors (e.g., binary not found)
             time.sleep(0.1)
@@ -457,6 +463,17 @@ class SdvAdb:
             except subprocess.TimeoutExpired:
                 proc.kill()
                 proc.wait()
+
+        # Log any output to debug why it failed or if it succeeded
+        out, err = proc.communicate()
+        if out:
+            self.log().info(
+                'Subprocess <%s> stdout: %s', subprocess_name, out.strip()
+            )
+        if err:
+            self.log().warning(
+                'Subprocess <%s> stderr: %s', subprocess_name, err.strip()
+            )
 
         del self.__subprocess_map[subprocess_name]
 

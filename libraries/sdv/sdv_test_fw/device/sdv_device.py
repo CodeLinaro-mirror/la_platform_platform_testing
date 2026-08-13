@@ -43,6 +43,21 @@ class SdvDevice:
         self._vm_instance = None
         self._pwm_instance = None
 
+    def recover_device(self) -> None:
+        """Recovers device controllers if they are left in a dirty state.
+
+        By checking `is not None`, we ensure lazy-loaded controllers that were
+        never accessed during the test are not needlessly instantiated during
+        teardown.
+        """
+        # 1. Device-level recovery
+        if self._pwm_instance is not None:
+            self._pwm_instance.recover_device()
+
+        # 2. Host-level recovery
+        if self._vm_instance is not None:
+            self._vm_instance.recover_device()
+
     @property
     def vm(self) -> device_host_interaction.DeviceHostInteraction:
         """Lazy-loaded Device Host Controller (DHI).

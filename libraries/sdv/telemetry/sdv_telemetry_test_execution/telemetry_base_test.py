@@ -23,6 +23,7 @@ from typing import Dict, Union
 
 from mobly import asserts
 from mobly.controllers.android_device import AndroidDevice
+from sdv_telemetry_test_execution.build_flags import ensure_build_flags_service_registered
 from sdv_telemetry_test_execution.simulation_result import ParsedReport, ReportEntry, SimulationResult
 from sdv_telemetry_test_execution.telemetry_utils import decode_report_payload, parse_binary_report, shlex_join
 from sdv_test_fw.device import sdv_device
@@ -47,6 +48,9 @@ class SdvTelemetryBaseTestClass(sdv_base_test.SdvBaseTestClass):
         super().setup_class()
 
         self._class_resource_stack = contextlib.ExitStack()
+
+        for device in self.get_device_list().values():
+            ensure_build_flags_service_registered(device)
 
     def setup_test(self) -> None:
         super().setup_test()
