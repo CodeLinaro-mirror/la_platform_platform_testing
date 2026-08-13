@@ -94,6 +94,26 @@ public class MetricLifecycleTest {
                 .testRunFailed(Mockito.any(FailureDescription.class));
 
         Assert.assertEquals("Init: true, Start: true, Stop: true", capturedContent.get());
+        Assert.assertTrue(metric.mCleanUpCalled);
+    }
+
+    @Test
+    public void testMetricLifecycle_cleanUpExceptionDoesNotBlockOtherMetrics() throws Exception {
+        Metric throwingMetric = Mockito.mock(Metric.class);
+        Mockito.doThrow(new RuntimeException("CleanUp failed")).when(throwingMetric).cleanUp();
+        LifecycleVerifierMetric normalMetric = new LifecycleVerifierMetric();
+
+        mMetrics.add(throwingMetric);
+        mMetrics.add(normalMetric);
+
+        MetricLifecyclePerfTest test = new MetricLifecyclePerfTest();
+        test.setConfiguration(mConfig);
+        test.setDevice(mDevice);
+
+        test.run(mTestInfo, mListener);
+
+        Mockito.verify(throwingMetric, Mockito.times(1)).cleanUp();
+        Assert.assertTrue(normalMetric.mCleanUpCalled);
     }
 
     @Test
@@ -152,6 +172,7 @@ public class MetricLifecycleTest {
         private boolean mInitCalled = false;
         private boolean mStartSessionCalled = false;
         private boolean mStopSessionCalled = false;
+        private boolean mCleanUpCalled = false;
 
         @Override
         public void init(ITestDevice device, MetricConfig metricConfig) {
@@ -177,6 +198,11 @@ public class MetricLifecycleTest {
                             mInitCalled, mStartSessionCalled, mStopSessionCalled);
             FailureDescription failure = success ? null : FailureDescription.create(summary);
             return new Kpi("LifecycleVerifierMetric", summary, failure);
+        }
+
+        @Override
+        public void cleanUp() {
+            mCleanUpCalled = true;
         }
 
         @Override

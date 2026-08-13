@@ -328,6 +328,9 @@ public class InstrumentationPerfTestTest {
         }
 
         @Override
+        public void cleanUp() {}
+
+        @Override
         public List<LogData> getRawLogData() {
             return new ArrayList<>();
         }

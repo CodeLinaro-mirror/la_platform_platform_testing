@@ -59,6 +59,12 @@ public interface Metric {
      */
     Kpi assertThreshold();
 
+    /**
+     * Cleans up any resources or state associated with the metric processor. Invoked during the
+     * cleanup phase of the performance test.
+     */
+    void cleanUp();
+
     /** Data class that stores the raw performance data used by the metric. */
     final class LogData {
         private final String mMetricName;
