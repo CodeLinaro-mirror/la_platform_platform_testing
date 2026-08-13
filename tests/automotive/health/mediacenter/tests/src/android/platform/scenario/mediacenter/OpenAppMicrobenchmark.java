@@ -16,14 +16,19 @@
 
 package android.platform.test.scenario.mediacenter;
 
-import android.platform.test.scenario.AppStartupRunRule;
 import android.platform.test.microbenchmark.Microbenchmark;
+import android.platform.test.scenario.AppStartupRunRule;
+import android.platform.test.rule.FinishActivitiesWithoutProcessKillRule;
 
 import org.junit.Rule;
+import org.junit.rules.RuleChain;
 import org.junit.runner.RunWith;
 
 @RunWith(Microbenchmark.class)
 public class OpenAppMicrobenchmark extends OpenApp {
 
-    @Rule public AppStartupRunRule mAppStartupRunRule = new AppStartupRunRule<>(sHelper.get());
+    @Rule
+    public RuleChain rules =
+            RuleChain.outerRule(new AppStartupRunRule<>(sHelper.get()))
+                    .around(new FinishActivitiesWithoutProcessKillRule(sHelper.get().getPackage()));
 }
