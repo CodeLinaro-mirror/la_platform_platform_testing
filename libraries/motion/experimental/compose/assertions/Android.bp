@@ -1,0 +1,62 @@
+// Copyright (C) 2026 The Android Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+package {
+    default_team: "trendy_team_motion",
+    default_applicable_licenses: ["Android-Apache-2.0"],
+}
+
+android_library {
+    name: "platform.test.motion.experimental.compose.assertions",
+    manifest: "AndroidManifest.xml",
+    defaults: ["//platform_testing/libraries/motion/experimental:motiontesting_main_defaults"],
+
+    static_libs: [
+        "androidx.compose.ui_ui",
+        "androidx.compose.ui_ui-geometry",
+        "androidx.compose.ui_ui-graphics",
+        "androidx.compose.ui_ui-unit",
+        "libprotobuf-java-lite",
+        "platform.test.motion.experimental.assertions",
+        "platform.test.motion.experimental.assertions_proto",
+        "platform.test.motion.experimental.compose",
+        "platform.test.motion.experimental.timeseries",
+        "platform.test.motion.experimental.timeseries.persistence",
+        "platform.test.motion.experimental.timeseries.persistence_proto",
+        "truth",
+    ],
+
+    visibility: ["//visibility:public"],
+}
+
+android_ravenwood_test {
+    name: "platform.test.motion.experimental.compose.assertions_ravenwoodtest",
+    defaults: ["//platform_testing/libraries/motion/experimental:motiontesting_ravenwoodtest_defaults"],
+    static_libs: [
+        "androidx.compose.ui_ui",
+        "androidx.compose.ui_ui-geometry",
+        "androidx.compose.ui_ui-graphics",
+        "androidx.compose.ui_ui-unit",
+        "libprotobuf-java-lite",
+        "platform.test.motion.experimental.assertions",
+        "platform.test.motion.experimental.assertions_proto",
+        "platform.test.motion.experimental.compose",
+        "platform.test.motion.experimental.compose.assertions",
+        "platform.test.motion.experimental.timeseries",
+        "platform.test.motion.experimental.timeseries.persistence",
+        "platform.test.motion.experimental.timeseries.persistence_proto",
+        "platform.test.motion.experimental.timeseries_testFixtures",
+    ],
+    associates: ["platform.test.motion.experimental.compose.assertions"],
+}
