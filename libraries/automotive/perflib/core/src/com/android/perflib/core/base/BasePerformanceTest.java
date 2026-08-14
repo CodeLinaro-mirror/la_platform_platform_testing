@@ -25,6 +25,7 @@ import com.android.tradefed.config.Option;
 import com.android.tradefed.device.DeviceNotAvailableException;
 import com.android.tradefed.device.ITestDevice;
 import com.android.tradefed.invoker.TestInformation;
+import com.android.tradefed.log.LogUtil.CLog;
 import com.android.tradefed.result.ByteArrayInputStreamSource;
 import com.android.tradefed.result.FailureDescription;
 import com.android.tradefed.result.ITestInvocationListener;
@@ -182,7 +183,15 @@ public abstract class BasePerformanceTest
      *
      * @throws DeviceNotAvailableException if the device is not available.
      */
-    public void cleanUp() throws DeviceNotAvailableException {}
+    public void cleanUp() throws DeviceNotAvailableException {
+        for (Metric metric : mMetrics) {
+            try {
+                metric.cleanUp();
+            } catch (Exception e) {
+                CLog.e(e);
+            }
+        }
+    }
 
     protected void logKpiSummary(ITestInvocationListener listener, Kpi kpi) {
         try (ByteArrayInputStreamSource source =
