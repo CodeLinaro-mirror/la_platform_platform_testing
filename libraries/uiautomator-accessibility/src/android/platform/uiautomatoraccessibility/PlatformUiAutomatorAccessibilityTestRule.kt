@@ -75,7 +75,7 @@ constructor(
     runA11yCheckAfterTest: Boolean = true,
     deferCheckExceptions: Boolean = false,
     waitUntilStableTimeoutMs: Long = 5000L,
-    runChecksFromRootView: Boolean = false,
+    runChecksFromRootView: Boolean = true,
 ) :
     UiAutomatorAccessibilityTestRule<PlatformUiAutomatorAccessibilityTestRule>(
         checkOnPaused,

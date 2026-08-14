@@ -22,7 +22,10 @@ package {
 java_genrule {
     name: "lib-test-profile-text-protos",
     host_supported: true,
-    tools: ["aprotoc"],
+    tools: [
+        "aprotoc",
+        "soong_zip",
+    ],
     srcs: [
         ":profile-proto-def",
         "assets/*.textpb",
@@ -43,7 +46,7 @@ java_genrule {
         "$(location :profile-proto-def) < $$file > " +
         "$$out_dir/$$assets_dir/$${fname//.textpb/.pb}) ; then " +
         "echo \"\x1b[0;31mFailed to parse profile $$file. See above for errors.\x1b[0m\" " +
-        "&& exit 1 ; fi ; done && jar cf $(out) -C $$(dirname $(out)) $$assets_dir",
+        "&& exit 1 ; fi ; done && $(location soong_zip) -jar -o $(out) -C $$out_dir -D $$out_dir/$$assets_dir",
 }
 
 android_test {
