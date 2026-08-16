@@ -62,7 +62,32 @@ public class LockscreenController {
         return new LockscreenController();
     }
 
+    public static final String FALLBACK_PIN = "1234";
+
     private LockscreenController() {}
+
+    /**
+     * Enables unlocking via swipe if supported by this devices. Otherwise it sets a fallback PIN.
+     * Use clearUnlockSwipeWithFallbackPin to clean up the screen lock to make sure that the PIN is
+     * properly reset after the test.
+     *
+     * @return true if a lockscreen was set up.
+     */
+    public boolean setUnlockSwipeWithFallbackPin() {
+        boolean swipeSupported = setUnlockSwipe();
+        if (!swipeSupported) {
+            setLockscreenPin(FALLBACK_PIN);
+        }
+        return true;
+    }
+
+    /** Clears the fallback PIN if it exists and restores no-lockscreen mode. */
+    public void clearUnlockSwipeWithFallbackPin() {
+        if (isDeviceSecure()) {
+            clearLockCredentials(FALLBACK_PIN);
+        }
+        setNoLockScreenMode();
+    }
 
     /**
      * Enables unlocking via swipe (if supported by this device).
