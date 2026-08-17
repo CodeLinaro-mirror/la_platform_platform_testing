@@ -12,7 +12,7 @@
 -->
 <configuration description="SDV sample CUJ Core 22 Test">
     <!-- Template for Device Configuration -->
-    <template-include name="device-config" default="sdv-device-config/userbuild/two-devices-noroot" />
+    <template-include name="device-config" default="sdv-device-config/two-devices" />
 
     <!-- Plan. Use the same name as the file name -->
     <option name="plan" value="sdv-sample-cuj-core-22-test"/>
