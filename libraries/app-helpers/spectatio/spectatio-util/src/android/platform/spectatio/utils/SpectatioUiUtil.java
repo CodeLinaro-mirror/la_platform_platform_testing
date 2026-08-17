@@ -415,7 +415,7 @@ public class SpectatioUiUtil {
         // Map of supported substitutions
         String userId;
         try {
-            userId = mDevice.executeShellCommand("am get-current-user");
+            userId = mDevice.executeShellCommand("am get-current-user").trim();
             return command.replaceAll("\\$user_id", userId);
         } catch (IOException e) {
             Log.e(LOG_TAG, "Could not execute `am get-current-user` to retrieve user id");
