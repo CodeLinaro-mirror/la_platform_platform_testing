@@ -45,8 +45,8 @@ class DisplaySafetyBaseTestClass(test_base.SpectatioHostBaseTestClass):
     SDV_IVI = 'sdv_ivi'
     UNKNOWN = 'unknown'
 
-  _DEFAULT_HOST_PORT = '7002'
-  _DEFAULT_DEVICE_PORT = '7002'
+  _DEFAULT_HOST_PORT = '50051'
+  _DEFAULT_DEVICE_PORT = '50051'
   _DEFAULT_WAIT_TIME_SECS = 10
   _DEFAULT_POLL_INTERVAL_SECS = 1
   _DEMO_PUBLISHER_SERVICE = (
