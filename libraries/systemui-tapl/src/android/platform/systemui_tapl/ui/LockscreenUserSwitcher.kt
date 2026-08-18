@@ -17,6 +17,7 @@
 package android.platform.systemui_tapl.ui
 
 import android.platform.systemui_tapl.utils.DeviceUtils.sysuiResSelector
+import android.platform.uiautomatorhelpers.DeviceHelpers.assertInvisible
 import android.platform.uiautomatorhelpers.DeviceHelpers.doubleTapAt
 import android.platform.uiautomatorhelpers.DeviceHelpers.uiDevice
 import android.platform.uiautomatorhelpers.DeviceHelpers.waitForFirstObj
@@ -58,6 +59,10 @@ class LockscreenUserSwitcher internal constructor() {
     fun openUserSelectorExpandedList(): UserSelectionExpandedList {
         waitForObj(USER_SWITCHER_DROPDOWN_SELECTOR) { "User switcher anchor not found" }.click()
         return UserSelectionExpandedList()
+    }
+
+    fun assertUserSwitcherAnchorNotVisible() {
+        USER_SWITCHER_DROPDOWN_SELECTOR.assertInvisible()
     }
 
     private companion object {
