@@ -1,0 +1,125 @@
+// Copyright (C) 2026 The Android Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+package {
+    default_team: "trendy_team_motion",
+    default_applicable_licenses: ["Android-Apache-2.0"],
+}
+
+android_library {
+    name: "platform.test.motion.experimental.assertions.golden",
+    manifest: "AndroidManifest.xml",
+    defaults: ["//platform_testing/libraries/motion/experimental:motiontesting_main_defaults"],
+
+    static_libs: [
+        "androidx.test.monitor",
+        "androidx.test.monitor-nodeps",
+        "libprotobuf-java-lite",
+        "platform-screenshot-diff-core",
+        "platform.test.motion.experimental.assertions",
+        "platform.test.motion.experimental.assertions_proto",
+        "platform.test.motion.experimental.timeseries",
+        "platform.test.motion.experimental.timeseries.persistence",
+        "platform.test.motion.experimental.timeseries.persistence_proto",
+    ],
+
+    visibility: ["//visibility:public"],
+}
+
+android_test {
+    name: "platform.test.motion.experimental.assertions.golden_devicetest",
+    manifest: "src/TestAndroidManifest.xml",
+    srcs: [
+        "src/sharedTest/kotlin/**/*.kt",
+        "src/androidTest/kotlin/**/*.kt",
+    ],
+    asset_dirs: [
+        "src/sharedTest/golden",
+    ],
+    static_libs: [
+        "androidx.annotation_annotation",
+        "androidx.test.ext.junit",
+        "androidx.test.monitor",
+        "androidx.test.monitor-nodeps",
+        "androidx.test.rules",
+        "androidx.test.runner",
+        "kotlin-test",
+        "kotlinx_coroutines_test",
+        "libprotobuf-java-lite",
+        "platform-screenshot-diff-core",
+        "platform.test.motion.experimental.assertions",
+        "platform.test.motion.experimental.assertions.golden",
+        "platform.test.motion.experimental.assertions_proto",
+        "platform.test.motion.experimental.timeseries",
+        "platform.test.motion.experimental.timeseries.persistence",
+        "platform.test.motion.experimental.timeseries.persistence_proto",
+        "platform.test.motion.experimental.timeseries_testFixtures",
+        "truth",
+    ],
+    test_suites: [
+        "device-tests",
+        "general-tests",
+    ],
+}
+
+android_robolectric_test {
+    enabled: true,
+    name: "platform.test.motion.experimental.assertions.golden_robotest",
+    java_resource_dirs: [
+        "src/robolectric/config",
+        "src/sharedTest/golden",
+    ],
+    srcs: [
+        "src/sharedTest/kotlin/**/*.kt",
+        "src/test/kotlin/**/*.kt",
+    ],
+    test_suites: [
+        "device-tests",
+        "general-tests",
+    ],
+    static_libs: [
+        "androidx.annotation_annotation",
+        "androidx.test.ext.junit",
+        "androidx.test.monitor",
+        "androidx.test.monitor-nodeps",
+        "androidx.test.rules",
+        "androidx.test.runner",
+        "kotlin-test",
+        "kotlinx_coroutines_test",
+        "libprotobuf-java-lite",
+        "platform-screenshot-diff-core",
+        "platform.test.motion.experimental.assertions",
+        "platform.test.motion.experimental.assertions.golden",
+        "platform.test.motion.experimental.assertions_proto",
+        "platform.test.motion.experimental.timeseries",
+        "platform.test.motion.experimental.timeseries.persistence",
+        "platform.test.motion.experimental.timeseries.persistence_proto",
+        "platform.test.motion.experimental.timeseries_testFixtures",
+        "truth",
+    ],
+    instrumentation_for: "platform.test.motion.experimental.assertions.golden_robolectric_shell",
+    associates: ["platform.test.motion.experimental.assertions.golden"],
+}
+
+android_app {
+    name: "platform.test.motion.experimental.assertions.golden_robolectric_shell",
+    manifest: "AndroidManifest.xml",
+    asset_dirs: [
+        "src/sharedTest/golden",
+    ],
+    platform_apis: true,
+    static_libs: [
+        "platform.test.motion.experimental.assertions.golden",
+    ],
+}
