@@ -215,8 +215,7 @@ public class UserSwitchLatencyMetric implements Metric {
 
     @Override
     public void cleanUp() {
-        // TODO(b/546101189): Rename to cleanupDeviceArtifacts in PerfettoHelper.
-        mPerfettoHelper.cleanupArtifacts(mDevice, CONFIG_PATH_ON_DEVICE);
+        mPerfettoHelper.cleanupDeviceArtifacts(mDevice, CONFIG_PATH_ON_DEVICE);
         cleanupHostTraceFiles();
     }
 
