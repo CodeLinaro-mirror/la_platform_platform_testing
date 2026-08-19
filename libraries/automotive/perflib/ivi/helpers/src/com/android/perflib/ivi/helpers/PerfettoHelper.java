@@ -113,7 +113,7 @@ public class PerfettoHelper {
      * @param device The device to clean up artifacts from.
      * @param configPathOnDevice The file path of the configuration on the device.
      */
-    public void cleanupArtifacts(ITestDevice device, String configPathOnDevice) {
+    public void cleanupDeviceArtifacts(ITestDevice device, String configPathOnDevice) {
         try {
             device.executeShellCommand("pkill perfetto");
             device.deleteFile(configPathOnDevice);
