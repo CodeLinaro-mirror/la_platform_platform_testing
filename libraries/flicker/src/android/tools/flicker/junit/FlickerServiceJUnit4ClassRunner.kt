@@ -371,32 +371,34 @@ constructor(
     }
 
     override fun methodBlock(method: FrameworkMethod?): Statement {
+        val safeMethod = method ?: error("Method cannot be null")
         val test: Any =
             try {
                 object : ReflectiveCallable() {
                         @Throws(Throwable::class)
                         override fun runReflectiveCall(): Any {
-                            return createTest(method)
+                            return createTest(safeMethod)
                         }
                     }
                     .run()
             } catch (e: Throwable) {
                 return Fail(e)
             }
-        var statement: Statement? = methodInvoker(method!!, test)
-        statement = possiblyExpectingExceptions(method, test, statement)
-        statement = withPotentialTimeout(method, test, statement)
+        var statement: Statement =
+            methodInvoker(safeMethod, test) ?: error("Statement cannot be null")
+        statement = possiblyExpectingExceptions(safeMethod, test, statement) ?: statement
+        statement = withPotentialTimeout(safeMethod, test, statement) ?: statement
 
-        if (method.declaringClass != InjectedTestCase::class.java) {
-            if (flickerDecorator.shouldRunBeforeOn(method)) {
-                statement = withBefores(method, test, statement)
+        if (safeMethod.declaringClass != InjectedTestCase::class.java) {
+            if (flickerDecorator.shouldRunBeforeOn(safeMethod)) {
+                statement = withBefores(safeMethod, test, statement) ?: statement
             }
-            if (flickerDecorator.shouldRunAfterOn(method)) {
-                statement = withAfters(method, test, statement)
+            if (flickerDecorator.shouldRunAfterOn(safeMethod)) {
+                statement = withAfters(safeMethod, test, statement) ?: statement
             }
         }
 
-        statement = withInterruptIsolation(statement)
+        statement = withInterruptIsolation(statement) ?: statement
         return statement
     }
 
