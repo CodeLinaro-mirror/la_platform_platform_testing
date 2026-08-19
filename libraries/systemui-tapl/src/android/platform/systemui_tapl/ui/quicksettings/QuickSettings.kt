@@ -17,6 +17,7 @@ package android.platform.systemui_tapl.ui.quicksettings
 
 import android.graphics.PointF
 import android.platform.helpers.ShadeUtils
+import android.platform.systemui_tapl.ui.AudioDetailsView
 import android.platform.systemui_tapl.ui.QSHeader
 import android.platform.systemui_tapl.ui.Root
 import android.platform.systemui_tapl.ui.Taskbar
@@ -36,8 +37,8 @@ import android.platform.uiautomatorhelpers.scrollUntilFound
 import android.view.Display.DEFAULT_DISPLAY
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
-import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Direction
+import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.UiSelector
 import java.util.regex.Pattern
 
@@ -87,6 +88,12 @@ class QuickSettings internal constructor(val displayId: Int = DEFAULT_DISPLAY) {
     fun openSettings() {
         waitForObj(sysuiResSelector(SETTINGS_BUTTON_RES_ID, displayId)).click()
         By.displayId(displayId).pkg(SETTINGS_PACKAGE).assertVisible()
+    }
+
+    /** Opens the Audio Details View by clicking the volume settings button. */
+    fun openAudioDetailsView(): AudioDetailsView {
+        waitForObj(By.desc("Volume settings").displayId(displayId)).click()
+        return AudioDetailsView(displayId)
     }
 
     /** Opens the user selection panel by clicking User Switch button. */
@@ -200,7 +207,5 @@ class QuickSettings internal constructor(val displayId: Int = DEFAULT_DISPLAY) {
             return DeviceUtils.sysuiResSelector("text_feedback", displayId)
                 .hasDescendant(By.textContains(tileName).displayId(displayId))
         }
-
-
     }
 }
