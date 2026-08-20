@@ -16,5 +16,6 @@ java_library_host {
     name: "perflib-ivi-cujs",
     static_libs: [
         "perflib-ivi-cujs-jank",
+        "perflib-ivi-cujs-multiuser",
     ],
 }
