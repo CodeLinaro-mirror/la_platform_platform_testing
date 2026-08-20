@@ -344,4 +344,19 @@ public class ScreenRecordCollectorTest {
         }
         assertTrue(hasRecordings);
     }
+
+    /** Test that bit rate option (video-bit-rate) is respected by screen recordings. */
+    @Test
+    public void testScreenRecord_bitRate() throws Exception {
+        Bundle args = new Bundle();
+        args.putString(ScreenRecordCollector.BIT_RATE_ARG, "50M");
+        mListener = initListener(args);
+
+        mListener.testRunStarted(mRunDesc);
+        mListener.testStarted(mTestDesc);
+
+        // Delay verification by 100 ms to ensure the thread was started.
+        SystemClock.sleep(100);
+        verify(mDevice).executeShellCommand(matches("screenrecord --bit-rate=50M .*video.mp4"));
+    }
 }
