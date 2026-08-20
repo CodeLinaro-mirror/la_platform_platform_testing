@@ -57,7 +57,7 @@ import android.util.Log;
 import android.view.KeyCharacterMap;
 import android.view.KeyEvent;
 
-import androidx.test.InstrumentationRegistry;
+import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.compatibility.common.util.ShellIdentityUtils;
 import com.android.compatibility.common.util.TestUtils;
@@ -75,6 +75,7 @@ public abstract class AbstractStandardAppHelper implements IAppHelper {
     private static final String APP_IDLE_OPTION = "app-idle_ms";
     private static final String LAUNCH_TIMEOUT_OPTION = "app-launch-timeout_ms";
     private static final String UNROOT_NON_PIXEL = "unroot-non-pixel";
+    private static final String KILL_APP = "kill-app";
     private static final String ERROR_NOT_FOUND =
             "Element %s %s is not found in the application %s";
 
@@ -99,6 +100,7 @@ public abstract class AbstractStandardAppHelper implements IAppHelper {
     private final boolean mFavorShellCommands;
     private final boolean mPressHomeToExit;
     private final boolean mUnrootNonPixel;
+    private final boolean mKillApp;
     private final long mAppIdle;
     private final long mLaunchTimeout;
 
@@ -127,6 +129,8 @@ public abstract class AbstractStandardAppHelper implements IAppHelper {
                 Boolean.valueOf(
                         InstrumentationRegistry.getArguments()
                                 .getString(UNROOT_NON_PIXEL, "false"));
+        mKillApp =
+                Boolean.valueOf(InstrumentationRegistry.getArguments().getString(KILL_APP, "true"));
         mAppIdle =
                 Long.valueOf(
                         InstrumentationRegistry.getArguments()
@@ -153,6 +157,10 @@ public abstract class AbstractStandardAppHelper implements IAppHelper {
 
     protected SpectatioUiUtil getSpectatioUiUtil() {
         return mSpectatioUiUtil;
+    }
+
+    protected boolean isKillAppAllowed() {
+        return mKillApp;
     }
 
     /**
@@ -219,41 +227,76 @@ public abstract class AbstractStandardAppHelper implements IAppHelper {
     @Override
     public void open() {
         Trace.beginSection("open app");
-        // Grant notification permission if necessary - otherwise the app may display a permission
-        // prompt that interferes with tests
-        Trace.beginSection("notification permission");
-        maybeGrantNotificationPermission();
-        Trace.endSection();
-
-        // Turn on the screen if necessary.
         try {
-            Trace.beginSection("wake screen");
-            if (!mDevice.isScreenOn()) {
-                mDevice.wakeUp();
+            // Grant notification permission if necessary - otherwise the app may display a
+            // permission prompt that interferes with tests
+            Trace.beginSection("notification permission");
+            try {
+                maybeGrantNotificationPermission();
+            } finally {
+                Trace.endSection();
             }
-        } catch (RemoteException e) {
-            throw new TestHelperException("Could not unlock the device.", e);
+
+            // Turn on the screen if necessary.
+            try {
+                Trace.beginSection("wake screen");
+                if (!mDevice.isScreenOn()) {
+                    mDevice.wakeUp();
+                }
+            } catch (RemoteException e) {
+                throw new TestHelperException("Could not unlock the device.", e);
+            } finally {
+                Trace.endSection();
+            }
+
+            BySelector screenLock;
+            screenLock = KEYGUARD_ROOT_VIEW;
+
+            // Unlock the screen if necessary.
+            Trace.beginSection("unlock screen");
+            try {
+                if (mDevice.hasObject(screenLock)) {
+                    mDevice.pressMenu();
+                    mDevice.waitForIdle();
+                }
+            } finally {
+                Trace.endSection();
+            }
+            // Launch the application as normal.
+            String pkg = getPackage();
+            try {
+                Trace.beginSection("register dialog watchers");
+                registerDialogWatchers();
+                Trace.endSection();
+
+                long launchInitiationTimeMs = System.currentTimeMillis();
+                launchAppInternal(pkg);
+
+                Trace.beginSection("wait for foreground");
+                try {
+                    // Ensure the package is in the foreground for success.
+                    if (!mDevice.wait(Until.hasObject(By.pkg(pkg).depth(0)), mLaunchTimeout)) {
+                        throw new IllegalStateException(
+                                String.format(
+                                        "Did not find package, %s, in foreground after %d ms.",
+                                        pkg, System.currentTimeMillis() - launchInitiationTimeMs));
+                    }
+                } finally {
+                    Trace.endSection();
+                }
+            } finally {
+                Trace.beginSection("remove dialog watchers");
+                removeDialogWatchers();
+                Trace.endSection();
+            }
+            // Idle for specified time after app launch
+            idleApp();
         } finally {
             Trace.endSection();
         }
+    }
 
-        BySelector screenLock;
-        screenLock = KEYGUARD_ROOT_VIEW;
-
-        // Unlock the screen if necessary.
-        Trace.beginSection("unlock screen");
-        if (mDevice.hasObject(screenLock)) {
-            mDevice.pressMenu();
-            mDevice.waitForIdle();
-        }
-        Trace.endSection();
-        // Launch the application as normal.
-        String pkg = getPackage();
-        long launchInitiationTimeMs = System.currentTimeMillis();
-
-        Trace.beginSection("register dialog watchers");
-        registerDialogWatchers();
-        Trace.endSection();
+    protected void launchAppInternal(String pkg) {
         if (mFavorShellCommands) {
             Trace.beginSection("favor shell commands, launching");
             String output = null;
@@ -279,7 +322,6 @@ public abstract class AbstractStandardAppHelper implements IAppHelper {
                                     runAsUser);
                 }
             } catch (ActivityNotFoundException e) {
-                removeDialogWatchers();
                 throw new TestHelperException(String.format("Failed to find package: %s", pkg), e);
             } finally {
                 Trace.endSection();
@@ -294,34 +336,15 @@ public abstract class AbstractStandardAppHelper implements IAppHelper {
             }
             Trace.endSection();
         }
-
-        Trace.beginSection("wait for foreground");
-        try {
-            // Ensure the package is in the foreground for success.
-            if (!mDevice.wait(Until.hasObject(By.pkg(pkg).depth(0)), mLaunchTimeout)) {
-                removeDialogWatchers();
-                throw new IllegalStateException(
-                        String.format(
-                                "Did not find package, %s, in foreground after %d ms.",
-                                pkg, System.currentTimeMillis() - launchInitiationTimeMs));
-            }
-        } finally {
-            Trace.endSection();
-        }
-        Trace.beginSection("removeDialogWatchers");
-        removeDialogWatchers();
-        Trace.endSection();
-        Trace.beginSection("idleApp: " + mAppIdle);
-        // Idle for specified time after app launch
-        idleApp();
-        Trace.endSection();
     }
 
     /** Cover for SystemClock.sleep, for a number of millis equal to app-idle_ms */
     public void idleApp() {
         if (mAppIdle != 0) {
+            Trace.beginSection("idleApp: " + mAppIdle);
             Log.v(LOG_TAG, String.format("Idle app for %d ms", mAppIdle));
             SystemClock.sleep(mAppIdle);
+            Trace.endSection();
         }
     }
 
@@ -681,7 +704,8 @@ public abstract class AbstractStandardAppHelper implements IAppHelper {
         mAutomation.adoptShellPermissionIdentity(
                 android.Manifest.permission.GRANT_RUNTIME_PERMISSIONS,
                 android.Manifest.permission.INTERACT_ACROSS_USERS);
-        PackageManager pm = InstrumentationRegistry.getContext().getPackageManager();
+        PackageManager pm =
+                InstrumentationRegistry.getInstrumentation().getContext().getPackageManager();
         if (packageNeedsNotificationPermission(pm, getPackage())) {
             UserHandle user = UserHandle.of(ActivityManager.getCurrentUser());
             mChangedPermState = true;
@@ -708,7 +732,8 @@ public abstract class AbstractStandardAppHelper implements IAppHelper {
                     android.Manifest.permission.GRANT_RUNTIME_PERMISSIONS,
                     android.Manifest.permission.REVOKE_RUNTIME_PERMISSIONS,
                     android.Manifest.permission.INTERACT_ACROSS_USERS);
-            PackageManager pm = InstrumentationRegistry.getContext().getPackageManager();
+            PackageManager pm =
+                    InstrumentationRegistry.getInstrumentation().getContext().getPackageManager();
             // ensure permission is still granted, in case it was revoked elsewhere
             if (pm.checkPermission(NOTIF_PERM, getPackage()) == PERMISSION_GRANTED) {
                 mAutomation.revokeRuntimePermission(getPackage(), NOTIF_PERM);

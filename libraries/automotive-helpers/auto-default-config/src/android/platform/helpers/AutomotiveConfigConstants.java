@@ -25,6 +25,7 @@ public class AutomotiveConfigConstants {
     public static final String OPEN_DIAL_PAD_COMMAND = "OPEN_DIAL_PAD_COMMAND";
     public static final String OPEN_PHONE_ACTIVITY_COMMAND = "OPEN_PHONE_ACTIVITY_COMMAND";
     public static final String DIAL_PACKAGE = "DIAL_PACKAGE";
+    public static final String DIAL_LAUNCHER_NAME = "DIAL_LAUNCHER_NAME";
     public static final String PHONE_ACTIVITY = "PHONE_ACTIVITY";
     public static final String MAKE_CALL = "MAKE_CALL";
     public static final String END_CALL = "END_CALL";

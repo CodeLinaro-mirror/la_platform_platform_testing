@@ -1,6 +1,7 @@
 {
   "PACKAGES": {
     "DIAL_PACKAGE": "com.android.car.dialer",
+    "DIAL_LAUNCHER_NAME": "Phone",
     "PHONE_ACTIVITY": "com.android.car.dialer/.ui.TelecomActivity",
     "HOME_PACKAGE": "com.android.car.carlauncher",
     "SECURITY_SETTINGS_PACKAGE": "com.android.car.settings",
