@@ -29,6 +29,8 @@ public class LockScreenHelperImpl extends AbstractStandardAppHelper
 
     private static final int DEFAULT_WAIT_TIME = 5000;
     private static final int TEN_SECONDS_WAIT_TIME = 10000;
+
+    private static final int TWENTY_SECONDS_WAIT_TIME = 20000;
     private static final int KEY_ENTER = 66;
 
     private HelperAccessor<IAutoSecuritySettingsHelper> mSecuritySettingsHelper;
@@ -87,19 +89,15 @@ public class LockScreenHelperImpl extends AbstractStandardAppHelper
     }
 
     private void unlockByPassword(String password) {
-        BySelector lockscreenSelector =
-                getUiElementFromConfig(AutomotiveConfigConstants.LOCK_SCREEN_EDIT_TEXT);
-        UiObject2 editPasswordButtonObject = getSpectatioUiUtil().findUiObject(lockscreenSelector);
-        getSpectatioUiUtil()
-                .validateUiObject(
-                        editPasswordButtonObject, AutomotiveConfigConstants.LOCK_SCREEN_EDIT_TEXT);
-        getSpectatioUiUtil().clickAndWait(editPasswordButtonObject, DEFAULT_WAIT_TIME);
         getSpectatioUiUtil()
                 .executeShellCommand(
                         String.format(
                                 getCommandFromConfig(AutomotiveConfigConstants.LOCK_SCREEN_COMMAND),
                                 password));
         pressEnter();
+        BySelector homeSelector =
+                getUiElementFromConfig(AutomotiveConfigConstants.HOME_PROFILE_ICON_BUTTON);
+        getSpectatioUiUtil().waitForUiObject(homeSelector, TWENTY_SECONDS_WAIT_TIME);
         mSettingHelper.get().openSetting(SettingsConstants.SECURITY_SETTINGS);
     }
 
