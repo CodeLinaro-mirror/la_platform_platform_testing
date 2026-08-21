@@ -15,9 +15,13 @@
 java_library_host {
     name: "perflib-ivi",
     static_libs: [
+        "perflib-core",
         "perflib-ivi-cujs",
         "perflib-ivi-helpers",
         "perflib-ivi-metrics",
+    ],
+    libs: [
+        "tradefed",
     ],
     java_resource_dirs: [
         "res",

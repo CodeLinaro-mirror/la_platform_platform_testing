@@ -93,7 +93,7 @@
 // Defines a set of feature flags that must meet "enabled" condition.
 //
 // The input parameters of REQUIRES_FLAGS_ENABLED is a set of flags
-// warpped by ACONFIG_FLAG or LEGACY_FLAG macros, indicating that the
+// wrapped by ACONFIG_FLAG or LEGACY_FLAG macros, indicating that the
 // expected values of these flags are true.
 //
 // For example:
