@@ -16,6 +16,7 @@
 
 package com.android.perflib.ivi.cujs.multiuser;
 
+import com.android.tradefed.config.ConfigurationException;
 import com.android.tradefed.device.DeviceNotAvailableException;
 import com.android.tradefed.device.UserInfo;
 import com.android.tradefed.log.LogUtil.CLog;
@@ -34,7 +35,7 @@ public class SwitchToExistingSecondaryUserTest extends BaseHsumUserSwitchTest {
 
     @Override
     protected int prepareTargetUser(int toUserId, Map<Integer, UserInfo> userInfos)
-            throws DeviceNotAvailableException {
+            throws DeviceNotAvailableException, ConfigurationException {
         int targetUserId = toUserId;
         if (targetUserId == -1) {
             targetUserId = findOrCreateSecondaryUser(userInfos);

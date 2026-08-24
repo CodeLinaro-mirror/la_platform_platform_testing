@@ -22,6 +22,7 @@ import com.android.compatibility.common.util.PollingCheck;
 import com.android.perflib.core.base.BasePerformanceTest;
 import com.android.tradefed.config.Option;
 import com.android.tradefed.device.DeviceNotAvailableException;
+import com.android.tradefed.config.ConfigurationException;
 import com.android.tradefed.device.ITestDevice;
 import com.android.tradefed.device.UserInfo;
 import com.android.tradefed.log.LogUtil.CLog;
@@ -69,7 +70,7 @@ public abstract class BaseHsumUserSwitchTest extends BasePerformanceTest {
     protected int mCreatedUserId = -1;
 
     @Override
-    public void setUp() throws DeviceNotAvailableException {
+    public void setUp() throws DeviceNotAvailableException, ConfigurationException {
         assumeTrue(
                 "This test requires headless system user mode.",
                 getDevice().isHeadlessSystemUserMode());
@@ -84,7 +85,7 @@ public abstract class BaseHsumUserSwitchTest extends BasePerformanceTest {
         mToUserId = prepareTargetUser(mToUserId, userInfos);
 
         if (mFromUserId == mToUserId) {
-            throw new IllegalArgumentException("from-user-id and to-user-id cannot be the same.");
+            throw new ConfigurationException("from-user-id and to-user-id cannot be the same.");
         }
     }
 
@@ -97,11 +98,12 @@ public abstract class BaseHsumUserSwitchTest extends BasePerformanceTest {
      *
      * @param toUserId The target user ID requested via option, or -1 if unspecified.
      * @param userInfos Map of user IDs to UserInfo objects for the device users.
+     * @throws ConfigurationException If the requested target user configuration is invalid.
      * @return The target user ID to switch to.
      * @throws DeviceNotAvailableException If communicating with the device fails.
      */
     protected abstract int prepareTargetUser(int toUserId, Map<Integer, UserInfo> userInfos)
-            throws DeviceNotAvailableException;
+            throws DeviceNotAvailableException, ConfigurationException;
 
     @Override
     public void cleanUp() throws DeviceNotAvailableException {
@@ -125,10 +127,11 @@ public abstract class BaseHsumUserSwitchTest extends BasePerformanceTest {
      *
      * @param userId The ID of the user to validate.
      * @param userInfos Map of user IDs to UserInfo objects for the device users.
-     * @throws IllegalArgumentException If the specified user ID does not exist on the device, or is
-     *     a system or guest user.
+     * @throws ConfigurationException If the specified user ID does not exist on the device, or is a
+     *     system or guest user.
      */
-    protected void validateNonSystemFullUser(int userId, Map<Integer, UserInfo> userInfos) {
+    protected void validateNonSystemFullUser(int userId, Map<Integer, UserInfo> userInfos)
+            throws ConfigurationException {
         UserInfo userInfo = userInfos.get(userId);
         if (userInfo == null) {
             throw new IllegalArgumentException(
@@ -136,9 +139,7 @@ public abstract class BaseHsumUserSwitchTest extends BasePerformanceTest {
         }
         if (userInfo.isSystem() || userInfo.isGuest()) {
             String userType = userInfo.isSystem() ? "system" : "guest";
-            // TODO(b/548179826): Throw ConfigurationException instead of IllegalArgumentException
-            // once BasePerformanceTest.setUp() is updated to throw ConfigurationException.
-            throw new IllegalArgumentException(
+            throw new ConfigurationException(
                     String.format(
                             "User %d is a %s user. User switching tests do not support %s users.",
                             userId, userType, userType));

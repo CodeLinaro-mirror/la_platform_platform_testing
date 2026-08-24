@@ -23,6 +23,7 @@ import com.android.tradefed.config.IConfiguration;
 import com.android.tradefed.config.IConfigurationReceiver;
 import com.android.tradefed.config.Option;
 import com.android.tradefed.device.DeviceNotAvailableException;
+import com.android.tradefed.config.ConfigurationException;
 import com.android.tradefed.device.ITestDevice;
 import com.android.tradefed.invoker.TestInformation;
 import com.android.tradefed.log.LogUtil.CLog;
@@ -144,8 +145,9 @@ public abstract class BasePerformanceTest
      * Set up the test environment before the test run starts.
      *
      * @throws DeviceNotAvailableException if the device is not available.
+     * @throws ConfigurationException if the test is misconfigured.
      */
-    public void setUp() throws DeviceNotAvailableException {}
+    public void setUp() throws DeviceNotAvailableException, ConfigurationException {}
 
     /**
      * Run a single iteration of the performance test.
