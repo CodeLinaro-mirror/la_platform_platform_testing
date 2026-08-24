@@ -29,7 +29,12 @@ import org.openqa.selenium.remote.RemoteWebDriver;
 
 import java.io.File;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
 import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public abstract class UnifiedTestWorkflow extends BaseHostJUnit4Test {
     private ChromeDriverService mService;
@@ -104,22 +109,43 @@ public abstract class UnifiedTestWorkflow extends BaseHostJUnit4Test {
         options.setExperimentalOption("androidPackage", "com.android.chrome");
         options.setExperimentalOption("androidDeviceSerial", device.getSerialNumber());
         options.setExperimentalOption("androidKeepAppDataDir", true);
-        options.addArguments(
-                "--no-first-run",
-                "--disable-fre",
-                "--no-default-browser-check",
-                "--disable-popup-blocking",
-                "--disable-notifications",
-                "--disable-search-engine-choice-screen",
-                "--enable-experimental-web-platform-features",
-                "--enable-features=UserMedia",
-                "--use-fake-device-for-media-stream",
-                "--use-fake-ui-for-media-stream",
-                "--disable-features=PrivacySandboxSettings4,PrivacySandboxSettings3,"
-                        + "PrivacySandboxSettings2,PrivacySandboxSettings,NotificationPromo,"
-                        + "Notifications,SearchEngineChoiceScreen,UserAgentClientHint,"
-                        + "Translate,OptimizationHints,CookieConsentPromo,"
-                        + "PrivacySandboxAdsNoticePromo");
+
+        boolean isDesktop = isDesktopDevice(device);
+        CLog.i("Device form factor detected as: " + (isDesktop ? "Desktop" : "Mobile"));
+
+        List<String> baseArgs =
+                new ArrayList<>(
+                        Arrays.asList(
+                                "--no-first-run",
+                                "--disable-fre",
+                                "--no-default-browser-check",
+                                "--disable-popup-blocking",
+                                "--disable-notifications",
+                                "--disable-search-engine-choice-screen",
+                                "--enable-experimental-web-platform-features",
+                                "--use-fake-device-for-media-stream",
+                                "--use-fake-ui-for-media-stream",
+                                "--disable-features="
+                                        + "PrivacySandboxSettings4,"
+                                        + "PrivacySandboxSettings3,"
+                                        + "PrivacySandboxSettings2,"
+                                        + "PrivacySandboxSettings,"
+                                        + "NotificationPromo,"
+                                        + "Notifications,"
+                                        + "SearchEngineChoiceScreen,"
+                                        + "Translate,"
+                                        + "OptimizationHints,"
+                                        + "CookieConsentPromo,"
+                                        + "PrivacySandboxAdsNoticePromo"));
+
+        baseArgs.add("--enable-features=UserMedia");
+        if (isDesktop) {
+            baseArgs.add("--request-desktop-sites");
+        }
+
+        baseArgs.addAll(getAdditionalChromeArguments(device));
+        options.addArguments(baseArgs);
+        options = configureChromeOptions(device, options);
 
         mDriver = new RemoteWebDriver(mService.getUrl(), options);
         mWebUi = new WebUiHelper(mDriver);
@@ -243,5 +269,108 @@ public abstract class UnifiedTestWorkflow extends BaseHostJUnit4Test {
 
     protected String getHelperApkInstrumentationMethod() {
         return null;
+    }
+
+    /**
+     * Checks whether the connected device is a desktop, PC, tablet, or large-screen device.
+     *
+     * @param device the test device
+     * @return true if the device has desktop/tablet characteristics or large screen dimensions
+     */
+    public static boolean isDesktopDevice(ITestDevice device) {
+        if (device == null) {
+            return false;
+        }
+        try {
+            String characteristics = device.getProperty("ro.build.characteristics");
+            if (characteristics != null) {
+                for (String charac : characteristics.split(",")) {
+                    String trimmed = charac.trim().toLowerCase(Locale.ROOT);
+                    if ("desktop".equals(trimmed)
+                            || "pc".equals(trimmed)
+                            || "tablet".equals(trimmed)
+                            || "chromebook".equals(trimmed)) {
+                        return true;
+                    }
+                }
+            }
+            String freeform =
+                    device.executeShellCommand(
+                            "pm has-feature android.software.freeform_window_management");
+            if (freeform != null && freeform.trim().equals("true")) {
+                return true;
+            }
+            String pcFeature =
+                    device.executeShellCommand("pm has-feature android.hardware.type.pc");
+            if (pcFeature != null && pcFeature.trim().equals("true")) {
+                return true;
+            }
+            String sizeOut = device.executeShellCommand("wm size");
+            String densityOut = device.executeShellCommand("wm density");
+            if (sizeOut != null && densityOut != null) {
+                int density = parseDensity(densityOut);
+                int[] dimensions = parseDimensions(sizeOut);
+                if (density > 0 && dimensions != null && dimensions.length == 2) {
+                    int minDimension = Math.min(dimensions[0], dimensions[1]);
+                    int swDp = (minDimension * 160) / density;
+                    if (swDp >= 600) {
+                        return true;
+                    }
+                }
+            }
+        } catch (Exception e) {
+            CLog.w("Failed to query device characteristics: " + e.getMessage());
+        }
+        return false;
+    }
+
+    private static int parseDensity(String densityOutput) {
+        Matcher m =
+                Pattern.compile("(?:Physical|Override) density:\\s*(\\d+)").matcher(densityOutput);
+        int density = 0;
+        while (m.find()) {
+            density = Integer.parseInt(m.group(1));
+        }
+        return density;
+    }
+
+    private static int[] parseDimensions(String sizeOutput) {
+        Matcher m =
+                Pattern.compile("(?:Physical|Override) size:\\s*(\\d+)x(\\d+)").matcher(sizeOutput);
+        int[] dims = null;
+        while (m.find()) {
+            dims = new int[] {Integer.parseInt(m.group(1)), Integer.parseInt(m.group(2))};
+        }
+        return dims;
+    }
+
+    /**
+     * Returns whether the test environment is running on a desktop/tablet device.
+     *
+     * @return true if desktop device, false if mobile/phone device
+     */
+    public boolean isDesktopDevice() {
+        return isDesktopDevice(getDevice());
+    }
+
+    /**
+     * Hook to customize or add additional Chrome command-line arguments.
+     *
+     * @param device the test device
+     * @return list of additional command-line arguments to pass to Chrome
+     */
+    protected List<String> getAdditionalChromeArguments(ITestDevice device) {
+        return Collections.emptyList();
+    }
+
+    /**
+     * Hook to customize the ChromeOptions before WebDriver initialization.
+     *
+     * @param device the test device
+     * @param options the base ChromeOptions instance
+     * @return customized ChromeOptions instance
+     */
+    protected ChromeOptions configureChromeOptions(ITestDevice device, ChromeOptions options) {
+        return options;
     }
 }
