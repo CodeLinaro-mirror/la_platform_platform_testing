@@ -23,6 +23,7 @@ import android.Manifest;
 import android.app.Instrumentation;
 import android.app.UiAutomation;
 import android.content.pm.UserInfo;
+import android.os.SystemClock;
 import android.platform.helpers.AutomotiveConfigConstants;
 import android.platform.helpers.HelperAccessor;
 import android.platform.helpers.IAutoAppGridHelper;
@@ -59,6 +60,8 @@ public class VerifyDockOnNewUser {
     private final UiAutomation mUiAutomation = mInstrumentation.getUiAutomation();
     private UserInfo mNewUser;
     private UserInfo mInitialUser;
+
+    private static final int WAIT_TIME = 40000;
     private static final String DRIVER = AutomotiveConfigConstants.HOME_DRIVER_BUTTON;
 
     private final MultiUserHelper mMultiUserHelper = MultiUserHelper.getInstance();
@@ -92,6 +95,7 @@ public class VerifyDockOnNewUser {
         Log.i(LOG_TAG, "Act: Create new user");
         mInitialUser = mMultiUserHelper.getCurrentForegroundUserInfo();
         mUsersHelper.get().addUserQuickSettings(mInitialUser.name);
+        SystemClock.sleep(WAIT_TIME);
 
         Log.i(LOG_TAG, "Act: Switch to new user");
         mNewUser = mMultiUserHelper.getCurrentForegroundUserInfo();

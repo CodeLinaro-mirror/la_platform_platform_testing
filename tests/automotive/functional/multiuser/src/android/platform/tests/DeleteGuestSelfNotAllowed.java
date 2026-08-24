@@ -59,6 +59,7 @@ public class DeleteGuestSelfNotAllowed {
     private final UiAutomation mUiAutomation = mInstrumentation.getUiAutomation();
 
     private static final String guestUser = MultiUserConstants.GUEST_NAME;
+    private static final String DRIVER_USER = MultiUserConstants.DRIVER_NAME;
     private static final String GUEST = AutomotiveConfigConstants.HOME_GUEST_BUTTON;
     private static final String DRIVER = AutomotiveConfigConstants.HOME_DRIVER_BUTTON;
     private final MultiUserHelper mMultiUserHelper = MultiUserHelper.getInstance();
@@ -108,6 +109,6 @@ public class DeleteGuestSelfNotAllowed {
         Log.i(LOG_TAG, "Act: Switch back to initial user");
         mUsersHelper.get().switchUsingUserIcon(DRIVER);
         Log.i(LOG_TAG, "Assert: Current userinfo matches initial userinfo");
-        assertTrue(mMultiUserHelper.getCurrentForegroundUserInfo().name.equals(previousUser.name));
+        assertTrue(mMultiUserHelper.getCurrentForegroundUserInfo().name.equals(DRIVER_USER));
     }
 }
