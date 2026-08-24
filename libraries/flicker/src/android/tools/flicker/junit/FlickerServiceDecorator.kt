@@ -379,6 +379,10 @@ class FlickerServiceDecorator(
         return false
     }
 
+    override fun shouldRunRulesOn(method: FrameworkMethod): Boolean {
+        return false
+    }
+
     private fun isMethodHandledByDecorator(method: FrameworkMethod): Boolean {
         return method is InjectedTestCase && method.injectedBy == this
     }

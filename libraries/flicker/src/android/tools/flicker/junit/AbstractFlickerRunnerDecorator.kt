@@ -45,4 +45,8 @@ abstract class AbstractFlickerRunnerDecorator(
     override fun shouldRunAfterOn(method: FrameworkMethod): Boolean {
         return inner?.shouldRunAfterOn(method) ?: true
     }
+
+    override fun shouldRunRulesOn(method: FrameworkMethod): Boolean {
+        return inner?.shouldRunRulesOn(method) ?: true
+    }
 }
