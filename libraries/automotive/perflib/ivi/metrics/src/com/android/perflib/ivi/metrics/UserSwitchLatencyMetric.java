@@ -43,6 +43,7 @@ import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -81,13 +82,22 @@ public class UserSwitchLatencyMetric implements Metric {
                             + " switch events that do not exactly match this string are skipped.")
     private String mExpectedEndEvent = "com.android.car.carlauncher";
 
+    @Option(
+            name = "host-trace-output-dir",
+            description =
+                    "Host directory to save Perfetto traces. If unspecified, a temporary staging"
+                            + " directory is created and automatically deleted during cleanup.")
+    private File mHostTraceOutputDir;
+
     private ITestDevice mDevice;
     private TraceProcessorHelper mTraceProcessor;
-    private final List<File> mTraceFiles = new ArrayList<>();
-
-    private String mCurrentPid;
-    private int mIteration;
     private final PerfettoHelper mPerfettoHelper = new PerfettoHelper();
+
+    private int mIteration;
+    private String mCurrentPid;
+    private boolean mIsGeneratedTraceDir = false;
+
+    private final List<File> mTraceFiles = new ArrayList<>();
     private final List<String> mUserSwitchEventsJson = new ArrayList<>();
 
     @Override
@@ -112,6 +122,15 @@ public class UserSwitchLatencyMetric implements Metric {
             throw new RuntimeException(
                     "Failed to push Perfetto config to device: " + CONFIG_PATH_ON_DEVICE, e);
         }
+
+        if (mHostTraceOutputDir == null) {
+            try {
+                mHostTraceOutputDir = Files.createTempDirectory("perfetto_traces_").toFile();
+                mIsGeneratedTraceDir = true;
+            } catch (IOException e) {
+                throw new RuntimeException(e);
+            }
+        }
     }
 
     @Override
@@ -132,8 +151,9 @@ public class UserSwitchLatencyMetric implements Metric {
         }
 
         try {
-            // TODO(b/546093714): Make host trace output directory configurable via an @Option.
-            File traceFile = mPerfettoHelper.stopAndPullTrace(mDevice, mIteration, mCurrentPid);
+            File traceFile =
+                    mPerfettoHelper.stopAndPullTrace(
+                            mDevice, mIteration, mCurrentPid, mHostTraceOutputDir);
             if (traceFile != null) {
                 mTraceFiles.add(traceFile);
             }
@@ -282,6 +302,10 @@ public class UserSwitchLatencyMetric implements Metric {
             traceFile.delete();
         }
         mTraceFiles.clear();
+
+        if (mIsGeneratedTraceDir) {
+            mHostTraceOutputDir.delete();
+        }
     }
 
     private FailureDescription createTestFailure(Throwable t) {

@@ -83,10 +83,11 @@ public class PerfettoHelper {
      * @param device The device to pull the trace from.
      * @param iteration The current iteration number.
      * @param pid The process ID of the Perfetto trace to kill.
+     * @param destDir The host destination directory.
      * @return The pulled trace file.
      * @throws DeviceNotAvailableException If the device is unavailable.
      */
-    public File stopAndPullTrace(ITestDevice device, int iteration, String pid)
+    public File stopAndPullTrace(ITestDevice device, int iteration, String pid, File destDir)
             throws DeviceNotAvailableException {
         device.executeShellCommand("kill " + pid);
 
@@ -103,8 +104,13 @@ public class PerfettoHelper {
             throw new RuntimeException("Trace file missing on device after timeout: " + tracePath);
         }
 
-        CLog.i("Pulling trace file: " + tracePath);
-        return device.pullFile(tracePath);
+        destDir.mkdirs();
+        File destFile = new File(destDir, new File(tracePath).getName());
+        if (device.pullFile(tracePath, destFile)) {
+            return destFile;
+        }
+        CLog.e("Failed to pull trace file to: %s", destFile.getAbsolutePath());
+        return null;
     }
 
     /**
@@ -132,6 +138,7 @@ public class PerfettoHelper {
      * ensures app processes have received the flag and will emit user-space trace slices (e.g.,
      * {@code Trace.beginSection()}). This prevents a race condition that drops crucial slices at
      * the beginning of the test.
+     *
      * @param device The device to check the system properties on.
      * @throws DeviceNotAvailableException If the device drops offline during polling.
      */
@@ -159,8 +166,7 @@ public class PerfettoHelper {
         } catch (DeviceNotAvailableException e) {
             throw e;
         } catch (Exception e) {
-            // Wrap any checked exception in a RuntimeException
-            throw new RuntimeException("Polling condition failed to meet within timeout", e);
+            throw new RuntimeException(e);
         }
     }
 }
