@@ -55,9 +55,10 @@ import java.util.regex.Pattern;
 public class StatusBar {
 
     private static final BySelector PERCENTAGE_SELECTOR = By.text(Pattern.compile("\\d+%"));
-    // Matches a 12h or 24h time format.
+    // Matches a 12h or 24h time format, allowing optional trailing characters (e.g. date info in
+    // merged chips).
     private static final Pattern REGEX_TIME_PATTERN =
-            Pattern.compile("^(?:[01]?\\d|2[0-3]):[0-5]\\d");
+            Pattern.compile("^(?:[01]?\\d|2[0-3]):[0-5]\\d.*");
     private static final String BATTERY_ID = "battery";
     static final String BATTERY_LEVEL_TEXT_ID = "battery_percentage_view";
     static final String CLOCK_ID = "clock";
