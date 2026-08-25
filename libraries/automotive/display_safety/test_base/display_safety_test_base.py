@@ -69,6 +69,7 @@ class DisplaySafetyBaseTestClass(test_base.SpectatioHostBaseTestClass):
       'PIL': '_get_pil_comparator',
       'MSE': '_get_mse_comparator',
       'TEMPLATE_MATCHING': '_get_template_matching_comparator',
+      'SSIM': '_get_ssim_comparator',
   }
 
   TELLTALE_SIGNS = [
@@ -297,6 +298,21 @@ class DisplaySafetyBaseTestClass(test_base.SpectatioHostBaseTestClass):
         golden_image_path, test_image_path, diff_threshold
     )
 
+  def _get_ssim_comparator(
+      self, golden_image_path: str, test_image_path: str
+  ) -> image_comparison.ImageComparator:
+    """
+      Creates an SSIM-based image comparator.
+    """
+    ssim_threshold = float(
+        self.get_test_arg(
+            'image_comparison_ssim_threshold', default='0.95', required=False
+        )
+    )
+    return image_comparison.CompareImagesUsingSSIM(
+        golden_image_path, test_image_path, ssim_threshold
+    )
+
   def _get_template_matching_comparator(
       self, golden_image_path: str, test_image_path: str
   ) -> image_comparison.ImageComparator:
@@ -315,15 +331,15 @@ class DisplaySafetyBaseTestClass(test_base.SpectatioHostBaseTestClass):
   def _create_image_comparator(
       self, golden_image_path: str, test_image_path: str
   ) -> image_comparison.ImageComparator:
-    """
-      Factory for creating an image comparator based on the test arguments.
-    """
-    # Use the specified image comparison strategy ('PIL' or 'MSE'),
-    # defaulting to 'MSE'.
+    """Factory for creating an image comparator based on the test arguments."""
+    # Use the specified image comparison strategy ('PIL', 'MSE',
+    # 'TEMPLATE_MATCHING', or 'SSIM'), defaulting to 'SSIM'.
     strategy_name = self.get_test_arg(
-        'image_comparison_strategy', default='MSE', required=False
+        'image_comparison_strategy', default='SSIM', required=False
     )
-    logging.info('%s: Using %s to compare images.', self._LOG_TAG, strategy_name)
+    logging.info(
+        '%s: Using %s to compare images.', self._LOG_TAG, strategy_name
+    )
 
     comparator_method_name = self._IMAGE_COMPARISON_STRATEGIES.get(
         strategy_name
@@ -343,18 +359,16 @@ class DisplaySafetyBaseTestClass(test_base.SpectatioHostBaseTestClass):
       test_image_path: str,
       diff_image_path: str,
   ) -> bool:
+    """Compares two images using the specified strategy.
+
+    Args:
+        golden_image_path: The path to the golden image.
+        test_image_path: The path to the test image.
+        diff_image_path: The path to the diff image.
+
+    Returns:
+        True if the images are similar, False otherwise.
     """
-      Compares two images using the specified strategy.
-
-      Args:
-          golden_image_path: The path to the golden image.
-          test_image_path: The path to the test image.
-          diff_image_path: The path to the diff image.
-
-      Returns:
-          True if the images are similar, False otherwise.
-    """
-
     logging.info('%s: Comparing images.', self._LOG_TAG)
     comparator = self._create_image_comparator(
         golden_image_path, test_image_path
@@ -364,9 +378,7 @@ class DisplaySafetyBaseTestClass(test_base.SpectatioHostBaseTestClass):
     return is_similar
 
   def reset_display_safety_ui_to_default_state(self):
-    """
-      Resets the vehicle UI to a default state by sending neutral data.
-    """
+    """Resets the vehicle UI to a default state by sending neutral data."""
     logging.info('%s: Resetting UI to default state.', self._LOG_TAG)
     with self.display_safety_client() as client:
       client.post_vehicle_speed('vehicle_speed', 0.0)
@@ -375,60 +387,41 @@ class DisplaySafetyBaseTestClass(test_base.SpectatioHostBaseTestClass):
       for telltale in self.TELLTALE_SIGNS:
         client.post_telltale_status(telltale, is_on=False)
     logging.info('%s: UI reset complete.', self._LOG_TAG)
+
+  def _is_driver_ui_running_on_display2(self) -> bool:
+    output = self.device1.adb.execute_shell_command(
+        'dumpsys activity activities'
+    ) or ''
+    return bool(
+        re.search(
+            r'Display #2:.*?com\.android\.car\.driverui/\.MainActivity.*?u0 ',
+            output,
+            re.DOTALL,
+        )
+    )
+
   def test_driver_ui_is_started_on_user0_display2(self):
-    """
-      Verifies that DriverUI is running as user 0 on display 2.
-      If not running, it starts it on user 0, display 2.
+    """Verifies that DriverUI is running as user 0 on display 2.
+
+    If not running, it starts it on user 0, display 2.
     """
     if self.device_type != self.DeviceType.SDV_IVI:
       # Skip this check on other devices (e.g. Media/HAR VM)
       return
 
-    # Check if DriverUI is running as user 0 on display 2
-    output = self.device1.adb.execute_shell_command(
-        'dumpsys activity activities'
-    )
-    displays = re.split(r'Display #', output)
-    dui_running = False
-    for display_section in displays[1:]:
-      lines = display_section.split('\n')
-      if not lines:
-        continue
-      display_id = lines[0].split()[0]
-      if display_id == '2':
-        # Search for com.android.car.driverui/.MainActivity under display 2 and user 0
-        for line in lines:
-          if 'com.android.car.driverui/.MainActivity' in line and 'u0 ' in line:
-            dui_running = True
-            break
-        break
-
-    if not dui_running:
-      logging.info('DriverUI is not running as user 0 on display 2. Starting it...')
-      # Start DriverUI on display 2, user 0
-      self.device1.adb.execute_shell_command(
-          'am start-activity --display 2 --user 0 -n com.android.car.driverui/.MainActivity'
+    if not self._is_driver_ui_running_on_display2():
+      logging.info(
+          'DriverUI is not running as user 0 on display 2. Starting it...'
       )
-      time.sleep(5) # Wait for it to launch
-
-      # Verify again
-      output = self.device1.adb.execute_shell_command('dumpsys activity activities')
-      displays = re.split(r'Display #', output)
-      for display_section in displays[1:]:
-        lines = display_section.split('\n')
-        if not lines:
-          continue
-        display_id = lines[0].split()[0]
-        if display_id == '2':
-          for line in lines:
-            if 'com.android.car.driverui/.MainActivity' in line and 'u0 ' in line:
-              dui_running = True
-              break
-          break
+      self.device1.adb.execute_shell_command(
+          'am start-activity --display 2 --user 0 -n'
+          ' com.android.car.driverui/.MainActivity'
+      )
+      time.sleep(5)  # Wait for it to launch
 
       self.asserts.assert_true(
-          dui_running,
-          'Failed to start DriverUI as user 0 on display 2.'
+          self._is_driver_ui_running_on_display2(),
+          'Failed to start DriverUI as user 0 on display 2.',
       )
     else:
       logging.info('DriverUI is already running as user 0 on display 2.')
