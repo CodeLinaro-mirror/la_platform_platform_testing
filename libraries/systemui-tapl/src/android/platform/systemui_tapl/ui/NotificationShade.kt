@@ -212,13 +212,30 @@ internal constructor(
     /** Closes the shade with a swipe. */
     fun closeWithSwipe() {
         val device = uiDevice
-        // Swipe in third quarter to avoid desktop windowing app handle interactions, and due to
-        // the flexiglass notification shade not always being responsive on left side (b/406203539)
-        val swipeXCoordinate = device.getDisplayWidth(displayId) * 3 / 4
+
+        val container =
+            if (Flags.sceneContainer() && ShadeUtils.isDualShadeConfig()) {
+                device.findObject(Root.get(displayId).notificationContainerSelector)
+            } else {
+                null
+            }
+
+        val (startX, startY) =
+            if (container != null) {
+                val bounds = container.visibleBounds
+                Pair(bounds.centerX(), bounds.bottom)
+            } else {
+                // Swipe in third quarter to avoid desktop windowing app handle interactions, and
+                // due to the flexiglass notification shade not always being responsive on left side
+                // (b/406203539)
+                val swipeXCoordinate = device.getDisplayWidth(displayId) * 3 / 4
+                Pair(swipeXCoordinate, screenBottom)
+            }
+
         betterSwipe(
-            startX = swipeXCoordinate,
-            startY = screenBottom,
-            endX = swipeXCoordinate,
+            startX = startX,
+            startY = startY,
+            endX = startX,
             endY = 0,
             interpolator = FLING_GESTURE_INTERPOLATOR,
             displayId = displayId,
