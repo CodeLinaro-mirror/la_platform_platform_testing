@@ -1,3 +1,6 @@
+include platform/system/software_defined_vehicle/lifecycle_management:main:/OWNERS
+
 vill@google.com
 ftsarev@google.com
 karstenknese@google.com
+adellanzo@google.com
