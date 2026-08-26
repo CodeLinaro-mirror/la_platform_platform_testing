@@ -226,7 +226,7 @@ class Root private constructor(val displayId: Int = DEFAULT_DISPLAY) {
         sysuiResSelector("notification_stack_scroller", displayId)
 
     /** The surface behind Notifications. */
-    private val notificationContainerSelector =
+    internal val notificationContainerSelector =
         sysuiResSelector("notifications_container", displayId)
 
     private fun waitForNotificationStackScroller() {

@@ -91,6 +91,26 @@ class SdvE2EServiceBundleRlimitsSchedulingTest(sdv_base_test.SdvBaseTestClass):
             ),
         )
 
+        logging.info(
+            "Waiting for RlimitPrivilegedBundle reset_on_fork verification"
+            " log..."
+        )
+        reset_on_fork_regex = (
+            r"RlimitPrivilegedBundle: verified reset_on_fork reset thread"
+            r" priority"
+            r" \(policy=SCHED_OTHER, nice=0\)\."
+        )
+        polling.wait_and_verify_expected_logs(
+            self.adb,
+            grep_text="RlimitPrivilegedBundle:",
+            expected_result=reset_on_fork_regex,
+            timeout=120,
+            assert_msg=(
+                "Could not find RlimitPrivilegedBundle reset_on_fork"
+                " verification log in logcat."
+            ),
+        )
+
         logging.info("Waiting for RlimitUnprivilegedBundle verification log...")
         unprivileged_regex = (
             r"RlimitUnprivilegedBundle: successfully dynamically adjusted"

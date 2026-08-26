@@ -203,8 +203,9 @@ class LockScreen internal constructor(val displayId: Int = DEFAULT_DISPLAY) {
             executeShellCommand("wm dismiss-keyguard")
         }
 
-        lockScreenSelector.assertInvisible { "Lockscreen still visible after swiping up." }
-        assertWithMessage("Device is still locked after swiping up")
+        val action = if (useSwipeUp) "swiping up" else "unlocking with shell command"
+        lockScreenSelector.assertInvisible { "Lockscreen still visible after $action." }
+        assertWithMessage("Device is still locked after $action.")
             .that(LockscreenController.get().isDeviceLocked)
             .isFalse()
         Root.get().goHomeViaKeycode()
