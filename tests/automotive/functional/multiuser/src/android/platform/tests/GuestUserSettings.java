@@ -39,8 +39,8 @@ import androidx.test.runner.AndroidJUnit4;
 
 import com.android.compatibility.common.util.AdoptShellPermissionsRule;
 
-import org.junit.After;
-import org.junit.Before;
+import org.junit.AfterClass;
+import org.junit.BeforeClass;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -78,22 +78,22 @@ public class GuestUserSettings {
         mAppGridHelper = new HelperAccessor<>(IAutoAppGridHelper.class);
     }
 
-    @Before
-    public void switchToGuestUser() {
+    @BeforeClass
+    public static void switchToGuestUser() {
         Log.i(LOG_TAG, "Act: Switch to Guest user");
-        mUsersHelper.get().switchUsingUserIcon(GUEST);
+        sUsersHelper.get().switchUsingUserIcon(GUEST);
 
         Log.i(LOG_TAG, "Act: Skip setup wizard");
-        mUsersHelper.get().skipSetupWizard();
+        sUsersHelper.get().skipSetupWizard();
     }
 
-    @After
-    public void switchToDriver() {
+    @AfterClass
+    public static void switchToDriver() {
         Log.i(LOG_TAG, "Act: Switch to Driver user");
-        mUsersHelper.get().switchUsingUserIcon(DRIVER);
+        sUsersHelper.get().switchUsingUserIcon(DRIVER);
 
         Log.i(LOG_TAG, "Act: Skip setup wizard");
-        mUsersHelper.get().skipSetupWizard();
+        sUsersHelper.get().skipSetupWizard();
     }
 
     @Test
@@ -184,6 +184,6 @@ public class GuestUserSettings {
         SystemClock.sleep(WAIT_TIME);
 
         Log.i(LOG_TAG, "Act: Skip setup wizard");
-        mUsersHelper.get().skipSetupWizard();
+        sUsersHelper.get().skipSetupWizard();
     }
 }
