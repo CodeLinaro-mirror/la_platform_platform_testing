@@ -48,6 +48,7 @@ class DisplaySafetyBaseTestClass(test_base.SpectatioHostBaseTestClass):
   _DEFAULT_HOST_PORT = '7002'
   _DEFAULT_DEVICE_PORT = '7002'
   _DEFAULT_WAIT_TIME_SECS = 10
+  _DEFAULT_POLL_INTERVAL_SECS = 1
   _DEMO_PUBLISHER_SERVICE = (
       'local-vm:com.google.sdv.display_safety.HarryDemoPublisher/instance-1'
   )
@@ -454,24 +455,41 @@ class DisplaySafetyBaseTestClass(test_base.SpectatioHostBaseTestClass):
           '%s: Failed to start sdv_orchestration_agent: %s', self._LOG_TAG, e
       )
 
-    if not self._is_demo_publisher_service_running():
-      logging.info(
-          '%s: Starting %s...', self._LOG_TAG, self._DEMO_PUBLISHER_SERVICE
-      )
+    # Wait for sdv_orchestration_agent to bring up the service bundle
+    start_time = time.time()
+    while time.time() - start_time < self._DEFAULT_WAIT_TIME_SECS:
+      if self._is_demo_publisher_service_running():
+        logging.info(
+            '%s: %s is already running.',
+            self._LOG_TAG,
+            self._DEMO_PUBLISHER_SERVICE,
+        )
+        return
+      time.sleep(self._DEFAULT_POLL_INTERVAL_SECS)
+
+    logging.info(
+        '%s: Starting %s...', self._LOG_TAG, self._DEMO_PUBLISHER_SERVICE
+    )
+    try:
       self.device1.adb.execute_shell_command(
           f'sdv_service_bundle start {self._DEMO_PUBLISHER_SERVICE}'
       )
-      start_time = time.time()
-      while time.time() - start_time < 10:
-        if self._is_demo_publisher_service_running():
-          break
-        time.sleep(1)
-    else:
-      logging.info(
-          '%s: %s is already running.',
-          self._LOG_TAG,
-          self._DEMO_PUBLISHER_SERVICE,
-      )
+    except Exception as e:
+      if self._is_demo_publisher_service_running():
+        logging.info(
+            '%s: %s is running despite start command exception: %s',
+            self._LOG_TAG,
+            self._DEMO_PUBLISHER_SERVICE,
+            e,
+        )
+        return
+      raise
+
+    start_time = time.time()
+    while time.time() - start_time < self._DEFAULT_WAIT_TIME_SECS:
+      if self._is_demo_publisher_service_running():
+        break
+      time.sleep(self._DEFAULT_POLL_INTERVAL_SECS)
 
   def stop_vehicle_data(self) -> None:
     """Stops the demo vehicle data publisher service bundle for testing."""
