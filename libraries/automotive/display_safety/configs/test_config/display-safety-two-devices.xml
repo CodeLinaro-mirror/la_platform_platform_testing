@@ -32,7 +32,7 @@
       <option name="dep-module" value="grpcio==1.74.0"/>
       <option name="dep-module" value="protobuf" />
       <option name="dep-module" value="importlib-resources" />
-      <option name="dep-module" value="opencv-python" />
+      <option name="dep-module" value="opencv-python-headless" />
       <option name="dep-module" value="numpy" />
       <option name="dep-module" value="Pillow" />
       <option name="dep-module" value="google-genai" />

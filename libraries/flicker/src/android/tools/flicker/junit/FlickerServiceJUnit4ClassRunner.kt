@@ -31,6 +31,7 @@ import org.junit.internal.AssumptionViolatedException
 import org.junit.internal.runners.model.EachTestNotifier
 import org.junit.internal.runners.model.ReflectiveCallable
 import org.junit.internal.runners.statements.Fail
+import org.junit.rules.TestRule
 import org.junit.runner.Description
 import org.junit.runner.manipulation.Filter
 import org.junit.runner.manipulation.InvalidOrderingException
@@ -200,6 +201,8 @@ constructor(
     override fun shouldRunBeforeOn(method: FrameworkMethod): Boolean = true
 
     override fun shouldRunAfterOn(method: FrameworkMethod): Boolean = true
+
+    override fun shouldRunRulesOn(method: FrameworkMethod): Boolean = true
 
     /**
      * ********************************************************************************************
@@ -396,10 +399,36 @@ constructor(
             if (flickerDecorator.shouldRunAfterOn(safeMethod)) {
                 statement = withAfters(safeMethod, test, statement) ?: statement
             }
+            if (flickerDecorator.shouldRunRulesOn(safeMethod)) {
+                statement = withTestRules(safeMethod, test, statement)
+            }
         }
 
         statement = withInterruptIsolation(statement) ?: statement
         return statement
+    }
+
+    private fun withTestRules(
+        method: FrameworkMethod,
+        target: Any,
+        statement: Statement,
+    ): Statement {
+        val testRules = getTestRules(target)
+        val methodRules = rules(target)
+        if (testRules.isEmpty() && methodRules.isEmpty()) {
+            return statement
+        }
+        val description = describeChild(method)
+        var result = statement
+        for (rule in methodRules) {
+            if (testRules.none { it === rule }) {
+                result = rule.apply(result, method, target)
+            }
+        }
+        for (rule in testRules) {
+            result = rule.apply(result, description)
+        }
+        return result
     }
 
     private fun comparator(sorter: Sorter): Comparator<in FrameworkMethod> {

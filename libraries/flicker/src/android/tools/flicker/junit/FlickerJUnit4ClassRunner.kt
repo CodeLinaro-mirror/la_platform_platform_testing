@@ -302,6 +302,8 @@ class FlickerJUnit4ClassRunner(
 
     override fun shouldRunAfterOn(method: FrameworkMethod): Boolean = true
 
+    override fun shouldRunRulesOn(method: FrameworkMethod): Boolean = true
+
     private fun getRules(
         testIdentifier: String,
         scenario: Scenario,

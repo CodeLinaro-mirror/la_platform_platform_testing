@@ -511,6 +511,7 @@ export message CtsVerifierAudioTestCases {
     int32 points_total = 3;
   }
 
+  // Next Id: 9
   message AudioBandSpecs {
     int32 freq_start = 1;
     int32 freq_stop = 2;
@@ -519,6 +520,7 @@ export message CtsVerifierAudioTestCases {
     int32 ripple_stop_top = 5;
     int32 ripple_stop_bottom = 6;
     float offset = 7;
+    float min_fraction_points_in_band = 8 [(optional_field) = true];
   }
 
   // Next Id: 3
@@ -555,7 +557,7 @@ export message CtsVerifierAudioTestCases {
     repeated AudioBandSpecs base_band_specs = 6;
   }
 
-  // Next Id: 9
+  // Next Id: 12
   message AudioFrequencyUnprocessed {
     bool user_reported_ref_mic = 1;
     FrequencyPath tone_response = 2;
@@ -565,9 +567,12 @@ export message CtsVerifierAudioTestCases {
     repeated AudioBandSpecs mic_response_band_specs = 6;
     repeated AudioBandSpecs tone_response_band_specs = 7;
     repeated AudioBandSpecs background_response_band_specs = 8;
+    float tone_rms = 9 [(optional_field) = true];
+    float tone_rms_expected = 10 [(optional_field) = true];
+    float tone_rms_max_error = 11 [(optional_field) = true];
   }
 
-  // Next Id: 8
+  // Next Id: 11
   message AudioFrequencyVoiceRecognition {
     bool user_reported_ref_mic = 1;
     FrequencyPath tone_response = 2;
@@ -576,6 +581,9 @@ export message CtsVerifierAudioTestCases {
     repeated AudioBandSpecs band_specs_tone = 5;
     repeated AudioBandSpecs band_specs_mic = 6;
     repeated AudioBandSpecs band_specs_back = 7;
+    float tone_rms = 8 [(optional_field) = true];
+    float tone_rms_expected = 9 [(optional_field) = true];
+    float tone_rms_max_error = 10 [(optional_field) = true];
   }
 
   // Next Id: 4
@@ -677,7 +685,7 @@ export message CtsVerifierAudioTestCases {
              true]; /* optional since it is not always collected */
   }
 
-  // Next Id: 10
+  // Next Id: 12
   message AudioMixdownTestPhase {
     int32 phase_index = 1;
     string description = 2;
@@ -688,6 +696,8 @@ export message CtsVerifierAudioTestCases {
     float right_magnitude = 7;
     float left_jitter = 8;
     float right_jitter = 9;
+    float criteria_magnitude = 10 [(optional_field) = true];
+    float criteria_jitter = 11 [(optional_field) = true];
   }
 
   // Next Id: 15

@@ -36,4 +36,6 @@ interface IFlickerJUnitDecorator {
     fun shouldRunBeforeOn(method: FrameworkMethod): Boolean
 
     fun shouldRunAfterOn(method: FrameworkMethod): Boolean
+
+    fun shouldRunRulesOn(method: FrameworkMethod): Boolean
 }

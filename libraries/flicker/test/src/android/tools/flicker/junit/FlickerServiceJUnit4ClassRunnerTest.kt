@@ -177,6 +177,21 @@ class FlickerServiceJUnit4ClassRunnerTest {
         }
     }
 
+    @Test
+    fun runsTestRulesAroundTestMethod() {
+        testRuleRunCount = 0
+        var testRan = false
+        onTestStart = Runnable { testRan = true }
+
+        val runner = FlickerServiceJUnit4ClassRunner(SimpleTest::class.java)
+        val notifier = Mockito.mock(RunNotifier::class.java)
+        runner.run(notifier)
+
+        Truth.assertThat(testRan).isTrue()
+        Truth.assertThat(testRuleRunCount).isGreaterThan(0)
+        Mockito.verify(notifier, Mockito.never()).fireTestFailure(ArgumentMatchers.any())
+    }
+
     /** Below are all the mock test classes uses for testing purposes */
     @RunWith(FlickerServiceJUnit4ClassRunner::class)
     open class SimpleTest {
