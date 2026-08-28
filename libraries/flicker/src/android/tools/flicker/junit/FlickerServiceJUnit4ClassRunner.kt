@@ -17,6 +17,8 @@
 package android.tools.flicker.junit
 
 import android.os.Bundle
+import android.platform.test.flag.junit.DeviceFlagsValueProvider
+import android.platform.test.flag.junit.IFlagsValueProvider
 import android.platform.test.util.TestFilter
 import android.tools.FLICKER_TAG
 import android.tools.Scenario
@@ -31,7 +33,6 @@ import org.junit.internal.AssumptionViolatedException
 import org.junit.internal.runners.model.EachTestNotifier
 import org.junit.internal.runners.model.ReflectiveCallable
 import org.junit.internal.runners.statements.Fail
-import org.junit.rules.TestRule
 import org.junit.runner.Description
 import org.junit.runner.manipulation.Filter
 import org.junit.runner.manipulation.InvalidOrderingException
@@ -53,6 +54,7 @@ constructor(
     testClass: Class<*>?,
     paramString: String? = null,
     private val arguments: Bundle = InstrumentationRegistry.getArguments(),
+    private val flagsValueProvider: IFlagsValueProvider = DeviceFlagsValueProvider(),
 ) : BlockJUnit4ClassRunner(testClass), IFlickerJUnitDecorator {
 
     private val onlyBlocking: Boolean
@@ -64,6 +66,7 @@ constructor(
             paramString = paramString,
             onlyBlocking,
             inner = this,
+            flagsValueProvider = flagsValueProvider,
         )
 
     private var initialized: Boolean? = null

@@ -19,6 +19,10 @@ package android.tools.flicker.junit
 import android.app.Instrumentation
 import android.device.collectors.util.SendToInstrumentation
 import android.os.Bundle
+import android.platform.test.flag.junit.AnnotationsRetriever
+import android.platform.test.flag.junit.CheckFlagsRule
+import android.platform.test.flag.junit.DeviceFlagsValueProvider
+import android.platform.test.flag.junit.IFlagsValueProvider
 import android.tools.flicker.FlickerService
 import android.tools.flicker.FlickerServiceResultsCollector.Companion.FLICKER_ASSERTIONS_COUNT_KEY
 import android.tools.flicker.ScenarioInstance
@@ -38,6 +42,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.google.common.truth.Truth
 import java.lang.reflect.Method
 import org.junit.After
+import org.junit.AssumptionViolatedException
 import org.junit.Before
 import org.junit.ClassRule
 import org.junit.Rule
@@ -58,6 +63,7 @@ class FlickerServiceDecorator(
     inner: IFlickerJUnitDecorator?,
     instrumentation: Instrumentation = InstrumentationRegistry.getInstrumentation(),
     flickerService: FlickerService? = null,
+    private val flagsValueProvider: IFlagsValueProvider = DeviceFlagsValueProvider(),
 ) : AbstractFlickerRunnerDecorator(testClass, inner, instrumentation) {
     private val flickerService by lazy { flickerService ?: FlickerService(getFlickerConfig()) }
 
@@ -91,6 +97,39 @@ class FlickerServiceDecorator(
             collector,
         )
         return collector.result
+    }
+
+    // Only evaluate flag annotations if CheckFlagsRule is explicitly declared in the test class.
+    private val hasCheckFlagsRule: Boolean by lazy {
+        (getTestRules() + getClassRules()).any { it is CheckFlagsRule }
+    }
+
+    // Preemptively evaluate flag requirements to avoid capturing traces and running transitions
+    // when flag assumptions fail.
+    private val classFlagRequirementsSatisfied: Boolean by lazy {
+        if (!hasCheckFlagsRule) return@lazy true
+        val classDescription = Description.createSuiteDescription(testClass.javaClass)
+        try {
+            AnnotationsRetriever.getFlagAnnotations(classDescription)
+                .assumeAllRequiredFlagsMatchProvider(flagsValueProvider)
+            true
+        } catch (e: AssumptionViolatedException) {
+            false
+        }
+    }
+
+    private fun methodFlagRequirementsSatisfied(method: FrameworkMethod): Boolean {
+        if (!hasCheckFlagsRule) return true
+        if (!classFlagRequirementsSatisfied) return false
+        val methodDescription =
+            createTestDescription(testClass.javaClass, method.name, *method.annotations)
+        return try {
+            AnnotationsRetriever.getFlagAnnotations(methodDescription)
+                .assumeAllRequiredFlagsMatchProvider(flagsValueProvider)
+            true
+        } catch (e: AssumptionViolatedException) {
+            false
+        }
     }
 
     private fun getClassRules(): List<TestRule> {
@@ -137,6 +176,9 @@ class FlickerServiceDecorator(
 
         if (shouldComputeTestMethods()) {
             for (method in innerMethods) {
+                if (!methodFlagRequirementsSatisfied(method)) {
+                    continue
+                }
                 // Check we haven't already executed the test, captured the trace, and computed the
                 // test methods to inject before executing the test, to avoid executing it multiple
                 // times.
@@ -264,7 +306,7 @@ class FlickerServiceDecorator(
                     it.className == "androidx.test.internal.runner.NonExecutingRunner"
                 }
 
-        return !isDryRun
+        return !isDryRun && classFlagRequirementsSatisfied
     }
 
     override fun getMethodInvoker(method: FrameworkMethod, test: Any): Statement {
@@ -283,6 +325,16 @@ class FlickerServiceDecorator(
                     } else if (flickerServiceMethodsFor.containsKey(method)) {
                         // We already executed this method to capture the trace for the tests, we
                         // don't need to execute it again, so do nothing and just pass the test.
+                    } else if (
+                        !classFlagRequirementsSatisfied || !methodFlagRequirementsSatisfied(method)
+                    ) {
+                        val classDescription =
+                            Description.createSuiteDescription(testClass.javaClass)
+                        AnnotationsRetriever.getFlagAnnotations(classDescription)
+                            .assumeAllRequiredFlagsMatchProvider(flagsValueProvider)
+                        AnnotationsRetriever.getFlagAnnotations(description)
+                            .assumeAllRequiredFlagsMatchProvider(flagsValueProvider)
+                        throw AssumptionViolatedException("Flag requirements not satisfied")
                     } else {
                         inner?.getMethodInvoker(method, test)?.evaluate()
                     }

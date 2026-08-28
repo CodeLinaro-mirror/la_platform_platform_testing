@@ -19,6 +19,12 @@ package android.tools.flicker.junit
 import android.annotation.SuppressLint
 import android.app.Instrumentation
 import android.os.Bundle
+import android.platform.test.annotations.RequiresFlagsDisabled
+import android.platform.test.annotations.RequiresFlagsEnabled
+import android.platform.test.flag.junit.CheckFlagsRule
+import android.platform.test.flag.junit.DeviceFlagsValueProvider
+import android.platform.test.flag.junit.IFlagsValueProvider
+import android.platform.test.flag.util.FlagReadException
 import android.tools.Scenario
 import android.tools.Timestamps
 import android.tools.device.apphelpers.BrowserAppHelper
@@ -48,6 +54,7 @@ import com.google.common.truth.Truth
 import org.junit.Assume
 import org.junit.ClassRule
 import org.junit.FixMethodOrder
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.Description
 import org.junit.runner.RunWith
@@ -57,6 +64,7 @@ import org.junit.runners.MethodSorters
 import org.junit.runners.Parameterized
 import org.junit.runners.model.TestClass
 import org.junit.runners.parameterized.TestWithParameters
+import org.mockito.ArgumentMatchers.any
 import org.mockito.ArgumentMatchers.argThat
 import org.mockito.Mockito.atLeast
 import org.mockito.Mockito.mock
@@ -249,6 +257,89 @@ class FlickerJUnit4ClassRunnerTest {
     }*/
 
     @Test
+    fun skipsClassWhenRequiresFlagsDisabledFails() {
+        transitionRunCount = 0
+        val testClass = TestClass(RequiresFlagsDisabledOnClassTest::class.java)
+        val parameters = FlickerTestFactory.nonRotationTests()
+        val test = TestWithParameters("[PARAMS]", testClass, listOf(parameters[0]))
+        val flagsProvider = IFlagsValueProvider { flag ->
+            if (flag == "flagA") true else throw FlagReadException(flag, "unknown")
+        }
+        customFlagsProvider = flagsProvider
+        val runner = createRunner(test, flagsValueProvider = flagsProvider)
+        val notifier = mock(RunNotifier::class.java)
+        runner.run(notifier)
+
+        Truth.assertThat(transitionRunCount).isEqualTo(0)
+        verify(notifier, atLeast(1)).fireTestAssumptionFailed(argThat { it.description.isTest })
+        verify(notifier, never()).fireTestFailure(any())
+    }
+
+    @Test
+    fun runsClassWhenRequiresFlagsDisabledPasses() {
+        transitionRunCount = 0
+        val testClass = TestClass(RequiresFlagsDisabledOnClassTest::class.java)
+        val parameters = FlickerTestFactory.nonRotationTests()
+        val test = TestWithParameters("[PARAMS]", testClass, listOf(parameters[0]))
+        val flagsProvider = IFlagsValueProvider { flag ->
+            if (flag == "flagA") false else throw FlagReadException(flag, "unknown")
+        }
+        customFlagsProvider = flagsProvider
+        val runner = createRunner(test, flagsValueProvider = flagsProvider)
+        val notifier = mock(RunNotifier::class.java)
+        runner.run(notifier)
+
+        Truth.assertThat(transitionRunCount).isEqualTo(1)
+        verify(notifier, never()).fireTestAssumptionFailed(any())
+        verify(notifier, never()).fireTestFailure(any())
+    }
+
+    @Test
+    fun skipsClassWhenRequiresFlagsEnabledFails() {
+        transitionRunCount = 0
+        val testClass = TestClass(RequiresFlagsEnabledOnClassTest::class.java)
+        val parameters = FlickerTestFactory.nonRotationTests()
+        val test = TestWithParameters("[PARAMS]", testClass, listOf(parameters[0]))
+        val flagsProvider = IFlagsValueProvider { flag ->
+            if (flag == "flagA") false else throw FlagReadException(flag, "unknown")
+        }
+        customFlagsProvider = flagsProvider
+        val runner = createRunner(test, flagsValueProvider = flagsProvider)
+        val notifier = mock(RunNotifier::class.java)
+        runner.run(notifier)
+
+        Truth.assertThat(transitionRunCount).isEqualTo(0)
+        verify(notifier, atLeast(1)).fireTestAssumptionFailed(argThat { it.description.isTest })
+        verify(notifier, never()).fireTestFailure(any())
+    }
+
+    @Test
+    fun skipsMethodWhenRequiresFlagsDisabledFails() {
+        methodRunsCount = 0
+        val testClass = TestClass(FlagAnnotatedMethodsTest::class.java)
+        val parameters = FlickerTestFactory.nonRotationTests()
+        val test = TestWithParameters("[PARAMS]", testClass, listOf(parameters[0]))
+        val flagsProvider = IFlagsValueProvider { flag ->
+            if (flag == "flagA") true else throw FlagReadException(flag, "unknown")
+        }
+        customFlagsProvider = flagsProvider
+        val runner = createRunner(test, flagsValueProvider = flagsProvider)
+        val notifier = mock(RunNotifier::class.java)
+        runner.run(notifier)
+
+        Truth.assertThat(methodRunsCount).isEqualTo(1)
+        verify(notifier, atLeast(1))
+            .fireTestAssumptionFailed(
+                argThat { it.description.methodName.contains("testFlagsDisabled") }
+            )
+        verify(notifier, never())
+            .fireTestAssumptionFailed(
+                argThat { it.description.methodName.contains("testFlagsEnabled") }
+            )
+        verify(notifier, never()).fireTestFailure(any())
+    }
+
+    @Test
     fun reportsExecutionErrors() {
         checkTestRunReportsExecutionErrors(AlwaysFailExecutionTestClass::class.java)
     }
@@ -280,6 +371,8 @@ class FlickerJUnit4ClassRunnerTest {
     open class SimpleTest(protected val flicker: FlickerTest) {
         val instrumentation: Instrumentation = InstrumentationRegistry.getInstrumentation()
         private val testApp: BrowserAppHelper = BrowserAppHelper(instrumentation)
+
+        @get:Rule val checkFlagsRule = CheckFlagsRule(FLAGS_PROVIDER)
 
         @FlickerBuilderProvider
         open fun buildFlicker(): FlickerBuilder {
@@ -392,6 +485,42 @@ class FlickerJUnit4ClassRunnerTest {
         }
     }
 
+    @RunWith(Parameterized::class)
+    @RequiresFlagsDisabled("flagA")
+    @Parameterized.UseParametersRunnerFactory(FlickerParametersRunnerFactory::class)
+    class RequiresFlagsDisabledOnClassTest(flicker: FlickerTest) : SimpleTest(flicker) {
+        @FlickerBuilderProvider
+        override fun buildFlicker(): FlickerBuilder {
+            return FlickerBuilder(instrumentation).apply { transitions { transitionRunCount++ } }
+        }
+    }
+
+    @RunWith(Parameterized::class)
+    @RequiresFlagsEnabled("flagA")
+    @Parameterized.UseParametersRunnerFactory(FlickerParametersRunnerFactory::class)
+    class RequiresFlagsEnabledOnClassTest(flicker: FlickerTest) : SimpleTest(flicker) {
+        @FlickerBuilderProvider
+        override fun buildFlicker(): FlickerBuilder {
+            return FlickerBuilder(instrumentation).apply { transitions { transitionRunCount++ } }
+        }
+    }
+
+    @RunWith(Parameterized::class)
+    @Parameterized.UseParametersRunnerFactory(FlickerParametersRunnerFactory::class)
+    class FlagAnnotatedMethodsTest(flicker: FlickerTest) : SimpleTest(flicker) {
+        @Test
+        @RequiresFlagsDisabled("flagA")
+        fun testFlagsDisabled() {
+            methodRunsCount++
+        }
+
+        @Test
+        @RequiresFlagsEnabled("flagA")
+        fun testFlagsEnabled() {
+            methodRunsCount++
+        }
+    }
+
     companion object {
         const val TRANSITION_FAILURE_MESSAGE = "Transition execution failed"
         private val NO_SCENARIO_MESSAGE = "Unable to extract ${FlickerTest::class.simpleName}"
@@ -414,14 +543,21 @@ class FlickerJUnit4ClassRunnerTest {
 
         var transitionRunCount = 0
         var flakyTestRuns = 0
+        var methodRunsCount = 0
+        var customFlagsProvider: IFlagsValueProvider = DeviceFlagsValueProvider()
+        val FLAGS_PROVIDER = IFlagsValueProvider { flag -> customFlagsProvider.getBoolean(flag) }
 
         private fun createRunner(
             baseTest: TestWithParameters,
             arguments: Bundle = InstrumentationRegistry.getArguments(),
+            flagsValueProvider: IFlagsValueProvider = DeviceFlagsValueProvider(),
         ) =
             FlickerParametersRunnerFactory()
-                .createRunnerForTestWithParameters(baseTest, arguments = arguments)
-                as FlickerJUnit4ClassRunner
+                .createRunnerForTestWithParameters(
+                    baseTest,
+                    arguments = arguments,
+                    flagsValueProvider = flagsValueProvider,
+                ) as FlickerJUnit4ClassRunner
 
         @ClassRule @JvmField val ENV_CLEANUP = CleanFlickerEnvironmentRule()
     }

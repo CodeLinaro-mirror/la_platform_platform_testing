@@ -17,6 +17,8 @@
 package android.tools.flicker.junit
 
 import android.os.Bundle
+import android.platform.test.flag.junit.DeviceFlagsValueProvider
+import android.platform.test.flag.junit.IFlagsValueProvider
 import android.tools.flicker.FlickerTest
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.internal.annotations.VisibleForTesting
@@ -30,7 +32,11 @@ import org.junit.runners.parameterized.TestWithParameters
  */
 class FlickerParametersRunnerFactory : ParametersRunnerFactory {
     @VisibleForTesting
-    fun createRunnerForTestWithParameters(test: TestWithParameters, arguments: Bundle): Runner {
+    fun createRunnerForTestWithParameters(
+        test: TestWithParameters,
+        arguments: Bundle = InstrumentationRegistry.getArguments(),
+        flagsValueProvider: IFlagsValueProvider = DeviceFlagsValueProvider(),
+    ): Runner {
         val simpleClassName = test.testClass.javaClass.simpleName
         val flickerTest =
             test.parameters.filterIsInstance<FlickerTest>().firstOrNull()
@@ -45,7 +51,7 @@ class FlickerParametersRunnerFactory : ParametersRunnerFactory {
                 /* testClass */ test.testClass,
                 /* parameters */ test.parameters,
             )
-        return FlickerJUnit4ClassRunner(newTest, scenario, arguments)
+        return FlickerJUnit4ClassRunner(newTest, scenario, arguments, flagsValueProvider)
     }
 
     override fun createRunnerForTestWithParameters(test: TestWithParameters) =
