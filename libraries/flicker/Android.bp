@@ -43,5 +43,6 @@ android_library {
         "platform-test-core-rules",
         "health-testing-utils",
         "collector-device-lib",
+        "flag-junit",
     ],
 }

@@ -17,6 +17,10 @@
 package android.tools.flicker.junit
 
 import android.os.Bundle
+import android.platform.test.flag.junit.AnnotationsRetriever
+import android.platform.test.flag.junit.CheckFlagsRule
+import android.platform.test.flag.junit.DeviceFlagsValueProvider
+import android.platform.test.flag.junit.IFlagsValueProvider
 import android.tools.FLICKER_TAG
 import android.tools.Scenario
 import android.tools.flicker.FlickerConfig
@@ -33,6 +37,9 @@ import android.tools.flicker.datastore.DataStore
 import android.tools.flicker.isShellTransitionsEnabled
 import android.tools.withTracing
 import android.util.Log
+import org.junit.AssumptionViolatedException
+import org.junit.ClassRule
+import org.junit.Rule
 import org.junit.runner.Description
 import org.junit.runners.model.FrameworkMethod
 import org.junit.runners.model.Statement
@@ -45,6 +52,7 @@ class LegacyFlickerServiceDecorator(
     private val skipNonBlocking: Boolean,
     private val arguments: Bundle,
     inner: IFlickerJUnitDecorator?,
+    private val flagsValueProvider: IFlagsValueProvider = DeviceFlagsValueProvider(),
 ) : AbstractFlickerRunnerDecorator(testClass, inner) {
     private val flickerService by lazy { FlickerService(getFlickerConfig()) }
 
@@ -61,6 +69,32 @@ class LegacyFlickerServiceDecorator(
     private val isClassFlickerServiceCompatible: Boolean
         get() =
             testClass.annotations.filterIsInstance<FlickerServiceCompatible>().firstOrNull() != null
+
+    // Only evaluate flag annotations if CheckFlagsRule is explicitly declared in the test class.
+    private val hasCheckFlagsRule: Boolean by lazy {
+        val fieldRules =
+            testClass.getAnnotatedFields(Rule::class.java) +
+                testClass.getAnnotatedFields(ClassRule::class.java)
+        val methodRules =
+            testClass.getAnnotatedMethods(Rule::class.java) +
+                testClass.getAnnotatedMethods(ClassRule::class.java)
+        fieldRules.any { CheckFlagsRule::class.java.isAssignableFrom(it.type) } ||
+            methodRules.any { CheckFlagsRule::class.java.isAssignableFrom(it.returnType) }
+    }
+
+    // Preemptively evaluate class-level flag requirements so we avoid executing
+    // the heavy transition during test discovery (getTestMethods) when flag assumptions fail.
+    private val classFlagRequirementsSatisfied: Boolean by lazy {
+        if (!hasCheckFlagsRule) return@lazy true
+        val classDescription = Description.createSuiteDescription(testClass.javaClass)
+        try {
+            AnnotationsRetriever.getFlagAnnotations(classDescription)
+                .assumeAllRequiredFlagsMatchProvider(flagsValueProvider)
+            true
+        } catch (e: AssumptionViolatedException) {
+            false
+        }
+    }
 
     override fun getChildDescription(method: FrameworkMethod): Description {
         requireNotNull(scenario) { "Expected to have a scenario to run" }
@@ -132,7 +166,8 @@ class LegacyFlickerServiceDecorator(
             isShellTransitionsEnabled &&
             isClassFlickerServiceCompatible &&
             !isFilteredOut &&
-            !isDryRun
+            !isDryRun &&
+            classFlagRequirementsSatisfied
     }
 
     private fun getFiltersFromArguments(): Map<String, Boolean> {

@@ -18,6 +18,8 @@ package android.tools.flicker.junit
 
 import android.app.Instrumentation
 import android.os.Bundle
+import android.platform.test.flag.junit.DeviceFlagsValueProvider
+import android.platform.test.flag.junit.IFlagsValueProvider
 import android.platform.test.rule.NavigationModeRule
 import android.platform.test.rule.PressHomeRule
 import android.platform.test.rule.UnlockScreenRule
@@ -90,6 +92,7 @@ class FlickerJUnit4ClassRunner(
     test: TestWithParameters?,
     private val scenario: Scenario?,
     private val arguments: Bundle = InstrumentationRegistry.getArguments(),
+    private val flagsValueProvider: IFlagsValueProvider = DeviceFlagsValueProvider(),
 ) : BlockJUnit4ClassRunnerWithParameters(test), IFlickerJUnitDecorator {
     private val onlyBlocking
         get() =
@@ -157,6 +160,7 @@ class FlickerJUnit4ClassRunner(
             arguments = arguments,
             skipNonBlocking = onlyBlocking,
             inner = FlickerDecorator(this.testClass, scenario, transitionRunner, inner = this),
+            flagsValueProvider = flagsValueProvider,
         )
 
     init {
