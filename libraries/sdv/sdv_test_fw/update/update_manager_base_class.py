@@ -12,19 +12,19 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""
-SDV Update Manager Agent Test
+"""SDV Update Manager Agent Test
 
 Check that the SDV Update Manager Agent functions correctly.
 """
-from mobly import asserts
-from sdv_test_fw.update.android_ota_package import AndroidOTAPackage
-from sdv_test_fw.update.update_manager_client import UpdateManagerClient
+
 from enum import Enum
 import glob
 import logging
 import os
 from pathlib import Path
+from mobly import asserts
+from sdv_test_fw.update.android_ota_package import AndroidOTAPackage
+from sdv_test_fw.update.update_manager_client import UpdateManagerClient
 
 
 def get_opposite_slot(slot):
@@ -37,11 +37,15 @@ class InterruptAction(Enum):
 
 
 class UpdateManagerBaseClass:
-    """ Helper class for writing tests requiring apex update or system update functionality
+    """Helper class for writing tests requiring apex update or system update functionality
+
     Usage:
-        -- This class should be inherited. Final test class should inherit both `UpdateManagerBaseClass`
+        -- This class should be inherited. Final test class should inherit both
+        `UpdateManagerBaseClass`
     and sdv_base_test.SdvBaseTestClass, as coupling exists.
-        -- Test should call 'UpdateManagerBaseClass.set_updateable_apex_name(self, apex_name)' before using any
+        -- Test should call
+        'UpdateManagerBaseClass.set_updateable_apex_name(self, apex_name)'
+        before using any
         util functions related to apex updating
     """
 
@@ -49,8 +53,12 @@ class UpdateManagerBaseClass:
     OTA_UPDATE_FILE_PATTERN = "*sdv_core*-ota*.zip"
     INTERRUPT_THRESHOLD_ARG = "--interrupt-threshold"
     INTERRUPT_ACTION_ARG = "--interrupt-action"
-    PRODUCT_POST_INSTALL_LOG = "This /product partition post_install script of UpdateEngine."
-    SYSTEM_POST_INSTALL_LOG = "This is /system partition post_install script of UpdateEngine."
+    PRODUCT_POST_INSTALL_LOG = (
+        "This /product partition post_install script of UpdateEngine."
+    )
+    SYSTEM_POST_INSTALL_LOG = (
+        "This is /system partition post_install script of UpdateEngine."
+    )
     SERVICE_CONTROL_COMMAND = "setprop ctl.{} {}"
     # Post install scripts are executed when "Status" is "5".
     # "000%" indicdates that the first post install script has started.
@@ -59,16 +67,18 @@ class UpdateManagerBaseClass:
     USER_DATA_FILE_PATH = "/data/user_data_test_file.txt"
     USER_DATA_FILE_CONTENTS = "This is user data!"
 
-    def init_update_manager_base_class(self, apex_name, device=None, local_artifact_dir="out/**"):
+    def init_update_manager_base_class(
+        self, apex_name, device=None, local_artifact_dir="out/**"
+    ):
         self.apex_name = apex_name
         self.apex_file_name_v2 = f"{apex_name}.v2.apex"
         self.apex_v2_remote_file_pattern = f"**/{apex_name}.v2*.apex"
         self.apex_v2_local_file_pattern = f"**{self.apex_file_name_v2}"
 
         if device is None:
-          self.sdv_device = self.get_device("device1")
+            self.sdv_device = self.get_device("device1")
         else:
-          self.sdv_device = device
+            self.sdv_device = device
         self.local_dir = local_artifact_dir
         self.test_dir = self.get_test_dir()
         self.client = UpdateManagerClient(self.sdv_device.adb())
@@ -84,8 +94,9 @@ class UpdateManagerBaseClass:
 
             if not android_build_top:
                 raise Exception(
-                    'Environment variable {self.ANDROID_BUILD_TOP_ENV_VAR} not set. '
-                    'Please run in a terminal after using "lunch" to select a target'
+                    "Environment variable {self.ANDROID_BUILD_TOP_ENV_VAR} not"
+                    ' set. Please run in a terminal after using "lunch" to'
+                    " select a target"
                 )
 
             test_dir_path = Path(android_build_top).joinpath(self.local_dir)
@@ -107,27 +118,33 @@ class UpdateManagerBaseClass:
         return file_names[0]
 
     def get_apex_v2_file_pattern(self):
-        return self.apex_v2_local_file_pattern if self.is_local() else self.apex_v2_remote_file_pattern
+        return (
+            self.apex_v2_local_file_pattern
+            if self.is_local()
+            else self.apex_v2_remote_file_pattern
+        )
 
     def get_ota_update_path(self):
-        return Path(
-            self.find_first_matching_file(self.OTA_UPDATE_FILE_PATTERN))
+        return Path(self.find_first_matching_file(self.OTA_UPDATE_FILE_PATTERN))
 
     def upload_service_bundle_update_payload(self):
         apex_local_file_path = self.find_first_matching_file(
-            self.get_apex_v2_file_pattern())
+            self.get_apex_v2_file_pattern()
+        )
         if not apex_local_file_path:
             raise Exception("APEX file not found")
         logging.info(f"Using APEX found at {apex_local_file_path}")
         apex_file_name = Path(apex_local_file_path).name
         apex_pre_staging_path = Path("/data/mydir")
         self.apex_destination_path = apex_pre_staging_path.joinpath(
-            self.apex_file_name_v2)
+            self.apex_file_name_v2
+        )
         apex_destination_path_str = str(self.apex_destination_path)
 
         self.adb_shell(f"mkdir -p {apex_pre_staging_path}")
         self.sdv_device.adb().push(
-            [apex_local_file_path, apex_destination_path_str])
+            [apex_local_file_path, apex_destination_path_str]
+        )
 
     def upload_system_update_payload(self):
         system_update_local_file_path = self.get_ota_update_path()
@@ -135,23 +152,29 @@ class UpdateManagerBaseClass:
         system_update_local_file_path_str = str(system_update_local_file_path)
         system_update_destination_directory = Path("/data/ota_package")
         self.system_update_payload = str(
-            system_update_destination_directory / system_update_local_file_path.name)
+            system_update_destination_directory
+            / system_update_local_file_path.name
+        )
 
         ota = AndroidOTAPackage(system_update_local_file_path_str)
         string_pairs_string = ota.properties.decode("utf-8").strip("\n")
         string_pairs = string_pairs_string.split("\n")
 
         self.system_update_prepare_args = " ".join(
-            [f"-o {ota.offset}", f"-s {ota.size}"] + [f"-k {p}" for p in string_pairs])
+            [f"-o {ota.offset}", f"-s {ota.size}"]
+            + [f"-k {p}" for p in string_pairs]
+        )
         self.sdv_device.adb().push(
-            [system_update_local_file_path_str, self.system_update_payload])
+            [system_update_local_file_path_str, self.system_update_payload]
+        )
 
     def adb_shell(self, args):
         return self.sdv_device.adb().execute_shell_command(args)
 
     def get_apex_version_number(self):
         active_apex_file_path = self.adb_shell(
-            f"find /apex -name '{self.apex_name}@*'")
+            f"find /apex -name '{self.apex_name}@*'"
+        )
         return int(active_apex_file_path.rsplit("@", 1)[-1])
 
     def get_current_slot(self):
@@ -166,7 +189,8 @@ class UpdateManagerBaseClass:
     def prepare_service_bundle_update(self):
         apex_destination_path_str = str(self.apex_destination_path)
         self.client.prepare_service_bundle_update(
-            [apex_destination_path_str], 2)
+            [apex_destination_path_str], 2
+        )
 
     # interrupt_threshold should be either None or a string in the format of
     # "<status code>,<progress>". For example: "3,0.5"
@@ -178,16 +202,26 @@ class UpdateManagerBaseClass:
     #
     # If true, skip_unsubscribe will skip the unsubscribe call at the end of
     # the command, allowing tests to simulate clients becoming unavailable.
-    def prepare_system_update(self, interrupt_threshold=None, interrupt_action=None, include_parsed_args=False, skip_unsubscribe=False):
+    def prepare_system_update(
+        self,
+        interrupt_threshold=None,
+        interrupt_action=None,
+        include_parsed_args=False,
+        skip_unsubscribe=False,
+    ):
         prepare_args = self.system_update_payload
 
         if interrupt_threshold:
-            prepare_args = prepare_args + \
-                f" {self.INTERRUPT_THRESHOLD_ARG} {interrupt_threshold}"
+            prepare_args = (
+                prepare_args
+                + f" {self.INTERRUPT_THRESHOLD_ARG} {interrupt_threshold}"
+            )
 
         if interrupt_action:
-            prepare_args = prepare_args + \
-                f" {self.INTERRUPT_ACTION_ARG} {interrupt_action.value}"
+            prepare_args = (
+                prepare_args
+                + f" {self.INTERRUPT_ACTION_ARG} {interrupt_action.value}"
+            )
 
         if include_parsed_args:
             prepare_args = prepare_args + f" {self.system_update_prepare_args}"
@@ -202,46 +236,64 @@ class UpdateManagerBaseClass:
 
     # Write file to userdata partition to test CORE-UPDATES-007
     def write_user_data_file(self):
-        self.adb_shell(f'echo "{self.USER_DATA_FILE_CONTENTS}" > {self.USER_DATA_FILE_PATH}')
+        self.adb_shell(
+            f'echo "{self.USER_DATA_FILE_CONTENTS}" >'
+            f" {self.USER_DATA_FILE_PATH}"
+        )
 
     # Confirm user data has been preserved during the system update (CORE-UPDATES-007)
     def assert_user_data_preserved(self):
-        user_data_file_contents = self.adb_shell(f'cat {self.USER_DATA_FILE_PATH}')
+        user_data_file_contents = self.adb_shell(
+            f"cat {self.USER_DATA_FILE_PATH}"
+        )
         self.assert_equal(user_data_file_contents, self.USER_DATA_FILE_CONTENTS)
 
     def assert_user_data_removed(self):
-        file_check = self.adb_shell(f'[ -e "{self.USER_DATA_FILE_PATH}" ] || echo "false"')
+        file_check = self.adb_shell(
+            f'[ -e "{self.USER_DATA_FILE_PATH}" ] || echo "false"'
+        )
         self.assert_equal(file_check, "false")
 
     def run_and_commit_system_update(self, include_parsed_args=False):
-        initial_current_slot, initial_active_boot_slot = self.get_boot_slot_info()
+        initial_current_slot, initial_active_boot_slot = (
+            self.get_boot_slot_info()
+        )
 
         self.write_user_data_file()
 
-        pre_prepare_timestamp = self.sdv_device.adb().get_current_device_timestamp()
+        pre_prepare_timestamp = (
+            self.sdv_device.adb().get_current_device_timestamp()
+        )
         prepare_client_output = self.prepare_system_update()
         self.assert_in_status("PREPARE_COMPLETE")
         logcat = self.sdv_device.adb().advance_logcat()
-        self.assert_post_install_scripts_executed(
-            logcat, pre_prepare_timestamp)
+        self.assert_post_install_scripts_executed(logcat, pre_prepare_timestamp)
         self.assert_in(self.POST_INSTALL_PROGRESS_LOG, prepare_client_output)
 
-        pre_activate_timestamp = self.sdv_device.adb().get_current_device_timestamp()
+        pre_activate_timestamp = (
+            self.sdv_device.adb().get_current_device_timestamp()
+        )
         activate_client_output = self.client.activate()
         self.assert_in_status("ACTIVATE_PRE_REBOOT_COMPLETE")
-        self.assert_equal(self.get_active_boot_slot(),
-                          get_opposite_slot(initial_active_boot_slot))
+        self.assert_equal(
+            self.get_active_boot_slot(),
+            get_opposite_slot(initial_active_boot_slot),
+        )
         logcat = self.sdv_device.adb().advance_logcat()
         self.assert_post_install_scripts_executed(
-            logcat, pre_activate_timestamp)
+            logcat, pre_activate_timestamp
+        )
         self.assert_in(self.POST_INSTALL_PROGRESS_LOG, activate_client_output)
 
         self.sdv_device.adb().reboot_device()
 
-        self.assert_equal(self.get_active_boot_slot(),
-                          get_opposite_slot(initial_active_boot_slot))
-        self.assert_equal(self.get_current_slot(),
-                          get_opposite_slot(initial_current_slot))
+        self.assert_equal(
+            self.get_active_boot_slot(),
+            get_opposite_slot(initial_active_boot_slot),
+        )
+        self.assert_equal(
+            self.get_current_slot(), get_opposite_slot(initial_current_slot)
+        )
         self.assert_in_status("ACTIVATE_POST_REBOOT_COMPLETE")
 
         self.client.commit()
@@ -250,10 +302,13 @@ class UpdateManagerBaseClass:
         self.sdv_device.adb().reboot_device()
 
         self.assert_in_status("READY")
-        self.assert_equal(self.get_active_boot_slot(),
-                          get_opposite_slot(initial_active_boot_slot))
-        self.assert_equal(self.get_current_slot(),
-                          get_opposite_slot(initial_current_slot))
+        self.assert_equal(
+            self.get_active_boot_slot(),
+            get_opposite_slot(initial_active_boot_slot),
+        )
+        self.assert_equal(
+            self.get_current_slot(), get_opposite_slot(initial_current_slot)
+        )
 
         self.assert_user_data_preserved()
 
@@ -283,14 +338,15 @@ class UpdateManagerBaseClass:
 
     def assert_post_install_scripts_executed(self, logcat, timestamp):
         product_post_install_log = logcat.find_message_after_timestamp(
-            self.PRODUCT_POST_INSTALL_LOG, timestamp)
-        asserts.assert_is_not_none(
-            product_post_install_log[0])
+            self.PRODUCT_POST_INSTALL_LOG, timestamp
+        )
+        asserts.assert_is_not_none(product_post_install_log[0])
 
         system_post_install_log = logcat.find_message_after_timestamp(
-            self.SYSTEM_POST_INSTALL_LOG, timestamp)
-        asserts.assert_is_not_none(
-            system_post_install_log[0])
+            self.SYSTEM_POST_INSTALL_LOG, timestamp
+        )
+        asserts.assert_is_not_none(system_post_install_log[0])
+
 
 if __name__ == "__main__":
     # Start Test Execution Using SDV Test Framework ( STF )
