@@ -15,6 +15,7 @@
  */
 package android.platform.helpers
 
+import android.os.SystemClock
 import android.platform.helpers.CommonUtils.assertScreenOn
 import android.platform.helpers.Constants.UI_PACKAGE_NAME_SYSUI
 import android.platform.helpers.LockscreenUtils.LockscreenType
@@ -27,6 +28,7 @@ import androidx.test.uiautomator.By
 import com.android.app.tracing.traceSection
 import com.android.systemui.Flags
 import java.time.Duration
+import java.util.concurrent.TimeUnit
 
 /** Restarts system ui. */
 object SysuiRestarter {
@@ -66,6 +68,10 @@ object SysuiRestarter {
                     /* lockscreenCode= */ null,
                     /* expectedResult= */ false,
                 )
+
+            // Wait to ensure that any outstanding rotation/animations or WM transitions have
+            // settled
+            SystemClock.sleep(TimeUnit.SECONDS.toMillis(3))
             sysuiProcessUtils.restart()
 
             if (!isSwipeSupported) {

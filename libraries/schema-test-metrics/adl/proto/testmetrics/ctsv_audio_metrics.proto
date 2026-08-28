@@ -252,7 +252,36 @@ export message CtsVerifierAudioTestCases {
 
   // Next Id: 32
   message AudioLoopbackLatencyActivity {
+    option (message_numeric_metrics) = {
+      metrics: {
+        metric_name: "latency"
+        value_field: "latency"
+        result_type: RESULT_TYPE_LOWER_BETTER
+        description: "Total round-trip audio loopback latency in milliseconds, measuring the elapsed time from audio output playback to microphone capture input through the loopback path."
+      }
+      metrics: {
+        metric_name: "confidence"
+        value_field: "confidence"
+        result_type: RESULT_TYPE_HIGHER_BETTER
+        description: "Confidence score (between 0.0 and 1.0) of the audio latency measurement derived from cross-correlation peak quality."
+      }
+      metrics: {
+        metric_name: "mean_absolute_deviation"
+        value_field: "mean_absolute_deviation"
+        result_type: RESULT_TYPE_LOWER_BETTER
+        description: "Mean absolute deviation of the latency measurements in milliseconds across test iterations, representing jitter and timing stability."
+      }
+      metrics: {
+        metric_name: "timestamp_latency"
+        value_field: "timestamp_latency"
+        result_type: RESULT_TYPE_LOWER_BETTER
+        description: "Audio round-trip latency in milliseconds estimated using hardware audio presentation timestamps."
+      }
+    };
+
+    // Total round-trip audio loopback latency in milliseconds.
     float latency = 1;  // in milliseconds
+    // Confidence score (0.0 to 1.0) of the latency measurement.
     float confidence = 2;
     int32 sample_rate = 3;
     bool is_low_latency = 4;  // for output stream
@@ -270,10 +299,14 @@ export message CtsVerifierAudioTestCases {
 
     bool supports_mmap = 12;
     bool supports_mmap_exclusive = 13;
+    // Mean absolute deviation of latency measurements across iterations in
+    // milliseconds.
     float mean_absolute_deviation = 14;
     int32 route_index = 15;
     string test_peripheral_name = 16;
     bool has_24_bit_hardware_support = 17;
+    // Audio latency in milliseconds estimated using hardware audio presentation
+    // timestamps.
     float timestamp_latency = 18;  // in milliseconds
     repeated AudioLoopbackLatencyActivityPath paths = 19;
     int32 hardware_format = 20;  // aaudio_format_t
@@ -294,14 +327,20 @@ export message CtsVerifierAudioTestCases {
 
   // Next Id: 18
   message AudioLoopbackLatencyActivityPath {
+    // Total round-trip audio latency in milliseconds for this audio path.
     float latency = 1;  // in milliseconds
+    // Confidence score (0.0 to 1.0) of the latency measurement for this path.
     float confidence = 2;
     int32 sample_rate = 3;
     bool is_low_latency = 4;  // for output stream
+    // Mean absolute deviation of latency measurements for this path in
+    // milliseconds.
     float mean_absolute_deviation = 5;
     int32 route_index = 6;
     string test_peripheral_name = 7;
     bool has_24_bit_hardware_support = 8;
+    // Audio latency in milliseconds estimated using hardware audio presentation
+    // timestamps.
     float timestamp_latency = 9;  // in milliseconds
     int32 hardware_format = 10;
 
@@ -387,6 +426,7 @@ export message CtsVerifierAudioTestCases {
         threshold_field: "latency_threshold_0"
         sample_count_field: "latency_num_measurements_0"
         result_type: RESULT_TYPE_LOWER_BETTER
+        description: "Average touch-to-sound (tap-to-tone) audio latency in milliseconds using built-in speaker and microphone."
       }
       metrics: {
         metric_name: "latency_ave_java"
@@ -394,6 +434,7 @@ export message CtsVerifierAudioTestCases {
         threshold_field: "latency_threshold_1"
         sample_count_field: "latency_num_measurements_1"
         result_type: RESULT_TYPE_LOWER_BETTER
+        description: "Average touch-to-sound (tap-to-tone) audio latency in milliseconds using Java audio API path."
       }
     };
 
@@ -446,12 +487,14 @@ export message CtsVerifierAudioTestCases {
         value_field: "magnitude"
         threshold_field: "criteria_magnitude"
         result_type: RESULT_TYPE_HIGHER_BETTER
+        description: "Measured audio signal magnitude response in decibels for the given test path."
       }
       metrics: {
         metric_name_template: "phase_jitter_{test_description}"
         value_field: "phase_jitter"
         threshold_field: "criteria_jitter"
         result_type: RESULT_TYPE_LOWER_BETTER
+        description: "Measured audio signal phase jitter in radians/seconds for the given test path."
       }
     };
 

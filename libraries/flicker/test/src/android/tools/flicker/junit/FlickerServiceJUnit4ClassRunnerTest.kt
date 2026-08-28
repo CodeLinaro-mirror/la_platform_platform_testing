@@ -18,6 +18,12 @@ package android.tools.flicker.junit
 
 import android.app.Instrumentation
 import android.os.Bundle
+import android.platform.test.annotations.RequiresFlagsDisabled
+import android.platform.test.annotations.RequiresFlagsEnabled
+import android.platform.test.flag.junit.CheckFlagsRule
+import android.platform.test.flag.junit.DeviceFlagsValueProvider
+import android.platform.test.flag.junit.IFlagsValueProvider
+import android.platform.test.flag.util.FlagReadException
 import android.tools.Scenario
 import android.tools.Timestamps
 import android.tools.device.apphelpers.BrowserAppHelper
@@ -192,11 +198,163 @@ class FlickerServiceJUnit4ClassRunnerTest {
         Mockito.verify(notifier, Mockito.never()).fireTestFailure(ArgumentMatchers.any())
     }
 
+    @Test
+    fun skipsClassWhenRequiresFlagsDisabledFails() {
+        var testRan = false
+        onTestStart = Runnable { testRan = true }
+
+        val flagsProvider = IFlagsValueProvider { flag ->
+            if (flag == "flagA") true else throw FlagReadException(flag, "unknown")
+        }
+        customFlagsProvider = flagsProvider
+        val runner =
+            FlickerServiceJUnit4ClassRunner(
+                RequiresFlagsDisabledOnClassServiceTest::class.java,
+                flagsValueProvider = flagsProvider,
+            )
+        val notifier = Mockito.mock(RunNotifier::class.java)
+        runner.run(notifier)
+
+        Truth.assertThat(testRan).isFalse()
+        Mockito.verify(notifier, Mockito.atLeast(1))
+            .fireTestAssumptionFailed(
+                ArgumentMatchers.argThat { it.description.methodName == "test" }
+            )
+        Mockito.verify(notifier, Mockito.never()).fireTestFailure(ArgumentMatchers.any())
+    }
+
+    @Test
+    fun runsClassWhenRequiresFlagsDisabledPasses() {
+        var testRan = false
+        onTestStart = Runnable { testRan = true }
+
+        val flagsProvider = IFlagsValueProvider { flag ->
+            if (flag == "flagA") false else throw FlagReadException(flag, "unknown")
+        }
+        customFlagsProvider = flagsProvider
+        val runner =
+            FlickerServiceJUnit4ClassRunner(
+                RequiresFlagsDisabledOnClassServiceTest::class.java,
+                flagsValueProvider = flagsProvider,
+            )
+        val notifier = Mockito.mock(RunNotifier::class.java)
+        runner.run(notifier)
+
+        Truth.assertThat(testRan).isTrue()
+        Mockito.verify(notifier, Mockito.never())
+            .fireTestAssumptionFailed(
+                ArgumentMatchers.argThat { it.description.methodName == "test" }
+            )
+        Mockito.verify(notifier, Mockito.never()).fireTestFailure(ArgumentMatchers.any())
+    }
+
+    @Test
+    fun skipsClassWhenRequiresFlagsEnabledFails() {
+        var testRan = false
+        onTestStart = Runnable { testRan = true }
+
+        val flagsProvider = IFlagsValueProvider { flag ->
+            if (flag == "flagA") false else throw FlagReadException(flag, "unknown")
+        }
+        customFlagsProvider = flagsProvider
+        val runner =
+            FlickerServiceJUnit4ClassRunner(
+                RequiresFlagsEnabledOnClassServiceTest::class.java,
+                flagsValueProvider = flagsProvider,
+            )
+        val notifier = Mockito.mock(RunNotifier::class.java)
+        runner.run(notifier)
+
+        Truth.assertThat(testRan).isFalse()
+        Mockito.verify(notifier, Mockito.atLeast(1))
+            .fireTestAssumptionFailed(
+                ArgumentMatchers.argThat { it.description.methodName == "test" }
+            )
+        Mockito.verify(notifier, Mockito.never()).fireTestFailure(ArgumentMatchers.any())
+    }
+
+    @Test
+    fun runsClassWhenRequiresFlagsEnabledPasses() {
+        var testRan = false
+        onTestStart = Runnable { testRan = true }
+
+        val flagsProvider = IFlagsValueProvider { flag ->
+            if (flag == "flagA") true else throw FlagReadException(flag, "unknown")
+        }
+        customFlagsProvider = flagsProvider
+        val runner =
+            FlickerServiceJUnit4ClassRunner(
+                RequiresFlagsEnabledOnClassServiceTest::class.java,
+                flagsValueProvider = flagsProvider,
+            )
+        val notifier = Mockito.mock(RunNotifier::class.java)
+        runner.run(notifier)
+
+        Truth.assertThat(testRan).isTrue()
+        Mockito.verify(notifier, Mockito.never())
+            .fireTestAssumptionFailed(
+                ArgumentMatchers.argThat { it.description.methodName == "test" }
+            )
+        Mockito.verify(notifier, Mockito.never()).fireTestFailure(ArgumentMatchers.any())
+    }
+
+    @Test
+    fun skipsMethodWhenRequiresFlagsDisabledFails() {
+        var testRan = false
+        onTestStart = Runnable { testRan = true }
+
+        val flagsProvider = IFlagsValueProvider { flag ->
+            if (flag == "flagA") true else throw FlagReadException(flag, "unknown")
+        }
+        customFlagsProvider = flagsProvider
+        val runner =
+            FlickerServiceJUnit4ClassRunner(
+                FlagAnnotatedMethodsServiceTest::class.java,
+                flagsValueProvider = flagsProvider,
+            )
+        val notifier = Mockito.mock(RunNotifier::class.java)
+        runner.run(notifier)
+
+        Truth.assertThat(testRan).isFalse()
+        Mockito.verify(notifier, Mockito.atLeast(1))
+            .fireTestAssumptionFailed(
+                ArgumentMatchers.argThat { it.description.methodName == "test" }
+            )
+        Mockito.verify(notifier, Mockito.never()).fireTestFailure(ArgumentMatchers.any())
+    }
+
+    @Test
+    fun runsMethodWhenRequiresFlagsDisabledPasses() {
+        var testRan = false
+        onTestStart = Runnable { testRan = true }
+
+        val flagsProvider = IFlagsValueProvider { flag ->
+            if (flag == "flagA") false else throw FlagReadException(flag, "unknown")
+        }
+        customFlagsProvider = flagsProvider
+        val runner =
+            FlickerServiceJUnit4ClassRunner(
+                FlagAnnotatedMethodsServiceTest::class.java,
+                flagsValueProvider = flagsProvider,
+            )
+        val notifier = Mockito.mock(RunNotifier::class.java)
+        runner.run(notifier)
+
+        Truth.assertThat(testRan).isTrue()
+        Mockito.verify(notifier, Mockito.never())
+            .fireTestAssumptionFailed(
+                ArgumentMatchers.argThat { it.description.methodName == "test" }
+            )
+        Mockito.verify(notifier, Mockito.never()).fireTestFailure(ArgumentMatchers.any())
+    }
+
     /** Below are all the mock test classes uses for testing purposes */
     @RunWith(FlickerServiceJUnit4ClassRunner::class)
     open class SimpleTest {
         val instrumentation: Instrumentation = InstrumentationRegistry.getInstrumentation()
         private val testApp: BrowserAppHelper = BrowserAppHelper(instrumentation)
+
+        @get:Rule val checkFlagsRule = CheckFlagsRule(FLAGS_PROVIDER)
 
         @get:Rule
         val myRule = TestRule { base, _ ->
@@ -213,7 +371,7 @@ class FlickerServiceJUnit4ClassRunnerTest {
 
         @Test
         @ExpectedScenarios(["MY_CUSTOM_SCENARIO"])
-        fun test() {
+        open fun test() {
             onTestStart?.run()
             testApp.open()
         }
@@ -319,11 +477,32 @@ class FlickerServiceJUnit4ClassRunnerTest {
         }
     }
 
+    @RunWith(FlickerServiceJUnit4ClassRunner::class)
+    @RequiresFlagsDisabled("flagA")
+    open class RequiresFlagsDisabledOnClassServiceTest : SimpleTest()
+
+    @RunWith(FlickerServiceJUnit4ClassRunner::class)
+    @RequiresFlagsEnabled("flagA")
+    open class RequiresFlagsEnabledOnClassServiceTest : SimpleTest()
+
+    @RunWith(FlickerServiceJUnit4ClassRunner::class)
+    open class FlagAnnotatedMethodsServiceTest : SimpleTest() {
+        @Test
+        @ExpectedScenarios(["MY_CUSTOM_SCENARIO"])
+        @RequiresFlagsDisabled("flagA")
+        override fun test() {
+            super.test()
+        }
+    }
+
     companion object {
         var testRuleRunCount = 0
 
         var onTestRuleStart: Runnable? = null
         var onTestStart: Runnable? = null
         var onTestRuleEnd: Runnable? = null
+
+        var customFlagsProvider: IFlagsValueProvider = DeviceFlagsValueProvider()
+        val FLAGS_PROVIDER = IFlagsValueProvider { flag -> customFlagsProvider.getBoolean(flag) }
     }
 }

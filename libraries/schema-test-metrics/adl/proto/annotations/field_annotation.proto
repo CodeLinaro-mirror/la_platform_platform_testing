@@ -120,4 +120,8 @@ message MetricConfig {
     RESULT_TYPE_EQUAL_OR_HIGHER_BETTER = 6;
   }
   ResultType result_type = 6;
+
+  // (Optional) Human-readable description of what this metric measures, its
+  // units, and evaluation methodology to make metric data self-describing.
+  string description = 7;
 }

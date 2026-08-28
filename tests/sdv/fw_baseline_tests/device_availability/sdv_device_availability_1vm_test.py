@@ -14,8 +14,8 @@
 
 """SDV One Device Availability Test"""
 
-from device_availability_common import SdvDeviceAvailability
 from mobly import asserts
+from device_availability_common import SdvDeviceAvailability
 from sdv_test_fw.test_execution import sdv_base_test, sdv_test_runner
 
 
@@ -41,15 +41,9 @@ class SdvOneDeviceAvailabilityTest(
     def test_verify_boot_args(self):
         self.log_test_info(self.TEST_START_LOG)
 
-        instance_name = (
-            self.sdv_device.adb()
-            .execute_shell_command('getprop ro.boot.sdv.instance_name')
-            .strip()
-        )
-
         sdv_expected_boot_properties = {
-            'ro.boot.sdv.instance_name': instance_name,
-            'ro.boot.virt.address': '3',
+            'ro.boot.sdv.instance_name': 'instance1',
+            'ro.boot.virt.address': '3'
         }
 
         self.verify_properties(self.sdv_device, sdv_expected_boot_properties)
