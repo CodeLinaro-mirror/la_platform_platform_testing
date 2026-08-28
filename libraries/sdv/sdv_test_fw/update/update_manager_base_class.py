@@ -46,7 +46,7 @@ class UpdateManagerBaseClass:
     """
 
     ANDROID_BUILD_TOP_ENV_VAR = "ANDROID_BUILD_TOP"
-    OTA_UPDATE_FILE_PATTERN = "sdv_core_*-ota*.zip"
+    OTA_UPDATE_FILE_PATTERN = "*sdv_core*-ota*.zip"
     INTERRUPT_THRESHOLD_ARG = "--interrupt-threshold"
     INTERRUPT_ACTION_ARG = "--interrupt-action"
     PRODUCT_POST_INSTALL_LOG = "This /product partition post_install script of UpdateEngine."
