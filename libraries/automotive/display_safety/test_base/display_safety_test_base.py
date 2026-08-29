@@ -393,13 +393,19 @@ class DisplaySafetyBaseTestClass(test_base.SpectatioHostBaseTestClass):
     output = self.device1.adb.execute_shell_command(
         'dumpsys activity activities'
     ) or ''
-    return bool(
-        re.search(
-            r'Display #2:.*?com\.android\.car\.driverui/\.MainActivity.*?u0 ',
-            output,
-            re.DOTALL,
-        )
-    )
+    displays = re.split(r'Display #', output)
+    for display_section in displays[1:]:
+      lines = display_section.split('\n')
+      if not lines:
+        continue
+      display_id = lines[0].split()[0].rstrip(':')
+      if display_id == '2':
+        # Search for com.android.car.driverui/.MainActivity under display 2 and user 0
+        for line in lines:
+          if 'com.android.car.driverui/.MainActivity' in line and 'u0 ' in line:
+            return True
+        break
+    return False
 
   def test_driver_ui_is_started_on_user0_display2(self):
     """Verifies that DriverUI is running as user 0 on display 2.
