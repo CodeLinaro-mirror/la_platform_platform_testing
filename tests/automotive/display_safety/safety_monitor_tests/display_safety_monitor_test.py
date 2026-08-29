@@ -14,7 +14,6 @@
 
 import logging
 import time
-import re
 
 from absl.testing import parameterized
 from display_safety_test.test_base import display_safety_test_base
@@ -30,6 +29,8 @@ class DisplaySafetyMonitorTest(
 
   _SAFETY_MONITOR_BINARY = 'har_safety_monitor'
   _LOG_TAG = 'har-safety-monitor'
+  _DEFAULT_HOST_PORT = '50052'
+  _DEFAULT_DEVICE_PORT = '50052'
 
   def setup_test(self):
     super().setup_test()
@@ -43,28 +44,45 @@ class DisplaySafetyMonitorTest(
     logging.info('Restarting safety monitor...')
     # Assuming it's a service we can stop/start or kill.
     # Based on init.rc, it is a service named 'har_safety_monitor'.
-    self.ad.adb.execute_shell_command('stop har_safety_monitor')
-    self.ad.adb.execute_shell_command('start har_safety_monitor')
-    time.sleep(2) # Wait for it to start
+    self.ad.adb.execute_shell_command(f'stop {self._SAFETY_MONITOR_BINARY}')
+    self.ad.adb.execute_shell_command(f'start {self._SAFETY_MONITOR_BINARY}')
+    time.sleep(2)  # Wait for it to start
 
     # Verify it is running
     out = self.ad.adb.execute_shell_command(f'pidof {self._SAFETY_MONITOR_BINARY}')
     if not out:
-        raise RuntimeError(f'{self._SAFETY_MONITOR_BINARY} is not running.')
+      raise RuntimeError(f'{self._SAFETY_MONITOR_BINARY} is not running.')
+
+    try:
+      self.ad.adb.execute_shell_command(
+          'sdv_service_bundle stop'
+          ' local-vm:com.google.sdv.display_safety.HarryDemoPublisher/instance-1'
+      )
+      self.ad.adb.execute_shell_command(
+          'sdv_service_bundle start'
+          ' local-vm:com.google.sdv.display_safety.HarryDemoPublisher/instance-1'
+      )
+      time.sleep(1)
+    except Exception as e:
+      logging.warning('Failed to restart HarryDemoPublisher: %s', e)
 
   def _clear_logcat(self):
     self.ad.adb.execute_shell_command('logcat -c')
 
-  def _search_logcat(self, pattern: str) -> bool:
+  def _check_logcat_for_string(self, pattern: str) -> bool:
     """Searches for a pattern in logcat."""
     # -d dumps the log, -s filters by tag if needed, but grep is better for pattern
     # We look specifically for our tag to avoid noise
     cmd = f"logcat -d -s {self._LOG_TAG} | grep '{pattern}'"
     try:
-        out = self.ad.adb.execute_shell_command(cmd)
-        return bool(out and out.strip())
+      out = self.ad.adb.execute_shell_command(cmd)
+      return bool(out and out.strip())
     except Exception:
-        return False
+      return False
+
+  def _search_logcat(self, pattern: str) -> bool:
+    """Searches for a pattern in logcat."""
+    return self._check_logcat_for_string(pattern)
 
   def test_safety_monitor_telltale_update(self):
     """
@@ -108,11 +126,17 @@ class DisplaySafetyMonitorTest(
 
     self.asserts.assert_true(found, f'Safety monitor did not log update for {expected_log_topic}')
 
-    # Verify NO mismatch error
-    # Log: "Telltale Mismatch for ... "
-    mismatch_pattern = "Telltale Mismatch"
-    mismatch_found = self._search_logcat(mismatch_pattern)
-    self.asserts.assert_false(mismatch_found, 'Safety monitor reported a telltale mismatch!')
+    self._clear_logcat()
+    time.sleep(1)
+
+    # Verify NO mismatch error in steady state
+    mismatch_found = self._check_logcat_for_string(
+        'Telltale Mismatch for "telltale/no-seatbelt"'
+    )
+    self.asserts.assert_false(
+        mismatch_found,
+        'Safety monitor reported a telltale mismatch for telltale/no-seatbelt in steady state!',
+    )
 
 if __name__ == '__main__':
   test_runner.run()

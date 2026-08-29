@@ -30,8 +30,8 @@ class DisplaySafetyClient:
   """
 
   _LOG_TAG = 'DisplaySafetyClient'
-  _DEFAULT_HOST_PORT = '7002'
-  _DEFAULT_DEVICE_PORT = '7002'
+  _DEFAULT_HOST_PORT = '50051'
+  _DEFAULT_DEVICE_PORT = '50051'
 
   _singleton_instance: 'DisplaySafetyClient' = None
   _is_singleton_initialized: bool = False
@@ -47,11 +47,10 @@ class DisplaySafetyClient:
       host_port: str = _DEFAULT_HOST_PORT,
       device_port: str = _DEFAULT_DEVICE_PORT,
   ):
-    if not self._is_singleton_initialized:
-      self._device = device
-      self._device_port = device_port
-      self._server_address = f'127.0.0.1:{device_port}'
-      self._is_singleton_initialized = True
+    self._device = device
+    self._device_port = device_port
+    self._server_address = f'127.0.0.1:{device_port}'
+    self._is_singleton_initialized = True
 
   def __enter__(self):
     logging.info(
@@ -113,3 +112,7 @@ class DisplaySafetyClient:
 
   def post_engine_rpm(self, topic: str, value: int) -> Any:
     return self._make_rpc_call(f'engine-rpm {int(value)}')
+
+  def move_buggy(self, x: float | int, y: float | int) -> Any:
+    """Moves the buggy overlay to the given coordinates."""
+    return self._make_rpc_call(f'move-buggy -x {int(x)} -y {int(y)}')
