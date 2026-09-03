@@ -14,27 +14,47 @@
 
 """SDV Network configuration test"""
 
-from mobly import asserts
-import time
 import logging
+from mobly import asserts
 from sdv_test_fw.test_execution import sdv_base_test, sdv_test_runner
 
 
 class SdvE2EPlatformNetconfigTest(sdv_base_test.SdvBaseTestClass):
+    CHECK_VLAN_IN_NETNS_FMT = (
+        "ip netns exec {} ip -d -o link show {} | grep vlan"
+    )
 
+    # Check for existence of vlan 'sdv_rpc' in 'sdv_rpc_ns' network namespace
+    COMMAND_CHECK_RPC_VLAN = CHECK_VLAN_IN_NETNS_FMT.format(
+        "sdv_rpc_ns", "sdv_rpc"
+    )
 
-    # Check for existence of vlan 'sdv_rpc'
-    COMMAND_CHECK_RPC_VLAN = "ip -d -o link show sdv_rpc | grep vlan"
+    # Check for existence of vlan 'sdv_dt' in 'sdv_dt_ns' network namespace
+    COMMAND_CHECK_DT_VLAN = CHECK_VLAN_IN_NETNS_FMT.format(
+        "sdv_dt_ns", "sdv_dt"
+    )
+
+    # Check for existence of vlan 'sd_mesh' in 'sd_mesh_ns' network namespace
+    COMMAND_CHECK_SD_VLAN = CHECK_VLAN_IN_NETNS_FMT.format(
+        "sd_mesh_ns", "sd_mesh"
+    )
 
     # Check network namespaces exists
     COMMAND_CHECK_DT_NAMESPACE = "ip netns exec sdv_dt_ns true"
     COMMAND_CHECK_SD_NAMESPACE = "ip netns exec sd_mesh_ns true"
+    COMMAND_CHECK_RPC_NAMESPACE = "ip netns exec sdv_rpc_ns true"
 
-    # Verifying port range for eth1
-    COMMAND_CHECK_VERIFY_PORT_RANGE_ETH1 = "sysctl net.ipv4.ip_local_port_range | grep -E '[[:space:]]4000[[:space:]]+5999$'"
+    # Verifying port range for RPC network namespace
+    COMMAND_CHECK_VERIFY_PORT_RANGE_RPC = (
+        "ip netns exec sdv_rpc_ns sysctl net.ipv4.ip_local_port_range | grep -E"
+        " '[[:space:]]4000[[:space:]]+5999$'"
+    )
 
     # Verifying port range for DT network namespace
-    COMMAND_CHECK_VERIFY_PORT_RANGE_DT = "ip netns exec sdv_dt_ns sysctl net.ipv4.ip_local_port_range | grep -E '[[:space:]]6000[[:space:]]+7999$'"
+    COMMAND_CHECK_VERIFY_PORT_RANGE_DT = (
+        "ip netns exec sdv_dt_ns sysctl net.ipv4.ip_local_port_range | grep -E"
+        " '[[:space:]]6000[[:space:]]+7999$'"
+    )
 
     def setup_class(self):
         super().setup_class()
@@ -42,23 +62,36 @@ class SdvE2EPlatformNetconfigTest(sdv_base_test.SdvBaseTestClass):
 
     def run_command_and_verify_exit_code(self, command):
         asserts.assert_equal(
-            self.sdv_device.execute_shell_command(command + " >/dev/null; echo $?"),
+            self.sdv_device.execute_shell_command(
+                command + " >/dev/null; echo $?"
+            ),
             "0",
-            f"Command `{command}` failed"
+            f"Command `{command}` failed",
         )
 
     def test_rpc_vlan(self):
         self.run_command_and_verify_exit_code(self.COMMAND_CHECK_RPC_VLAN)
 
+    def test_dt_vlan(self):
+        self.run_command_and_verify_exit_code(self.COMMAND_CHECK_DT_VLAN)
+
+    def test_sd_vlan(self):
+        self.run_command_and_verify_exit_code(self.COMMAND_CHECK_SD_VLAN)
+
     def test_namespaces(self):
         self.run_command_and_verify_exit_code(self.COMMAND_CHECK_DT_NAMESPACE)
         self.run_command_and_verify_exit_code(self.COMMAND_CHECK_SD_NAMESPACE)
+        self.run_command_and_verify_exit_code(self.COMMAND_CHECK_RPC_NAMESPACE)
 
-    def test_port_range_eth1(self):
-        self.run_command_and_verify_exit_code(self.COMMAND_CHECK_VERIFY_PORT_RANGE_ETH1)
+    def test_port_range_rpc(self):
+        self.run_command_and_verify_exit_code(
+            self.COMMAND_CHECK_VERIFY_PORT_RANGE_RPC
+        )
 
     def test_port_range_dt(self):
-        self.run_command_and_verify_exit_code(self.COMMAND_CHECK_VERIFY_PORT_RANGE_DT)
+        self.run_command_and_verify_exit_code(
+            self.COMMAND_CHECK_VERIFY_PORT_RANGE_DT
+        )
 
 
 if __name__ == "__main__":

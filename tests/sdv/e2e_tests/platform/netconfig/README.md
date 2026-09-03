@@ -15,9 +15,11 @@
 
 Test that network configuration is correct with following checks:
 
-* Check for existence of VLAN 'sdv_rpc'
-* Check network namespaces for SD and DT exists
-* Verifying port range for eth1 and DT
+* Check for existence of VLAN 'sdv_rpc' in sdv_rpc_ns
+* Check for existence of VLAN 'sdv_dt' in sdv_dt_ns
+* Check for existence of VLAN 'sd_mesh' in sd_mesh_ns
+* Check network namespaces for SD, DT, and RPC exist
+* Verifying port range for RPC and DT
 
 ## Test Execution
 
