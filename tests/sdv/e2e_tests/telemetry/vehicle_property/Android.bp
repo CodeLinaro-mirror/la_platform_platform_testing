@@ -28,6 +28,7 @@ python_test_host {
     ],
     libs: [
         // keep-sorted start
+        "flag-py-test-lib",
         "sdv_telemetry_test_execution_library",
         // keep-sorted end
     ],
@@ -39,6 +40,7 @@ python_test_host {
     ],
     data: [
         // keep-sorted start
+        ":sdv_telemetry_flags",
         ":sdv_test_fw_device_configs",
         "property_values.txt",
         "vehicle_property_metrics_config.textproto",

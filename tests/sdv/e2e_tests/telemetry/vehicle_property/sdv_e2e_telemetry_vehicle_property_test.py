@@ -16,9 +16,9 @@
 
 from datetime import timedelta
 from pathlib import Path
+from android.platform.test.flag import RequiresFlagsEnabled
 from sdv_telemetry_test_execution import expects, telemetry_base_test
 from sdv_telemetry_test_execution.telemetry_utils import parse_descriptor_protos, shlex_join
-from sdv_test_fw.device import sdv_device
 from sdv_test_fw.test_execution import sdv_test_runner
 
 
@@ -31,6 +31,11 @@ class SdvE2ETelemetryVehiclePropertyTest(
     _METRICS_CONFIG_FILE_NAME = "vehicle_property_metrics_config.textproto"
 
     _PROPERTY_VALUES_PATH = Path("/data/local/tmp/property_values.txt")
+
+    @property
+    def android_device(self):
+        """Underlying Mobly AndroidDevice for FlagValueProvider / RequiresFlagsEnabled."""
+        return self.sdv_device.adb()._SdvAdb__android_device
 
     def setup_class(self):
         super().setup_class()
@@ -48,6 +53,10 @@ class SdvE2ETelemetryVehiclePropertyTest(
 
         super().teardown_test()
 
+    @RequiresFlagsEnabled(
+        ["com.android.sdv.telemetry.flags.vehicle_properties_enabled"],
+        device_name="android_device",
+    )
     def test_vehicle_property(self):
         self.enter_context(self.disable_authz(self.sdv_device))
 
