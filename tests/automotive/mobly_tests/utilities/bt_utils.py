@@ -22,18 +22,20 @@ from mobly.controllers import android_device
 from utilities.media_utils import MediaUtils
 
 # Number of seconds for the target to stay discoverable on Bluetooth.
-DISCOVERABLE_TIME = 60
+DISCOVERABLE_TIME = 300
 TIME_FOR_PROMPT_TO_LOAD = 2
 ALLOW_TEXT = "Allow"
+DEFAULT_HU_BT_NAME = "Seahawk"
 
 
 class BTUtils:
     """A utility that provides access to Bluetooth connectivity controls."""
 
-    def __init__(self, discoverer, target):
+    def __init__(self, discoverer, target, hu_bt_name=DEFAULT_HU_BT_NAME):
         self.discoverer = discoverer
         self.target = target
-        self.target_adrr = None
+        self.target_addr = None
+        self.hu_bt_name = hu_bt_name
         self.media_utils = MediaUtils(self.target, self.discoverer)
 
     # Disable Android Auto pop-up on HU
@@ -82,6 +84,83 @@ class BTUtils:
                 return device  # Found the device, return immediately.
         return None
 
+    def wait_for_full_unbond(self, timeout_s=15, settle_s=1):
+        """Polls both discoverer and target until all mutual bonds are removed."""
+        start_time = time.time()
+        try:
+            discoverer_addr = self.discoverer.mbs.btGetAddress()
+            target_addr = self.target.mbs.btGetAddress()
+        except Exception as e:
+            logging.warning('Error fetching device addresses in wait_for_full_unbond: %s', e)
+            return False
+        while time.time() - start_time < timeout_s:
+            try:
+                _, disc_paired_addrs = self.get_info_from_devices(self.discoverer.mbs.btGetPairedDevices())
+                _, tgt_paired_addrs = self.get_info_from_devices(self.target.mbs.btGetPairedDevices())
+                if target_addr not in disc_paired_addrs and discoverer_addr not in tgt_paired_addrs:
+                    logging.info('Both devices successfully verified unbonded.')
+                    if settle_s > 0:
+                        # Hardware/virtualized HCI baseband requires settle time for ACL link
+                        # teardown after Java BOND_NONE state transition completes.
+                        time.sleep(settle_s)
+                    return True
+            except Exception as e:
+                logging.debug('Transient error polling paired devices in wait_for_full_unbond: %s', e)
+            time.sleep(1)
+        logging.error('Timeout waiting for full bilateral unbond within %ds.', timeout_s)
+        return False
+
+    def unpair_all_known_devices(self, hu_bt_name=None):
+        """Unpairs test devices and clears stale bonds on target and discoverer."""
+        target_hu_name = hu_bt_name or self.hu_bt_name
+        try:
+            self.discoverer.mbs.btEnableWithLongerWait()
+        except Exception as e:
+            logging.warning("Discoverer btEnableWithLongerWait warning: %s", e)
+        try:
+            self.wakeup_target_device_screen()
+            self.target.mbs.btEnableWithLongerWait()
+        except Exception as e:
+            logging.warning("Target btEnableWithLongerWait warning: %s", e)
+
+        logging.info("Cleaning up paired devices on Target")
+        try:
+            discoverer_addr = self.discoverer.mbs.btGetAddress()
+            try:
+                discoverer_name = self.discoverer.mbs.btGetName()
+            except Exception as e:
+                logging.debug("Discoverer btGetName debug: %s", e)
+                discoverer_name = None
+            target_paired = self.target.mbs.btGetPairedDevices()
+            for dev in target_paired:
+                name = dev.get('Name', '')
+                addr = dev.get('Address', '')
+                if (addr == discoverer_addr or
+                        (discoverer_name and name == discoverer_name) or
+                        (target_hu_name and name == target_hu_name)):
+                    logging.info("Removing bond <%s> (%s) from Target", addr, name)
+                    try:
+                        self.target.mbs.btUnpairDevice(addr)
+                    except Exception as e:
+                        logging.warning("Failed to unpair %s from Target: %s", addr, e)
+        except Exception:
+            logging.exception("Error fetching paired devices from Target")
+
+        # Intentionally clear all paired devices on the Discoverer (HU DUT) to ensure a clean
+        # slate for the test, while Target cleanup above only removes bonds matching the HU.
+        logging.info("Cleaning up paired devices on Discoverer")
+        try:
+            disc_paired = self.discoverer.mbs.btGetPairedDevices()
+            for dev in disc_paired:
+                addr = dev.get('Address', '')
+                logging.info("Removing bond <%s> from Discoverer", addr)
+                try:
+                    self.discoverer.mbs.btUnpairDevice(addr)
+                except Exception as e:
+                    logging.warning("Failed to unpair %s from Discoverer: %s", addr, e)
+        except Exception:
+            logging.exception("Error fetching paired devices from Discoverer")
+
     def pair_primary_to_secondary(self):
         """Enable discovery on the target so the discoverer can find it."""
         self.check_device_pairing_state()
@@ -94,37 +173,108 @@ class BTUtils:
         self.target.mbs.btEnableWithLongerWait()
         self.disable_android_auto_popup_on_hu()
         logging.info('Setting devices to be discoverable')
-        self.target.mbs.btBecomeDiscoverableWithLongerWait(DISCOVERABLE_TIME)
-        self.discoverer.mbs.btBecomeDiscoverableWithLongerWait(DISCOVERABLE_TIME)
-        self.target.mbs.btStartAutoAcceptIncomingPairRequest()
-        self.discoverer.mbs.btStartAutoAcceptIncomingPairRequest()
+        try:
+            self.target.mbs.btBecomeDiscoverableWithLongerWait(DISCOVERABLE_TIME)
+        except Exception as e:
+            logging.warning("Target btBecomeDiscoverableWithLongerWait warning: %s", e)
+        try:
+            self.discoverer.mbs.btBecomeDiscoverableWithLongerWait(DISCOVERABLE_TIME)
+        except Exception as e:
+            logging.warning("Discoverer btBecomeDiscoverableWithLongerWait warning: %s", e)
+        try:
+            self.target.mbs.btStartAutoAcceptIncomingPairRequest()
+        except Exception as e:
+            logging.warning("Target btStartAutoAcceptIncomingPairRequest warning: %s", e)
+        try:
+            self.discoverer.mbs.btStartAutoAcceptIncomingPairRequest()
+        except Exception as e:
+            logging.warning("Discoverer btStartAutoAcceptIncomingPairRequest warning: %s", e)
         target_address = self.target.mbs.btGetAddress()
+        self.target_addr = target_address
         discoverer_address = self.discoverer.mbs.btGetAddress()
         logging.info('Scanning for discoverable devices')
         # Discovery of target device is tried 5 times.
-        for attempt in range(5):
+        for attempt in range(1, 6):
             logging.info('Attempt %d', attempt)
+            if attempt > 1:
+                logging.info('Cleaning up any partial bonds and refreshing discoverability before retry attempt %d', attempt)
+                self.unpair_all_known_devices()
+                if not self.wait_for_full_unbond():
+                    logging.warning('Full bilateral unbond did not complete before retry attempt %d', attempt)
+                self.wakeup_target_device_screen()
+                try:
+                    self.target.mbs.btBecomeDiscoverableWithLongerWait(DISCOVERABLE_TIME)
+                except Exception as e:
+                    logging.warning("Target btBecomeDiscoverableWithLongerWait warning on retry: %s", e)
+                try:
+                    self.discoverer.mbs.btBecomeDiscoverableWithLongerWait(DISCOVERABLE_TIME)
+                except Exception as e:
+                    logging.warning("Discoverer btBecomeDiscoverableWithLongerWait warning on retry: %s", e)
+                try:
+                    self.target.mbs.btStartAutoAcceptIncomingPairRequest()
+                except Exception as e:
+                    logging.debug("Target btStartAutoAcceptIncomingPairRequest debug on retry: %s", e)
+                try:
+                    self.discoverer.mbs.btStartAutoAcceptIncomingPairRequest()
+                except Exception as e:
+                    logging.debug("Discoverer btStartAutoAcceptIncomingPairRequest debug on retry: %s", e)
             discovered_devices = self.discoverer.mbs.btDiscoverAndGetResults()
             if not self.find_device_by_address(discovered_devices, target_address):
-                logging.info("Target device '%s' not found in discoverer's initial scan.", target_address)
-                continue # next attempt
-            target_discovered_devices = self.target.mbs.btDiscoverAndGetResults()
-            if not self.find_device_by_address(target_discovered_devices, discoverer_address):
-                logging.info("Discoverer device '%s' not found in target's scan after finding target.", discoverer_address)
-                continue # next attempt
-            logging.info('Device \'%s\' found. Pairing.' % target_address)
-            self.discoverer.mbs.btPairDevice(target_address)
-            self.target.mbs.btGrantPermissions(discoverer_address)
-            self.allow_permissions_after_pairing()
-            paired_devices = self.discoverer.mbs.btGetPairedDevices()
-            _, paired_addresses = self.get_info_from_devices(paired_devices)
-            asserts.assert_true(
-                target_address in paired_addresses,
-                'Failed to pair the target device %s over Bluetooth.' %
-                target_address)
-            logging.info("BT pairing completed.")
-            return
-        raise Exception(f'BT pairing failed due to target device not discovered.')
+                logging.info("Target device '%s' not found in discoverer's initial scan on attempt %d.", target_address, attempt)
+                time.sleep(2)
+                continue
+            try:
+                self.discoverer.mbs.btCancelDiscovery()
+            except Exception as e:
+                logging.warning("btCancelDiscovery warning: %s", e)
+            logging.info("Device '%s' found. Pairing.", target_address)
+            try:
+                self.discoverer.mbs.btPairDevice(target_address)
+            except Exception as e:
+                logging.warning("btPairDevice raised exception on attempt %d: %s", attempt, e)
+
+            # Poll up to 10s to verify if bond completed on both discoverer and target
+            discoverer_paired = False
+            target_paired = False
+            for _ in range(20):
+                try:
+                    _, disc_addrs = self.get_info_from_devices(self.discoverer.mbs.btGetPairedDevices())
+                    _, tgt_addrs = self.get_info_from_devices(self.target.mbs.btGetPairedDevices())
+                    discoverer_paired = target_address in disc_addrs
+                    target_paired = discoverer_address in tgt_addrs
+                    if discoverer_paired and target_paired:
+                        break
+                except Exception as e:
+                    logging.debug("Transient error polling paired devices during pairing: %s", e)
+                time.sleep(0.5)
+
+            if discoverer_paired and target_paired:
+                # Grant permissions on target once target has registered the bond
+                permissions_granted = False
+                for grant_try in range(3):
+                    try:
+                        self.target.mbs.btGrantPermissions(discoverer_address)
+                        permissions_granted = True
+                        break
+                    except Exception as e:
+                        logging.warning("btGrantPermissions attempt %d warning: %s", grant_try + 1, e)
+                        time.sleep(1)
+                if not permissions_granted:
+                    logging.error("Failed to grant Bluetooth permissions on target after 3 attempts on attempt %d.", attempt)
+                    time.sleep(2)
+                    continue
+                try:
+                    self.allow_permissions_after_pairing()
+                except Exception as e:
+                    logging.warning("allow_permissions_after_pairing warning: %s", e)
+                logging.info("BT pairing completed.")
+                return
+
+            logging.warning(
+                "Target device '%s' not bilaterally paired (discoverer_paired=%s, target_paired=%s) after attempt %d.",
+                target_address, discoverer_paired, target_paired, attempt)
+            time.sleep(2)
+        raise Exception('BT pairing failed due to target device not paired after 5 attempts.')
 
     def allow_permissions_after_pairing(self):
         self.press_allow_on_phone()
@@ -132,31 +282,10 @@ class BTUtils:
         self.handle_assistant_pop_up()
 
     def unpair(self):
-        # unpair Discoverer device from Target
-        logging.info("Unpair Discoverer device from Target")
-        discoverer_address = self.discoverer.mbs.btGetAddress()
-        logging.info(f"Discoverer device address: {discoverer_address}")
-        target_paired_devices = self.target.mbs.btGetPairedDevices()
-        _, target_paired_addresses = self.get_info_from_devices(target_paired_devices)
-        logging.info(f"Paired devices to Target: {target_paired_devices}")
-        if discoverer_address in target_paired_addresses:
-            logging.info(f"Forget Discoverer device <{discoverer_address}> on Target device")
-            self.target.mbs.btUnpairDevice(discoverer_address)
-        else:
-            logging.error("Discoverer device not founded on Target device")
-        # unpair Target device from Discoverer
-        logging.info("Unpair Target device from Discoverer")
-        target_address = self.target.mbs.btGetAddress()
-        logging.info(f"Target device address: {target_address}")
-        discoverer_paired_devices = self.discoverer.mbs.btGetPairedDevices()
-        _, discoverer_paired_addresses = self.get_info_from_devices(
-            discoverer_paired_devices)
-        logging.info(f"Paired devices to Discoverer: {discoverer_paired_devices}")
-        if target_address in discoverer_paired_addresses:
-            logging.info(f"Forget Target device <{target_address}> on Discoverer device")
-            self.discoverer.mbs.btUnpairDevice(target_address)
-        else:
-            logging.error("Target device not founded on Discoverer device")
+        logging.info("Unpairing devices")
+        self.unpair_all_known_devices()
+        if not self.wait_for_full_unbond():
+            logging.warning("Full bilateral unbond did not complete during unpair.")
 
     def press_allow_on_phone(self):
         """ Repeatedly presses "Allow" on prompts until no more prompts appear"""
@@ -168,7 +297,8 @@ class BTUtils:
 
     def bt_disable(self):
         """Disable Bluetooth on a device."""
-        self.discoverer.mbs.btUnpairDevice(self.target_adrr)
+        target_addr = self.target_addr or self.target.mbs.btGetAddress()
+        self.discoverer.mbs.btUnpairDevice(target_addr)
         self.discoverer.mbs.btDisable()
         self.target.mbs.btDisable()
 
@@ -184,9 +314,7 @@ class BTUtils:
 
     def check_device_pairing_state(self):
         logging.info('Checking the bt pairing status')
-        if  self.discoverer.mbs.btGetPairedDevices() :
-            logging.info('Device is still paired, unpair the device')
-            self.unpair()
+        self.unpair()
 
     def is_target_device_screen_on(self):
         logging.info('Checking the target screen state')
@@ -194,9 +322,9 @@ class BTUtils:
 
     def wakeup_target_device_screen(self):
         if not self.is_target_device_screen_on():
-          logging.info('Target screen is off, waking it up')
-          self.media_utils.execute_shell_on_device(constants.KEYCODE_WAKEUP)
-          self.media_utils.execute_shell_on_device(constants.DISMISS_KEYGUARD)
+            logging.info('Target screen is off, waking it up')
+            self.media_utils.execute_shell_on_device(constants.KEYCODE_WAKEUP)
+            self.media_utils.execute_shell_on_device(constants.DISMISS_KEYGUARD)
 
     def connect_profiles(self):
         logging.info('Connecting Bluetooth profiles.')

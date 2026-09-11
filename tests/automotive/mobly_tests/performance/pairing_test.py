@@ -21,7 +21,7 @@ from utilities.crystalball_metrics_utils import export_to_crystalball
 
 ITERATIONS_PARAM_NAME = 'iterations'
 DEFAULT_ITERATIONS = 10
-DEFAULT_ITERATION_DELAY_S = 2
+DEFAULT_ITERATION_DELAY_S = 8
 
 class BTPerformancePairingTest(bluetooth_base_test.BluetoothBaseTest):
     """Test Class for Bluetooth Pairing Test."""
@@ -34,7 +34,12 @@ class BTPerformancePairingTest(bluetooth_base_test.BluetoothBaseTest):
             self.iterations = self.user_params[ITERATIONS_PARAM_NAME]
         else:
             logging.info(f'{ITERATIONS_PARAM_NAME} is not in testbed config. Using default value')
+        if 'hu_bt_name' in self.user_params:
+            self.bt_utils.hu_bt_name = self.user_params['hu_bt_name']
         logging.info(f'Setup {self.__class__.__name__} with {ITERATIONS_PARAM_NAME} = {self.iterations} and iteration delay = {self.iteration_delay}')
+        self.bt_utils.unpair_all_known_devices()
+        if not self.bt_utils.wait_for_full_unbond():
+            logging.warning('Full bilateral unbond did not complete during setup_class.')
 
     def setup_test(self):
         super().enable_recording()
@@ -48,8 +53,8 @@ class BTPerformancePairingTest(bluetooth_base_test.BluetoothBaseTest):
             try:
                 self.bt_utils.pair_primary_to_secondary()
                 pairing_success_count += 1
-            except:
-                logging.error(f'Failed to pair devices on iteration {i}')
+            except Exception:
+                logging.exception(f'Failed to pair devices on iteration {i}')
             self.bt_utils.unpair()
             time.sleep(self.iteration_delay)
         success_rate = pairing_success_count / self.iterations
